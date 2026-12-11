@@ -186,6 +186,9 @@ const game_stats = {
 //keeping the time to use it for export bonus
 let last_rewarded_export = 0;
 
+//textlines ("dialogue name:textline key") the hero has picked at least once; used for Curiosity skill xp
+const picked_textlines = {};
+
 //temperature
 let current_temperature = 20;
 
@@ -1119,6 +1122,10 @@ function lock_action({location_key, dialogue_key, action_key}) {
 function add_money_to_character(money_num) {
     character.money += money_num;
     update_displayed_money();
+
+    if(money_num > 0) {
+        add_xp_to_skill({skill: skills["Greed"], xp_to_add: money_num / 10});
+    }
 }
 
 /**
@@ -1914,6 +1921,13 @@ function start_textline(textline_key){
     process_rewards({rewards: textline.rewards, source_type: "textline", inform_textline: false, source_name: current_dialogue_source.id});
     prepare_delayed_rewards({delayed_rewards: textline.delayed_rewards, source_type: "textline", inform_textline: false, source_name: current_dialogue_source.id});
 
+    //curiosity only grows from asking new things, so it can't be farmed by repeating the same line
+    const picked_textline_key = dialogue.name + ":" + textline_key;
+    if(!picked_textlines[picked_textline_key]) {
+        picked_textlines[picked_textline_key] = true;
+        add_xp_to_skill({skill: skills["Curiosity"], xp_to_add: 3});
+    }
+
     if(textline.otherUnlocks) {
         textline.otherUnlocks();
     }
@@ -2103,6 +2117,8 @@ function kill_target({target_index, fighter_index, is_target_an_attacker, do_que
 }
 
 function kill_player({is_combat = true}) {
+    add_xp_to_skill({skill: skills["Stubbornness"], xp_to_add: 5, cap_gained_xp: false});
+
     if(is_combat) {
         game_stats.total_deaths++;
         log_message("%HeroName% has lost consciousness", "hero_defeat");
@@ -3383,6 +3399,7 @@ function create_save() {
         save_data.gathered_materials = game_stats.gathered_materials;
         save_data.global_flags = global_flags;
         save_data.claimed_item_count_rewards = Object.keys(claimed_item_count_rewards);
+        save_data.picked_textlines = Object.keys(picked_textlines);
         save_data.last_rewarded_export = last_rewarded_export || 0;
         save_data["character"] = {
                                 name: character.name, titles: character.titles,
@@ -3720,6 +3737,10 @@ function load(save_data) {
         game_stats.total_hits_taken = save_data.total_hits_taken || 0;
         game_stats.strongest_hit = save_data.strongest_hit || 0;
         game_stats.gathered_materials = save_data.gathered_materials || {};
+
+        (save_data.picked_textlines || []).forEach(key => {
+            picked_textlines[key] = true;
+        });
 
         (save_data.claimed_item_count_rewards || []).forEach(reward_id => {
             //saves from before this mechanic simply have none claimed
