@@ -19,6 +19,42 @@ import interactableRegistry from "./data/interactables.js";
 
 const trc = 1000000; //time rounding precision
 
+const valid_moon_phases = ["Full", "Waning", "New", "Waxing"];
+const valid_days_of_week = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+/**
+ * checks values of time-based condition keys (moon_phase, day_of_week, hours)
+ * @param {Array} conditions in the usual format (see conditions.js)
+ * @returns {Array} list of issue descriptions, empty if everything is fine
+ */
+function verify_time_conditions(conditions) {
+    const issues = [];
+    conditions.forEach(condition => {
+        [["moon_phase", valid_moon_phases], ["day_of_week", valid_days_of_week]].forEach(([condition_key, valid_values]) => {
+            if(!condition[condition_key]) {
+                return;
+            }
+            ["yes", "not"].forEach(rule => {
+                if(condition[condition_key][rule] === undefined) {
+                    return;
+                }
+                [condition[condition_key][rule]].flat().forEach(value => {
+                    if(!valid_values.includes(value)) {
+                        issues.push(`invalid ${condition_key} "${value}" (should be one of: ${valid_values.join(", ")})`);
+                    }
+                });
+            });
+        });
+        if(condition.hours) {
+            const {from, to} = condition.hours;
+            if(!(from >= 0 && from < 24 && to >= 0 && to <= 24)) {
+                issues.push(`invalid hours range {from: ${from}, to: ${to}} (should be within 0-24)`);
+            }
+        }
+    });
+    return issues;
+}
+
 function Verify_Game_Objects() {
     let results = [0,0];
     let overall_start_time = performance.now();
@@ -207,10 +243,18 @@ function Verify_Game_Objects() {
                     console.error(`Location "${key}" refers to a non-existent activity "${location.activities[activity_key].activity_name}"`);
                     has_issue = true;
                 }
-                for(let i = 0; i < location.activities[activity_key].gained_resources?.length; i++) {
-                    if(!item_templates[location.activities[activity_key].gained_resources.resources[i].name]) {
-                        console.error(`Activity "${activity_key}" in location "${key}" refers to a non-existent item "${location.activities[activity_key].gained_resources.resources[i].name}"`);
+                for(let i = 0; i < location.activities[activity_key].gained_resources?.resources?.length; i++) {
+                    const resource = location.activities[activity_key].gained_resources.resources[i];
+                    if(!item_templates[resource.name]) {
+                        console.error(`Activity "${activity_key}" in location "${key}" refers to a non-existent item "${resource.name}"`);
                         has_issue = true;
+                    }
+                    if(resource.conditions) {
+                        const issues = verify_time_conditions(resource.conditions);
+                        issues.forEach(issue => console.error(`Resource "${resource.name}" of activity "${activity_key}" in location "${key}": ${issue}`));
+                        if(issues.length > 0) {
+                            has_issue = true;
+                        }
                     }
                 }   
             });

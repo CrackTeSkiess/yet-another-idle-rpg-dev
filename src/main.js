@@ -106,6 +106,7 @@ import { game_version, get_game_version } from "./game_version.js";
 import { ActiveEffect, effect_templates } from "./active_effects.js";
 import { open_storage, close_storage, move_item_to_storage, remove_item_from_storage, player_storage, is_storage_open } from "./data/storage.js";
 import { Verify_Game_Objects } from "./verifier.js";
+import { process_conditions } from "./conditions.js";
 import { quests, questManager, active_quests } from "./quests.js";
 import { get_current_temperature_smoothed, is_raining } from "./weather.js";
 import { Pathfinder, speed_modifiers_from_skills } from "./pathfinding.js";
@@ -5751,6 +5752,10 @@ function update() {
                     //add resource drops (if defined)
                     if (gained_resources) {
                         for(let resource of gained_resources) {
+                            if(resource.conditions && !process_conditions(resource.conditions, get_context())) {
+                                //resource only available at specific times (e.g. at full moon)
+                                continue;
+                            }
                             if(Math.random() > (1-resource.chance)) {
                                 const count = random_range(resource.count[0], resource.count[1]);
                                 const quality = quality_range ? Math.round(random_range(quality_range[0], quality_range[1]) / 4) * 4 : null;

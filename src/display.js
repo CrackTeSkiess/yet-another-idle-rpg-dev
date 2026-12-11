@@ -3549,6 +3549,9 @@ function create_gathering_tooltip(location_activity) {
     for(let i = 0; i < gained_resources.length; i++) {
         const count = gained_resources[i].count;
         tooltip_content += `<br>x${count[0]===count[1]?count[0]:`${count[0]}-${count[1]}`} "${obscure_name(gained_resources[i].name)}" at ${Math.round(100*gained_resources[i].chance)}%`;
+        if(gained_resources[i].conditions_text) {
+            tooltip_content += ` (${gained_resources[i].conditions_text})`;
+        }
     }
 
     set_HTML(gathering_tooltip, tooltip_content);
@@ -3587,6 +3590,9 @@ function update_gathering_tooltip(activity) {
     tooltip_content += `Every ${format_working_time(gathering_time_needed)}, chance to find:`;
     for (let i = 0; i < gained_resources.length; i++) {
         tooltip_content += `<br>x${gained_resources[i].count[0] === gained_resources[i].count[1] ? gained_resources[i].count[0] : `${gained_resources[i].count[0]}-${gained_resources[i].count[1]}`} "${obscure_name(gained_resources[i].name)} " at ${Math.round(100*gained_resources[i].chance)}%`;
+        if(gained_resources[i].conditions_text) {
+            tooltip_content += ` (${gained_resources[i].conditions_text})`;
+        }
     }
     set_HTML(gathering_tooltip, tooltip_content);
 }
@@ -3996,13 +4002,13 @@ function create_temperature_tooltip() {
 
     tooltip.id = "temperature_tooltip";
     clear_HTML_content(tooltip);
-    let html_content = "";
+    let html_content = `Moon phase: <strong>${current_game_time.getMoonPhaseName(current_game_time.getMoonPhase())}</strong><br><br>`;
     if(!game_options.use_uncivilised_temperature_scale) {
-        html_content = `Lowest tolerable temperature: <strong>${Math.round(10*(lowest_tolerable_temperature - cold_tolerance))/10}</strong>`;
+        html_content += `Lowest tolerable temperature: <strong>${Math.round(10*(lowest_tolerable_temperature - cold_tolerance))/10}</strong>`;
         html_content += `<br>(<strong>${lowest_tolerable_temperature}</strong> base minus <strong>${Math.round(10*cold_tolerance)/10}</strong> cold protection)<br>`;
         html_content += create_stat_breakdown("cold_tolerance");
     } else {
-        html_content = `Lowest tolerable temperature: <strong>${Math.round(10*(celsius_to_fahrenheit(lowest_tolerable_temperature - cold_tolerance)))/10}</strong>`;
+        html_content += `Lowest tolerable temperature: <strong>${Math.round(10*(celsius_to_fahrenheit(lowest_tolerable_temperature - cold_tolerance)))/10}</strong>`;
         html_content += `<br>(<strong>${Math.round(10*celsius_to_fahrenheit(lowest_tolerable_temperature))/10}</strong> base minus <strong>${Math.round(10*celsius_to_fahrenheit(cold_tolerance)-320)/10}</strong> cold protection)<br>`;
         html_content += create_stat_breakdown("cold_tolerance");
         html_content += `<br>Scale conversion: x1.8`;

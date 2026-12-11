@@ -2335,7 +2335,12 @@ There's another gate on the wall in front of you, but you have a strange feeling
                 resources: [
                     {name: "Oneberry", chance: [0.1, 0.5]},
                     {name: "Golmoon leaf", chance: [0.1, 0.7]},
-                    {name: "Belmart leaf", chance: [0.1, 0.7]}
+                    {name: "Belmart leaf", chance: [0.1, 0.7]},
+                    {   //bonus roll, golmoon thrives under full moon
+                        name: "Golmoon leaf", chance: [0.2, 0.6],
+                        conditions: [{moon_phase: {yes: "Full"}, hours: {from: 21, to: 4}}],
+                        conditions_text: "only at night, under a full moon",
+                    },
                 ], 
                 time_period: [120, 20],
                 skill_required: [0, 15]

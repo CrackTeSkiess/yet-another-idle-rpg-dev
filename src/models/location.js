@@ -507,7 +507,7 @@ class LocationActivity {
             const chance = slerp(resource.chance, skill_modifier);
             const min = Math.round(slerp([resource.ammount[0][0], resource.ammount[1][0]], skill_modifier));
             const max = Math.round(slerp([resource.ammount[0][1], resource.ammount[1][1]], skill_modifier));
-            gained_resources.push({name: resource.name, count: [min,max], chance: chance});
+            gained_resources.push({name: resource.name, count: [min,max], chance: chance, conditions: resource.conditions, conditions_text: resource.conditions_text});
         }
 
         if (this.gained_resources.roll_quality) {
@@ -526,7 +526,9 @@ class LocationActivity {
 }
 
 class GainedResources {
-    resources;  // [{name, ammount: [[min,max], [min,max]], chance: [min,max]}]
+    resources;  // [{name, ammount: [[min,max], [min,max]], chance: [min,max], conditions?, conditions_text?}]
+                // conditions (optional): same format as anywhere else (see conditions.js), resource is skipped while they are not met
+                // conditions_text (optional): short description shown in the gathering tooltip, e.g. "only at night, under a full moon"
     time_period;    // [min,max]
     skill_required; // [min_efficiency, max_efficiency]
     roll_quality;   // boolean, whether dropped items have quality
