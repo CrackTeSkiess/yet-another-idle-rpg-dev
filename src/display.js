@@ -39,6 +39,8 @@ import NPCRegistry from "./data/npcs.js";
 import { stances } from "./combat_stances.js";
 import { achievements } from "./data/achievements.js";
 import interactableRegistry from "./data/interactables.js";
+import { regression_state, get_upgrade_cost, get_upgrade_level } from "./regression.js";
+import { soul_upgrades } from "./data/soul_upgrades.js";
 let activity_anim; //for the activity and gameAction animation interval
 
 let location_choice_divs = {}; //for dropdowns
@@ -5639,6 +5641,119 @@ function update_displayed_character_title() {
     title_select.style.display = available_count > 0 ? "" : "none";
 }
 
+/**
+ * souls line under the purse; hidden until the hero has gathered any or has already regressed
+ */
+function update_displayed_souls() {
+    const soul_div = document.getElementById("soul_div");
+    const is_known = regression_state.loop_count > 0 || regression_state.stored_souls > 0 || regression_state.loop_souls >= 1;
+    soul_div.style.display = is_known ? "" : "none";
+    if(!is_known) {
+        return;
+    }
+
+    if(!soul_div.children.length) {
+        const soul_value = document.createElement("span");
+        soul_value.id = "soul_value";
+        const turn_button = document.createElement("span");
+        turn_button.id = "turn_hourglass_button";
+        turn_button.textContent = "Turn the hourglass";
+        turn_button.addEventListener("click", () => window.turn_hourglass());
+        soul_div.append(soul_value, turn_button);
+    }
+
+    let text = `Souls: ${Math.floor(regression_state.loop_souls)}`;
+    if(regression_state.stored_souls > 0) {
+        text += ` (${regression_state.stored_souls} stored)`;
+    }
+    document.getElementById("soul_value").textContent = text;
+    soul_div.title = "Souls of slain creatures, caught by the cracked hourglass. They are only kept once the hourglass is turned"
+                    + (regression_state.loop_count > 0 ? `\nLoops lived through: ${regression_state.loop_count}` : "");
+}
+
+/**
+ * (re)draws the limbo: stored souls and the soul upgrades that can be bought with them
+ */
+function update_limbo_screen() {
+    let limbo_screen = document.getElementById("limbo_screen");
+    if(!limbo_screen) {
+        limbo_screen = document.createElement("div");
+        limbo_screen.id = "limbo_screen";
+        document.body.appendChild(limbo_screen);
+    }
+    clear_HTML_content(limbo_screen);
+
+    const panel = document.createElement("div");
+    panel.id = "limbo_panel";
+
+    const title = document.createElement("div");
+    title.id = "limbo_title";
+    title.textContent = "Limbo";
+
+    const intro = document.createElement("div");
+    intro.id = "limbo_intro";
+    intro.textContent = "Between two heartbeats, in a place without time, the souls you gathered drift around the hourglass. "
+                       +"Some of them could be bound to you for good, before the sand settles and you wake up again.";
+
+    const status = document.createElement("div");
+    status.id = "limbo_status";
+    status.textContent = `Loop ${regression_state.loop_count} | Stored souls: ${regression_state.stored_souls}`;
+
+    const upgrade_list = document.createElement("div");
+    upgrade_list.id = "limbo_upgrade_list";
+    Object.keys(soul_upgrades).forEach(upgrade_id => {
+        const upgrade = soul_upgrades[upgrade_id];
+        const level = get_upgrade_level(upgrade_id);
+        const cost = get_upgrade_cost(upgrade_id);
+
+        const row = document.createElement("div");
+        row.classList.add("limbo_upgrade");
+        row.dataset.upgrade_id = upgrade_id;
+
+        const name = document.createElement("div");
+        name.classList.add("limbo_upgrade_name");
+        name.textContent = `${translate(upgrade.name)} (${level}/${upgrade.max_level})`;
+
+        const description = document.createElement("div");
+        description.classList.add("limbo_upgrade_description");
+        description.textContent = translate(upgrade.description);
+
+        const effect = document.createElement("div");
+        effect.classList.add("limbo_upgrade_effect");
+        effect.textContent = (level > 0 ? `Now: ${upgrade.getEffectText(level)}` : "Not bound yet")
+                            + (cost !== null ? ` | Next: ${upgrade.getEffectText(level + 1)}` : "");
+
+        const buy_button = document.createElement("div");
+        buy_button.classList.add("limbo_upgrade_buy");
+        if(cost === null) {
+            buy_button.textContent = "Maxed";
+            buy_button.classList.add("limbo_button_disabled");
+        } else {
+            buy_button.textContent = `Bind (${cost} souls)`;
+            if(cost > regression_state.stored_souls) {
+                buy_button.classList.add("limbo_button_disabled");
+            } else {
+                buy_button.addEventListener("click", () => window.buy_soul_upgrade(upgrade_id));
+            }
+        }
+
+        row.append(name, description, effect, buy_button);
+        upgrade_list.appendChild(row);
+    });
+
+    const wake_button = document.createElement("div");
+    wake_button.id = "limbo_wake_button";
+    wake_button.textContent = "Wake up";
+    wake_button.addEventListener("click", () => window.leave_limbo());
+
+    panel.append(title, intro, status, upgrade_list, wake_button);
+    limbo_screen.appendChild(panel);
+}
+
+function close_limbo_screen() {
+    document.getElementById("limbo_screen")?.remove();
+}
+
 function update_displayed_achievements() {
     Object.keys(achievements).forEach(id => {
         if(achievements[id].isFinished()){
@@ -6074,6 +6189,9 @@ function is_element_above_x(element, x) {
 
 export {
     update_displayed_character_title,
+    update_displayed_souls,
+    update_limbo_screen,
+    close_limbo_screen,
     fill_action_box,
     start_activity_animation, end_activity_animation,
     update_displayed_trader, update_displayed_trader_inventory, update_displayed_character_inventory, sort_displayed_inventory,

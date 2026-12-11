@@ -2953,6 +2953,111 @@ i {
 	padding: 2px 5px 2px 5px;
 }
 
+#soul_div {
+	color: #c9b8ff;
+	border-bottom: 1px solid white;
+	padding: 2px 5px 2px 5px;
+	display: flex;
+	justify-content: space-between;
+	cursor: default;
+}
+
+#turn_hourglass_button {
+	cursor: pointer;
+	font-style: italic;
+}
+
+#turn_hourglass_button:hover {
+	text-decoration: underline;
+}
+
+#limbo_screen {
+	position: fixed;
+	inset: 0;
+	z-index: 1000;
+	background-color: rgba(8, 6, 20, 0.92);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+#limbo_panel {
+	width: min(640px, 92vw);
+	max-height: 90vh;
+	overflow-y: auto;
+	padding: 16px 20px;
+	color: white;
+	background-color: #1d1a33;
+	border: 1px solid #8f7fd6;
+	border-radius: 6px;
+}
+
+#limbo_title {
+	font-size: 24px;
+	text-align: center;
+	color: #c9b8ff;
+}
+
+#limbo_intro {
+	margin: 8px 0;
+	font-style: italic;
+}
+
+#limbo_status {
+	margin-bottom: 8px;
+	text-align: center;
+}
+
+.limbo_upgrade {
+	display: grid;
+	grid-template-columns: 1fr auto;
+	column-gap: 10px;
+	padding: 6px 4px;
+	border-top: 1px solid #3a3466;
+}
+
+.limbo_upgrade_name {
+	font-weight: bold;
+}
+
+.limbo_upgrade_description, .limbo_upgrade_effect {
+	grid-column: 1;
+	font-size: 14px;
+}
+
+.limbo_upgrade_effect {
+	color: #c9b8ff;
+}
+
+.limbo_upgrade_buy {
+	grid-column: 2;
+	grid-row: 1 / span 3;
+	align-self: center;
+}
+
+.limbo_upgrade_buy, #limbo_wake_button {
+	padding: 4px 10px;
+	cursor: pointer;
+	background-color: #3a3466;
+	border-radius: 4px;
+	text-align: center;
+}
+
+.limbo_upgrade_buy:hover, #limbo_wake_button:hover {
+	background-color: #524a8f;
+}
+
+.limbo_upgrade_buy.limbo_button_disabled {
+	cursor: default;
+	opacity: 0.5;
+	background-color: #3a3466;
+}
+
+#limbo_wake_button {
+	margin: 12px auto 0 auto;
+	width: fit-content;
+}
+
 
 #saved_file_input {
 	display: none;

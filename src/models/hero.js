@@ -65,6 +65,18 @@ class Hero extends Person {
         this.getLevelableComponent().addBonus({...data, name: "achievements"});
     }
 
+    /**
+     * replaces all bonuses from soul upgrades (regression)
+     * @param {Array} bonuses list of {stats, xp_multipliers}
+     */
+    setSoulUpgradeBonuses(bonuses) {
+        const levelable = this.getLevelableComponent();
+        levelable.stats.flat.soul_upgrades = {};
+        levelable.stats.multiplier.soul_upgrades = {};
+        levelable.xp_bonuses.multiplier.soul_upgrades = {};
+        bonuses.forEach(bonus => levelable.addBonus({...bonus, name: "soul_upgrades"}));
+    }
+
     addActiveEffectBonus(active_effects) {
         const levelable = this.getLevelableComponent();
 

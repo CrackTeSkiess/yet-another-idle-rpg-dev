@@ -74,7 +74,7 @@ src/
   items.js, enemies.js, active_effects.js, crafting_recipes.js, crafting_component_filling.js,
   quests.js, activities.js, combat_stances.js, conditions.js, rewards.js, delayed_rewards.js,
   trade.js, market_saturation.js, weather.js, game_time.js, pathfinding.js, races.js,
-  reputation.js, character_creation.js, particles.js, misc.js
+  reputation.js, character_creation.js, particles.js, misc.js, regression.js
   data/             content definitions and registries: locations, dialogues, skills, npcs,
                     traders, inventory_templates, interactables, achievements, guilds,
                     storage, character, component_references
@@ -124,6 +124,17 @@ src/
 - **Titles**: an achievement can have a `title` translation key. `character.selected_title` stores an
   achievement id and is saved. The selector next to the hero's name is filled by
   `update_displayed_character_title()`.
+- **Regression** (`src/regression.js`, upgrades in `src/data/soul_upgrades.js`): the hero starts with a
+  "Cracked hourglass". Kills by the hero add souls (`rank² × max(floor, 1/(1 + lifetime kills / scale))`,
+  plus a first-kill bonus; the tunables are in `config.js`). Turning the hourglass (`turn_hourglass()`)
+  stores the souls and starts the hero over, keeping what `build_regressed_save()` lists: skills, known
+  recipes, achievements, stances, books, bestiary, picked textlines, stats and options. It takes two reloads:
+  `regress()` puts the save under `"regression pending"`. On startup, a pending regression starts a fresh
+  game, and `finish_pending_regression()` merges the kept parts into it, writes the save and reloads. That save
+  opens the limbo, where souls buy upgrades. Upgrades are a `soul_upgrades` bonus source on the hero
+  (`setSoulUpgradeBonuses`). Saves without `regression` data get the hourglass on load. New saved state
+  must be classified as kept or reset there. Only voluntary regression exists so far (death still only
+  knocks the hero out).
 - **Inline HTML handlers**: `index.html` and the generated HTML call functions through `window.*`
   assignments at the bottom of `main.js`. A function used from markup must be exported there.
 - **Save / load** (`create_save` / `load` in `main.js`): JSON in localStorage. The keys are
@@ -166,6 +177,9 @@ src/
 - The verifier currently reports missing translations for textline `"closer look"` of dialogue
   `"altar 1"` (the interactables work in progress), and for the name and description of the
   `"Twisted fate"` achievement.
+- The temple priest's `"fate"` textline (`src/data/dialogues.js`) gives `achievements: "Twisted fate"` as a
+  string instead of an array. `process_rewards` then iterates its characters and throws on
+  `achievements["T"]`, so picking that line crashes reward processing.
 - **Recipe availabilities are keyed `"category/subcategory/id"`**, because recipe ids are not unique
   (`"Short hilt"` exists in crafting, forging and woodworking). `register_recipes()` at the end of
   `crafting_recipes.js` assigns ids and registers them. Code that adds recipes later (mods) must call it

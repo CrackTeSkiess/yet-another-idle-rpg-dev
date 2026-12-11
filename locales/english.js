@@ -15,6 +15,9 @@ const dialogues = {
             + "It would seem you were on your way to a nearby town when someone attacked you and hit you really hard in the head.",
     "elder who": "Who are you?",
     "elder who answ": "I'm the unofficial leader of this village. If you have any questions, come to me.",
+    "elder hourglass": "There was this cracked hourglass sewn into my pants. Do you know what it is?",
+    "elder hourglass answ": "Never seen anything like that. Strange, it almost looks as if the sand was flowing upwards... "
+            + "Whatever it is, someone clearly didn't want you to lose it, so I would keep it close if I were you.",
     "elder leave 1": "Great... Thank you for help, but I think I should go there then. Maybe it will help me remember more.",
     "elder leave 1 answ": "Nearby lands are dangerous and you are still too weak to leave. Do you plan on getting ambushed again?",
     "elder need to": "But I want to leave",
@@ -1052,6 +1055,13 @@ const achievements = {
     "achievement not dead yet name": "Not dead yet",
     "achievement not dead yet desc": "Lost consciousness 10 times, and got back up every single time",
     "achievement not dead yet title": "the Undeterred",
+
+    "soul upgrade sharpened soul name": "Sharpened soul",
+    "soul upgrade sharpened soul desc": "Whatever you learn sinks in a little deeper",
+    "soul upgrade hardened body name": "Hardened body",
+    "soul upgrade hardened body desc": "Each death leaves your body a bit tougher than it found it",
+    "soul upgrade soul harvest name": "Soul harvest",
+    "soul upgrade soul harvest desc": "The hourglass draws more out of every soul it catches",
 }
 
 const english = {...dialogues, ...racial, ...ui, ...stats, ...skills, ...bio, ...misc_texts, ...locations, ...location_types, ...achievements};

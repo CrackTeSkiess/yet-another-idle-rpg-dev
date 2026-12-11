@@ -93,6 +93,9 @@ import { end_activity_animation,
          log_location_xp,
          update_displayed_achievements,
          update_displayed_character_title,
+         update_displayed_souls,
+         update_limbo_screen,
+         close_limbo_screen,
          notification_sources,
          remove_displayed_notification,
          add_achievement_to_display,
@@ -109,6 +112,7 @@ import { open_storage, close_storage, move_item_to_storage, remove_item_from_sto
 import { Verify_Game_Objects } from "./verifier.js";
 import { process_conditions } from "./conditions.js";
 import { item_count_rewards, claimed_item_count_rewards } from "./data/item_count_rewards.js";
+import { regression_state, get_souls_for_kill, add_loop_souls, buy_upgrade, get_upgrade_bonuses, close_loop, load_regression_state, build_regressed_save } from "./regression.js";
 import { quests, questManager, active_quests } from "./quests.js";
 import { get_current_temperature_smoothed, is_raining } from "./weather.js";
 import { Pathfinder, speed_modifiers_from_skills } from "./pathfinding.js";
@@ -139,6 +143,8 @@ const save_key = "save data";
 const dev_save_key = "dev save data";
 const backup_key = "backup save";
 const dev_backup_key = "dev backup save";
+const regression_key = "regression pending";
+const dev_regression_key = "dev regression pending";
 
 const global_flags = {
     is_gathering_unlocked: false,
@@ -2094,6 +2100,11 @@ function kill_target({target_index, fighter_index, is_target_an_attacker, do_que
     target.is_alive = false;
     update_displayed_health_of_fighter({fighter_index: target_index, is_attacker: is_target_an_attacker});
 
+    if(fighter.tags.main_character && target.add_to_bestiary && !is_target_an_attacker && !is_special_combat) {
+        add_loop_souls(get_souls_for_kill({rank: target.rank, lifetime_kills: enemy_killcount[target.name] || 0}));
+        update_displayed_souls();
+    }
+
     if(target.add_to_bestiary && !is_target_an_attacker && !is_special_combat) {
         if(enemy_killcount[target.name]) {
             enemy_killcount[target.name] += 1;
@@ -3320,6 +3331,97 @@ function add_all_achievement_bonuses() {
     });
 }
 
+/*
+    regression (see regression.js); it takes two page reloads:
+    1. regress() stores the current save under the pending regression key and reloads
+    2. on startup, a pending regression makes the game start fresh, then finish_pending_regression() merges
+       the kept parts of the pending save into it, writes the result as the save and reloads
+    3. the merged save loads normally and opens the limbo
+*/
+function get_regression_key() {
+    return is_on_dev() ? dev_regression_key : regression_key;
+}
+
+function get_pending_regression() {
+    try {
+        const pending = localStorage.getItem(get_regression_key());
+        return pending ? JSON.parse(pending) : null;
+    } catch(error) {
+        console.error("Pending regression could not be read, ignoring it", error);
+        return null;
+    }
+}
+
+function turn_hourglass() {
+    if(!character.getItems()[item_templates["Cracked hourglass"].getInventoryKey()]) {
+        log_message("You need to have the hourglass with you to turn it");
+        return;
+    }
+    const souls = Math.floor(regression_state.loop_souls);
+    const confirmed = window.confirm(
+        "Turn the cracked hourglass?\n\n"
+        +"You will wake up in the village again, as on the very first day. "
+        +`You will keep your skills, known recipes, finished books, achievements, the bestiary, and the ${souls} souls gathered in this life. `
+        +"Everything else (items, money, character level, quests, unlocked places and the passing of time) will be lost."
+    );
+    if(confirmed) {
+        regress();
+    }
+}
+
+function regress() {
+    const state_before = structuredClone(regression_state);
+    close_loop();
+    const save = create_save();
+    if(!save) {
+        //create_save() already reported the problem; don't leave the souls half-moved
+        load_regression_state(state_before);
+        return;
+    }
+    localStorage.setItem(get_regression_key(), save);
+    window.location.reload();
+}
+
+/**
+ * called on startup after a fresh game was set up, if a regression is pending
+ */
+function finish_pending_regression(pending_save) {
+    try {
+        const regressed_save = build_regressed_save({fresh: JSON.parse(create_save()), previous: pending_save, hero_id});
+        localStorage.setItem(is_on_dev() ? dev_save_key : save_key, JSON.stringify(regressed_save));
+    } catch(error) {
+        //keep the pending save aside instead of failing on every startup; the regular save from before regressing loads instead
+        console.error("Regression failed, the save from before it will be loaded instead", error);
+        localStorage.setItem(get_regression_key() + " (failed)", JSON.stringify(pending_save));
+    }
+    localStorage.removeItem(get_regression_key());
+    window.location.reload();
+}
+
+function open_limbo() {
+    update_limbo_screen();
+}
+
+function buy_soul_upgrade(upgrade_id) {
+    if(!regression_state.is_in_limbo) {
+        return;
+    }
+    if(buy_upgrade(upgrade_id)) {
+        character.setSoulUpgradeBonuses(get_upgrade_bonuses());
+        character.updateStatsAndDisplay();
+        update_limbo_screen();
+        update_displayed_souls();
+    }
+}
+
+function leave_limbo() {
+    regression_state.is_in_limbo = false;
+    close_limbo_screen();
+    update_displayed_souls();
+    log_message("You wake up in the village, with a lingering feeling that you have lived through this before", "activity_unlocked");
+    save_to_localStorage({key: is_on_dev() ? dev_save_key : save_key});
+}
+
 /**
  * Handles preliminary management of quest events, simplifying work by automatically providing all the additional data
  * @param {Object} quest_event_data 
@@ -3422,6 +3524,7 @@ function create_save() {
         save_data.global_flags = global_flags;
         save_data.claimed_item_count_rewards = Object.keys(claimed_item_count_rewards);
         save_data.picked_textlines = Object.keys(picked_textlines);
+        save_data.regression = regression_state;
         save_data.last_rewarded_export = last_rewarded_export || 0;
         save_data["character"] = {
                                 name: character.name, titles: character.titles, selected_title: character.selected_title,
@@ -3763,6 +3866,8 @@ function load(save_data) {
         (save_data.picked_textlines || []).forEach(key => {
             picked_textlines[key] = true;
         });
+
+        load_regression_state(save_data.regression);
 
         (save_data.claimed_item_count_rewards || []).forEach(reward_id => {
             //saves from before this mechanic simply have none claimed
@@ -5389,6 +5494,14 @@ function load(save_data) {
         add_all_achievement_bonuses();
         update_displayed_achievements();
 
+        if(!save_data.regression) {
+            //saves from before the hourglass existed: the hero only now notices it
+            character.addToInventory([{item_id: "Cracked hourglass"}]);
+            dialogues["village elder"].textlines["hourglass"].setUnlocked();
+            log_message("While mending your pants, you find a small cracked hourglass sewn into their waistband. You can't remember putting it there", "activity_unlocked");
+        }
+        character.setSoulUpgradeBonuses(get_upgrade_bonuses());
+
         //missing in saves from before titles; select_character_title() ignores invalid ids with a warning
         if(save_data.character.selected_title) {
             select_character_title(save_data.character.selected_title);
@@ -6073,6 +6186,10 @@ function run() {
         fill_character_bio();
     }
     update_displayed_character_title();
+    update_displayed_souls();
+    if(regression_state.is_in_limbo) {
+        open_limbo();
+    }
         
     start_date = Date.now();
     update();
@@ -6083,6 +6200,9 @@ function run() {
 }
 
 window.equip_item = character_equip_item;
+window.turn_hourglass = turn_hourglass;
+window.buy_soul_upgrade = buy_soul_upgrade;
+window.leave_limbo = leave_limbo;
 window.unequip_item = character_unequip_item;
 
 window.change_location = change_location;
@@ -6269,6 +6389,8 @@ function enable_dev_console() {
                 : applied;
         },
         add_money: (amount) => { add_money_to_character(amount); return character.money; },
+        add_souls: (amount) => { regression_state.loop_souls += amount; update_displayed_souls(); return regression_state.loop_souls; },
+        regress: () => regress(),
         add_xp: (amount) => { add_xp_to_character(amount); return character.xp.current_level; },
         add_skill_xp: (skill, amount) => {
             if(!skills[skill]) {
@@ -6385,8 +6507,11 @@ set_loading_screen_progress("Translating the meows");
 await translationManager.init(language);
 translationManager.translateUI(language);
 
+//a pending regression starts a fresh game, which then gets the kept parts of the previous save (see finish_pending_regression)
+const pending_regression = get_pending_regression();
+
 //check if there's an existing save file, otherwise just do some initial setup
-if(!is_on_dev() && save_key in localStorage || is_on_dev() && (dev_save_key in localStorage || !("skip_live_import" in localStorage) && save_key in localStorage )) {
+if(!pending_regression && (!is_on_dev() && save_key in localStorage || is_on_dev() && (dev_save_key in localStorage || !("skip_live_import" in localStorage) && save_key in localStorage ))) {
     load_from_localstorage();
     character.updateStatsAndDisplay();
     update_displayed_xp_bonuses();
@@ -6396,6 +6521,7 @@ if(!is_on_dev() && save_key in localStorage || is_on_dev() && (dev_save_key in l
                                 //{item_id: "Cheap iron sword", quality: 50},
                                 {item_id: "Cheap leather pants", quality: 40},
                                 {item_id: "Stale bread", count: 5},
+                                {item_id: "Cracked hourglass"},
                             ]);
 
     add_xp_to_character(0);
@@ -6412,7 +6538,10 @@ if(!is_on_dev() && save_key in localStorage || is_on_dev() && (dev_save_key in l
     last_rewarded_export = Date.now() - 1000*60*60*16; //reduces timer by 16 hours, making first reward export appear in 4 hours from starting
 }
 
-if(!is_loading_error) {
+if(pending_regression) {
+    set_loading_screen_progress("The sand flows back up...");
+    finish_pending_regression(pending_regression);
+} else if(!is_loading_error) {
     set_loading_screen_progress("Waiting for you to click 'PLAY'");
     hide_loading_text();
     show_play_button();

@@ -43,6 +43,11 @@ const config = {
 
     ui_element_for_enemy_display: "enemies_div",
     ui_element_for_hero_combat_display: "character_combat_management",
+
+    //regression (cracked hourglass); souls for a kill are rank^2 * max(decay_floor, 1/(1 + lifetime kills of that enemy / decay_scale))
+    soul_kill_decay_scale: 100, //lower means farming the same enemy stops paying off sooner
+    soul_kill_decay_floor: 0.05,
+    soul_first_kill_multiplier: 5, //bonus for the first kill of an enemy type ever, as a multiplier of rank^2
 };
 
 

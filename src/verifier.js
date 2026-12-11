@@ -18,6 +18,7 @@ import inventory_templates from "./data/inventory_templates.js";
 import interactableRegistry from "./data/interactables.js";
 import { item_count_rewards } from "./data/item_count_rewards.js";
 import { achievements } from "./data/achievements.js";
+import { soul_upgrades } from "./data/soul_upgrades.js";
 
 const trc = 1000000; //time rounding precision
 
@@ -599,6 +600,50 @@ function Verify_Game_Objects() {
         console.log(`Finished verifying item count rewards in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound issue in ${item_count_results[1]} out of ${item_count_results[0]}`);
     } else {
         console.log(`Finished verifying ${item_count_results[0]} item count rewards in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
+    }
+
+    start_time = performance.now();
+    let soul_upgrade_results = [0,0];
+    console.log("Began verifying soul upgrades.");
+    if(!item_templates["Cracked hourglass"]) {
+        console.error(`Item "Cracked hourglass" is missing, regression can't work without it`);
+        results[1]++;
+    }
+    Object.keys(soul_upgrades).forEach(upgrade_id => {
+        let has_issue = false;
+        const upgrade = soul_upgrades[upgrade_id];
+        if(upgrade.id !== upgrade_id) {
+            console.error(`Soul upgrade "${upgrade_id}" has a mismatched id "${upgrade.id}"`);
+            has_issue = true;
+        }
+        ["name", "description"].forEach(text_key => {
+            if(!translations[language]?.[upgrade[text_key]]) {
+                console.error(`Soul upgrade "${upgrade_id}" has no translation provided for its ${text_key} ("${upgrade[text_key]}") for your chosen language "${language}"`);
+                has_issue = true;
+            }
+        });
+        if(!(upgrade.max_level > 0) || !(upgrade.base_cost > 0) || !(upgrade.cost_scaling >= 1)) {
+            console.error(`Soul upgrade "${upgrade_id}" needs max_level and base_cost above 0 and cost_scaling of at least 1`);
+            has_issue = true;
+        }
+        Object.keys(upgrade.getBonus(1)?.stats || {}).forEach(stat => {
+            if(character.getBaseStats()[stat] === undefined) {
+                console.error(`Soul upgrade "${upgrade_id}" gives a bonus to a non-existent stat "${stat}"`);
+                has_issue = true;
+            }
+        });
+
+        soul_upgrade_results[0]++;
+        soul_upgrade_results[1]+=has_issue;
+        results[0]++;
+        results[1]+=has_issue;
+    });
+
+    end_time = performance.now();
+    if(soul_upgrade_results[1] > 0) {
+        console.log(`Finished verifying soul upgrades in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound issue in ${soul_upgrade_results[1]} out of ${soul_upgrade_results[0]}`);
+    } else {
+        console.log(`Finished verifying ${soul_upgrade_results[0]} soul upgrades in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
     }
 
     start_time = performance.now();
