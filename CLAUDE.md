@@ -138,10 +138,18 @@ src/
 
 ## Known issues / gotchas
 
-- **Import case mismatch breaks loading on case-sensitive servers.** `src/data/npcs.js` imports
-  `../models/NPC.js` and `src/data/interactables.js` imports `../models/Interactable.js`, but the files
-  are `npc.js` and `interactable.js`. This works on Windows/macOS. On Linux, and on GitHub Pages, both
-  return 404 and the game does not start. Confirmed with a local `http.server` and headless Chromium.
+- **Import paths must match file names exactly, including case.** Upstream development happens on a
+  case-insensitive filesystem, where `../models/NPC.js` happily resolves to `npc.js`. On Linux and on
+  GitHub Pages it returns a 404 and the game never starts. This happened before with `npcs.js` and
+  `interactables.js`, and it is fixed now. After adding or renaming a file, load the game on a
+  case-sensitive server.
+- `Verify_Game_Objects()` throws (`reading 'tags'`) if it runs before the game has started
+  (before the hero is created or Play is clicked), because `current_location` is still undefined.
+- The inline `prepareGame()` in `index.html` currently throws on load
+  (`getComputedStyle(document.querySelector('.item_tooltip'))` gets `null`). Everything after that
+  line in the function is skipped. This is a known issue and is not caused by your change.
+- The verifier currently reports missing translations for textline `"closer look"` of dialogue
+  `"altar 1"` (the interactables work in progress).
 - `src/data/interactables.js` has a duplicated `"use strict";` header.
 - `src/mods/debug_screen.js` has a commented-out import of the nonexistent `../traders.js`. `glassmaking.js`
   imports it as well, which is why it isn't loaded.
