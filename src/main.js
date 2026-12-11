@@ -3863,6 +3863,10 @@ function load(save_data) {
                 return;
             }
             Object.keys(save_data["availabilities"][category_key]).forEach(availability_id => {
+                if(category_key === "recipe" && availability_id === "undefined") {
+                    //older saves stored every recipe under this one meaningless key; handled right below
+                    return;
+                }
                 if(!availabilities[category_key][availability_id]) {
                     console.error(`No such element with availability as "${category_key}" -> "${availability_id}"`);
                     return;
@@ -3871,6 +3875,28 @@ function load(save_data) {
                 availabilities[category_key][availability_id].setStatus(flag_to_status(save_data["availabilities"][category_key][availability_id]));
             });
         });
+
+        if(save_data["availabilities"]?.["recipe"]?.["undefined"] !== undefined) {
+            //recipe unlocks were not saved back then; books, skills, cleared locations and item count rewards get replayed anyway,
+            //so recover the ones from finished actions and from textlines too
+            const recipes_to_recover = [];
+            const finished_actions = [];
+            Object.values(dialogues).forEach(dialogue => finished_actions.push(...Object.values(dialogue.actions || {})));
+            Object.values(locations).forEach(location => finished_actions.push(...Object.values(location.actions || {})));
+            finished_actions.filter(action => action.isFinished()).forEach(action => recipes_to_recover.push(...(action.rewards?.recipes || [])));
+
+            //textlines don't keep track of having been picked, but the only two that teach recipes left traces:
+            //"swampcook history" only gets unlocked by "swampcook yeslore", and "swampcook noloreteach" only gets locked by itself
+            const swampcook_lines = dialogues["swampland cook"]?.textlines || {};
+            if(swampcook_lines["swampcook history"]?.isUnlocked()) {
+                recipes_to_recover.push(...(swampcook_lines["swampcook yeslore"]?.rewards?.recipes || []));
+            }
+            if(swampcook_lines["swampcook noloreteach"]?.isLocked()) {
+                recipes_to_recover.push(...(swampcook_lines["swampcook noloreteach"].rewards?.recipes || []));
+            }
+
+            process_rewards({rewards: {recipes: recipes_to_recover}, only_unlocks: true, inform_overall: false, is_from_loading: true});
+        }
 
         if(is_a_older_than_b(save_data["game version"], "v0.6")) {
             if(save_data.books) {

@@ -166,11 +166,13 @@ src/
 - The verifier currently reports missing translations for textline `"closer look"` of dialogue
   `"altar 1"` (the interactables work in progress), and for the name and description of the
   `"Twisted fate"` achievement.
-- **Recipe unlocks are not saved.** `ItemRecipe` registers `availabilities["recipe"][this.id]` in its
-  constructor, but recipe ids are only assigned afterwards, at the end of `crafting_recipes.js`. Every
-  recipe therefore ends up under the key `"undefined"`. Unlocks survive a reload only when their source
-  is replayed on load (finished books, claimed item count rewards). A recipe unlocked any other way,
-  e.g. through a dialogue reward or `give()`, is locked again after reloading.
+- **Recipe availabilities are keyed `"category/subcategory/id"`**, because recipe ids are not unique
+  (`"Short hilt"` exists in crafting, forging and woodworking). `register_recipes()` at the end of
+  `crafting_recipes.js` assigns ids and registers them. Code that adds recipes later (mods) must call it
+  again, or those unlocks won't be saved. Older v0.6 saves stored every recipe under one `"undefined"` key
+  (the constructor registered them before ids existed), so their recipe unlocks were lost. `load()` skips
+  that key and recovers what it can: recipes from finished actions and from the swampland cook's two
+  textlines. Recipes given with `give()` in such a save cannot be recovered.
 - `src/data/interactables.js` has a duplicated `"use strict";` header.
 - `src/mods/debug_screen.js` has a commented-out import of the nonexistent `../traders.js`. `glassmaking.js`
   imports it as well, which is why it isn't loaded.
