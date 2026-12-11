@@ -112,6 +112,18 @@ src/
   `data-translation` attribute are filled by `translateUI`. A `mofu#<key>` entry overrides
   `<key>` when "mofu mofu mode" is on. New text keys must be added to the locale file, and the
   verifier reports missing ones.
+- **Time conditions**: besides `season`, conditions support `moon_phase` and `day_of_week` (`{yes, not}`,
+  each a string or an array of strings) and `hours` (`{from, to}`, wraps past midnight). Gathering
+  resources can carry `conditions` plus a `conditions_text` that is shown in the tooltip.
+- **Item count rewards** (`src/data/item_count_rewards.js`): a one-time reward given the first time the
+  hero holds N of an item. It is checked every tick. The ids of claimed rewards are saved, and their
+  unlocks are re-applied on load.
+- **Habit skills**: `Stubbornness`, `Greed` and `Curiosity` gain XP from behaviour, not from training.
+  The hooks are in `kill_player`, `add_money_to_character` and `start_textline`. Curiosity counts each
+  textline once (`picked_textlines`, saved).
+- **Titles**: an achievement can have a `title` translation key. `character.selected_title` stores an
+  achievement id and is saved. The selector next to the hero's name is filled by
+  `update_displayed_character_title()`.
 - **Inline HTML handlers**: `index.html` and the generated HTML call functions through `window.*`
   assignments at the bottom of `main.js`. A function used from markup must be exported there.
 - **Save / load** (`create_save` / `load` in `main.js`): JSON in localStorage. The keys are
@@ -152,7 +164,13 @@ src/
   there skips every listener registered after it (tooltips, trade, storage, message filters, stance
   list). This happened before with `.item_tooltip`, and it is fixed now.
 - The verifier currently reports missing translations for textline `"closer look"` of dialogue
-  `"altar 1"` (the interactables work in progress).
+  `"altar 1"` (the interactables work in progress), and for the name and description of the
+  `"Twisted fate"` achievement.
+- **Recipe unlocks are not saved.** `ItemRecipe` registers `availabilities["recipe"][this.id]` in its
+  constructor, but recipe ids are only assigned afterwards, at the end of `crafting_recipes.js`. Every
+  recipe therefore ends up under the key `"undefined"`. Unlocks survive a reload only when their source
+  is replayed on load (finished books, claimed item count rewards). A recipe unlocked any other way,
+  e.g. through a dialogue reward or `give()`, is locked again after reloading.
 - `src/data/interactables.js` has a duplicated `"use strict";` header.
 - `src/mods/debug_screen.js` has a commented-out import of the nonexistent `../traders.js`. `glassmaking.js`
   imports it as well, which is why it isn't loaded.
