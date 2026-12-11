@@ -1047,6 +1047,11 @@ const achievements = {
     "achievement rat desc": "Rat? Rat. You got as close as possible to becoming a rat without receiving the Rat God's blessing",
     "achievement trenchcoats name": "Were you expecting kobolds?",
     "achievement trenchcoats desc": "Instead it was a bunch of rats in a trenchcoat~",
+    "achievement rat title": "the Rat-adjacent",
+    "achievement trenchcoats title": "the Trenchcoat Inspector",
+    "achievement not dead yet name": "Not dead yet",
+    "achievement not dead yet desc": "Lost consciousness 10 times, and got back up every single time",
+    "achievement not dead yet title": "the Undeterred",
 }
 
 const english = {...dialogues, ...racial, ...ui, ...stats, ...skills, ...bio, ...misc_texts, ...locations, ...location_types, ...achievements};

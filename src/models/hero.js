@@ -20,6 +20,7 @@ class Hero extends Person {
         super(data);
         
         this.titles = {};
+        this.selected_title = null; //id of a finished achievement that has a title, shown next to hero's name
         this.reputation = { //effects would go up to 1000?
                 Village: 0,
                 Slums: 0,

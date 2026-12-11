@@ -17,6 +17,7 @@ import { traders } from "./data/traders.js";
 import inventory_templates from "./data/inventory_templates.js";
 import interactableRegistry from "./data/interactables.js";
 import { item_count_rewards } from "./data/item_count_rewards.js";
+import { achievements } from "./data/achievements.js";
 
 const trc = 1000000; //time rounding precision
 
@@ -535,6 +536,35 @@ function Verify_Game_Objects() {
         console.log(`Finished verifying ${interactable_results[0]} interactables in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
     }
 
+
+    start_time = performance.now();
+    let achievement_results = [0,0];
+    console.log("Began verifying achievements.");
+    Object.keys(achievements).forEach(achievement_id => {
+        let has_issue = false;
+        ["name", "description", "title"].forEach(text_key => {
+            const translation_key = achievements[achievement_id][text_key];
+            if(text_key === "title" && !translation_key) {
+                return; //title is optional
+            }
+            if(!translations[language]?.[translation_key]) {
+                console.error(`Achievement "${achievement_id}" has no translation provided for its ${text_key} ("${translation_key}") for your chosen language "${language}"`);
+                has_issue = true;
+            }
+        });
+
+        achievement_results[0]++;
+        achievement_results[1]+=has_issue;
+        results[0]++;
+        results[1]+=has_issue;
+    });
+
+    end_time = performance.now();
+    if(achievement_results[1] > 0) {
+        console.log(`Finished verifying achievements in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound issue in ${achievement_results[1]} out of ${achievement_results[0]}`);
+    } else {
+        console.log(`Finished verifying ${achievement_results[0]} achievements in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
+    }
 
     start_time = performance.now();
     let item_count_results = [0,0];

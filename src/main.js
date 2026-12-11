@@ -92,6 +92,7 @@ import { end_activity_animation,
          insert_HTML,
          log_location_xp,
          update_displayed_achievements,
+         update_displayed_character_title,
          notification_sources,
          remove_displayed_notification,
          add_achievement_to_display,
@@ -1600,12 +1601,16 @@ function process_rewards({rewards = {}, source_type, source_name, is_first_clear
                 character.addAchievementBonus(achievements[rewards.achievements[i]].bonuses);
                 add_achievement_to_display(rewards.achievements[i]);
                 log_message(`Unlocked a new achievement: "${translate(achievements[rewards.achievements[i]].name)}"`);
+                if(achievements[rewards.achievements[i]].title) {
+                    log_message(`New title available: "${translate(achievements[rewards.achievements[i]].title)}" (click next to your name to set it)`);
+                }
             }
         }
 
         if(any) {
             character.updateStatsAndDisplay();
             sort_displayed_achievements();
+            update_displayed_character_title();
         }
     }
 
@@ -2121,6 +2126,9 @@ function kill_player({is_combat = true}) {
 
     if(is_combat) {
         game_stats.total_deaths++;
+        if(game_stats.total_deaths >= 10) {
+            process_rewards({rewards: {achievements: ["Not dead yet"]}, source_type: "death", source_name: "death count"});
+        }
         log_message("%HeroName% has lost consciousness", "hero_defeat");
 
         update_displayed_health();
@@ -3290,6 +3298,20 @@ function add_xp_to_activity_skills() {
     }
 }
 
+/**
+ * @param {String} achievement_id id of a finished achievement that has a title, or empty string / null for no title
+ */
+function select_character_title(achievement_id) {
+    if(!achievement_id) {
+        character.selected_title = null;
+    } else if(achievements[achievement_id]?.title && achievements[achievement_id].isFinished()) {
+        character.selected_title = achievement_id;
+    } else {
+        console.warn(`Achievement "${achievement_id}" doesn't exist, isn't finished, or has no title.`);
+    }
+    update_displayed_character_title();
+}
+
 function add_all_achievement_bonuses() {
     Object.keys(achievements).forEach(id => {
         if(achievements[id].isFinished()) {
@@ -3402,7 +3424,7 @@ function create_save() {
         save_data.picked_textlines = Object.keys(picked_textlines);
         save_data.last_rewarded_export = last_rewarded_export || 0;
         save_data["character"] = {
-                                name: character.name, titles: character.titles,
+                                name: character.name, titles: character.titles, selected_title: character.selected_title,
                                 bio: character.getBio(), equipment: character.getEquipment(),
                                 money: character.money, 
                                 xp: {
@@ -5341,6 +5363,13 @@ function load(save_data) {
         add_all_achievement_bonuses();
         update_displayed_achievements();
 
+        //missing in saves from before titles; select_character_title() ignores invalid ids with a warning
+        if(save_data.character.selected_title) {
+            select_character_title(save_data.character.selected_title);
+        } else {
+            update_displayed_character_title();
+        }
+
         character.updateStatsAndDisplay();
         update_displayed_character_inventory();
 
@@ -6017,6 +6046,7 @@ function run() {
     if(config.do_hero_creation) {
         fill_character_bio();
     }
+    update_displayed_character_title();
         
     start_date = Date.now();
     update();
@@ -6076,6 +6106,8 @@ window.use_item = use_item;
 window.change_consumable_favourite_status = change_consumable_favourite_status;
 window.change_item_favourite_status = change_item_favourite_status;
 window.update_fav_display = update_fav_display;
+
+window.select_character_title = select_character_title;
 
 window.sort_displayed_inventory = sort_displayed_inventory;
 window.update_displayed_character_inventory = update_displayed_character_inventory;

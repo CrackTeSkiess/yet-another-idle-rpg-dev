@@ -5610,6 +5610,35 @@ function change_completed_quest_visibility() {
     }
 }
 
+/**
+ * refreshes the title shown next to hero's name and the list of titles to choose from (in bio tab)
+ */
+function update_displayed_character_title() {
+    //the select itself is what's shown next to the name, so selected option is the displayed title
+    const title_select = document.getElementById("character_title_select");
+
+    clear_HTML_content(title_select);
+    const none_option = document.createElement("option");
+    none_option.value = "";
+    none_option.textContent = "(no title)";
+    title_select.appendChild(none_option);
+
+    let available_count = 0;
+    Object.keys(achievements).forEach(id => {
+        if(!achievements[id].title || !achievements[id].isFinished()) {
+            return;
+        }
+        const option = document.createElement("option");
+        option.value = id;
+        option.textContent = translate(achievements[id].title);
+        title_select.appendChild(option);
+        available_count++;
+    });
+
+    title_select.value = character.selected_title || "";
+    title_select.style.display = available_count > 0 ? "" : "none";
+}
+
 function update_displayed_achievements() {
     Object.keys(achievements).forEach(id => {
         if(achievements[id].isFinished()){
@@ -6044,6 +6073,7 @@ function is_element_above_x(element, x) {
 }
 
 export {
+    update_displayed_character_title,
     fill_action_box,
     start_activity_animation, end_activity_animation,
     update_displayed_trader, update_displayed_trader_inventory, update_displayed_character_inventory, sort_displayed_inventory,

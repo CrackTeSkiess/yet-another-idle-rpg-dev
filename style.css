@@ -1983,6 +1983,31 @@ i {
     border-top: none;
 }
 
+#character_title_select {
+	position: absolute;
+	top: 3px;
+	left: 266px;
+	max-width: 128px;
+	font-size: 12px;
+	font-style: italic;
+	color: #c8d2e8;
+	background-color: transparent;
+	border: none;
+	appearance: none;
+	cursor: pointer;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+#character_title_select:hover {
+	text-decoration: underline;
+}
+#character_title_select option {
+	font-style: normal;
+	color: white;
+	background-color: #3a4e75;
+}
+
 #character_name_field {
 	text-align: center;
 	width: 120px;
