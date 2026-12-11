@@ -1286,8 +1286,19 @@
                     handleLocationIconClick();
                 }
 
-                const item_tooltip_margin = Number(getComputedStyle(document.querySelector('.item_tooltip'))["margin-left"].replace("px",""));
                 //margin-left of tooltip elements; should be 0 in most cases
+                //read lazily, as item tooltips are created by game code that might not have run yet when this function is called
+                let item_tooltip_margin = null;
+                const get_item_tooltip_margin = () => {
+                    if(item_tooltip_margin === null) {
+                        const item_tooltip = document.querySelector('.item_tooltip');
+                        if(!item_tooltip) {
+                            return 0;
+                        }
+                        item_tooltip_margin = Number(getComputedStyle(item_tooltip)["margin-left"].replace("px",""));
+                    }
+                    return item_tooltip_margin;
+                }
 
                 //not truly bottom edge of the window since it's reduced by tooltip_height, but close enough
                 const get_bottom_edge_position = (tooltip_height) => {
@@ -1300,7 +1311,7 @@
                     }
 
                     const bottom_edge_position = 
-                        window.innerHeight - tooltip_height - item_tooltip_margin - scrollbar_height;
+                        window.innerHeight - tooltip_height - get_item_tooltip_margin() - scrollbar_height;
 
                     return bottom_edge_position;
                 }
@@ -1315,7 +1326,7 @@
                     }
 
                     const right_edge_position = 
-                        window.innerWidth - tooltip_width - item_tooltip_margin - scrollbar_width;
+                        window.innerWidth - tooltip_width - get_item_tooltip_margin() - scrollbar_width;
 
                     return right_edge_position;
                 }

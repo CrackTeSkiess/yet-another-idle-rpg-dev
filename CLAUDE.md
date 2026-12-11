@@ -145,9 +145,12 @@ src/
   case-sensitive server.
 - `Verify_Game_Objects()` throws (`reading 'tags'`) if it runs before the game has started
   (before the hero is created or Play is clicked), because `current_location` is still undefined.
-- The inline `prepareGame()` in `index.html` currently throws on load
-  (`getComputedStyle(document.querySelector('.item_tooltip'))` gets `null`). Everything after that
-  line in the function is skipped. This is a known issue and is not caused by your change.
+- **`prepareGame()` (inline in `index.html`, called by `<body onload>`) can run before `main.js` has
+  finished.** `main.js` has a top-level `await` (it loads the translations), and the `load` event does
+  not wait for it. Inside `prepareGame()`, don't assume that game-generated DOM (inventory items,
+  tooltips, skill bars...) exists yet: look it up lazily when an event fires. An exception thrown
+  there skips every listener registered after it (tooltips, trade, storage, message filters, stance
+  list). This happened before with `.item_tooltip`, and it is fixed now.
 - The verifier currently reports missing translations for textline `"closer look"` of dialogue
   `"altar 1"` (the interactables work in progress).
 - `src/data/interactables.js` has a duplicated `"use strict";` header.

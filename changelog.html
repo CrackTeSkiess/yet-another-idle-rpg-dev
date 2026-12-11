@@ -117,6 +117,8 @@
     - fixed a bug, where activities with time-limited access would not properly become available on time change and required some sort of location reload instead
         (e.g. waiting in village to 6:00 would not make 'Farming' available despite the button changing, you would need to move back and forth or talk with someone or save-load)
     - fixed a minor display bug in crafting where value of multiplicative bonus could sometimes appear as 'undefined'
+    - fixed a bug where the game could finish loading before the inventory was displayed, which left tooltips stuck in the top-left corner and broke trading, storage and message filters
+    - fixed the game not loading at all on servers with case-sensitive file names (e.g. when self-hosted on Linux)
 
     courtesy of Kuroiteiken, with some additional tweaks from your favourite cat (Mik):
         * equipment tooltips now show comparison between hovered vs equipped
