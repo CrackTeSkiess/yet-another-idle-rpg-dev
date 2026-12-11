@@ -1,0 +1,154 @@
+# CLAUDE.md
+
+Guidance for working in this repository. Draft — extend as the codebase is explored further.
+
+## What this is
+
+**Yet Another Idle RPG** — a text-based idle RPG by Miktaew, playable in the browser. This is the
+**dev** repository (`miktaew/yet-another-idle-rpg-dev`); the stable one is `miktaew/yet-another-idle-rpg`.
+Both are published with GitHub Pages from the `gh-pages` branch; `master` often contains code that isn't
+live yet. Current version: `src/game_version.js` (`v0.6`, in development — see `changelog.html`).
+
+Plain vanilla JavaScript (ES modules, ES2022), HTML and CSS. No framework, no runtime dependencies, no
+`package.json` committed (it is in `.gitignore`), no test suite, no linter config.
+
+## Running locally
+
+ES modules need an HTTP server (CORS); opening `index.html` from disk won't work.
+
+```bash
+python3 -m http.server 8000      # or: npx live-server
+# then open http://localhost:8000/
+```
+
+`index.html` currently loads `src/main.js` directly (the `dist/bundle.js` script tag is commented
+out), so source edits show up after a reload, without a build step.
+
+### Build (optional)
+
+`build.js` bundles `src/main.js` into `dist/bundle.js` (minified, with a sourcemap) using esbuild. It then
+rewrites the `?version=` cache-busting query strings for `dist/bundle.js` and `style.css` in
+`index.html` to the current game version. The script fails if those strings are missing from
+`index.html`, even inside the commented-out tag.
+
+```bash
+npm i --no-save esbuild && node build.js
+```
+
+`dist/` is committed but is usually stale on `master` (it still references v0.5.5.30).
+
+## Validating changes
+
+There are no automated tests. Validation means running the game in a browser and checking:
+
+- **`Verify_Game_Objects()`** in the browser console. It is the built-in content checker
+  (`src/verifier.js`): it checks IDs against their keys, references between items, effects, skills,
+  locations, dialogues, recipes, NPCs and traders, stat names, missing translations, and more. Run it
+  after any content change.
+- **Dev console**: set `enable_dev_mode: true` in `src/config.js` (keep it `false` in commits). This puts
+  helpers on `window`: `give({...rewards})`, `add_active_effect(key, minutes)`, `add_money`, `add_xp`,
+  `add_skill_xp`, `go_to(location)`, `set_flag`, `set_speed(n)`, `simulate_combat`, `list_items()`,
+  `list_locations()`, `list_dialogues()`, `list_flags()`, `show_data_viewer()`, etc.
+  (see `enable_dev_console()` in `src/main.js`).
+- Headless check: Playwright and Chromium are available in cloud sessions. Serve the repo, load the page
+  and collect `pageerror` and failed requests. That is enough to catch broken imports.
+
+## Layout
+
+```
+index.html          main page (UI skeleton; inline handlers call functions exposed on window)
+style.css           all styling
+help.html           in-game help page
+changelog.html      player-facing changelog (collapsible sections per version)
+build.js            esbuild bundling + version string rewrite in index.html
+locales/english.js  all translatable text (dialogues, UI, skills, locations, achievements...)
+resources/          fonts, images, HackTimer (keeps timers running in background tabs)
+src/
+  main.js           core: game state, tick loop (update/run), rewards, combat flow, XP,
+                    crafting, save/load, options, window.* exports, dev console (~6.4k lines)
+  display.js        all DOM rendering/updates (~6.1k lines)
+  config.js         tunables (dev mode, tickrate, XP caps, racial/height bonuses...)
+  game_version.js   single source of the version string
+  translation.js    TranslationManager (lazy-loads locales/<lang>.js; mofu# variants)
+  verifier.js       Verify_Game_Objects()
+  items.js, enemies.js, active_effects.js, crafting_recipes.js, crafting_component_filling.js,
+  quests.js, activities.js, combat_stances.js, conditions.js, rewards.js, delayed_rewards.js,
+  trade.js, market_saturation.js, weather.js, game_time.js, pathfinding.js, races.js,
+  reputation.js, character_creation.js, particles.js, misc.js
+  data/             content definitions and registries: locations, dialogues, skills, npcs,
+                    traders, inventory_templates, interactables, achievements, guilds,
+                    storage, character, component_references
+  models/           classes: Location types, Person/Hero/NPC, Interactable, Skill, Combat,
+                    GameAction/DialogueAction, Achievement, StatHaver, TradeItem, Story
+  components/       composable parts: availability, dialogue, inventory, equipment,
+                    levelable, trader, bio, notification, guild_member
+  ui/               combat_display.js
+  mods/             debug_screen.js (DataViewer, imported by main.js), map.js,
+                    glassmaking.js (proof-of-concept content mod, not imported)
+```
+
+## Architecture notes
+
+- **Content is defined as data objects** that are registered in module-level maps keyed by ID:
+  `item_templates[...]`, `locations[...]`, `dialogues[...]`, `enemy_templates[...]`,
+  `recipes[...]`, `skills[...]`, `effect_templates[...]`. A newer style uses registry classes
+  (`NPCRegistry`, `interactableRegistry` with `add/get/getAll`). The registry key must match
+  the object's `id`/`name`; the verifier checks this. Objects created outside their core file
+  (e.g. in mods) must set `id` explicitly (see `src/mods/glassmaking.js`).
+- **Component system**: entities such as NPCs and interactables are built from components. Availability
+  (unlocked/locked/finished + display/start conditions) is mixed into class prototypes through
+  `fill_availability_methods()` (`src/component_management.js`) for every class listed in
+  `availability_havers`. Shared lookup tables (`availabilities`, `talkables`, `levels`, `bios`)
+  live in `src/data/component_references.js` and are filled when objects are registered.
+- **Conditions** take a context object: call `get_context()` and pass its *result*, not the function
+  (`canBeDisplayed(get_context())`).
+- **Rewards** go through `process_rewards({rewards, source_type, source_name, ...})` in `main.js`.
+  A single shape covers items, money, XP, unlocks (locations, textlines, activities, actions, recipes),
+  flags, and more. Delayed rewards go through `prepare_delayed_rewards` / `tick_delayed_rewards`.
+- **Time**: durations in content are in in-game minutes. `config.tickrate` sets ticks per second;
+  `set_speed` scales it in dev mode.
+- **Text / i18n**: dialogue and UI text is looked up by key in `locales/english.js` through
+  `translationManager.getText(key, language)` or `translate(key, params)`. Elements with a
+  `data-translation` attribute are filled by `translateUI`. A `mofu#<key>` entry overrides
+  `<key>` when "mofu mofu mode" is on. New text keys must be added to the locale file, and the
+  verifier reports missing ones.
+- **Inline HTML handlers**: `index.html` and the generated HTML call functions through `window.*`
+  assignments at the bottom of `main.js`. A function used from markup must be exported there.
+- **Save / load** (`create_save` / `load` in `main.js`): JSON in localStorage. The keys are
+  `"save data"` / `"backup save"` on main and `"dev save data"` / `"dev backup save"` on the dev
+  site; export and import use base64. `load()` keeps saves from older versions working, with
+  `compare_game_version(...)` checks and key renames. **Any change to saved state needs a migration
+  path in `load()`.** Never break existing saves.
+
+## Conventions
+
+- Every source file starts with `"use strict";`. Use ES module imports with explicit `.js` extensions.
+- Use `snake_case` for functions and variables, `PascalCase` for classes. Newer model code uses camelCase
+  methods (`getAvailabilityComponent()`).
+- Functions with several parameters take a destructured object with defaults, e.g.
+  `change_location({location_id, skip_travel_time = false})`.
+- The misspelling `ammount` (and `loose` for "lose") is established in data and APIs. Keep it for
+  consistency; don't "fix" keys, because saves and content depend on them.
+- DOM: the project is moving away from `.innerHTML`. Use `insert_HTML` / `set_HTML` from `display.js`,
+  or `innerText` / `textContent` for plain text.
+- 4-space indentation, double quotes, `if(` without a space (match the surrounding code).
+- When a change is visible to players, add a line to the current version's section in `changelog.html`
+  (wrap spoilers in `<span class="spoiler">`).
+- Keep `config.enable_dev_mode` set to `false` in commits.
+
+## Known issues / gotchas
+
+- **Import case mismatch breaks loading on case-sensitive servers.** `src/data/npcs.js` imports
+  `../models/NPC.js` and `src/data/interactables.js` imports `../models/Interactable.js`, but the files
+  are `npc.js` and `interactable.js`. This works on Windows/macOS. On Linux, and on GitHub Pages, both
+  return 404 and the game does not start. Confirmed with a local `http.server` and headless Chromium.
+- `src/data/interactables.js` has a duplicated `"use strict";` header.
+- `src/mods/debug_screen.js` has a commented-out import of the nonexistent `../traders.js`. `glassmaking.js`
+  imports it as well, which is why it isn't loaded.
+- The local clone may be shallow (`git rev-parse --is-shallow-repository`). Run `git fetch --unshallow`
+  for the full history.
+
+## Git
+
+- `master` is the development branch upstream; `gh-pages` is what is deployed.
+- Commit messages upstream are short and informal ("achievements wip", "rat wip", "fixes").
