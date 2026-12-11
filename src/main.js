@@ -107,6 +107,7 @@ import { ActiveEffect, effect_templates } from "./active_effects.js";
 import { open_storage, close_storage, move_item_to_storage, remove_item_from_storage, player_storage, is_storage_open } from "./data/storage.js";
 import { Verify_Game_Objects } from "./verifier.js";
 import { process_conditions } from "./conditions.js";
+import { item_count_rewards, claimed_item_count_rewards } from "./data/item_count_rewards.js";
 import { quests, questManager, active_quests } from "./quests.js";
 import { get_current_temperature_smoothed, is_raining } from "./weather.js";
 import { Pathfinder, speed_modifiers_from_skills } from "./pathfinding.js";
@@ -3227,6 +3228,38 @@ function add_active_effect_to_enemy(target, effect_key, duration = 1, skip_xp){
 
 
 
+/**
+ * gives each item count reward (see data/item_count_rewards.js) the first time hero holds enough of the item
+ */
+function check_item_count_rewards() {
+    const unclaimed = Object.keys(item_count_rewards).filter(reward_id => !claimed_item_count_rewards[reward_id]);
+    if(unclaimed.length === 0) {
+        return;
+    }
+
+    //count held items, only for ids that matter, in a single pass over inventory
+    const watched_ids = new Set(unclaimed.map(reward_id => item_count_rewards[reward_id].item_id));
+    const held = {};
+    const items = character.getItems();
+    Object.keys(items).forEach(item_key => {
+        const {id} = JSON.parse(item_key);
+        if(watched_ids.has(id)) {
+            held[id] = (held[id] || 0) + items[item_key].count;
+        }
+    });
+
+    unclaimed.forEach(reward_id => {
+        const {item_id, count, message, rewards} = item_count_rewards[reward_id];
+        if((held[item_id] || 0) >= count) {
+            claimed_item_count_rewards[reward_id] = true;
+            if(message) {
+                log_message(message, "activity_unlocked");
+            }
+            process_rewards({rewards, source_type: "item count", source_name: reward_id});
+        }
+    });
+}
+
 function add_xp_to_activity_skills() {
     if(current_activity.gained_skills) {
         const gained_skills = current_activity.gained_skills;
@@ -3349,6 +3382,7 @@ function create_save() {
         save_data.strongest_hit = game_stats.strongest_hit;
         save_data.gathered_materials = game_stats.gathered_materials;
         save_data.global_flags = global_flags;
+        save_data.claimed_item_count_rewards = Object.keys(claimed_item_count_rewards);
         save_data.last_rewarded_export = last_rewarded_export || 0;
         save_data["character"] = {
                                 name: character.name, titles: character.titles,
@@ -3686,6 +3720,15 @@ function load(save_data) {
         game_stats.total_hits_taken = save_data.total_hits_taken || 0;
         game_stats.strongest_hit = save_data.strongest_hit || 0;
         game_stats.gathered_materials = save_data.gathered_materials || {};
+
+        (save_data.claimed_item_count_rewards || []).forEach(reward_id => {
+            //saves from before this mechanic simply have none claimed
+            if(item_count_rewards[reward_id]) {
+                claimed_item_count_rewards[reward_id] = true;
+                //unlocks are not saved on their own, so they are re-applied (same as for finished books)
+                process_rewards({rewards: item_count_rewards[reward_id].rewards, only_unlocks: true, inform_overall: false, is_from_loading: true});
+            }
+        });
 
         name_field.value = save_data.character.name;
         character.name = save_data.character.name;
@@ -5523,6 +5566,8 @@ function update() {
         let were_stats_updated = false;
         const prev_day = current_game_time.day;
         update_timer();
+
+        check_item_count_rewards();
 
         if(start_date - last_rewarded_export > config.time_between_export_rewards) {
             document.getElementById("save_to_file_button").classList.add("export_button_with_reward");

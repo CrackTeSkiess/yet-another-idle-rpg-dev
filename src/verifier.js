@@ -16,6 +16,7 @@ import NPCRegistry from "./data/npcs.js";
 import { traders } from "./data/traders.js";
 import inventory_templates from "./data/inventory_templates.js";
 import interactableRegistry from "./data/interactables.js";
+import { item_count_rewards } from "./data/item_count_rewards.js";
 
 const trc = 1000000; //time rounding precision
 
@@ -534,6 +535,41 @@ function Verify_Game_Objects() {
         console.log(`Finished verifying ${interactable_results[0]} interactables in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
     }
 
+
+    start_time = performance.now();
+    let item_count_results = [0,0];
+    console.log("Began verifying item count rewards.");
+    Object.keys(item_count_rewards).forEach(reward_id => {
+        let has_issue = false;
+        const {item_id, count, rewards} = item_count_rewards[reward_id];
+        if(!item_templates[item_id]) {
+            console.error(`Item count reward "${reward_id}" refers to a non-existent item "${item_id}"`);
+            has_issue = true;
+        }
+        if(!(count > 0)) {
+            console.error(`Item count reward "${reward_id}" has an invalid count "${count}" (should be a positive number)`);
+            has_issue = true;
+        }
+        for(let i = 0; i < rewards?.recipes?.length; i++) {
+            const {category, subcategory, recipe_id} = rewards.recipes[i];
+            if(!recipes[category]?.[subcategory]?.[recipe_id]) {
+                console.error(`Item count reward "${reward_id}" unlocks a non-existent recipe "${category}/${subcategory}/${recipe_id}"`);
+                has_issue = true;
+            }
+        }
+
+        item_count_results[0]++;
+        item_count_results[1]+=has_issue;
+        results[0]++;
+        results[1]+=has_issue;
+    });
+
+    end_time = performance.now();
+    if(item_count_results[1] > 0) {
+        console.log(`Finished verifying item count rewards in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound issue in ${item_count_results[1]} out of ${item_count_results[0]}`);
+    } else {
+        console.log(`Finished verifying ${item_count_results[0]} item count rewards in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
+    }
 
     start_time = performance.now();
     let translation_results = [0,0];
