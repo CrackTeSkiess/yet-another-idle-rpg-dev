@@ -9,6 +9,8 @@ import { skills } from "../data/skills.js";
 import { location_types } from "../data/locations.js";
 import { character } from "../data/character.js";
 import { availability_havers } from "../data/component_references.js";
+import { get_soul_pressure_gap, get_soul_pressure_multipliers } from "../data/monster_classes.js";
+import { regression_state } from "../regression.js";
 import { Rewards } from "../rewards.js";
 
 
@@ -27,6 +29,28 @@ class LocationHousing {
     }
     getAvailabilityComponent() {
         return this.#availability;
+    }
+}
+
+/**
+ * Makes a location purchasable: until it is bought, the location stays locked and is offered for sale
+ * in the "Buy a property" list of the location named in sold_at; buying it unlocks it (ownership is the location's own availability)
+ */
+class LocationProperty {
+    /**
+     * @param {Object} param0
+     * @param {Number} param0.price in base currency units (1W)
+     * @param {String} param0.sold_at id of the location where it can be bought; usually the one it's connected to
+     * @param {String} param0.sale_description shown in the tooltip of the offer
+     */
+    constructor({
+        price,
+        sold_at,
+        sale_description = "",
+    }) {
+        this.price = price;
+        this.sold_at = sold_at;
+        this.sale_description = sale_description;
     }
 }
 
@@ -175,6 +199,7 @@ class SafeLocation extends BaseLocation {
                 types = [], //{type, xp per tick}
                 housing = null,
                 crafting = null,
+                property = null, //LocationProperty; a purchasable location should start locked
                 light_level = "normal",
                 getDescription,
                 background_noises = [],
@@ -221,6 +246,7 @@ class SafeLocation extends BaseLocation {
         if(crafting) {
             availabilities["location"][this.id+":crafting"] = this.crafting.getAvailabilityComponent();
         }
+        this.property = property;
 
         this.tags["safe_zone"] = true;
     }
@@ -364,7 +390,7 @@ class CombatZone extends BaseLocation {
  
         for(let i = 0; i < enemy_group.length; i++) {
             const enemy = enemy_templates[enemy_group[i]];
-            let newEnemy;
+            let stats;
 
             if(this.enemy_stat_variation != 0) {
 
@@ -372,22 +398,34 @@ class CombatZone extends BaseLocation {
 
                 const base = 1 + variation;
                 const vary = 2 * variation;
-                newEnemy = new Enemy({...enemy,
-                    stats: {
-                        health: Math.round(enemy.stats.health * (base - Math.random() * vary)),
-                        attack: Math.round(enemy.stats.attack * (base - Math.random() * vary)),
-                        agility: Math.round(enemy.stats.agility * (base - Math.random() * vary)),
-                        dexterity: Math.round(enemy.stats.dexterity * (base - Math.random() * vary)),
-                        magic: Math.round(enemy.stats.magic * (base - Math.random() * vary)),
-                        intuition: Math.round(enemy.stats.intuition * (base - Math.random() * vary)),
-                        attack_speed: Math.round(enemy.stats.attack_speed * (base - Math.random() * vary) * 100) / 100,
-                        attack_count: Math.round((enemy.stats.attack_count || 1) * (base - Math.random() * vary)),
-                        defense: Math.round(enemy.stats.defense * (base - Math.random() * vary))
-                    },
-                });
+                stats = {
+                    health: Math.round(enemy.stats.health * (base - Math.random() * vary)),
+                    attack: Math.round(enemy.stats.attack * (base - Math.random() * vary)),
+                    agility: Math.round(enemy.stats.agility * (base - Math.random() * vary)),
+                    dexterity: Math.round(enemy.stats.dexterity * (base - Math.random() * vary)),
+                    magic: Math.round(enemy.stats.magic * (base - Math.random() * vary)),
+                    intuition: Math.round(enemy.stats.intuition * (base - Math.random() * vary)),
+                    attack_speed: Math.round(enemy.stats.attack_speed * (base - Math.random() * vary) * 100) / 100,
+                    attack_count: Math.round((enemy.stats.attack_count || 1) * (base - Math.random() * vary)),
+                    defense: Math.round(enemy.stats.defense * (base - Math.random() * vary))
+                };
             } else {
-                newEnemy = new Enemy({...enemy, stats: {...enemy.stats, attack_count: enemy.stats.attack_count || 1}});
+                stats = {...enemy.stats, attack_count: enemy.stats.attack_count || 1};
             }
+
+            //soul pressure: monsters above what the hero's soul withstands are stronger; challenges (story fights) are left as they are
+            const soul_pressure = this.is_challenge ? 0 : get_soul_pressure_gap(enemy.rank, regression_state.total_souls);
+            if(soul_pressure > 0) {
+                const multipliers = get_soul_pressure_multipliers(soul_pressure);
+                Object.keys(multipliers).forEach(stat => {
+                    if(typeof stats[stat] === "number") {
+                        stats[stat] = Math.round(stats[stat] * multipliers[stat]);
+                    }
+                });
+            }
+
+            const newEnemy = new Enemy({...enemy, stats});
+            newEnemy.soul_pressure = soul_pressure;
             newEnemy.is_alive = true
             newEnemy.init();
 
@@ -507,7 +545,7 @@ class LocationActivity {
             const chance = slerp(resource.chance, skill_modifier);
             const min = Math.round(slerp([resource.ammount[0][0], resource.ammount[1][0]], skill_modifier));
             const max = Math.round(slerp([resource.ammount[0][1], resource.ammount[1][1]], skill_modifier));
-            gained_resources.push({name: resource.name, count: [min,max], chance: chance});
+            gained_resources.push({name: resource.name, count: [min,max], chance: chance, conditions: resource.conditions, conditions_text: resource.conditions_text});
         }
 
         if (this.gained_resources.roll_quality) {
@@ -526,7 +564,9 @@ class LocationActivity {
 }
 
 class GainedResources {
-    resources;  // [{name, ammount: [[min,max], [min,max]], chance: [min,max]}]
+    resources;  // [{name, ammount: [[min,max], [min,max]], chance: [min,max], conditions?, conditions_text?}]
+                // conditions (optional): same format as anywhere else (see conditions.js), resource is skipped while they are not met
+                // conditions_text (optional): short description shown in the gathering tooltip, e.g. "only at night, under a full moon"
     time_period;    // [min,max]
     skill_required; // [min_efficiency, max_efficiency]
     roll_quality;   // boolean, whether dropped items have quality
@@ -596,7 +636,7 @@ function get_location_type_penalty(type, stage, stat, category) {
 availability_havers.push(BaseLocation, LocationHousing, LocationCrafting, LocationActivity);
 
 export {
-    LocationHousing, LocationCrafting, LocationGatheringActivity, LocationType, LocationActivity,
+    LocationHousing, LocationCrafting, LocationProperty, LocationGatheringActivity, LocationType, LocationActivity,
     SafeLocation, CombatZone, ChallengeZone,
     get_location_type_penalty
 };

@@ -58,6 +58,7 @@ class StatHaver {
                 light_level: {},
                 environment: {},
                 achievements: {},
+                soul_upgrades: {},
             },
             multiplier: {
                 race: {},
@@ -70,6 +71,7 @@ class StatHaver {
                 light_level: {},
                 environment: {},
                 achievements: {},
+                soul_upgrades: {},
             },
         };
     }

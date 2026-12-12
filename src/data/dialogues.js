@@ -19,9 +19,15 @@ const dialogues = {};
                 name: "elder hello",
                 text: "elder hello answ",
                 rewards: {
-                    textlines: [{dialogue: "village elder", lines: ["what happened", "where am i", "dont remember", "about"]}],
+                    textlines: [{dialogue: "village elder", lines: ["what happened", "where am i", "dont remember", "about", "hourglass"]}],
                 },
                 locks_lines: ["hello"],
+            }),
+            "hourglass": new Textline({
+                name: "elder hourglass",
+                text: "elder hourglass answ",
+                is_unlocked: false,
+                locks_lines: ["hourglass"],
             }),
             "what happened": new Textline({
                 name: "elder head hurts",

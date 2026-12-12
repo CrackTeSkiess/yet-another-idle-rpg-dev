@@ -15,6 +15,7 @@ class Achievement {
         this.name = data.name;
         this.description = data.description;
         this.bonuses = data.bonuses || {}; //same form as in skill milestones and in books
+        this.title = data.title; //optional translation key; if present, hero can display it next to their name once achievement is finished
         
         this.#availability = new AvailabilityComponent({is_unlocked: true, is_finished: data.is_finished});
         this.#notification = new NotificationComponent();

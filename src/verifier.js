@@ -16,8 +16,49 @@ import NPCRegistry from "./data/npcs.js";
 import { traders } from "./data/traders.js";
 import inventory_templates from "./data/inventory_templates.js";
 import interactableRegistry from "./data/interactables.js";
+import { item_count_rewards } from "./data/item_count_rewards.js";
+import { achievements } from "./data/achievements.js";
+import { soul_upgrades } from "./data/soul_upgrades.js";
+import { monster_classes, get_class_by_id } from "./data/monster_classes.js";
+import { config } from "./config.js";
 
 const trc = 1000000; //time rounding precision
+
+const valid_moon_phases = ["Full", "Waning", "New", "Waxing"];
+const valid_days_of_week = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+/**
+ * checks values of time-based condition keys (moon_phase, day_of_week, hours)
+ * @param {Array} conditions in the usual format (see conditions.js)
+ * @returns {Array} list of issue descriptions, empty if everything is fine
+ */
+function verify_time_conditions(conditions) {
+    const issues = [];
+    conditions.forEach(condition => {
+        [["moon_phase", valid_moon_phases], ["day_of_week", valid_days_of_week]].forEach(([condition_key, valid_values]) => {
+            if(!condition[condition_key]) {
+                return;
+            }
+            ["yes", "not"].forEach(rule => {
+                if(condition[condition_key][rule] === undefined) {
+                    return;
+                }
+                [condition[condition_key][rule]].flat().forEach(value => {
+                    if(!valid_values.includes(value)) {
+                        issues.push(`invalid ${condition_key} "${value}" (should be one of: ${valid_values.join(", ")})`);
+                    }
+                });
+            });
+        });
+        if(condition.hours) {
+            const {from, to} = condition.hours;
+            if(!(from >= 0 && from < 24 && to >= 0 && to <= 24)) {
+                issues.push(`invalid hours range {from: ${from}, to: ${to}} (should be within 0-24)`);
+            }
+        }
+    });
+    return issues;
+}
 
 function Verify_Game_Objects() {
     let results = [0,0];
@@ -202,15 +243,53 @@ function Verify_Game_Objects() {
                     has_issue = true;
                 }
             }
+            if(location.housing && !translations[language]?.[location.housing.text_to_sleep]) {
+                console.error(`Location "${key}" has no translation provided for its sleeping text ("${location.housing.text_to_sleep}") for your chosen language "${language}"`);
+                has_issue = true;
+            }
+
+            if(location.property) {
+                const property = location.property;
+                if(!locations[property.sold_at]) {
+                    console.error(`Property "${key}" is sold at a non-existent location "${property.sold_at}"`);
+                    has_issue = true;
+                } else if(!locations[property.sold_at].tags["safe_zone"]) {
+                    console.error(`Property "${key}" is sold at "${property.sold_at}", which is not a safe location`);
+                    has_issue = true;
+                }
+                if(!Number.isInteger(property.price) || property.price <= 0) {
+                    console.error(`Property "${key}" needs a price that is a positive integer, but has "${property.price}"`);
+                    has_issue = true;
+                }
+                if(!location.housing && !location.crafting) {
+                    console.error(`Property "${key}" has neither a bed nor a crafting station, so owning it gives nothing`);
+                    has_issue = true;
+                }
+                const has_way_in = Object.values(locations).some(other => other.tags["safe_zone"] && other.connected_locations.some(connection => connection.location === location));
+                const has_way_out = location.connected_locations.some(connection => connection.location?.connected_locations?.some(back => back.location === location));
+                if(!has_way_in || !has_way_out) {
+                    console.error(`Property "${key}" needs to be connected both ways to another location`);
+                    has_issue = true;
+                }
+            }
+
             Object.keys(location.activities).forEach(activity_key => {
                 if(!activities[location.activities[activity_key].activity_name]) {
                     console.error(`Location "${key}" refers to a non-existent activity "${location.activities[activity_key].activity_name}"`);
                     has_issue = true;
                 }
-                for(let i = 0; i < location.activities[activity_key].gained_resources?.length; i++) {
-                    if(!item_templates[location.activities[activity_key].gained_resources.resources[i].name]) {
-                        console.error(`Activity "${activity_key}" in location "${key}" refers to a non-existent item "${location.activities[activity_key].gained_resources.resources[i].name}"`);
+                for(let i = 0; i < location.activities[activity_key].gained_resources?.resources?.length; i++) {
+                    const resource = location.activities[activity_key].gained_resources.resources[i];
+                    if(!item_templates[resource.name]) {
+                        console.error(`Activity "${activity_key}" in location "${key}" refers to a non-existent item "${resource.name}"`);
                         has_issue = true;
+                    }
+                    if(resource.conditions) {
+                        const issues = verify_time_conditions(resource.conditions);
+                        issues.forEach(issue => console.error(`Resource "${resource.name}" of activity "${activity_key}" in location "${key}": ${issue}`));
+                        if(issues.length > 0) {
+                            has_issue = true;
+                        }
                     }
                 }   
             });
@@ -283,6 +362,11 @@ function Verify_Game_Objects() {
                 console.error(`Enemy "${key}" refers to a non-existent item "${enemy.loot_list[i].item_name}"`);
                 has_issue = true;
             }
+        }
+
+        if(!Number.isInteger(enemy.rank) || enemy.rank < 1) {
+            console.error(`Enemy "${key}" has an invalid rank "${enemy.rank}"; it needs a whole number of at least 1, which gives its monster class and its souls`);
+            has_issue = true;
         }
 
         enemy_results[0]++;
@@ -490,6 +574,160 @@ function Verify_Game_Objects() {
         console.log(`Finished verifying ${interactable_results[0]} interactables in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
     }
 
+
+    start_time = performance.now();
+    let achievement_results = [0,0];
+    console.log("Began verifying achievements.");
+    Object.keys(achievements).forEach(achievement_id => {
+        let has_issue = false;
+        ["name", "description", "title"].forEach(text_key => {
+            const translation_key = achievements[achievement_id][text_key];
+            if(text_key === "title" && !translation_key) {
+                return; //title is optional
+            }
+            if(!translations[language]?.[translation_key]) {
+                console.error(`Achievement "${achievement_id}" has no translation provided for its ${text_key} ("${translation_key}") for your chosen language "${language}"`);
+                has_issue = true;
+            }
+        });
+
+        achievement_results[0]++;
+        achievement_results[1]+=has_issue;
+        results[0]++;
+        results[1]+=has_issue;
+    });
+
+    end_time = performance.now();
+    if(achievement_results[1] > 0) {
+        console.log(`Finished verifying achievements in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound issue in ${achievement_results[1]} out of ${achievement_results[0]}`);
+    } else {
+        console.log(`Finished verifying ${achievement_results[0]} achievements in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
+    }
+
+    start_time = performance.now();
+    let item_count_results = [0,0];
+    console.log("Began verifying item count rewards.");
+    Object.keys(item_count_rewards).forEach(reward_id => {
+        let has_issue = false;
+        const {item_id, count, rewards} = item_count_rewards[reward_id];
+        if(!item_templates[item_id]) {
+            console.error(`Item count reward "${reward_id}" refers to a non-existent item "${item_id}"`);
+            has_issue = true;
+        }
+        if(!(count > 0)) {
+            console.error(`Item count reward "${reward_id}" has an invalid count "${count}" (should be a positive number)`);
+            has_issue = true;
+        }
+        for(let i = 0; i < rewards?.recipes?.length; i++) {
+            const {category, subcategory, recipe_id} = rewards.recipes[i];
+            if(!recipes[category]?.[subcategory]?.[recipe_id]) {
+                console.error(`Item count reward "${reward_id}" unlocks a non-existent recipe "${category}/${subcategory}/${recipe_id}"`);
+                has_issue = true;
+            }
+        }
+
+        item_count_results[0]++;
+        item_count_results[1]+=has_issue;
+        results[0]++;
+        results[1]+=has_issue;
+    });
+
+    end_time = performance.now();
+    if(item_count_results[1] > 0) {
+        console.log(`Finished verifying item count rewards in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound issue in ${item_count_results[1]} out of ${item_count_results[0]}`);
+    } else {
+        console.log(`Finished verifying ${item_count_results[0]} item count rewards in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
+    }
+
+    start_time = performance.now();
+    let soul_upgrade_results = [0,0];
+    console.log("Began verifying soul upgrades.");
+    if(!item_templates["Cracked hourglass"]) {
+        console.error(`Item "Cracked hourglass" is missing, regression can't work without it`);
+        results[1]++;
+    }
+    Object.keys(soul_upgrades).forEach(upgrade_id => {
+        let has_issue = false;
+        const upgrade = soul_upgrades[upgrade_id];
+        if(upgrade.id !== upgrade_id) {
+            console.error(`Soul upgrade "${upgrade_id}" has a mismatched id "${upgrade.id}"`);
+            has_issue = true;
+        }
+        ["name", "description"].forEach(text_key => {
+            if(!translations[language]?.[upgrade[text_key]]) {
+                console.error(`Soul upgrade "${upgrade_id}" has no translation provided for its ${text_key} ("${upgrade[text_key]}") for your chosen language "${language}"`);
+                has_issue = true;
+            }
+        });
+        if(!(upgrade.max_level > 0) || !(upgrade.base_cost > 0) || !(upgrade.cost_scaling >= 1)) {
+            console.error(`Soul upgrade "${upgrade_id}" needs max_level and base_cost above 0 and cost_scaling of at least 1`);
+            has_issue = true;
+        }
+        if(!(upgrade.base_max_level >= 0) || upgrade.base_max_level > upgrade.max_level || !(upgrade.levels_per_class >= 0)) {
+            console.error(`Soul upgrade "${upgrade_id}" needs base_max_level between 0 and max_level, and levels_per_class of at least 0`);
+            has_issue = true;
+        }
+        if(upgrade.required_class && !get_class_by_id(upgrade.required_class)) {
+            console.error(`Soul upgrade "${upgrade_id}" requires a non-existent soul class "${upgrade.required_class}"`);
+            has_issue = true;
+        }
+        if(upgrade.getMaxLevel(monster_classes.length - 1) < upgrade.max_level) {
+            console.error(`Soul upgrade "${upgrade_id}" can't reach its max_level ${upgrade.max_level} even with the highest soul class`);
+            has_issue = true;
+        }
+        const keeps = upgrade.getBonus(upgrade.max_level)?.keeps;
+        Object.keys(keeps || {}).forEach(material => {
+            const value = keeps[material];
+            const is_valid = material === "money" ? (typeof value === "number" && value >= 0 && value <= 1) 
+                                                  : (["equipment", "storage", "properties"].includes(material) && typeof value === "boolean");
+            if(!is_valid) {
+                console.error(`Soul upgrade "${upgrade_id}" keeps "${material}" with an invalid value "${value}" (money takes a share from 0 to 1; equipment, storage and properties take true or false)`);
+                has_issue = true;
+            }
+        });
+        Object.keys(upgrade.getBonus(1)?.stats || {}).forEach(stat => {
+            if(character.getBaseStats()[stat] === undefined) {
+                console.error(`Soul upgrade "${upgrade_id}" gives a bonus to a non-existent stat "${stat}"`);
+                has_issue = true;
+            }
+        });
+
+        soul_upgrade_results[0]++;
+        soul_upgrade_results[1]+=has_issue;
+        results[0]++;
+        results[1]+=has_issue;
+    });
+
+    monster_classes.forEach((monster_class, index) => {
+        const previous = monster_classes[index - 1];
+        if(index === 0 ? (monster_class.min_rank !== 1 || monster_class.soul_threshold !== 0) 
+                       : (monster_class.min_rank <= previous.min_rank || monster_class.soul_threshold <= previous.soul_threshold || monster_class.soul_value <= previous.soul_value)) {
+            console.error(`Monster class "${monster_class.id}" is out of order: the first class starts at rank 1 and 0 souls, `
+                            + `then each class needs a higher min_rank, soul_threshold and soul_value than the one before`);
+            results[1]++;
+        }
+        if(monster_classes.findIndex(other => other.id === monster_class.id) !== index) {
+            console.error(`Monster class id "${monster_class.id}" is used more than once`);
+            results[1]++;
+        }
+    });
+    if(!get_class_by_id(config.soul_pressure_free_class)) {
+        console.error(`config.soul_pressure_free_class "${config.soul_pressure_free_class}" is not a monster class`);
+        results[1]++;
+    }
+    Object.keys(config.soul_pressure_multipliers).forEach(stat => {
+        if(!["health", "attack", "defense", "agility", "dexterity", "magic", "intuition", "attack_speed"].includes(stat) || !(config.soul_pressure_multipliers[stat] >= 1)) {
+            console.error(`config.soul_pressure_multipliers has an invalid entry "${stat}": ${config.soul_pressure_multipliers[stat]} (it takes enemy stats with a multiplier of at least 1)`);
+            results[1]++;
+        }
+    });
+
+    end_time = performance.now();
+    if(soul_upgrade_results[1] > 0) {
+        console.log(`Finished verifying soul upgrades in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound issue in ${soul_upgrade_results[1]} out of ${soul_upgrade_results[0]}`);
+    } else {
+        console.log(`Finished verifying ${soul_upgrade_results[0]} soul upgrades in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
+    }
 
     start_time = performance.now();
     let translation_results = [0,0];

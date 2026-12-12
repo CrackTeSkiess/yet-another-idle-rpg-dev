@@ -61,7 +61,7 @@ class Recipe {
         this.id = id;
 
         this.#availability = new AvailabilityComponent({is_unlocked});
-        availabilities["recipe"][this.id] = this.#availability;
+        //registered in register_recipes(), as id is only known at that point
         this.recipe_type = recipe_type;
         this.result = result;
         this.scale_results = scale_results;
@@ -2230,14 +2230,25 @@ const recipes = {
 }
 
 
-Object.keys(recipes).forEach(recipe_category => {
-    Object.keys(recipes[recipe_category]).forEach(recipe_subcategory => {
-        Object.keys(recipes[recipe_category][recipe_subcategory]).forEach(recipe_key => {
-            recipes[recipe_category][recipe_subcategory][recipe_key].id = recipe_key;
+/**
+ * sets recipe ids and registers their availabilities (which is what gets their unlocks saved);
+ * keys are "category/subcategory/id", as ids alone are not unique (e.g. "Short hilt" is in crafting, forging and woodworking);
+ * safe to call again, and needs to be called by anything that adds recipes after this file is loaded (e.g. mods)
+ */
+function register_recipes() {
+    Object.keys(recipes).forEach(recipe_category => {
+        Object.keys(recipes[recipe_category]).forEach(recipe_subcategory => {
+            Object.keys(recipes[recipe_category][recipe_subcategory]).forEach(recipe_key => {
+                const recipe = recipes[recipe_category][recipe_subcategory][recipe_key];
+                recipe.id = recipe_key;
+                availabilities["recipe"][`${recipe_category}/${recipe_subcategory}/${recipe_key}`] = recipe.getAvailabilityComponent();
+            });
         });
     });
-});
+}
+
+register_recipes();
 
 availability_havers.push(Recipe);
 
-export { recipes, find_recipe_material, get_recipe_xp_value, get_crafting_quality_caps, get_component_stats, ItemRecipe }
+export { recipes, register_recipes, find_recipe_material, get_recipe_xp_value, get_crafting_quality_caps, get_component_stats, ItemRecipe }

@@ -15,6 +15,9 @@ const dialogues = {
             + "It would seem you were on your way to a nearby town when someone attacked you and hit you really hard in the head.",
     "elder who": "Who are you?",
     "elder who answ": "I'm the unofficial leader of this village. If you have any questions, come to me.",
+    "elder hourglass": "There was this cracked hourglass sewn into my pants. Do you know what it is?",
+    "elder hourglass answ": "Never seen anything like that. Strange, it almost looks as if the sand was flowing upwards... "
+            + "Whatever it is, someone clearly didn't want you to lose it, so I would keep it close if I were you.",
     "elder leave 1": "Great... Thank you for help, but I think I should go there then. Maybe it will help me remember more.",
     "elder leave 1 answ": "Nearby lands are dangerous and you are still too weak to leave. Do you plan on getting ambushed again?",
     "elder need to": "But I want to leave",
@@ -993,9 +996,12 @@ const locations = {
     "sleep text bedroll": "Take a nap on the bedroll",
     "sleep text cot": "Take a nap on the cot",
     "sleep text open cot": "Lie down on an open cot",
+    "sleep text straw mattress": "Lie down on the straw mattress",
+    "sleep text bed": "Sleep in your own bed",
     
     "craft default": "Try to craft something",
     "craft cook": "Cook something on a campfire",
+    "craft kitchen": "Cook something in the kitchen",
     "craft tribe": "Use the tribe's workhuts to craft something",
 }
 
@@ -1047,6 +1053,26 @@ const achievements = {
     "achievement rat desc": "Rat? Rat. You got as close as possible to becoming a rat without receiving the Rat God's blessing",
     "achievement trenchcoats name": "Were you expecting kobolds?",
     "achievement trenchcoats desc": "Instead it was a bunch of rats in a trenchcoat~",
+    "achievement rat title": "the Rat-adjacent",
+    "achievement trenchcoats title": "the Trenchcoat Inspector",
+    "achievement not dead yet name": "Not dead yet",
+    "achievement not dead yet desc": "Lost consciousness 10 times, and got back up every single time",
+    "achievement not dead yet title": "the Undeterred",
+
+    "soul upgrade sharpened soul name": "Sharpened soul",
+    "soul upgrade sharpened soul desc": "Whatever you learn sinks in a little deeper",
+    "soul upgrade hardened body name": "Hardened body",
+    "soul upgrade hardened body desc": "Each death leaves your body a bit tougher than it found it",
+    "soul upgrade soul harvest name": "Soul harvest",
+    "soul upgrade soul harvest desc": "The hourglass draws more out of every soul it catches",
+    "soul upgrade soulbound purse name": "Soulbound purse",
+    "soul upgrade soulbound purse desc": "A few coins, tied to you with a thread of sand, follow you back through the hourglass",
+    "soul upgrade soulbound deeds name": "Soulbound deeds",
+    "soul upgrade soulbound deeds desc": "The homes you bought are still yours when you wake up, even if you have to find your way back to them",
+    "soul upgrade soulbound chest name": "Soulbound chest",
+    "soul upgrade soulbound chest desc": "Whatever lies in your personal chest is still there when you wake up",
+    "soul upgrade soulbound gear name": "Soulbound gear",
+    "soul upgrade soulbound gear desc": "The weapon in your hand and the clothes on your back wake up with you",
 }
 
 const english = {...dialogues, ...racial, ...ui, ...stats, ...skills, ...bio, ...misc_texts, ...locations, ...location_types, ...achievements};

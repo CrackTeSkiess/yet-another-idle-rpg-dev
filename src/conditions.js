@@ -56,6 +56,21 @@
             yes: String,
         }
 
+        moon_phase: { //"Full", "Waning", "New", "Waxing" (see Game_Time.getMoonPhaseName); each can be a String or an array of Strings
+            yes: String|[String],
+            not: String|[String],
+        }
+
+        day_of_week: { //"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" (see Game_Time.getDayOfTheWeek); each can be a String or an array of Strings
+            yes: String|[String],
+            not: String|[String],
+        }
+
+        hours: { //in-game hour has to be in [from, to); wraps past midnight if from > to (e.g. {from: 21, to: 4} for night)
+            from: Number,
+            to: Number,
+        }
+
         flags: [String] //global flags required
 
         relative_height: { //short / average / tall, relative to race
@@ -238,6 +253,28 @@ const process_conditions = (conditions, context) => {
         }
     }
 
+    //checks moon phase
+    if(conditions[0].moon_phase) {
+        const moon_phase = context.current_game_time.getMoonPhaseName(context.current_game_time.getMoonPhase());
+        if(!is_value_allowed(moon_phase, conditions[0].moon_phase)) {
+            met = 0;
+        }
+    }
+
+    //checks day of the week
+    if(conditions[0].day_of_week) {
+        if(!is_value_allowed(context.current_game_time.getDayOfTheWeek(), conditions[0].day_of_week)) {
+            met = 0;
+        }
+    }
+
+    //checks hour of the day
+    if(conditions[0].hours) {
+        if(!is_hour_in_range(context.current_game_time.hour, conditions[0].hours)) {
+            met = 0;
+        }
+    }
+
     //checks tools
     if(conditions[0].tools_by_slot) {
         for(let i = 0; i < conditions[0].tools_by_slot.length; i++) {
@@ -349,4 +386,32 @@ const process_conditions = (conditions, context) => {
     return met;
 }
 
-export {process_conditions};
+/**
+ * @param {String} value current value (e.g. moon phase name)
+ * @param {Object} rule {yes, not}, each either a String or an array of Strings
+ * @returns {Boolean} true if value is in "yes" (when provided) and not in "not" (when provided)
+ */
+const is_value_allowed = (value, {yes, not}) => {
+    if(yes !== undefined && ![yes].flat().includes(value)) {
+        return false;
+    }
+    if(not !== undefined && [not].flat().includes(value)) {
+        return false;
+    }
+    return true;
+}
+
+/**
+ * @param {Number} hour current in-game hour
+ * @param {Object} range {from, to}; checks [from, to), wrapping past midnight if from > to
+ * @returns {Boolean}
+ */
+const is_hour_in_range = (hour, {from, to}) => {
+    if(from <= to) {
+        return hour >= from && hour < to;
+    } else {
+        return hour >= from || hour < to;
+    }
+}
+
+export {process_conditions, is_value_allowed, is_hour_in_range};

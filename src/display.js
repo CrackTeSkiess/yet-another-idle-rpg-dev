@@ -20,7 +20,7 @@ import { game_options,
 import { activities } from "./activities.js";
 import { format_time, current_game_time, seasons } from "./game_time.js";
 import { book_stats, item_templates, Weapon, Armor, Shield, rarity_multipliers, getItemRarity, getItemFromKey, item_log } from "./items.js";
-import { favourite_locations, location_types, locations } from "./data/locations.js";
+import { favourite_locations, location_types, locations, get_properties_for_sale } from "./data/locations.js";
 import { get_location_type_penalty } from "./models/location.js";
 import { enemy_killcount, enemy_templates } from "./enemies.js";
 import { expo, format_reading_time, stat_names, round_item_price, format_working_time, task_type_names, celsius_to_fahrenheit, is_a_older_than_b, select_outline_class } from "./misc.js"
@@ -39,6 +39,10 @@ import NPCRegistry from "./data/npcs.js";
 import { stances } from "./combat_stances.js";
 import { achievements } from "./data/achievements.js";
 import interactableRegistry from "./data/interactables.js";
+import { regression_state, get_upgrade_cost, get_upgrade_level, wound_state, get_anchor_cost,
+         get_hero_soul_class, get_upgrade_max_level, get_upgrade_unlock_class } from "./regression.js";
+import { monster_classes, get_monster_class, get_soul_pressure_gap } from "./data/monster_classes.js";
+import { soul_upgrades } from "./data/soul_upgrades.js";
 let activity_anim; //for the activity and gameAction animation interval
 
 let location_choice_divs = {}; //for dropdowns
@@ -2084,8 +2088,8 @@ function update_displayed_normal_location(location) {
 
     const available_fast_travel = 
     [
-        ...Object.keys(favourite_locations).filter(key => (key !== current_location.id)), 
-        ...Object.keys(unlocked_beds).filter(key => (key !== current_location.id && locations[key].canBeStarted(get_context())))
+        ...Object.keys(favourite_locations).filter(key => is_fast_travel_target(key)), 
+        ...Object.keys(unlocked_beds).filter(key => is_fast_travel_target(key))
     ];
 
     if((available_fast_travel.length + (last_combat_location?1:0)) > 0) {
@@ -2164,6 +2168,15 @@ function update_displayed_normal_location(location) {
         location_choice_divs["traders"] = create_location_choice_dropdown({name: "Visit a merchant", icon: "storefront", class_name: "choice_trade"});
 
         location_choice_divs["traders"].append(...create_location_choices({location: location, category: "trade"}));
+    }
+
+    ///////////////////////////////////
+    //add buttons for buying properties
+
+    if(get_properties_for_sale(location.id).length > 0) {
+        location_choice_divs["properties"] = create_location_choice_dropdown({name: "Buy a property", icon: "home", class_name: "choice_property"});
+
+        location_choice_divs["properties"].append(...create_location_choices({location: location, category: "property"}));
     }
 
      ////////////////////////////////////
@@ -2350,6 +2363,26 @@ function create_location_choices({location, category, is_combat = false}) {
             trader_div.setAttribute("onclick", "startTrade(this.getAttribute('data-trader'));");
             choice_list.push(trader_div);
         }
+    } else if (category === "property") {
+        get_properties_for_sale(location.id).forEach(property_location => {
+            const property_div = document.createElement("div");
+            const price = property_location.property.price;
+            const affordability_class = character.money >= price ? "" : " property_unaffordable";
+
+            insert_HTML(property_div, `<i class="material-icons location_choice_icon">check_box_outline_blank</i> Buy the [${property_location.name}] for <span class="property_price${affordability_class}">${format_money(price)}</span>`);
+            property_div.classList.add("start_property", "location_choice");
+            property_div.setAttribute("data-property", property_location.id);
+            property_div.setAttribute("onclick", "buy_property(this.getAttribute('data-property'));");
+
+            const property_tooltip = document.createElement("div");
+            property_tooltip.classList.add("job_tooltip");
+            let tooltip_content = property_location.property.sale_description ? `${property_location.property.sale_description}<br><br>` : "";
+            tooltip_content += "Owning it gives you:<br>" + get_property_benefits(property_location).map(benefit => `- ${benefit}`).join("<br>");
+            insert_HTML(property_tooltip, tooltip_content);
+            property_div.appendChild(property_tooltip);
+
+            choice_list.push(property_div);
+        });
     } else if (category === "interact") {
         for(let i = 0; i < location.interactables.length; i++) { 
             const interactable = interactableRegistry.get(location.interactables[i]);
@@ -2619,6 +2652,17 @@ function create_location_choices({location, category, is_combat = false}) {
     return choice_list;
 }
 
+/**
+ * a location can be fast travelled to if it's available and there's a known way there
+ * (after a regression, favourites and kept properties can be cut off until the way to them is unlocked again)
+ * @param {String} location_id 
+ */
+function is_fast_travel_target(location_id) {
+    return location_id !== current_location.id 
+        && locations[location_id]?.canBeStarted(get_context())
+        && Number.isFinite(travel_times[current_location.id]?.[location_id]);
+}
+
 function create_fast_travel_choices() {
     let choice_list = [];
 
@@ -2649,10 +2693,7 @@ function create_fast_travel_choices() {
     });
 
     for(let i = 0; i < available_fast_travel.length; i++) { 
-        if(!locations[available_fast_travel[i]].canBeStarted(get_context())) { //skip if not unlocked or if finished
-            continue;
-        }
-        if(available_fast_travel[i] === current_location.id) { //do not show current location as a valid destination
+        if(!is_fast_travel_target(available_fast_travel[i])) { //skip if not unlocked, finished, unreachable, or the current location
             continue;
         }
 
@@ -2855,6 +2896,27 @@ function close_crafting_window() {
     action_div.style.display = "block";
     document.getElementById("crafting_window").style.display = "none";
     update_displayed_normal_location(current_location);
+}
+
+/**
+ * @param {*} location a location with a property component
+ * @returns {Array} short plain-text descriptions of what owning it gives
+ */
+function get_property_benefits(location) {
+    const benefits = [];
+    if(location.housing?.isUnlocked()) {
+        benefits.push("a bed to rest in, which you can fast travel back to from anywhere");
+        benefits.push("access to your personal chest, the same one as in all your other homes");
+    }
+    if(location.crafting?.isUnlocked()) {
+        const tiers = Object.keys(location.crafting.tiers).filter(crafting_category => location.crafting.tiers[crafting_category] > 0)
+                            .map(crafting_category => `${translate("ui " + crafting_category)} ${translate("word tier")} ${location.crafting.tiers[crafting_category]}`);
+        benefits.push(`a crafting station (${tiers.join(", ")})`);
+    }
+    if(location.is_under_roof) {
+        benefits.push("a roof over your head");
+    }
+    return benefits;
 }
 
 function create_crafting_station_tooltip(location_crafting) {
@@ -3549,6 +3611,9 @@ function create_gathering_tooltip(location_activity) {
     for(let i = 0; i < gained_resources.length; i++) {
         const count = gained_resources[i].count;
         tooltip_content += `<br>x${count[0]===count[1]?count[0]:`${count[0]}-${count[1]}`} "${obscure_name(gained_resources[i].name)}" at ${Math.round(100*gained_resources[i].chance)}%`;
+        if(gained_resources[i].conditions_text) {
+            tooltip_content += ` (${gained_resources[i].conditions_text})`;
+        }
     }
 
     set_HTML(gathering_tooltip, tooltip_content);
@@ -3587,6 +3652,9 @@ function update_gathering_tooltip(activity) {
     tooltip_content += `Every ${format_working_time(gathering_time_needed)}, chance to find:`;
     for (let i = 0; i < gained_resources.length; i++) {
         tooltip_content += `<br>x${gained_resources[i].count[0] === gained_resources[i].count[1] ? gained_resources[i].count[0] : `${gained_resources[i].count[0]}-${gained_resources[i].count[1]}`} "${obscure_name(gained_resources[i].name)} " at ${Math.round(100*gained_resources[i].chance)}%`;
+        if(gained_resources[i].conditions_text) {
+            tooltip_content += ` (${gained_resources[i].conditions_text})`;
+        }
     }
     set_HTML(gathering_tooltip, tooltip_content);
 }
@@ -3996,13 +4064,13 @@ function create_temperature_tooltip() {
 
     tooltip.id = "temperature_tooltip";
     clear_HTML_content(tooltip);
-    let html_content = "";
+    let html_content = `Moon phase: <strong>${current_game_time.getMoonPhaseName(current_game_time.getMoonPhase())}</strong><br><br>`;
     if(!game_options.use_uncivilised_temperature_scale) {
-        html_content = `Lowest tolerable temperature: <strong>${Math.round(10*(lowest_tolerable_temperature - cold_tolerance))/10}</strong>`;
+        html_content += `Lowest tolerable temperature: <strong>${Math.round(10*(lowest_tolerable_temperature - cold_tolerance))/10}</strong>`;
         html_content += `<br>(<strong>${lowest_tolerable_temperature}</strong> base minus <strong>${Math.round(10*cold_tolerance)/10}</strong> cold protection)<br>`;
         html_content += create_stat_breakdown("cold_tolerance");
     } else {
-        html_content = `Lowest tolerable temperature: <strong>${Math.round(10*(celsius_to_fahrenheit(lowest_tolerable_temperature - cold_tolerance)))/10}</strong>`;
+        html_content += `Lowest tolerable temperature: <strong>${Math.round(10*(celsius_to_fahrenheit(lowest_tolerable_temperature - cold_tolerance)))/10}</strong>`;
         html_content += `<br>(<strong>${Math.round(10*celsius_to_fahrenheit(lowest_tolerable_temperature))/10}</strong> base minus <strong>${Math.round(10*celsius_to_fahrenheit(cold_tolerance)-320)/10}</strong> cold protection)<br>`;
         html_content += create_stat_breakdown("cold_tolerance");
         html_content += `<br>Scale conversion: x1.8`;
@@ -4561,7 +4629,37 @@ function start_sleeping_display(){
 
     action_div.appendChild(action_status_div);
     action_div.appendChild(action_end_div);
+    update_displayed_anchor_button({is_sleeping: true});
     start_activity_animation();
+}
+
+/**
+ * the button for anchoring a regression point, shown while sleeping once regression is known
+ * @param {Object} param0
+ * @param {Boolean} param0.is_sleeping 
+ */
+function update_displayed_anchor_button({is_sleeping}) {
+    let anchor_button = document.getElementById("anchor_button");
+    const is_regression_known = regression_state.loop_count > 0 || regression_state.stored_souls > 0 || regression_state.anchor;
+    if(!is_sleeping || !is_regression_known) {
+        anchor_button?.remove();
+        return;
+    }
+    if(!anchor_button) {
+        anchor_button = document.createElement("div");
+        anchor_button.id = "anchor_button";
+        anchor_button.addEventListener("click", () => window.set_anchor_here());
+        action_div.appendChild(anchor_button);
+    }
+
+    const cost = get_anchor_cost(character.getCurrentLvl());
+    const is_here = regression_state.anchor?.location_id === current_location?.id;
+    anchor_button.textContent = `Anchor this moment as your regression point (${cost} souls)`;
+    anchor_button.classList.toggle("anchor_button_disabled", cost > regression_state.stored_souls);
+    anchor_button.title = (cost > regression_state.stored_souls ? `You have ${regression_state.stored_souls} stored souls. ` : "")
+                        + "Dying or turning the hourglass brings you back to your anchor instead of to your awakening. You can only have one."
+                        + (regression_state.anchor ? `\nCurrent anchor: ${locations[regression_state.anchor.location_id]?.name || regression_state.anchor.location_id}, ${regression_state.anchor.game_time}` : "")
+                        + (is_here ? " (here)" : "");
 }
 
 function start_reading_display(title) {
@@ -5125,7 +5223,7 @@ function create_bestiary_entry_content(enemy_name) {
     const entry_div = document.createElement("div");
 
     const name_div = document.createElement("div");
-    name_div.innerText = enemy_name;
+    set_HTML(name_div, get_enemy_name_html(enemy_templates[enemy_name]));
     name_div.classList.add("bestiary_entry_name");
     const kill_counter = document.createElement("div");
     kill_counter.innerText = enemy_killcount[enemy_name];
@@ -5143,7 +5241,11 @@ function create_bestiary_entry_tooltip(enemy_name) {
     bestiary_tooltip.classList.add("bestiary_entry_tooltip");
 
     const tooltip_xp = document.createElement("div"); //base xp enemy gives
-    insert_HTML(tooltip_xp, `<br>Base xp value: ${enemy.xp_value} <br><br>`);
+    const monster_class = get_monster_class(enemy.rank);
+    const pressure = get_soul_pressure_gap(enemy.rank, regression_state.total_souls);
+    insert_HTML(tooltip_xp, `<br>Class: ${monster_class.id}` 
+                            + (pressure > 0 ? ` (${pressure} above what your soul withstands: stronger than listed)` : "")
+                            + `<br>Base xp value: ${enemy.xp_value} <br><br>`);
     const tooltip_desc = document.createElement("div"); //enemy description
     tooltip_desc.innerText = enemy.description;
 
@@ -5604,6 +5706,262 @@ function change_completed_quest_visibility() {
     }
 }
 
+/**
+ * refreshes the title shown next to hero's name and the list of titles to choose from (in bio tab)
+ */
+function update_displayed_character_title() {
+    //the select itself is what's shown next to the name, so selected option is the displayed title
+    const title_select = document.getElementById("character_title_select");
+
+    clear_HTML_content(title_select);
+    const none_option = document.createElement("option");
+    none_option.value = "";
+    none_option.textContent = "(no title)";
+    title_select.appendChild(none_option);
+
+    let available_count = 0;
+    Object.keys(achievements).forEach(id => {
+        if(!achievements[id].title || !achievements[id].isFinished()) {
+            return;
+        }
+        const option = document.createElement("option");
+        option.value = id;
+        option.textContent = translate(achievements[id].title);
+        title_select.appendChild(option);
+        available_count++;
+    });
+
+    title_select.value = character.selected_title || "";
+    title_select.style.display = available_count > 0 ? "" : "none";
+}
+
+/**
+ * souls line under the purse; hidden until the hero has gathered any or has already regressed
+ */
+function update_displayed_souls() {
+    const soul_div = document.getElementById("soul_div");
+    const is_known = regression_state.loop_count > 0 || regression_state.stored_souls > 0 || regression_state.loop_souls >= 1 
+                    || wound_state.wounds > 0 || regression_state.anchor;
+    soul_div.style.display = is_known ? "" : "none";
+    //the inventory list below has a fixed height, so it gets shorter by as many lines as are shown here (20px each, plus padding and border)
+    const line_count = 1 + (wound_state.wounds > 0 ? 1 : 0) + (regression_state.anchor ? 1 : 0);
+    document.documentElement.style.setProperty("--soul_div_height", is_known ? `${line_count * 20 + 5}px` : "0px");
+    if(!is_known) {
+        return;
+    }
+
+    if(!soul_div.children.length) {
+        const soul_value = document.createElement("span");
+        soul_value.id = "soul_value";
+        const turn_button = document.createElement("span");
+        turn_button.id = "turn_hourglass_button";
+        turn_button.textContent = "Turn the hourglass";
+        turn_button.addEventListener("click", () => window.turn_hourglass());
+
+        const wound_value = document.createElement("div");
+        wound_value.id = "wound_value";
+
+        const anchor_line = document.createElement("div");
+        anchor_line.id = "anchor_line";
+        const anchor_value = document.createElement("span");
+        anchor_value.id = "anchor_value";
+        const anchor_release_button = document.createElement("span");
+        anchor_release_button.id = "anchor_release_button";
+        anchor_release_button.textContent = "Release";
+        anchor_release_button.addEventListener("click", () => window.release_current_anchor());
+        anchor_line.append(anchor_value, anchor_release_button);
+
+        soul_div.append(soul_value, turn_button, wound_value, anchor_line);
+    }
+
+    const wound_value = document.getElementById("wound_value");
+    wound_value.style.display = wound_state.wounds > 0 ? "" : "none";
+    wound_value.textContent = `Wounds: ${wound_state.wounds}/${config.max_wounds}` + (wound_state.wounds >= config.max_wounds ? " - next defeat is death" : "");
+    wound_value.classList.toggle("wound_value_deadly", wound_state.wounds >= config.max_wounds);
+    wound_value.title = "You get a wound each time you lose consciousness in combat. Losing consciousness with "
+                        + `${config.max_wounds} wounds is death, which turns the hourglass. A full night of sleep in a bed heals all wounds`;
+
+    const anchor = regression_state.anchor;
+    const anchor_line = document.getElementById("anchor_line");
+    anchor_line.style.display = anchor ? "" : "none";
+    if(anchor) {
+        document.getElementById("anchor_value").textContent = `Anchor: ${locations[anchor.location_id]?.name || anchor.location_id}`;
+        anchor_line.title = `Your regression point: ${locations[anchor.location_id]?.name || anchor.location_id}, ${anchor.game_time}, character level ${anchor.character_level}.`
+                            + " Dying or turning the hourglass brings you back to it";
+    }
+
+    let text = `Souls: ${Math.floor(regression_state.loop_souls)}`;
+    if(regression_state.stored_souls > 0) {
+        text += ` (${regression_state.stored_souls} stored)`;
+    }
+    const soul_class = get_hero_soul_class();
+    set_HTML(document.getElementById("soul_value"), `${get_class_badge_html({class_id: soul_class.id})} ${text}`);
+    soul_div.title = "Souls of slain creatures, caught by the cracked hourglass. They are only kept once the hourglass is turned"
+                    + (regression_state.loop_count > 0 ? `\nLoops lived through: ${regression_state.loop_count}` : "")
+                    + `\n${get_soul_class_text()}\n${get_soul_class_tooltip()}`;
+}
+
+/**
+ * @param {Object} params
+ * @param {String} params.class_id 
+ * @param {Number} [params.soul_pressure] classes of soul pressure on the enemy, shown as arrows
+ * @param {String} [params.title] tooltip
+ * @returns {String} html of a small badge with the class
+ */
+function get_class_badge_html({class_id, soul_pressure = 0, title = ""}) {
+    const pressure = soul_pressure > 0 ? `<span class="soul_pressure_mark">${"▲".repeat(soul_pressure)}</span>` : "";
+    return `<span class="monster_class_badge monster_class_${class_id}" title="${title}">${class_id}</span>${pressure}`;
+}
+
+/**
+ * @param {Object} enemy enemy or enemy template
+ * @returns {String} html of the enemy's name with a badge of its class (and soul pressure, for enemies in combat)
+ */
+function get_enemy_name_html(enemy) {
+    if(!enemy.rank) {
+        return enemy.name;
+    }
+    const monster_class = get_monster_class(enemy.rank);
+    const pressure = enemy.soul_pressure || 0;
+    const title = `${monster_class.id}-class monster` 
+                + (pressure > 0 ? `, ${pressure} class${pressure > 1 ? "es" : ""} above what your soul withstands: stronger than usual` : "");
+    return `${get_class_badge_html({class_id: monster_class.id, soul_pressure: pressure, title})} ${enemy.name}`;
+}
+
+/**
+ * @param {String} class_id 
+ * @returns {String} "an" or "a", as said before the letter of the class ("an F-class", "a B-class")
+ */
+function get_class_article(class_id) {
+    return "AEFHILMNORSX".includes(class_id[0]) ? "an" : "a";
+}
+
+/**
+ * @returns {String} short text with the class of the hero's soul and what the next one needs
+ */
+function get_soul_class_text() {
+    const soul_class = get_hero_soul_class();
+    const next_class = monster_classes[soul_class.index + 1];
+    return `Soul class: ${soul_class.id}` 
+            + (next_class ? ` | Class ${next_class.id} at ${format_number(next_class.soul_threshold)} souls stored in all (now ${format_number(regression_state.total_souls)})` : "");
+}
+
+/**
+ * @returns {String} explanation of soul classes and soul pressure, for tooltips
+ */
+function get_soul_class_tooltip() {
+    const free_class = config.soul_pressure_free_class;
+    return "Your soul grows with all the souls you ever stored, from class F to class S, like the monsters you face. "
+            + `Monsters of a class above both your soul and class ${free_class} press on your soul: they are stronger, more so for each class of difference. `
+            + "A stronger soul also lets you bind more levels of most soul upgrades";
+}
+
+/**
+ * @param {Number} number 
+ * @returns {String} number with thousands separated by spaces (so 15000000 => 15 000 000)
+ */
+function format_number(number) {
+    return Math.floor(number).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+}
+
+/**
+ * (re)draws the limbo: stored souls and the soul upgrades that can be bought with them
+ */
+function update_limbo_screen() {
+    let limbo_screen = document.getElementById("limbo_screen");
+    if(!limbo_screen) {
+        limbo_screen = document.createElement("div");
+        limbo_screen.id = "limbo_screen";
+        document.body.appendChild(limbo_screen);
+    }
+    clear_HTML_content(limbo_screen);
+
+    const panel = document.createElement("div");
+    panel.id = "limbo_panel";
+
+    const title = document.createElement("div");
+    title.id = "limbo_title";
+    title.textContent = "Limbo";
+
+    const intro = document.createElement("div");
+    intro.id = "limbo_intro";
+    intro.textContent = (regression_state.last_end === "death" ? "You died. Before your body even hit the ground, the hourglass caught your soul and turned on its own. " : "")
+                       +"Between two heartbeats, in a place without time, the souls you gathered drift around the hourglass. "
+                       +"Some of them could be bound to you for good, before the sand settles and you wake up again.";
+
+    const status = document.createElement("div");
+    status.id = "limbo_status";
+    status.textContent = `Loop ${regression_state.loop_count} | Stored souls: ${regression_state.stored_souls}`;
+    const soul_class_line = document.createElement("div");
+    soul_class_line.id = "limbo_soul_class";
+    soul_class_line.textContent = get_soul_class_text();
+    soul_class_line.title = get_soul_class_tooltip();
+    status.appendChild(soul_class_line);
+
+    const upgrade_list = document.createElement("div");
+    upgrade_list.id = "limbo_upgrade_list";
+    Object.keys(soul_upgrades).forEach(upgrade_id => {
+        const upgrade = soul_upgrades[upgrade_id];
+        const level = get_upgrade_level(upgrade_id);
+        const cost = get_upgrade_cost(upgrade_id);
+
+        const row = document.createElement("div");
+        row.classList.add("limbo_upgrade");
+        row.dataset.upgrade_id = upgrade_id;
+
+        const name = document.createElement("div");
+        name.classList.add("limbo_upgrade_name");
+        const max_level = get_upgrade_max_level(upgrade_id);
+        name.textContent = `${translate(upgrade.name)} (${level}/${max_level}`
+                            + (max_level < upgrade.max_level ? `, up to ${upgrade.max_level} with a stronger soul)` : ")");
+
+        const description = document.createElement("div");
+        description.classList.add("limbo_upgrade_description");
+        description.textContent = translate(upgrade.description);
+        if(upgrade.getBonus(1)?.keeps) {
+            //bought after the current regression already happened
+            description.textContent += " (from your next regression on)";
+        }
+
+        const effect = document.createElement("div");
+        effect.classList.add("limbo_upgrade_effect");
+        effect.textContent = (level > 0 ? `Now: ${upgrade.getEffectText(level)}` : "Not bound yet")
+                            + (cost !== null ? ` | Next: ${upgrade.getEffectText(level + 1)}` : "");
+
+        const buy_button = document.createElement("div");
+        buy_button.classList.add("limbo_upgrade_buy");
+        if(cost === null) {
+            const unlock_class = get_upgrade_unlock_class(upgrade_id);
+            buy_button.textContent = unlock_class ? `Needs ${get_class_article(unlock_class.id)} ${unlock_class.id}-class soul` : "Maxed";
+            buy_button.classList.add("limbo_button_disabled");
+        } else {
+            buy_button.textContent = `Bind (${cost} souls)`;
+            if(cost > regression_state.stored_souls) {
+                buy_button.classList.add("limbo_button_disabled");
+            } else {
+                buy_button.addEventListener("click", () => window.buy_soul_upgrade(upgrade_id));
+            }
+        }
+
+        row.append(name, description, effect, buy_button);
+        upgrade_list.appendChild(row);
+    });
+
+    const wake_button = document.createElement("div");
+    wake_button.id = "limbo_wake_button";
+    wake_button.textContent = regression_state.last_destination 
+                                ? `Wake up at your anchor (${locations[regression_state.last_destination]?.name || regression_state.last_destination})` 
+                                : "Wake up";
+    wake_button.addEventListener("click", () => window.leave_limbo());
+
+    panel.append(title, intro, status, upgrade_list, wake_button);
+    limbo_screen.appendChild(panel);
+}
+
+function close_limbo_screen() {
+    document.getElementById("limbo_screen")?.remove();
+}
+
 function update_displayed_achievements() {
     Object.keys(achievements).forEach(id => {
         if(achievements[id].isFinished()){
@@ -6038,6 +6396,13 @@ function is_element_above_x(element, x) {
 }
 
 export {
+    get_enemy_name_html,
+    update_displayed_character_title,
+    update_displayed_anchor_button,
+    get_property_benefits,
+    update_displayed_souls,
+    update_limbo_screen,
+    close_limbo_screen,
     fill_action_box,
     start_activity_animation, end_activity_animation,
     update_displayed_trader, update_displayed_trader_inventory, update_displayed_character_inventory, sort_displayed_inventory,

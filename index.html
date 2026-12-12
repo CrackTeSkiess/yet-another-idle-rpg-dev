@@ -127,6 +127,7 @@
                 <div id = "basic_character_info_div" class = "box_div">
                     <div id = "character_name_div"> 
                         <input type = "text" id = "character_name_field"> 
+                        <select id = "character_title_select" title = "Your title (click to change)" onchange = "select_character_title(this.value)"></select>
                     </div>
 
                     <div id = "character_xp_div" class="character_bar_parent_div">
@@ -188,6 +189,7 @@
                 <!-- inventory list -->
                 <div id = "inventory_div" class = "box_div"> 
                     <div id = "money_div">  </div>
+                    <div id = "soul_div" style = "display: none"></div>
                     <div id = "inventory_content_div"> </div>
 
                     <div id = "inventory_sorting_div" class="activable_buttons flex_wrap">
@@ -1063,7 +1065,7 @@
                 open_storage();
             }
             function exitStorage() {
-                in_trade = false;
+                in_storage = false;
 
                 document.documentElement.style.setProperty('--trade_ammount_button_display', 'none');
                 document.documentElement.style.setProperty('--item_use_button_display', 'inline-block');
@@ -1286,8 +1288,19 @@
                     handleLocationIconClick();
                 }
 
-                const item_tooltip_margin = Number(getComputedStyle(document.querySelector('.item_tooltip'))["margin-left"].replace("px",""));
                 //margin-left of tooltip elements; should be 0 in most cases
+                //read lazily, as item tooltips are created by game code that might not have run yet when this function is called
+                let item_tooltip_margin = null;
+                const get_item_tooltip_margin = () => {
+                    if(item_tooltip_margin === null) {
+                        const item_tooltip = document.querySelector('.item_tooltip');
+                        if(!item_tooltip) {
+                            return 0;
+                        }
+                        item_tooltip_margin = Number(getComputedStyle(item_tooltip)["margin-left"].replace("px",""));
+                    }
+                    return item_tooltip_margin;
+                }
 
                 //not truly bottom edge of the window since it's reduced by tooltip_height, but close enough
                 const get_bottom_edge_position = (tooltip_height) => {
@@ -1300,7 +1313,7 @@
                     }
 
                     const bottom_edge_position = 
-                        window.innerHeight - tooltip_height - item_tooltip_margin - scrollbar_height;
+                        window.innerHeight - tooltip_height - get_item_tooltip_margin() - scrollbar_height;
 
                     return bottom_edge_position;
                 }
@@ -1315,7 +1328,7 @@
                     }
 
                     const right_edge_position = 
-                        window.innerWidth - tooltip_width - item_tooltip_margin - scrollbar_width;
+                        window.innerWidth - tooltip_width - get_item_tooltip_margin() - scrollbar_width;
 
                     return right_edge_position;
                 }

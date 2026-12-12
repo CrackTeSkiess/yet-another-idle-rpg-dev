@@ -92,6 +92,12 @@ import { end_activity_animation,
          insert_HTML,
          log_location_xp,
          update_displayed_achievements,
+         update_displayed_character_title,
+         update_displayed_souls,
+         update_limbo_screen,
+         update_displayed_anchor_button,
+         close_limbo_screen,
+         get_property_benefits,
          notification_sources,
          remove_displayed_notification,
          add_achievement_to_display,
@@ -106,6 +112,12 @@ import { game_version, get_game_version } from "./game_version.js";
 import { ActiveEffect, effect_templates } from "./active_effects.js";
 import { open_storage, close_storage, move_item_to_storage, remove_item_from_storage, player_storage, is_storage_open } from "./data/storage.js";
 import { Verify_Game_Objects } from "./verifier.js";
+import { process_conditions } from "./conditions.js";
+import { item_count_rewards, claimed_item_count_rewards } from "./data/item_count_rewards.js";
+import { get_soul_class } from "./data/monster_classes.js";
+import { simulate_progression, format_progression_report } from "./balance_model.js";
+import { regression_state, get_souls_for_kill, add_loop_souls, buy_upgrade, get_upgrade_bonuses, get_kept_material, close_loop, load_regression_state, build_regressed_save,
+         wound_state, add_wound, is_next_defeat_deadly, add_sleep_time, reset_sleep_streak, get_anchor_cost, set_anchor, release_anchor } from "./regression.js";
 import { quests, questManager, active_quests } from "./quests.js";
 import { get_current_temperature_smoothed, is_raining } from "./weather.js";
 import { Pathfinder, speed_modifiers_from_skills } from "./pathfinding.js";
@@ -136,6 +148,8 @@ const save_key = "save data";
 const dev_save_key = "dev save data";
 const backup_key = "backup save";
 const dev_backup_key = "dev backup save";
+const regression_key = "regression pending";
+const dev_regression_key = "dev regression pending";
 
 const global_flags = {
     is_gathering_unlocked: false,
@@ -184,6 +198,9 @@ const game_stats = {
 //keeping the time to use it for export bonus
 let last_rewarded_export = 0;
 
+//textlines ("dialogue name:textline key") the hero has picked at least once; used for Curiosity skill xp
+const picked_textlines = {};
+
 //temperature
 let current_temperature = 20;
 
@@ -230,6 +247,7 @@ let is_resting = true;
 
 //sleeping, true -> health regenerates, timer goes up faster
 let is_sleeping = false;
+let is_free_anchor_pending = false; //set when loading a save from before anchors existed (see give_free_anchor)
 
 let last_location_with_bed = null; //actually last location where player slept!
 let last_combat_location = null;
@@ -1117,6 +1135,10 @@ function lock_action({location_key, dialogue_key, action_key}) {
 function add_money_to_character(money_num) {
     character.money += money_num;
     update_displayed_money();
+
+    if(money_num > 0) {
+        add_xp_to_skill({skill: skills["Greed"], xp_to_add: money_num / 10});
+    }
 }
 
 /**
@@ -1200,12 +1222,14 @@ function do_sleeping() {
 function start_sleeping() {
     start_sleeping_display();
     is_sleeping = true;
+    reset_sleep_streak();
 
     last_location_with_bed = current_location.id;
 }
 
 function end_sleeping() {
     is_sleeping = false;
+    reset_sleep_streak();
     change_location({location_id: current_location.id, skip_travel_time: true});
     end_activity_animation();
 }
@@ -1591,12 +1615,16 @@ function process_rewards({rewards = {}, source_type, source_name, is_first_clear
                 character.addAchievementBonus(achievements[rewards.achievements[i]].bonuses);
                 add_achievement_to_display(rewards.achievements[i]);
                 log_message(`Unlocked a new achievement: "${translate(achievements[rewards.achievements[i]].name)}"`);
+                if(achievements[rewards.achievements[i]].title) {
+                    log_message(`New title available: "${translate(achievements[rewards.achievements[i]].title)}" (click next to your name to set it)`);
+                }
             }
         }
 
         if(any) {
             character.updateStatsAndDisplay();
             sort_displayed_achievements();
+            update_displayed_character_title();
         }
     }
 
@@ -1912,6 +1940,13 @@ function start_textline(textline_key){
     process_rewards({rewards: textline.rewards, source_type: "textline", inform_textline: false, source_name: current_dialogue_source.id});
     prepare_delayed_rewards({delayed_rewards: textline.delayed_rewards, source_type: "textline", inform_textline: false, source_name: current_dialogue_source.id});
 
+    //curiosity only grows from asking new things, so it can't be farmed by repeating the same line
+    const picked_textline_key = dialogue.name + ":" + textline_key;
+    if(!picked_textlines[picked_textline_key]) {
+        picked_textlines[picked_textline_key] = true;
+        add_xp_to_skill({skill: skills["Curiosity"], xp_to_add: 3});
+    }
+
     if(textline.otherUnlocks) {
         textline.otherUnlocks();
     }
@@ -2073,6 +2108,11 @@ function kill_target({target_index, fighter_index, is_target_an_attacker, do_que
     target.is_alive = false;
     update_displayed_health_of_fighter({fighter_index: target_index, is_attacker: is_target_an_attacker});
 
+    if(fighter.tags.main_character && target.add_to_bestiary && !is_target_an_attacker && !is_special_combat) {
+        add_loop_souls(get_souls_for_kill({rank: target.rank, lifetime_kills: enemy_killcount[target.name] || 0}));
+        update_displayed_souls();
+    }
+
     if(target.add_to_bestiary && !is_target_an_attacker && !is_special_combat) {
         if(enemy_killcount[target.name]) {
             enemy_killcount[target.name] += 1;
@@ -2101,9 +2141,26 @@ function kill_target({target_index, fighter_index, is_target_an_attacker, do_que
 }
 
 function kill_player({is_combat = true}) {
+    add_xp_to_skill({skill: skills["Stubbornness"], xp_to_add: 5, cap_gained_xp: false});
+
     if(is_combat) {
         game_stats.total_deaths++;
+        if(game_stats.total_deaths >= 10) {
+            process_rewards({rewards: {achievements: ["Not dead yet"]}, source_type: "death", source_name: "death count"});
+        }
+
+        if(is_next_defeat_deadly() && die()) {
+            return;
+        }
+
         log_message("%HeroName% has lost consciousness", "hero_defeat");
+        const wounds = add_wound();
+        if(is_next_defeat_deadly()) {
+            log_message(`%HeroName% suffered a grievous wound (${wounds}/${config.max_wounds}). Losing consciousness again before it heals will be your death! A full night of sleep in a bed heals all wounds`, "hero_defeat");
+        } else {
+            log_message(`%HeroName% suffered a grievous wound (${wounds}/${config.max_wounds}). A full night of sleep in a bed heals all wounds`, "hero_defeat");
+        }
+        update_displayed_souls();
 
         update_displayed_health();
         if(game_options.auto_return_to_bed && last_location_with_bed) {
@@ -2434,6 +2491,8 @@ function unlock_location({location, skip_message}) {
         //reloads the current location just in case it needs the new unlock to be added to current display
         //current action check most probably unnecessary
         if(current_location && !current_dialogue_source.id && !current_game_action) {
+            //travel times have to include the new location before it's displayed, otherwise its travel time shows up empty
+            update_pathing();
             change_location({location_id: current_location.id, skip_travel_time: true});
         }
     }
@@ -3226,6 +3285,38 @@ function add_active_effect_to_enemy(target, effect_key, duration = 1, skip_xp){
 
 
 
+/**
+ * gives each item count reward (see data/item_count_rewards.js) the first time hero holds enough of the item
+ */
+function check_item_count_rewards() {
+    const unclaimed = Object.keys(item_count_rewards).filter(reward_id => !claimed_item_count_rewards[reward_id]);
+    if(unclaimed.length === 0) {
+        return;
+    }
+
+    //count held items, only for ids that matter, in a single pass over inventory
+    const watched_ids = new Set(unclaimed.map(reward_id => item_count_rewards[reward_id].item_id));
+    const held = {};
+    const items = character.getItems();
+    Object.keys(items).forEach(item_key => {
+        const {id} = JSON.parse(item_key);
+        if(watched_ids.has(id)) {
+            held[id] = (held[id] || 0) + items[item_key].count;
+        }
+    });
+
+    unclaimed.forEach(reward_id => {
+        const {item_id, count, message, rewards} = item_count_rewards[reward_id];
+        if((held[item_id] || 0) >= count) {
+            claimed_item_count_rewards[reward_id] = true;
+            if(message) {
+                log_message(message, "activity_unlocked");
+            }
+            process_rewards({rewards, source_type: "item count", source_name: reward_id});
+        }
+    });
+}
+
 function add_xp_to_activity_skills() {
     if(current_activity.gained_skills) {
         const gained_skills = current_activity.gained_skills;
@@ -3240,12 +3331,284 @@ function add_xp_to_activity_skills() {
     }
 }
 
+/**
+ * @param {String} achievement_id id of a finished achievement that has a title, or empty string / null for no title
+ */
+function select_character_title(achievement_id) {
+    if(!achievement_id) {
+        character.selected_title = null;
+    } else if(achievements[achievement_id]?.title && achievements[achievement_id].isFinished()) {
+        character.selected_title = achievement_id;
+    } else {
+        console.warn(`Achievement "${achievement_id}" doesn't exist, isn't finished, or has no title.`);
+    }
+    update_displayed_character_title();
+}
+
 function add_all_achievement_bonuses() {
     Object.keys(achievements).forEach(id => {
         if(achievements[id].isFinished()) {
             character.addAchievementBonus(achievements[id].bonuses);
         }
     });
+}
+
+/*
+    regression (see regression.js); it takes two page reloads:
+    1. regress() stores the current save under the pending regression key and reloads
+    2. on startup, a pending regression makes the game start fresh, then finish_pending_regression() merges
+       the kept parts of the pending save into it, writes the result as the save and reloads
+    3. the merged save loads normally and opens the limbo
+*/
+function get_regression_key() {
+    return is_on_dev() ? dev_regression_key : regression_key;
+}
+
+function get_pending_regression() {
+    try {
+        const pending = localStorage.getItem(get_regression_key());
+        return pending ? JSON.parse(pending) : null;
+    } catch(error) {
+        console.error("Pending regression could not be read, ignoring it", error);
+        return null;
+    }
+}
+
+function turn_hourglass() {
+    if(!character.getItems()[item_templates["Cracked hourglass"].getInventoryKey()]) {
+        log_message("You need to have the hourglass with you to turn it");
+        return;
+    }
+    const souls = Math.floor(regression_state.loop_souls);
+    const kept = get_kept_material();
+    const kept_material = [];
+    if(kept.money > 0) {
+        kept_material.push(`${Math.round(kept.money * 100)}% of your money`);
+    }
+    if(kept.equipment) {
+        kept_material.push("everything you have equipped");
+    }
+    if(kept.storage) {
+        kept_material.push("the contents of your personal chest");
+    }
+    if(kept.properties) {
+        kept_material.push("the properties you bought");
+    }
+    const anchor = regression_state.anchor;
+    const lost_things = `${kept_material.length ? "the rest of your items and money" : "items, money"}, character level, quests, unlocked places and the passing of time`;
+    const confirmed = window.confirm(
+        "Turn the cracked hourglass?\n\n"
+        +(anchor ? `You will wake up at your anchor, in ${get_location_name(anchor.location_id)} on ${anchor.game_time}. `
+                 : "You will wake up in the village again, as on the very first day. ")
+        +`You will keep your skills, known recipes, finished books, achievements, the bestiary, and the ${souls} souls gathered in this life. `
+        +(kept_material.length ? `Your soulbound upgrades also keep ${kept_material.join(", ")}. ` : "")
+        +(anchor ? `Everything else (${lost_things}) goes back to how it was at that moment.\n\nRelease the anchor first to go back to the very first day instead.`
+                 : `Everything else (${lost_things}) will be lost.`)
+    );
+    if(confirmed) {
+        regress({cause: "hourglass"});
+    }
+}
+
+/**
+ * losing consciousness with too many wounds: the hourglass takes the hero back, whether they carry it or not
+ * @returns {Boolean} whether the regression started (it doesn't if the game couldn't be saved)
+ */
+function die() {
+    log_message("%HeroName% has died", "hero_defeat");
+    return regress({cause: "death"});
+}
+
+function get_location_name(location_id) {
+    return locations[location_id]?.name || location_id;
+}
+
+/**
+ * @returns {Object|null} current save data, ready to be an anchor
+ */
+function create_anchor_snapshot() {
+    const save = create_save();
+    if(!save) {
+        return null;
+    }
+    const snapshot = JSON.parse(save);
+    //the kept parts of a regression come from the save being regressed, and without this the anchor would contain itself
+    delete snapshot.regression;
+    snapshot.is_sleeping = false;
+    return snapshot;
+}
+
+/**
+ * anchors the current moment as the regression point; only while sleeping in a bed, paid with stored souls
+ */
+function set_anchor_here() {
+    if(!is_sleeping || !current_location?.housing?.isUnlocked()) {
+        log_message("You can only anchor yourself while sleeping in a bed");
+        return;
+    }
+    const character_level = character.getCurrentLvl();
+    const cost = get_anchor_cost(character_level);
+    if(cost > regression_state.stored_souls) {
+        log_message(`Anchoring this moment needs ${cost} stored souls, but you only have ${regression_state.stored_souls}`);
+        return;
+    }
+
+    const previous_anchor = regression_state.anchor;
+    const confirmed = window.confirm(
+        `Anchor this moment for ${cost} stored souls?\n\n`
+        +`From now on, dying or turning the hourglass will bring you back here, to ${current_location.name} on ${current_game_time.toString()}, `
+        +"instead of to your awakening. You keep your skills and knowledge, as with any regression."
+        +(previous_anchor ? `\n\nThis replaces your current anchor, in ${get_location_name(previous_anchor.location_id)} on ${previous_anchor.game_time}.` : "")
+    );
+    if(!confirmed) {
+        return;
+    }
+
+    if(!set_anchor({save: create_anchor_snapshot(), location_id: current_location.id, character_level, game_time: current_game_time.toString()})) {
+        return;
+    }
+    log_message("You hold the hourglass tight as you drift off. The sand inside stops for a moment: this is now your anchor", "activity_unlocked");
+    update_displayed_souls();
+    update_displayed_anchor_button({is_sleeping});
+    save_to_localStorage({key: is_on_dev() ? dev_save_key : save_key});
+}
+
+function release_current_anchor() {
+    const anchor = regression_state.anchor;
+    if(!anchor) {
+        return;
+    }
+    const confirmed = window.confirm(
+        `Release your anchor in ${get_location_name(anchor.location_id)} (${anchor.game_time})?\n\n`
+        +"Dying or turning the hourglass will then bring you back to your very first awakening. The souls paid for it are not returned."
+    );
+    if(!confirmed) {
+        return;
+    }
+    release_anchor();
+    log_message("You let go of your anchor. The sand in the hourglass flows freely again", "activity_unlocked");
+    update_displayed_souls();
+    update_displayed_anchor_button({is_sleeping});
+}
+
+/**
+ * saves from before anchors existed get one at their current state, for free
+ */
+function give_free_anchor() {
+    is_free_anchor_pending = false;
+    if(regression_state.anchor) {
+        return;
+    }
+    set_anchor({
+        save: create_anchor_snapshot(), location_id: current_location.id, character_level: character.getCurrentLvl(), 
+        game_time: current_game_time.toString(), is_free: true
+    });
+    log_message("The hourglass feels heavier, as if it had caught this very moment. If you were to die, this is where you would wake up again", "activity_unlocked");
+    update_displayed_souls();
+}
+
+/**
+ * @param {Object} param0 
+ * @param {String} param0.cause "hourglass" or "death"
+ */
+function regress({cause = "hourglass"} = {}) {
+    const state_before = structuredClone(regression_state);
+    close_loop({cause});
+    const save = create_save();
+    if(!save) {
+        //create_save() already reported the problem; don't leave the souls half-moved
+        load_regression_state(state_before);
+        return false;
+    }
+    localStorage.setItem(get_regression_key(), save);
+    window.location.reload();
+    return true;
+}
+
+/**
+ * called on startup after a fresh game was set up, if a regression is pending
+ */
+function finish_pending_regression(pending_save) {
+    try {
+        const property_ids = Object.keys(locations).filter(location_id => locations[location_id].property);
+        const regressed_save = build_regressed_save({fresh: JSON.parse(create_save()), previous: pending_save, hero_id, property_ids});
+        localStorage.setItem(is_on_dev() ? dev_save_key : save_key, JSON.stringify(regressed_save));
+    } catch(error) {
+        //keep the pending save aside instead of failing on every startup; the regular save from before regressing loads instead
+        console.error("Regression failed, the save from before it will be loaded instead", error);
+        localStorage.setItem(get_regression_key() + " (failed)", JSON.stringify(pending_save));
+    }
+    localStorage.removeItem(get_regression_key());
+    window.location.reload();
+}
+
+function open_limbo() {
+    update_limbo_screen();
+}
+
+function buy_soul_upgrade(upgrade_id) {
+    if(!regression_state.is_in_limbo) {
+        return;
+    }
+    if(buy_upgrade(upgrade_id)) {
+        character.setSoulUpgradeBonuses(get_upgrade_bonuses());
+        character.updateStatsAndDisplay();
+        update_limbo_screen();
+        update_displayed_souls();
+    }
+}
+
+function leave_limbo() {
+    regression_state.is_in_limbo = false;
+    close_limbo_screen();
+    update_displayed_souls();
+    if(regression_state.last_destination) {
+        log_message(`You wake up in ${get_location_name(regression_state.last_destination)}, at your anchor, with the feeling that you have lived through this before`, "activity_unlocked");
+    } else {
+        log_message("You wake up in the village, with a lingering feeling that you have lived through this before", "activity_unlocked");
+    }
+    save_to_localStorage({key: is_on_dev() ? dev_save_key : save_key});
+}
+
+/**
+ * buys a property (a location with a property component) that's sold at the current location;
+ * owning it simply means that the location is unlocked, so it's saved with all the other location unlocks
+ * @param {String} location_id 
+ */
+function buy_property(location_id) {
+    const location = locations[location_id];
+    if(!location?.property) {
+        console.warn(`Tried to buy "${location_id}", which is not a property that can be bought`);
+        return;
+    }
+    if(location.isUnlocked()) {
+        log_message(`You already own the ${location.name}`);
+        return;
+    }
+    if(current_location?.id !== location.property.sold_at) {
+        log_message(`The ${location.name} can only be bought in the ${location.property.sold_at}`);
+        return;
+    }
+
+    const price = location.property.price;
+    if(character.money < price) {
+        log_message(`You can't afford the ${location.name} yet, it costs ${format_money(price)}`);
+        return;
+    }
+
+    const confirmed = window.confirm(
+        `Buy the ${location.name} for ${format_money(price).replace(/<[^>]*>/g, "")}?\n\n`
+        +"Owning it gives you:\n"
+        +get_property_benefits(location).map(benefit => `- ${benefit}`).join("\n")
+    );
+    if(!confirmed) {
+        return;
+    }
+
+    character.money -= price;
+    update_displayed_money();
+    log_message(`You bought the ${location.name} for ${format_money(price)}! It's now one of your homes: you can rest there, use your personal chest, and fast travel back to it from anywhere`, "location_unlocked");
+    unlock_location({location, skip_message: true});
 }
 
 /**
@@ -3348,9 +3711,13 @@ function create_save() {
         save_data.strongest_hit = game_stats.strongest_hit;
         save_data.gathered_materials = game_stats.gathered_materials;
         save_data.global_flags = global_flags;
+        save_data.claimed_item_count_rewards = Object.keys(claimed_item_count_rewards);
+        save_data.picked_textlines = Object.keys(picked_textlines);
+        save_data.regression = regression_state;
+        save_data.wounds = wound_state.wounds;
         save_data.last_rewarded_export = last_rewarded_export || 0;
         save_data["character"] = {
-                                name: character.name, titles: character.titles,
+                                name: character.name, titles: character.titles, selected_title: character.selected_title,
                                 bio: character.getBio(), equipment: character.getEquipment(),
                                 money: character.money, 
                                 xp: {
@@ -3686,6 +4053,24 @@ function load(save_data) {
         game_stats.strongest_hit = save_data.strongest_hit || 0;
         game_stats.gathered_materials = save_data.gathered_materials || {};
 
+        (save_data.picked_textlines || []).forEach(key => {
+            picked_textlines[key] = true;
+        });
+
+        //saves from before anchors existed get one for free at their current state, so that their first death doesn't send them back to the very start
+        is_free_anchor_pending = !save_data.regression?.has_anchors;
+        load_regression_state(save_data.regression);
+        wound_state.wounds = Math.min(save_data.wounds || 0, config.max_wounds);
+
+        (save_data.claimed_item_count_rewards || []).forEach(reward_id => {
+            //saves from before this mechanic simply have none claimed
+            if(item_count_rewards[reward_id]) {
+                claimed_item_count_rewards[reward_id] = true;
+                //unlocks are not saved on their own, so they are re-applied (same as for finished books)
+                process_rewards({rewards: item_count_rewards[reward_id].rewards, only_unlocks: true, inform_overall: false, is_from_loading: true});
+            }
+        });
+
         name_field.value = save_data.character.name;
         character.name = save_data.character.name;
         const bio = character.getBioComponent();
@@ -3776,6 +4161,10 @@ function load(save_data) {
                 return;
             }
             Object.keys(save_data["availabilities"][category_key]).forEach(availability_id => {
+                if(category_key === "recipe" && availability_id === "undefined") {
+                    //older saves stored every recipe under this one meaningless key; handled right below
+                    return;
+                }
                 if(!availabilities[category_key][availability_id]) {
                     console.error(`No such element with availability as "${category_key}" -> "${availability_id}"`);
                     return;
@@ -3784,6 +4173,28 @@ function load(save_data) {
                 availabilities[category_key][availability_id].setStatus(flag_to_status(save_data["availabilities"][category_key][availability_id]));
             });
         });
+
+        if(save_data["availabilities"]?.["recipe"]?.["undefined"] !== undefined) {
+            //recipe unlocks were not saved back then; books, skills, cleared locations and item count rewards get replayed anyway,
+            //so recover the ones from finished actions and from textlines too
+            const recipes_to_recover = [];
+            const finished_actions = [];
+            Object.values(dialogues).forEach(dialogue => finished_actions.push(...Object.values(dialogue.actions || {})));
+            Object.values(locations).forEach(location => finished_actions.push(...Object.values(location.actions || {})));
+            finished_actions.filter(action => action.isFinished()).forEach(action => recipes_to_recover.push(...(action.rewards?.recipes || [])));
+
+            //textlines don't keep track of having been picked, but the only two that teach recipes left traces:
+            //"swampcook history" only gets unlocked by "swampcook yeslore", and "swampcook noloreteach" only gets locked by itself
+            const swampcook_lines = dialogues["swampland cook"]?.textlines || {};
+            if(swampcook_lines["swampcook history"]?.isUnlocked()) {
+                recipes_to_recover.push(...(swampcook_lines["swampcook yeslore"]?.rewards?.recipes || []));
+            }
+            if(swampcook_lines["swampcook noloreteach"]?.isLocked()) {
+                recipes_to_recover.push(...(swampcook_lines["swampcook noloreteach"].rewards?.recipes || []));
+            }
+
+            process_rewards({rewards: {recipes: recipes_to_recover}, only_unlocks: true, inform_overall: false, is_from_loading: true});
+        }
 
         if(is_a_older_than_b(save_data["game version"], "v0.6")) {
             if(save_data.books) {
@@ -5276,6 +5687,21 @@ function load(save_data) {
         add_all_achievement_bonuses();
         update_displayed_achievements();
 
+        if(!save_data.regression) {
+            //saves from before the hourglass existed: the hero only now notices it
+            character.addToInventory([{item_id: "Cracked hourglass"}]);
+            dialogues["village elder"].textlines["hourglass"].setUnlocked();
+            log_message("While mending your pants, you find a small cracked hourglass sewn into their waistband. You can't remember putting it there", "activity_unlocked");
+        }
+        character.setSoulUpgradeBonuses(get_upgrade_bonuses());
+
+        //missing in saves from before titles; select_character_title() ignores invalid ids with a warning
+        if(save_data.character.selected_title) {
+            select_character_title(save_data.character.selected_title);
+        } else {
+            update_displayed_character_title();
+        }
+
         character.updateStatsAndDisplay();
         update_displayed_character_inventory();
 
@@ -5523,6 +5949,8 @@ function update() {
         const prev_day = current_game_time.day;
         update_timer();
 
+        check_item_count_rewards();
+
         if(start_date - last_rewarded_export > config.time_between_export_rewards) {
             document.getElementById("save_to_file_button").classList.add("export_button_with_reward");
         } else {
@@ -5703,6 +6131,10 @@ function update() {
             if(is_sleeping) {
                 do_sleeping();
                 add_xp_to_skill({skill: skills["Sleeping"], xp_to_add: current_location.housing?.sleeping_xp_per_tick});
+                if(add_sleep_time(config.time_speedup_when_sleeping)) {
+                    log_message("After a full night of sleep, your wounds have healed", "activity_unlocked");
+                    update_displayed_souls();
+                }
             }
             else {
                 if(is_resting) {
@@ -5751,6 +6183,10 @@ function update() {
                     //add resource drops (if defined)
                     if (gained_resources) {
                         for(let resource of gained_resources) {
+                            if(resource.conditions && !process_conditions(resource.conditions, get_context())) {
+                                //resource only available at specific times (e.g. at full moon)
+                                continue;
+                            }
                             if(Math.random() > (1-resource.chance)) {
                                 const count = random_range(resource.count[0], resource.count[1]);
                                 const quality = quality_range ? Math.round(random_range(quality_range[0], quality_range[1]) / 4) * 4 : null;
@@ -5946,6 +6382,11 @@ function run() {
     if(config.do_hero_creation) {
         fill_character_bio();
     }
+    update_displayed_character_title();
+    update_displayed_souls();
+    if(regression_state.is_in_limbo) {
+        open_limbo();
+    }
         
     start_date = Date.now();
     update();
@@ -5956,6 +6397,12 @@ function run() {
 }
 
 window.equip_item = character_equip_item;
+window.turn_hourglass = turn_hourglass;
+window.buy_soul_upgrade = buy_soul_upgrade;
+window.leave_limbo = leave_limbo;
+window.set_anchor_here = set_anchor_here;
+window.release_current_anchor = release_current_anchor;
+window.buy_property = buy_property;
 window.unequip_item = character_unequip_item;
 
 window.change_location = change_location;
@@ -6005,6 +6452,8 @@ window.use_item = use_item;
 window.change_consumable_favourite_status = change_consumable_favourite_status;
 window.change_item_favourite_status = change_item_favourite_status;
 window.update_fav_display = update_fav_display;
+
+window.select_character_title = select_character_title;
 
 window.sort_displayed_inventory = sort_displayed_inventory;
 window.update_displayed_character_inventory = update_displayed_character_inventory;
@@ -6140,7 +6589,32 @@ function enable_dev_console() {
                 : applied;
         },
         add_money: (amount) => { add_money_to_character(amount); return character.money; },
-        add_xp: (amount) => { add_xp_to_character(amount); return character.xp.current_level; },
+        add_souls: (amount) => { regression_state.loop_souls += amount; update_displayed_souls(); return regression_state.loop_souls; },
+        regress: () => regress(),
+        //loses consciousness as if defeated in combat (adds a wound, or dies with too many)
+        knock_out: () => {
+            if(!current_location?.parent_location) {
+                console.error("Only works in a combat location. Try go_to() one first.");
+                return;
+            }
+            kill_player({is_combat: true});
+            return wound_state.wounds;
+        },
+        set_wounds: (amount) => { wound_state.wounds = Math.max(0, Math.min(amount, config.max_wounds)); update_displayed_souls(); return wound_state.wounds; },
+        //sets the souls stored in all loops, which give the soul class; doesn't change the spendable ones
+        set_total_souls: (amount) => { 
+            regression_state.total_souls = Math.max(0, amount); 
+            update_displayed_souls(); 
+            return get_soul_class(regression_state.total_souls).id; 
+        },
+        //estimates the hours of play to each soul class with the current tunables; assumptions override default_assumptions of balance_model.js
+        balance_report: (assumptions = {}) => {
+            const enemies = Object.values(enemy_templates).filter(enemy => enemy.add_to_bestiary).map(enemy => ({name: enemy.name, rank: enemy.rank}));
+            const result = simulate_progression({enemies, assumptions});
+            console.log(format_progression_report(result));
+            return result;
+        },
+        add_xp: (amount) => { add_xp_to_character(amount); return character.getCurrentLvl(); },
         add_skill_xp: (skill, amount) => {
             if(!skills[skill]) {
                 console.error(`No such skill as "${skill}". Try list_skills().`);
@@ -6256,17 +6730,24 @@ set_loading_screen_progress("Translating the meows");
 await translationManager.init(language);
 translationManager.translateUI(language);
 
+//a pending regression starts a fresh game, which then gets the kept parts of the previous save (see finish_pending_regression)
+const pending_regression = get_pending_regression();
+
 //check if there's an existing save file, otherwise just do some initial setup
-if(!is_on_dev() && save_key in localStorage || is_on_dev() && (dev_save_key in localStorage || !("skip_live_import" in localStorage) && save_key in localStorage )) {
+if(!pending_regression && (!is_on_dev() && save_key in localStorage || is_on_dev() && (dev_save_key in localStorage || !("skip_live_import" in localStorage) && save_key in localStorage ))) {
     load_from_localstorage();
     character.updateStatsAndDisplay();
     update_displayed_xp_bonuses();
+    if(is_free_anchor_pending && !is_loading_error) {
+        give_free_anchor();
+    }
 } else {
     set_loading_screen_versions();
     character.addToInventory([
                                 //{item_id: "Cheap iron sword", quality: 50},
                                 {item_id: "Cheap leather pants", quality: 40},
                                 {item_id: "Stale bread", count: 5},
+                                {item_id: "Cracked hourglass"},
                             ]);
 
     add_xp_to_character(0);
@@ -6283,7 +6764,10 @@ if(!is_on_dev() && save_key in localStorage || is_on_dev() && (dev_save_key in l
     last_rewarded_export = Date.now() - 1000*60*60*16; //reduces timer by 16 hours, making first reward export appear in 4 hours from starting
 }
 
-if(!is_loading_error) {
+if(pending_regression) {
+    set_loading_screen_progress("The sand flows back up...");
+    finish_pending_regression(pending_regression);
+} else if(!is_loading_error) {
     set_loading_screen_progress("Waiting for you to click 'PLAY'");
     hide_loading_text();
     show_play_button();

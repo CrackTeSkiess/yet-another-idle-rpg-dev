@@ -2998,6 +2998,118 @@ Multiplies AP with daggers by ${Math.round((character.getTotalSkillCoefficient({
     });
 })();
 
+//"habit" skills, leveled by how the hero behaves rather than by training (xp added in main.js)
+(function(){
+    skills["Stubbornness"] = new Skill({
+        names: {0: "Stubbornness"},
+        description: "Getting knocked out is just a setback. Gains experience each time you lose consciousness",
+        flavour_text: "What doesn't kill you, makes you stubborner",
+        base_xp_cost: 20,
+        category: "Character",
+        max_level: 15,
+        milestones: {
+            1: {
+                stats: {
+                    max_health: {flat: 5},
+                },
+            },
+            3: {
+                xp_multipliers: {
+                    Persistence: 1.05,
+                },
+            },
+            5: {
+                stats: {
+                    max_health: {multiplier: 1.05},
+                },
+            },
+            8: {
+                stats: {
+                    max_health: {flat: 10},
+                },
+                xp_multipliers: {
+                    "Strength of mind": 1.05,
+                },
+            },
+            12: {
+                stats: {
+                    max_health: {multiplier: 1.05},
+                },
+            },
+        }
+    });
+
+    skills["Greed"] = new Skill({
+        names: {0: "Greed"},
+        description: "Every coin counts. Gains experience whenever you earn money",
+        base_xp_cost: 100,
+        category: "Character",
+        max_level: 20,
+        milestones: {
+            2: {
+                stats: {
+                    intuition: {flat: 1},
+                },
+            },
+            4: {
+                xp_multipliers: {
+                    Haggling: 1.05,
+                },
+            },
+            7: {
+                stats: {
+                    intuition: {flat: 2},
+                },
+                xp_multipliers: {
+                    Haggling: 1.05,
+                },
+            },
+            10: {
+                xp_multipliers: {
+                    Haggling: 1.1,
+                },
+            },
+        }
+    });
+
+    skills["Curiosity"] = new Skill({
+        names: {0: "Curiosity"},
+        description: "There's always one more question to ask. Gains experience whenever you pick something to say in a conversation",
+        base_xp_cost: 30,
+        category: "Character",
+        max_level: 20,
+        milestones: {
+            2: {
+                stats: {
+                    intuition: {flat: 1},
+                },
+            },
+            4: {
+                xp_multipliers: {
+                    Literacy: 1.05,
+                },
+            },
+            6: {
+                stats: {
+                    intuition: {flat: 1},
+                },
+                xp_multipliers: {
+                    Perception: 1.05,
+                },
+            },
+            10: {
+                stats: {
+                    intuition: {flat: 2},
+                },
+                xp_multipliers: {
+                    Literacy: 1.05,
+                    Perception: 1.05,
+                },
+            },
+        }
+    });
+})();
+
 Object.keys(skills).forEach(id => {
     skills[id].skill_id = id;
 

@@ -3,7 +3,7 @@
 import { locations, LocationActivity } from "../data/locations.js"
 import { Material, Book, BookData, item_templates, book_stats } from "../items.js"
 import { inventory_templates, TradeItem } from "../traders.js"
-import { recipes, ItemRecipe } from "../crafting_recipes.js"
+import { recipes, register_recipes, ItemRecipe } from "../crafting_recipes.js"
 
 console.log("Glassmaking mod loaded");
 
@@ -119,3 +119,5 @@ recipes.crafting.items["Glass phial"] = new ItemRecipe({
     recipe_level: [15,25],
     recipe_skill: "Crafting",
 });
+//recipes added after crafting_recipes.js was loaded need registering, or their unlocks will not be saved
+register_recipes();

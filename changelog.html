@@ -71,6 +71,17 @@
     - added the town which can be accessed after <span class="spoiler">you defeat suspicious man in slums and talk with him; if you did that before, ask him if he's behaving himself and then visit the guard</span>
     - added an achievement system (there's only a few of them though)
     - added more rats
+    - added titles: some achievements now give a title that you can display next to your character's name (click there to pick one); added an achievement for losing consciousness 10 times
+    - added 3 skills that grow from how you play rather than from training: 'Stubbornness' (from losing consciousness), 'Greed' (from earning money) and 'Curiosity' (from asking something new in a conversation)
+    - some recipes can now also be figured out by simply having a lot of a related material (for now: 30 boar meat teaches you to make animal fat)
+    - the moon phase is now shown in the temperature tooltip, and some things now depend on it: Golmoon leaves grow better at night under a full moon (Forest road herbalism)
+    - added regression (first version): you wake up with a cracked hourglass that catches the souls of creatures you slay. Turning it sends you back to your awakening in the village, with your skills and knowledge but nothing else, and the souls it caught can be bound into permanent upgrades in the limbo between two lives. There are 3 upgrades
+    - the hourglass also turns on its own when you die: each defeat in combat now leaves a wound, a full night of sleep in a bed (8 hours in a row) heals them all, and being defeated with 2 wounds is death
+    - while sleeping in a bed, stored souls can anchor a regression point: dying or turning the hourglass then brings you back to that moment instead of to your awakening (the world and your belongings as they were then, with the skills and knowledge you have now). Only one anchor at a time, and the further you are, the more it costs. Saves from before this change get a free anchor where they are
+    - material things (money, items, properties) are lost when the hourglass is turned, unless the matching soul upgrade is bound: Soulbound purse (part of your money), Soulbound gear (what you have equipped), Soulbound chest (the contents of your personal chest) and Soulbound deeds (your properties). They take effect from the regression after the one in which they were bound
+    - monsters now have a class, from F to S, shown next to their name in combat and in the bestiary. Your soul has a class too, which grows with all the souls you ever stored. Monsters of a class above both your soul and class C press on your soul and are stronger, more so for each class of difference (story fights excepted). Souls are worth more the higher the class of the monster
+    - most soul upgrades now go up to level 40, but your soul class limits how many levels can be bound (10 at first, 5 more for each class). Soulbound deeds, chest and gear need a D, C and B-class soul and cost more. Reaching an S-class soul is meant to take thousands of hours
+    - added properties that can be bought: owning one gives you a bed to rest in and fast travel back to, plus access to your personal chest (the same chest in all your homes). For now there are two in town: <span class="spoiler">a cheap hovel in the slums, and a townhouse with a kitchen in the artisans' quarter</span>
 
     - added a parent skill for resource gathering skill, with lower bonus that stance/weapon parent skills
     - 'Infested woods' location is now marked as 'narrow'
@@ -117,6 +128,12 @@
     - fixed a bug, where activities with time-limited access would not properly become available on time change and required some sort of location reload instead
         (e.g. waiting in village to 6:00 would not make 'Farming' available despite the button changing, you would need to move back and forth or talk with someone or save-load)
     - fixed a minor display bug in crafting where value of multiplicative bonus could sometimes appear as 'undefined'
+    - fixed a bug where the game could finish loading before the inventory was displayed, which left tooltips stuck in the top-left corner and broke trading, storage and message filters
+    - fixed the game not loading at all on servers with case-sensitive file names (e.g. when self-hosted on Linux)
+    - fixed recipes learned from dialogues and actions (as opposed to books) being forgotten after reloading the game; ones that were already lost get recovered when loading the save
+    - fixed experience multipliers from achievements not being applied (they were only shown in tooltips)
+    - fixed the travel time of a newly unlocked location sometimes showing up empty until the location was reloaded
+    - fixed the personal chest being emptied every time the game was reloaded (its contents were not saved at all)
 
     courtesy of Kuroiteiken, with some additional tweaks from your favourite cat (Mik):
         * equipment tooltips now show comparison between hovered vs equipped

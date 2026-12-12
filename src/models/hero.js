@@ -20,6 +20,7 @@ class Hero extends Person {
         super(data);
         
         this.titles = {};
+        this.selected_title = null; //id of a finished achievement that has a title, shown next to hero's name
         this.reputation = { //effects would go up to 1000?
                 Village: 0,
                 Slums: 0,
@@ -62,6 +63,18 @@ class Hero extends Person {
 
     addAchievementBonus(data) {
         this.getLevelableComponent().addBonus({...data, name: "achievements"});
+    }
+
+    /**
+     * replaces all bonuses from soul upgrades (regression)
+     * @param {Array} bonuses list of {stats, xp_multipliers}
+     */
+    setSoulUpgradeBonuses(bonuses) {
+        const levelable = this.getLevelableComponent();
+        levelable.stats.flat.soul_upgrades = {};
+        levelable.stats.multiplier.soul_upgrades = {};
+        levelable.xp_bonuses.multiplier.soul_upgrades = {};
+        bonuses.forEach(bonus => levelable.addBonus({...bonus, name: "soul_upgrades"}));
     }
 
     addActiveEffectBonus(active_effects) {
