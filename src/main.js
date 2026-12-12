@@ -113,7 +113,7 @@ import { open_storage, close_storage, move_item_to_storage, remove_item_from_sto
 import { Verify_Game_Objects } from "./verifier.js";
 import { process_conditions } from "./conditions.js";
 import { item_count_rewards, claimed_item_count_rewards } from "./data/item_count_rewards.js";
-import { regression_state, get_souls_for_kill, add_loop_souls, buy_upgrade, get_upgrade_bonuses, close_loop, load_regression_state, build_regressed_save } from "./regression.js";
+import { regression_state, get_souls_for_kill, add_loop_souls, buy_upgrade, get_upgrade_bonuses, get_kept_material, close_loop, load_regression_state, build_regressed_save } from "./regression.js";
 import { quests, questManager, active_quests } from "./quests.js";
 import { get_current_temperature_smoothed, is_raining } from "./weather.js";
 import { Pathfinder, speed_modifiers_from_skills } from "./pathfinding.js";
@@ -3361,11 +3361,26 @@ function turn_hourglass() {
         return;
     }
     const souls = Math.floor(regression_state.loop_souls);
+    const kept = get_kept_material();
+    const kept_material = [];
+    if(kept.money > 0) {
+        kept_material.push(`${Math.round(kept.money * 100)}% of your money`);
+    }
+    if(kept.equipment) {
+        kept_material.push("everything you have equipped");
+    }
+    if(kept.storage) {
+        kept_material.push("the contents of your personal chest");
+    }
+    if(kept.properties) {
+        kept_material.push("the properties you bought");
+    }
     const confirmed = window.confirm(
         "Turn the cracked hourglass?\n\n"
         +"You will wake up in the village again, as on the very first day. "
         +`You will keep your skills, known recipes, finished books, achievements, the bestiary, and the ${souls} souls gathered in this life. `
-        +"Everything else (items, money, character level, quests, unlocked places and the passing of time) will be lost."
+        +(kept_material.length ? `Your soulbound upgrades also keep ${kept_material.join(", ")}. ` : "")
+        +`Everything else (${kept_material.length ? "the rest of your items and money" : "items, money"}, character level, quests, unlocked places and the passing of time) will be lost.`
     );
     if(confirmed) {
         regress();
@@ -3390,7 +3405,8 @@ function regress() {
  */
 function finish_pending_regression(pending_save) {
     try {
-        const regressed_save = build_regressed_save({fresh: JSON.parse(create_save()), previous: pending_save, hero_id});
+        const property_ids = Object.keys(locations).filter(location_id => locations[location_id].property);
+        const regressed_save = build_regressed_save({fresh: JSON.parse(create_save()), previous: pending_save, hero_id, property_ids});
         localStorage.setItem(is_on_dev() ? dev_save_key : save_key, JSON.stringify(regressed_save));
     } catch(error) {
         //keep the pending save aside instead of failing on every startup; the regular save from before regressing loads instead

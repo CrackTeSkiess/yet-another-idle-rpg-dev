@@ -2086,8 +2086,8 @@ function update_displayed_normal_location(location) {
 
     const available_fast_travel = 
     [
-        ...Object.keys(favourite_locations).filter(key => (key !== current_location.id)), 
-        ...Object.keys(unlocked_beds).filter(key => (key !== current_location.id && locations[key].canBeStarted(get_context())))
+        ...Object.keys(favourite_locations).filter(key => is_fast_travel_target(key)), 
+        ...Object.keys(unlocked_beds).filter(key => is_fast_travel_target(key))
     ];
 
     if((available_fast_travel.length + (last_combat_location?1:0)) > 0) {
@@ -2650,6 +2650,17 @@ function create_location_choices({location, category, is_combat = false}) {
     return choice_list;
 }
 
+/**
+ * a location can be fast travelled to if it's available and there's a known way there
+ * (after a regression, favourites and kept properties can be cut off until the way to them is unlocked again)
+ * @param {String} location_id 
+ */
+function is_fast_travel_target(location_id) {
+    return location_id !== current_location.id 
+        && locations[location_id]?.canBeStarted(get_context())
+        && Number.isFinite(travel_times[current_location.id]?.[location_id]);
+}
+
 function create_fast_travel_choices() {
     let choice_list = [];
 
@@ -2680,10 +2691,7 @@ function create_fast_travel_choices() {
     });
 
     for(let i = 0; i < available_fast_travel.length; i++) { 
-        if(!locations[available_fast_travel[i]].canBeStarted(get_context())) { //skip if not unlocked or if finished
-            continue;
-        }
-        if(available_fast_travel[i] === current_location.id) { //do not show current location as a valid destination
+        if(!is_fast_travel_target(available_fast_travel[i])) { //skip if not unlocked, finished, unreachable, or the current location
             continue;
         }
 
@@ -5767,6 +5775,10 @@ function update_limbo_screen() {
         const description = document.createElement("div");
         description.classList.add("limbo_upgrade_description");
         description.textContent = translate(upgrade.description);
+        if(upgrade.getBonus(1)?.keeps) {
+            //bought after the current regression already happened
+            description.textContent += " (from your next regression on)";
+        }
 
         const effect = document.createElement("div");
         effect.classList.add("limbo_upgrade_effect");

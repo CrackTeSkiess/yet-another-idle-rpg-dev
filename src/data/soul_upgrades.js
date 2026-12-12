@@ -7,7 +7,12 @@
     getBonus(level) returns the total bonus at that level:
         stats and xp_multipliers are added to the hero as a bonus source (same format as for achievements),
         soul_gain is a multiplier for souls gathered from kills
+        keeps says which material things survive a regression (see build_regressed_save):
+            money: share of the money that is kept (0 to 1); equipment, storage, properties: true if kept
     name and description are translation keys
+
+    material things (money, items, properties) are lost on regression unless the matching "Soulbound" upgrade is bound;
+    since upgrades are bought in the limbo, after a regression already happened, they apply from the next regression on
 */
 
 class SoulUpgrade {
@@ -57,6 +62,46 @@ soul_upgrades["Soul harvest"] = new SoulUpgrade({
     cost_scaling: 1.8,
     getBonus: (level) => ({soul_gain: 1 + 0.1 * level}),
     getEffectText: (level) => `+${10 * level}% souls`,
+});
+
+soul_upgrades["Soulbound purse"] = new SoulUpgrade({
+    name: "soul upgrade soulbound purse name",
+    description: "soul upgrade soulbound purse desc",
+    max_level: 5,
+    base_cost: 250,
+    cost_scaling: 1.8,
+    getBonus: (level) => ({keeps: {money: 0.1 * level}}),
+    getEffectText: (level) => `keeps ${10 * level}% of your money`,
+});
+
+soul_upgrades["Soulbound deeds"] = new SoulUpgrade({
+    name: "soul upgrade soulbound deeds name",
+    description: "soul upgrade soulbound deeds desc",
+    max_level: 1,
+    base_cost: 800,
+    cost_scaling: 1,
+    getBonus: (level) => ({keeps: {properties: level > 0}}),
+    getEffectText: () => "keeps the properties you bought",
+});
+
+soul_upgrades["Soulbound chest"] = new SoulUpgrade({
+    name: "soul upgrade soulbound chest name",
+    description: "soul upgrade soulbound chest desc",
+    max_level: 1,
+    base_cost: 1500,
+    cost_scaling: 1,
+    getBonus: (level) => ({keeps: {storage: level > 0}}),
+    getEffectText: () => "keeps the contents of your personal chest",
+});
+
+soul_upgrades["Soulbound gear"] = new SoulUpgrade({
+    name: "soul upgrade soulbound gear name",
+    description: "soul upgrade soulbound gear desc",
+    max_level: 1,
+    base_cost: 2000,
+    cost_scaling: 1,
+    getBonus: (level) => ({keeps: {equipment: level > 0}}),
+    getEffectText: () => "keeps everything you have equipped",
 });
 
 Object.keys(soul_upgrades).forEach(upgrade_id => {

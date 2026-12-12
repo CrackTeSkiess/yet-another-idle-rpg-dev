@@ -10,6 +10,7 @@ import { soul_upgrades } from "./data/soul_upgrades.js";
     stored souls are spent on permanent upgrades (data/soul_upgrades.js) in the limbo, between two loops
 
     regressing keeps skills and knowledge (recipes, books, bestiary, achievements...), everything else is reset;
+    material things (money, items, properties) only survive through "Soulbound" upgrades (see get_kept_material);
     it's done by starting a fresh game and merging the kept parts of the previous save into it (see build_regressed_save)
 */
 
@@ -87,6 +88,25 @@ function get_upgrade_bonuses() {
 }
 
 /**
+ * @param {Object} upgrades upgrade_id: level, as in regression_state.upgrades
+ * @returns {Object} what material things a regression keeps: {money: share from 0 to 1, equipment, storage, properties: Boolean}
+ */
+function get_kept_material(upgrades = regression_state.upgrades) {
+    const kept = {money: 0, equipment: false, storage: false, properties: false};
+    Object.keys(upgrades || {}).forEach(upgrade_id => {
+        const keeps = soul_upgrades[upgrade_id]?.getBonus(upgrades[upgrade_id] || 0).keeps;
+        if(!keeps) {
+            return;
+        }
+        kept.money = Math.min(1, kept.money + (keeps.money || 0));
+        kept.equipment ||= !!keeps.equipment;
+        kept.storage ||= !!keeps.storage;
+        kept.properties ||= !!keeps.properties;
+    });
+    return kept;
+}
+
+/**
  * moves souls of the current loop to the stored ones and marks the start of a new loop; called right before regressing
  */
 function close_loop() {
@@ -118,7 +138,8 @@ const kept_save_keys = [
     "regression",
 ];
 //availability categories that survive a regression: known recipes, finished achievements and learned stances
-//locations are not kept, so bought properties (which are just unlocked locations) are lost along with the rest of the world
+//locations are not kept, so bought properties (which are just unlocked locations) are lost along with the rest of the world,
+//unless "Soulbound deeds" is bound
 const kept_availability_categories = ["recipe", "achievement", "stance"];
 //who the hero is
 const kept_character_keys = ["name", "titles", "selected_title", "bio"];
@@ -127,9 +148,11 @@ const kept_character_keys = ["name", "titles", "selected_title", "bio"];
  * @param {Object} fresh save data of a new game
  * @param {Object} previous save data from right before regressing
  * @param {String} hero_id key of the hero in save_data.levels.person
- * @returns {Object} save data of the new loop: the fresh game, with skills and knowledge of the previous one
+ * @param {Array} property_ids ids of locations that are properties, kept if "Soulbound deeds" is bound
+ * @returns {Object} save data of the new loop: the fresh game, with skills and knowledge of the previous one,
+ *                   and the material things that soul upgrades bound in earlier limbos keep
  */
-function build_regressed_save({fresh, previous, hero_id}) {
+function build_regressed_save({fresh, previous, hero_id, property_ids = []}) {
     const save = structuredClone(fresh);
 
     kept_save_keys.forEach(key => {
@@ -161,12 +184,41 @@ function build_regressed_save({fresh, previous, hero_id}) {
         save.levels.person[hero_id].skill_xp = structuredClone(previous_skills);
     }
 
+    //material things are lost, unless kept by soul upgrades; previous.regression has the upgrades bound before this regression
+    const kept = get_kept_material(previous.regression?.upgrades);
+    if(kept.money > 0) {
+        save.character.money = (save.character.money || 0) + Math.floor((previous.character?.money || 0) * kept.money);
+    }
+    if(kept.equipment && previous.character?.equipment) {
+        save.character.equipment ||= {};
+        Object.keys(previous.character.equipment).forEach(slot => {
+            if(previous.character.equipment[slot]) {
+                save.character.equipment[slot] = structuredClone(previous.character.equipment[slot]);
+            }
+        });
+    }
+    if(kept.storage && previous.inventories?.storage) {
+        save.inventories ||= {};
+        save.inventories.storage = structuredClone(previous.inventories.storage);
+    }
+    if(kept.properties) {
+        save.availabilities.location ||= {};
+        property_ids.forEach(property_id => {
+            //the location itself is the ownership, its bed and crafting station have their own availabilities
+            [property_id, property_id + ":housing", property_id + ":crafting"].forEach(availability_id => {
+                if(previous.availabilities?.location?.[availability_id] !== undefined) {
+                    save.availabilities.location[availability_id] = previous.availabilities.location[availability_id];
+                }
+            });
+        });
+    }
+
     return save;
 }
 
 export {
     regression_state,
     get_souls_for_kill, add_loop_souls, get_soul_gain_multiplier,
-    get_upgrade_level, get_upgrade_cost, buy_upgrade, get_upgrade_bonuses,
+    get_upgrade_level, get_upgrade_cost, buy_upgrade, get_upgrade_bonuses, get_kept_material,
     close_loop, load_regression_state, build_regressed_save,
 };

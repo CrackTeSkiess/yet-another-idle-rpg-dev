@@ -656,6 +656,16 @@ function Verify_Game_Objects() {
             console.error(`Soul upgrade "${upgrade_id}" needs max_level and base_cost above 0 and cost_scaling of at least 1`);
             has_issue = true;
         }
+        const keeps = upgrade.getBonus(upgrade.max_level)?.keeps;
+        Object.keys(keeps || {}).forEach(material => {
+            const value = keeps[material];
+            const is_valid = material === "money" ? (typeof value === "number" && value >= 0 && value <= 1) 
+                                                  : (["equipment", "storage", "properties"].includes(material) && typeof value === "boolean");
+            if(!is_valid) {
+                console.error(`Soul upgrade "${upgrade_id}" keeps "${material}" with an invalid value "${value}" (money takes a share from 0 to 1; equipment, storage and properties take true or false)`);
+                has_issue = true;
+            }
+        });
         Object.keys(upgrade.getBonus(1)?.stats || {}).forEach(stat => {
             if(character.getBaseStats()[stat] === undefined) {
                 console.error(`Soul upgrade "${upgrade_id}" gives a bonus to a non-existent stat "${stat}"`);

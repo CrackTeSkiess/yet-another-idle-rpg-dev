@@ -1065,6 +1065,14 @@ const achievements = {
     "soul upgrade hardened body desc": "Each death leaves your body a bit tougher than it found it",
     "soul upgrade soul harvest name": "Soul harvest",
     "soul upgrade soul harvest desc": "The hourglass draws more out of every soul it catches",
+    "soul upgrade soulbound purse name": "Soulbound purse",
+    "soul upgrade soulbound purse desc": "A few coins, tied to you with a thread of sand, follow you back through the hourglass",
+    "soul upgrade soulbound deeds name": "Soulbound deeds",
+    "soul upgrade soulbound deeds desc": "The homes you bought are still yours when you wake up, even if you have to find your way back to them",
+    "soul upgrade soulbound chest name": "Soulbound chest",
+    "soul upgrade soulbound chest desc": "Whatever lies in your personal chest is still there when you wake up",
+    "soul upgrade soulbound gear name": "Soulbound gear",
+    "soul upgrade soulbound gear desc": "The weapon in your hand and the clothes on your back wake up with you",
 }
 
 const english = {...dialogues, ...racial, ...ui, ...stats, ...skills, ...bio, ...misc_texts, ...locations, ...location_types, ...achievements};
