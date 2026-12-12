@@ -4,6 +4,9 @@
     permanent upgrades bought with stored souls, in the limbo between two loops (see regression.js)
 
     cost of the next level is base_cost * cost_scaling^current_level
+    the level can't go above getMaxLevel(soul class index): base_max_level, plus levels_per_class for each soul class above F
+    (see data/monster_classes.js), up to max_level; upgrades without base_max_level can always reach max_level;
+    an upgrade with required_class can't be bought at all before the hero's soul reaches that class
     getBonus(level) returns the total bonus at that level:
         stats and xp_multipliers are added to the hero as a bonus source (same format as for achievements),
         soul_gain is a multiplier for souls gathered from kills
@@ -15,12 +18,17 @@
     since upgrades are bought in the limbo, after a regression already happened, they apply from the next regression on
 */
 
+import { get_class_by_id } from "./monster_classes.js";
+
 class SoulUpgrade {
-    constructor({id, name, description, max_level, base_cost, cost_scaling, getBonus, getEffectText}) {
+    constructor({id, name, description, max_level, base_max_level, levels_per_class = 0, required_class, base_cost, cost_scaling, getBonus, getEffectText}) {
         this.id = id;
         this.name = name;
         this.description = description;
         this.max_level = max_level;
+        this.base_max_level = base_max_level ?? max_level;
+        this.levels_per_class = levels_per_class;
+        this.required_class = required_class; //id of the soul class needed to buy it at all (data/monster_classes.js), optional
         this.base_cost = base_cost;
         this.cost_scaling = cost_scaling;
         this.getBonus = getBonus;
@@ -30,6 +38,17 @@ class SoulUpgrade {
     getCost(current_level) {
         return Math.round(this.base_cost * this.cost_scaling ** current_level);
     }
+
+    /**
+     * @param {Number} soul_class_index index of the hero's soul class (0 for F)
+     * @returns {Number} highest level that can be bought with that soul class
+     */
+    getMaxLevel(soul_class_index) {
+        if(this.required_class && (soul_class_index || 0) < get_class_by_id(this.required_class).index) {
+            return 0;
+        }
+        return Math.min(this.max_level, this.base_max_level + this.levels_per_class * (soul_class_index || 0));
+    }
 }
 
 const soul_upgrades = {};
@@ -37,9 +56,11 @@ const soul_upgrades = {};
 soul_upgrades["Sharpened soul"] = new SoulUpgrade({
     name: "soul upgrade sharpened soul name",
     description: "soul upgrade sharpened soul desc",
-    max_level: 10,
+    max_level: 40,
+    base_max_level: 10,
+    levels_per_class: 5,
     base_cost: 150,
-    cost_scaling: 1.6,
+    cost_scaling: 1.3,
     getBonus: (level) => ({xp_multipliers: {all_skill: 1 + 0.05 * level}}),
     getEffectText: (level) => `+${5 * level}% skill xp`,
 });
@@ -47,9 +68,11 @@ soul_upgrades["Sharpened soul"] = new SoulUpgrade({
 soul_upgrades["Hardened body"] = new SoulUpgrade({
     name: "soul upgrade hardened body name",
     description: "soul upgrade hardened body desc",
-    max_level: 10,
+    max_level: 40,
+    base_max_level: 10,
+    levels_per_class: 5,
     base_cost: 180,
-    cost_scaling: 1.5,
+    cost_scaling: 1.3,
     getBonus: (level) => ({stats: {max_health: {multiplier: 1 + 0.02 * level}}}),
     getEffectText: (level) => `+${2 * level}% max health`,
 });
@@ -57,9 +80,11 @@ soul_upgrades["Hardened body"] = new SoulUpgrade({
 soul_upgrades["Soul harvest"] = new SoulUpgrade({
     name: "soul upgrade soul harvest name",
     description: "soul upgrade soul harvest desc",
-    max_level: 10,
+    max_level: 40,
+    base_max_level: 10,
+    levels_per_class: 5,
     base_cost: 300,
-    cost_scaling: 1.8,
+    cost_scaling: 1.35,
     getBonus: (level) => ({soul_gain: 1 + 0.1 * level}),
     getEffectText: (level) => `+${10 * level}% souls`,
 });
@@ -68,7 +93,7 @@ soul_upgrades["Soulbound purse"] = new SoulUpgrade({
     name: "soul upgrade soulbound purse name",
     description: "soul upgrade soulbound purse desc",
     max_level: 5,
-    base_cost: 250,
+    base_cost: 1000,
     cost_scaling: 1.8,
     getBonus: (level) => ({keeps: {money: 0.1 * level}}),
     getEffectText: (level) => `keeps ${10 * level}% of your money`,
@@ -78,7 +103,8 @@ soul_upgrades["Soulbound deeds"] = new SoulUpgrade({
     name: "soul upgrade soulbound deeds name",
     description: "soul upgrade soulbound deeds desc",
     max_level: 1,
-    base_cost: 800,
+    required_class: "D",
+    base_cost: 5000,
     cost_scaling: 1,
     getBonus: (level) => ({keeps: {properties: level > 0}}),
     getEffectText: () => "keeps the properties you bought",
@@ -88,7 +114,8 @@ soul_upgrades["Soulbound chest"] = new SoulUpgrade({
     name: "soul upgrade soulbound chest name",
     description: "soul upgrade soulbound chest desc",
     max_level: 1,
-    base_cost: 1500,
+    required_class: "C",
+    base_cost: 15000,
     cost_scaling: 1,
     getBonus: (level) => ({keeps: {storage: level > 0}}),
     getEffectText: () => "keeps the contents of your personal chest",
@@ -98,7 +125,8 @@ soul_upgrades["Soulbound gear"] = new SoulUpgrade({
     name: "soul upgrade soulbound gear name",
     description: "soul upgrade soulbound gear desc",
     max_level: 1,
-    base_cost: 2000,
+    required_class: "B",
+    base_cost: 60000,
     cost_scaling: 1,
     getBonus: (level) => ({keeps: {equipment: level > 0}}),
     getEffectText: () => "keeps everything you have equipped",

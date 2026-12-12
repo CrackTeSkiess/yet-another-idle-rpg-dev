@@ -114,6 +114,8 @@ import { open_storage, close_storage, move_item_to_storage, remove_item_from_sto
 import { Verify_Game_Objects } from "./verifier.js";
 import { process_conditions } from "./conditions.js";
 import { item_count_rewards, claimed_item_count_rewards } from "./data/item_count_rewards.js";
+import { get_soul_class } from "./data/monster_classes.js";
+import { simulate_progression, format_progression_report } from "./balance_model.js";
 import { regression_state, get_souls_for_kill, add_loop_souls, buy_upgrade, get_upgrade_bonuses, get_kept_material, close_loop, load_regression_state, build_regressed_save,
          wound_state, add_wound, is_next_defeat_deadly, add_sleep_time, reset_sleep_streak, get_anchor_cost, set_anchor, release_anchor } from "./regression.js";
 import { quests, questManager, active_quests } from "./quests.js";
@@ -6599,6 +6601,19 @@ function enable_dev_console() {
             return wound_state.wounds;
         },
         set_wounds: (amount) => { wound_state.wounds = Math.max(0, Math.min(amount, config.max_wounds)); update_displayed_souls(); return wound_state.wounds; },
+        //sets the souls stored in all loops, which give the soul class; doesn't change the spendable ones
+        set_total_souls: (amount) => { 
+            regression_state.total_souls = Math.max(0, amount); 
+            update_displayed_souls(); 
+            return get_soul_class(regression_state.total_souls).id; 
+        },
+        //estimates the hours of play to each soul class with the current tunables; assumptions override default_assumptions of balance_model.js
+        balance_report: (assumptions = {}) => {
+            const enemies = Object.values(enemy_templates).filter(enemy => enemy.add_to_bestiary).map(enemy => ({name: enemy.name, rank: enemy.rank}));
+            const result = simulate_progression({enemies, assumptions});
+            console.log(format_progression_report(result));
+            return result;
+        },
         add_xp: (amount) => { add_xp_to_character(amount); return character.getCurrentLvl(); },
         add_skill_xp: (skill, amount) => {
             if(!skills[skill]) {

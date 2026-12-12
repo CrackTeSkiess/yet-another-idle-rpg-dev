@@ -9,6 +9,8 @@ import { skills } from "../data/skills.js";
 import { location_types } from "../data/locations.js";
 import { character } from "../data/character.js";
 import { availability_havers } from "../data/component_references.js";
+import { get_soul_pressure_gap, get_soul_pressure_multipliers } from "../data/monster_classes.js";
+import { regression_state } from "../regression.js";
 import { Rewards } from "../rewards.js";
 
 
@@ -388,7 +390,7 @@ class CombatZone extends BaseLocation {
  
         for(let i = 0; i < enemy_group.length; i++) {
             const enemy = enemy_templates[enemy_group[i]];
-            let newEnemy;
+            let stats;
 
             if(this.enemy_stat_variation != 0) {
 
@@ -396,22 +398,34 @@ class CombatZone extends BaseLocation {
 
                 const base = 1 + variation;
                 const vary = 2 * variation;
-                newEnemy = new Enemy({...enemy,
-                    stats: {
-                        health: Math.round(enemy.stats.health * (base - Math.random() * vary)),
-                        attack: Math.round(enemy.stats.attack * (base - Math.random() * vary)),
-                        agility: Math.round(enemy.stats.agility * (base - Math.random() * vary)),
-                        dexterity: Math.round(enemy.stats.dexterity * (base - Math.random() * vary)),
-                        magic: Math.round(enemy.stats.magic * (base - Math.random() * vary)),
-                        intuition: Math.round(enemy.stats.intuition * (base - Math.random() * vary)),
-                        attack_speed: Math.round(enemy.stats.attack_speed * (base - Math.random() * vary) * 100) / 100,
-                        attack_count: Math.round((enemy.stats.attack_count || 1) * (base - Math.random() * vary)),
-                        defense: Math.round(enemy.stats.defense * (base - Math.random() * vary))
-                    },
-                });
+                stats = {
+                    health: Math.round(enemy.stats.health * (base - Math.random() * vary)),
+                    attack: Math.round(enemy.stats.attack * (base - Math.random() * vary)),
+                    agility: Math.round(enemy.stats.agility * (base - Math.random() * vary)),
+                    dexterity: Math.round(enemy.stats.dexterity * (base - Math.random() * vary)),
+                    magic: Math.round(enemy.stats.magic * (base - Math.random() * vary)),
+                    intuition: Math.round(enemy.stats.intuition * (base - Math.random() * vary)),
+                    attack_speed: Math.round(enemy.stats.attack_speed * (base - Math.random() * vary) * 100) / 100,
+                    attack_count: Math.round((enemy.stats.attack_count || 1) * (base - Math.random() * vary)),
+                    defense: Math.round(enemy.stats.defense * (base - Math.random() * vary))
+                };
             } else {
-                newEnemy = new Enemy({...enemy, stats: {...enemy.stats, attack_count: enemy.stats.attack_count || 1}});
+                stats = {...enemy.stats, attack_count: enemy.stats.attack_count || 1};
             }
+
+            //soul pressure: monsters above what the hero's soul withstands are stronger; challenges (story fights) are left as they are
+            const soul_pressure = this.is_challenge ? 0 : get_soul_pressure_gap(enemy.rank, regression_state.total_souls);
+            if(soul_pressure > 0) {
+                const multipliers = get_soul_pressure_multipliers(soul_pressure);
+                Object.keys(multipliers).forEach(stat => {
+                    if(typeof stats[stat] === "number") {
+                        stats[stat] = Math.round(stats[stat] * multipliers[stat]);
+                    }
+                });
+            }
+
+            const newEnemy = new Enemy({...enemy, stats});
+            newEnemy.soul_pressure = soul_pressure;
             newEnemy.is_alive = true
             newEnemy.init();
 

@@ -1,7 +1,7 @@
 "use strict";
 
 import { skills } from "../data/skills.js";
-import { clear_HTML_content, set_HTML, update_displayed_faved_stances, update_displayed_health, update_displayed_stance } from "../display.js";
+import { clear_HTML_content, set_HTML, get_enemy_name_html, update_displayed_faved_stances, update_displayed_health, update_displayed_stance } from "../display.js";
 import { enemy_tag_to_skill_mapping } from "../enemies.js";
 import { current_combat, selected_stance } from "../main.js";
 import { get_hit_chance } from "../misc.js";
@@ -245,7 +245,7 @@ function update_fighter_stats({fighter_index, is_attacker}) {
     fighter_div.children[0].style.display = null;
 
     if(fighter_div.querySelector(".fighter_name")) {
-        set_HTML(fighter_div.querySelector(".fighter_name"), fighter.name);
+        set_HTML(fighter_div.querySelector(".fighter_name"), get_enemy_name_html(fighter));
     }
 
     let disp_speed;
@@ -319,7 +319,7 @@ function update_defender_stats() {
     for(let i = 0; i < defenders.length; i++) { 
         defenders_div.children[i].children[0].style.display = null;
 
-        set_HTML(defenders_div.children[i].querySelector(".enemy_name"), current_combat.defenders[i].name);
+        set_HTML(defenders_div.children[i].querySelector(".enemy_name"), get_enemy_name_html(current_combat.defenders[i]));
 
         let disp_speed;
 

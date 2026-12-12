@@ -19,6 +19,8 @@ import interactableRegistry from "./data/interactables.js";
 import { item_count_rewards } from "./data/item_count_rewards.js";
 import { achievements } from "./data/achievements.js";
 import { soul_upgrades } from "./data/soul_upgrades.js";
+import { monster_classes, get_class_by_id } from "./data/monster_classes.js";
+import { config } from "./config.js";
 
 const trc = 1000000; //time rounding precision
 
@@ -362,6 +364,11 @@ function Verify_Game_Objects() {
             }
         }
 
+        if(!Number.isInteger(enemy.rank) || enemy.rank < 1) {
+            console.error(`Enemy "${key}" has an invalid rank "${enemy.rank}"; it needs a whole number of at least 1, which gives its monster class and its souls`);
+            has_issue = true;
+        }
+
         enemy_results[0]++;
         enemy_results[1]+=has_issue;
         results[0]++;
@@ -656,6 +663,18 @@ function Verify_Game_Objects() {
             console.error(`Soul upgrade "${upgrade_id}" needs max_level and base_cost above 0 and cost_scaling of at least 1`);
             has_issue = true;
         }
+        if(!(upgrade.base_max_level >= 0) || upgrade.base_max_level > upgrade.max_level || !(upgrade.levels_per_class >= 0)) {
+            console.error(`Soul upgrade "${upgrade_id}" needs base_max_level between 0 and max_level, and levels_per_class of at least 0`);
+            has_issue = true;
+        }
+        if(upgrade.required_class && !get_class_by_id(upgrade.required_class)) {
+            console.error(`Soul upgrade "${upgrade_id}" requires a non-existent soul class "${upgrade.required_class}"`);
+            has_issue = true;
+        }
+        if(upgrade.getMaxLevel(monster_classes.length - 1) < upgrade.max_level) {
+            console.error(`Soul upgrade "${upgrade_id}" can't reach its max_level ${upgrade.max_level} even with the highest soul class`);
+            has_issue = true;
+        }
         const keeps = upgrade.getBonus(upgrade.max_level)?.keeps;
         Object.keys(keeps || {}).forEach(material => {
             const value = keeps[material];
@@ -677,6 +696,30 @@ function Verify_Game_Objects() {
         soul_upgrade_results[1]+=has_issue;
         results[0]++;
         results[1]+=has_issue;
+    });
+
+    monster_classes.forEach((monster_class, index) => {
+        const previous = monster_classes[index - 1];
+        if(index === 0 ? (monster_class.min_rank !== 1 || monster_class.soul_threshold !== 0) 
+                       : (monster_class.min_rank <= previous.min_rank || monster_class.soul_threshold <= previous.soul_threshold || monster_class.soul_value <= previous.soul_value)) {
+            console.error(`Monster class "${monster_class.id}" is out of order: the first class starts at rank 1 and 0 souls, `
+                            + `then each class needs a higher min_rank, soul_threshold and soul_value than the one before`);
+            results[1]++;
+        }
+        if(monster_classes.findIndex(other => other.id === monster_class.id) !== index) {
+            console.error(`Monster class id "${monster_class.id}" is used more than once`);
+            results[1]++;
+        }
+    });
+    if(!get_class_by_id(config.soul_pressure_free_class)) {
+        console.error(`config.soul_pressure_free_class "${config.soul_pressure_free_class}" is not a monster class`);
+        results[1]++;
+    }
+    Object.keys(config.soul_pressure_multipliers).forEach(stat => {
+        if(!["health", "attack", "defense", "agility", "dexterity", "magic", "intuition", "attack_speed"].includes(stat) || !(config.soul_pressure_multipliers[stat] >= 1)) {
+            console.error(`config.soul_pressure_multipliers has an invalid entry "${stat}": ${config.soul_pressure_multipliers[stat]} (it takes enemy stats with a multiplier of at least 1)`);
+            results[1]++;
+        }
     });
 
     end_time = performance.now();

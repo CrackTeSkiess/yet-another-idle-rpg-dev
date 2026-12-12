@@ -39,7 +39,9 @@ import NPCRegistry from "./data/npcs.js";
 import { stances } from "./combat_stances.js";
 import { achievements } from "./data/achievements.js";
 import interactableRegistry from "./data/interactables.js";
-import { regression_state, get_upgrade_cost, get_upgrade_level, wound_state, get_anchor_cost } from "./regression.js";
+import { regression_state, get_upgrade_cost, get_upgrade_level, wound_state, get_anchor_cost,
+         get_hero_soul_class, get_upgrade_max_level, get_upgrade_unlock_class } from "./regression.js";
+import { monster_classes, get_monster_class, get_soul_pressure_gap } from "./data/monster_classes.js";
 import { soul_upgrades } from "./data/soul_upgrades.js";
 let activity_anim; //for the activity and gameAction animation interval
 
@@ -5221,7 +5223,7 @@ function create_bestiary_entry_content(enemy_name) {
     const entry_div = document.createElement("div");
 
     const name_div = document.createElement("div");
-    name_div.innerText = enemy_name;
+    set_HTML(name_div, get_enemy_name_html(enemy_templates[enemy_name]));
     name_div.classList.add("bestiary_entry_name");
     const kill_counter = document.createElement("div");
     kill_counter.innerText = enemy_killcount[enemy_name];
@@ -5239,7 +5241,11 @@ function create_bestiary_entry_tooltip(enemy_name) {
     bestiary_tooltip.classList.add("bestiary_entry_tooltip");
 
     const tooltip_xp = document.createElement("div"); //base xp enemy gives
-    insert_HTML(tooltip_xp, `<br>Base xp value: ${enemy.xp_value} <br><br>`);
+    const monster_class = get_monster_class(enemy.rank);
+    const pressure = get_soul_pressure_gap(enemy.rank, regression_state.total_souls);
+    insert_HTML(tooltip_xp, `<br>Class: ${monster_class.id}` 
+                            + (pressure > 0 ? ` (${pressure} above what your soul withstands: stronger than listed)` : "")
+                            + `<br>Base xp value: ${enemy.xp_value} <br><br>`);
     const tooltip_desc = document.createElement("div"); //enemy description
     tooltip_desc.innerText = enemy.description;
 
@@ -5788,9 +5794,74 @@ function update_displayed_souls() {
     if(regression_state.stored_souls > 0) {
         text += ` (${regression_state.stored_souls} stored)`;
     }
-    document.getElementById("soul_value").textContent = text;
+    const soul_class = get_hero_soul_class();
+    set_HTML(document.getElementById("soul_value"), `${get_class_badge_html({class_id: soul_class.id})} ${text}`);
     soul_div.title = "Souls of slain creatures, caught by the cracked hourglass. They are only kept once the hourglass is turned"
-                    + (regression_state.loop_count > 0 ? `\nLoops lived through: ${regression_state.loop_count}` : "");
+                    + (regression_state.loop_count > 0 ? `\nLoops lived through: ${regression_state.loop_count}` : "")
+                    + `\n${get_soul_class_text()}\n${get_soul_class_tooltip()}`;
+}
+
+/**
+ * @param {Object} params
+ * @param {String} params.class_id 
+ * @param {Number} [params.soul_pressure] classes of soul pressure on the enemy, shown as arrows
+ * @param {String} [params.title] tooltip
+ * @returns {String} html of a small badge with the class
+ */
+function get_class_badge_html({class_id, soul_pressure = 0, title = ""}) {
+    const pressure = soul_pressure > 0 ? `<span class="soul_pressure_mark">${"▲".repeat(soul_pressure)}</span>` : "";
+    return `<span class="monster_class_badge monster_class_${class_id}" title="${title}">${class_id}</span>${pressure}`;
+}
+
+/**
+ * @param {Object} enemy enemy or enemy template
+ * @returns {String} html of the enemy's name with a badge of its class (and soul pressure, for enemies in combat)
+ */
+function get_enemy_name_html(enemy) {
+    if(!enemy.rank) {
+        return enemy.name;
+    }
+    const monster_class = get_monster_class(enemy.rank);
+    const pressure = enemy.soul_pressure || 0;
+    const title = `${monster_class.id}-class monster` 
+                + (pressure > 0 ? `, ${pressure} class${pressure > 1 ? "es" : ""} above what your soul withstands: stronger than usual` : "");
+    return `${get_class_badge_html({class_id: monster_class.id, soul_pressure: pressure, title})} ${enemy.name}`;
+}
+
+/**
+ * @param {String} class_id 
+ * @returns {String} "an" or "a", as said before the letter of the class ("an F-class", "a B-class")
+ */
+function get_class_article(class_id) {
+    return "AEFHILMNORSX".includes(class_id[0]) ? "an" : "a";
+}
+
+/**
+ * @returns {String} short text with the class of the hero's soul and what the next one needs
+ */
+function get_soul_class_text() {
+    const soul_class = get_hero_soul_class();
+    const next_class = monster_classes[soul_class.index + 1];
+    return `Soul class: ${soul_class.id}` 
+            + (next_class ? ` | Class ${next_class.id} at ${format_number(next_class.soul_threshold)} souls stored in all (now ${format_number(regression_state.total_souls)})` : "");
+}
+
+/**
+ * @returns {String} explanation of soul classes and soul pressure, for tooltips
+ */
+function get_soul_class_tooltip() {
+    const free_class = config.soul_pressure_free_class;
+    return "Your soul grows with all the souls you ever stored, from class F to class S, like the monsters you face. "
+            + `Monsters of a class above both your soul and class ${free_class} press on your soul: they are stronger, more so for each class of difference. `
+            + "A stronger soul also lets you bind more levels of most soul upgrades";
+}
+
+/**
+ * @param {Number} number 
+ * @returns {String} number with thousands separated by spaces (so 15000000 => 15 000 000)
+ */
+function format_number(number) {
+    return Math.floor(number).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ");
 }
 
 /**
@@ -5821,6 +5892,11 @@ function update_limbo_screen() {
     const status = document.createElement("div");
     status.id = "limbo_status";
     status.textContent = `Loop ${regression_state.loop_count} | Stored souls: ${regression_state.stored_souls}`;
+    const soul_class_line = document.createElement("div");
+    soul_class_line.id = "limbo_soul_class";
+    soul_class_line.textContent = get_soul_class_text();
+    soul_class_line.title = get_soul_class_tooltip();
+    status.appendChild(soul_class_line);
 
     const upgrade_list = document.createElement("div");
     upgrade_list.id = "limbo_upgrade_list";
@@ -5835,7 +5911,9 @@ function update_limbo_screen() {
 
         const name = document.createElement("div");
         name.classList.add("limbo_upgrade_name");
-        name.textContent = `${translate(upgrade.name)} (${level}/${upgrade.max_level})`;
+        const max_level = get_upgrade_max_level(upgrade_id);
+        name.textContent = `${translate(upgrade.name)} (${level}/${max_level}`
+                            + (max_level < upgrade.max_level ? `, up to ${upgrade.max_level} with a stronger soul)` : ")");
 
         const description = document.createElement("div");
         description.classList.add("limbo_upgrade_description");
@@ -5853,7 +5931,8 @@ function update_limbo_screen() {
         const buy_button = document.createElement("div");
         buy_button.classList.add("limbo_upgrade_buy");
         if(cost === null) {
-            buy_button.textContent = "Maxed";
+            const unlock_class = get_upgrade_unlock_class(upgrade_id);
+            buy_button.textContent = unlock_class ? `Needs ${get_class_article(unlock_class.id)} ${unlock_class.id}-class soul` : "Maxed";
             buy_button.classList.add("limbo_button_disabled");
         } else {
             buy_button.textContent = `Bind (${cost} souls)`;
@@ -6317,6 +6396,7 @@ function is_element_above_x(element, x) {
 }
 
 export {
+    get_enemy_name_html,
     update_displayed_character_title,
     update_displayed_anchor_button,
     get_property_benefits,

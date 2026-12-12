@@ -48,7 +48,7 @@ There are no automated tests. Validation means running the game in a browser and
 - **Dev console**: set `enable_dev_mode: true` in `src/config.js` (keep it `false` in commits). This puts
   helpers on `window`: `give({...rewards})`, `add_active_effect(key, minutes)`, `add_money`, `add_xp`,
   `add_skill_xp`, `go_to(location)`, `set_flag`, `set_speed(n)`, `simulate_combat`, `list_items()`,
-  `add_souls(n)`, `regress()`, `knock_out()` (a defeat in the current combat location), `set_wounds(n)`,
+  `add_souls(n)`, `set_total_souls(n)`, `balance_report()`, `regress()`, `knock_out()` (a defeat in the current combat location), `set_wounds(n)`,
   `list_locations()`, `list_dialogues()`, `list_flags()`, `show_data_viewer()`, etc.
   (see `enable_dev_console()` in `src/main.js`).
 - Headless check: Playwright and Chromium are available in cloud sessions. Serve the repo, load the page
@@ -75,10 +75,10 @@ src/
   items.js, enemies.js, active_effects.js, crafting_recipes.js, crafting_component_filling.js,
   quests.js, activities.js, combat_stances.js, conditions.js, rewards.js, delayed_rewards.js,
   trade.js, market_saturation.js, weather.js, game_time.js, pathfinding.js, races.js,
-  reputation.js, character_creation.js, particles.js, misc.js, regression.js
+  reputation.js, character_creation.js, particles.js, misc.js, regression.js, balance_model.js
   data/             content definitions and registries: locations, dialogues, skills, npcs,
                     traders, inventory_templates, interactables, achievements, guilds,
-                    storage, character, component_references
+                    storage, character, component_references, soul_upgrades, monster_classes
   models/           classes: Location types, Person/Hero/NPC, Interactable, Skill, Combat,
                     GameAction/DialogueAction, Achievement, StatHaver, TradeItem, Story
   components/       composable parts: availability, dialogue, inventory, equipment,
@@ -126,8 +126,8 @@ src/
   achievement id and is saved. The selector next to the hero's name is filled by
   `update_displayed_character_title()`.
 - **Regression** (`src/regression.js`, upgrades in `src/data/soul_upgrades.js`): the hero starts with a
-  "Cracked hourglass". Kills by the hero add souls (`rank² × max(floor, 1/(1 + lifetime kills / scale))`,
-  plus a first-kill bonus; the tunables are in `config.js`). Turning the hourglass (`turn_hourglass()`)
+  "Cracked hourglass". Kills by the hero add souls (`soul value × max(floor, 1/(1 + lifetime kills / scale))`,
+  plus a first-kill bonus; the soul value comes from the monster class, the other tunables are in `config.js`). Turning the hourglass (`turn_hourglass()`)
   stores the souls and starts the hero over, keeping what `build_regressed_save()` lists: skills, known
   recipes, achievements, stances, books, bestiary, picked textlines, stats and options. It takes two reloads:
   `regress()` puts the save under `"regression pending"`. On startup, a pending regression starts a fresh
@@ -147,6 +147,18 @@ src/
   regression returns to that moment with the current meta progress. Saves from before anchors (no
   `regression.has_anchors`) get a free anchor at their current state on load (`give_free_anchor()`).
   The souls block shrinks the inventory list through `--soul_div_height`.
+- **Monster classes and long-term balance** (`src/data/monster_classes.js`): classes F, E, D, C, B, A, S come from the
+  enemy `rank` (F 1–2, E 3–4, D 5–6, C 7, B 8, A 9–10, S 11+), so a new enemy only needs a sensible rank (the verifier
+  requires a whole number of at least 1). Each class has a `soul_value` (souls per kill, ×`config.soul_value_rank_multiplier`
+  per rank above the class's first) and a `soul_threshold`: the hero's **soul class** comes from
+  `regression_state.total_souls` (spending doesn't lower it). **Soul pressure**: in combat zones (not `ChallengeZone`
+  story fights), `get_next_enemies()` multiplies the stats of an enemy whose class is above both the soul class and
+  `config.soul_pressure_free_class` (C) by `config.soul_pressure_multipliers`, once per class of difference, and sets
+  `enemy.soul_pressure` (shown as ▲ next to the class badge). Soul upgrades can have `base_max_level` + `levels_per_class`
+  (max level grows with the soul class, `getMaxLevel()`) and a `required_class`. The tunables are set with a rough model,
+  `src/balance_model.js` (`balance_report(assumptions)` in the dev console, also runs in node with an enemy list): with the
+  default assumptions (60 h loops, 40 kills/h at the frontier) an S-class soul takes about 3500 h and the first S kill about
+  500 h. The model doesn't simulate combat: re-run it and check its assumptions after changing souls, thresholds or upgrades.
 - **Properties**: a `SafeLocation` with `property: new LocationProperty({price, sold_at, sale_description})`
   (`src/models/location.js`) is a home the hero can buy. It starts locked and usually has a `LocationHousing`,
   and it is connected both ways to another location, like the Shack. Unowned properties are listed under

@@ -2,6 +2,7 @@
 
 import { config } from "./config.js";
 import { soul_upgrades } from "./data/soul_upgrades.js";
+import { monster_classes, get_soul_class, get_soul_value } from "./data/monster_classes.js";
 
 /*
     regression: the cracked hourglass the hero wakes up with can send them back to that awakening
@@ -45,7 +46,7 @@ const wound_state = {
  * @returns {Number} souls for killing it, before the soul gain multiplier
  */
 function get_souls_for_kill({rank, lifetime_kills}) {
-    const base = (rank || 1) ** 2;
+    const base = get_soul_value(rank);
     const decay = Math.max(config.soul_kill_decay_floor, 1 / (1 + lifetime_kills / config.soul_kill_decay_scale));
     const first_kill_bonus = lifetime_kills === 0 ? base * config.soul_first_kill_multiplier : 0;
     return base * decay + first_kill_bonus;
@@ -68,11 +69,37 @@ function add_loop_souls(souls) {
 }
 
 /**
- * @returns {Number|null} cost of the next level, or null if the upgrade is maxed or doesn't exist
+ * @returns {Object} class of the hero's soul (data/monster_classes.js), from all souls ever stored
+ */
+function get_hero_soul_class() {
+    return get_soul_class(regression_state.total_souls);
+}
+
+/**
+ * @returns {Number} highest level of the upgrade that the hero's soul class allows
+ */
+function get_upgrade_max_level(upgrade_id) {
+    return soul_upgrades[upgrade_id]?.getMaxLevel(get_hero_soul_class().index) || 0;
+}
+
+/**
+ * @returns {Object|null} lowest soul class that allows a level above the current one, or null if the upgrade is fully maxed
+ */
+function get_upgrade_unlock_class(upgrade_id) {
+    const upgrade = soul_upgrades[upgrade_id];
+    const level = get_upgrade_level(upgrade_id);
+    if(!upgrade || level >= upgrade.max_level) {
+        return null;
+    }
+    return monster_classes.find(soul_class => upgrade.getMaxLevel(soul_class.index) > level) || null;
+}
+
+/**
+ * @returns {Number|null} cost of the next level, or null if the upgrade is maxed for the hero's soul class or doesn't exist
  */
 function get_upgrade_cost(upgrade_id) {
     const upgrade = soul_upgrades[upgrade_id];
-    if(!upgrade || get_upgrade_level(upgrade_id) >= upgrade.max_level) {
+    if(!upgrade || get_upgrade_level(upgrade_id) >= get_upgrade_max_level(upgrade_id)) {
         return null;
     }
     return upgrade.getCost(get_upgrade_level(upgrade_id));
@@ -306,6 +333,7 @@ export {
     regression_state,
     get_souls_for_kill, add_loop_souls, get_soul_gain_multiplier,
     get_upgrade_level, get_upgrade_cost, buy_upgrade, get_upgrade_bonuses, get_kept_material,
+    get_hero_soul_class, get_upgrade_max_level, get_upgrade_unlock_class,
     close_loop, load_regression_state, build_regressed_save,
     wound_state, add_wound, is_next_defeat_deadly, add_sleep_time, reset_sleep_streak,
     get_anchor_cost, set_anchor, release_anchor,

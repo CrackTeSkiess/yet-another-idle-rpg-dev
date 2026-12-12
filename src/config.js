@@ -44,10 +44,16 @@ const config = {
     ui_element_for_enemy_display: "enemies_div",
     ui_element_for_hero_combat_display: "character_combat_management",
 
-    //regression (cracked hourglass); souls for a kill are rank^2 * max(decay_floor, 1/(1 + lifetime kills of that enemy / decay_scale))
+    //regression (cracked hourglass); souls for a kill are soul value * max(decay_floor, 1/(1 + lifetime kills of that enemy / decay_scale))
+    //soul value comes from the monster class of the enemy (data/monster_classes.js)
     soul_kill_decay_scale: 100, //lower means farming the same enemy stops paying off sooner
     soul_kill_decay_floor: 0.05,
-    soul_first_kill_multiplier: 5, //bonus for the first kill of an enemy type ever, as a multiplier of rank^2
+    soul_first_kill_multiplier: 5, //bonus for the first kill of an enemy type ever, as a multiplier of its soul value
+    soul_value_rank_multiplier: 1.4, //soul value of each rank above the lowest rank of its class, as a multiplier
+    //soul pressure: monsters of a class above the hero's soul class are stronger, once per class of difference;
+    //monsters up to the free class never are, so a hero without souls can still go through that part of the game
+    soul_pressure_free_class: "C",
+    soul_pressure_multipliers: {health: 1.5, attack: 1.3, defense: 1.2, agility: 1.1, dexterity: 1.1},
     //losing consciousness in combat gives a wound; losing it again with max_wounds wounds is death, which triggers a regression
     max_wounds: 2,
     wound_healing_sleep_minutes: 480, //uninterrupted sleep in a bed (in game minutes) that heals all wounds
