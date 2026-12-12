@@ -135,6 +135,16 @@ src/
   (`setSoulUpgradeBonuses`). Saves without `regression` data get the hourglass on load. New saved state
   must be classified as kept or reset there. Only voluntary regression exists so far (death still only
   knocks the hero out).
+- **Properties**: a `SafeLocation` with `property: new LocationProperty({price, sold_at, sale_description})`
+  (`src/models/location.js`) is a home the hero can buy. It starts locked and usually has a `LocationHousing`,
+  and it is connected both ways to another location, like the Shack. Unowned properties are listed under
+  "Buy a property" at the `sold_at` location (`get_properties_for_sale()` in `src/data/locations.js`).
+  `buy_property()` in `main.js` takes the money and calls `unlock_location()`. Owning a property just means
+  the location is unlocked, so it is saved with the other location availabilities and needs no save key of
+  its own. A regression resets it with the rest of the world. Its bed is a fast travel target, and its chest
+  is the global `player_storage`. The verifier checks `sold_at`, the price, the connections, and that the
+  property has a bed or a crafting station. Current ones are "Slum hovel" (Slums, 8S) and "Townhouse"
+  (Artisans' quarter, 40S, with a kitchen).
 - **Inline HTML handlers**: `index.html` and the generated HTML call functions through `window.*`
   assignments at the bottom of `main.js`. A function used from markup must be exported there.
 - **Save / load** (`create_save` / `load` in `main.js`): JSON in localStorage. The keys are

@@ -30,6 +30,28 @@ class LocationHousing {
     }
 }
 
+/**
+ * Makes a location purchasable: until it is bought, the location stays locked and is offered for sale
+ * in the "Buy a property" list of the location named in sold_at; buying it unlocks it (ownership is the location's own availability)
+ */
+class LocationProperty {
+    /**
+     * @param {Object} param0
+     * @param {Number} param0.price in base currency units (1W)
+     * @param {String} param0.sold_at id of the location where it can be bought; usually the one it's connected to
+     * @param {String} param0.sale_description shown in the tooltip of the offer
+     */
+    constructor({
+        price,
+        sold_at,
+        sale_description = "",
+    }) {
+        this.price = price;
+        this.sold_at = sold_at;
+        this.sale_description = sale_description;
+    }
+}
+
 class LocationCrafting {
     #availability;
 
@@ -175,6 +197,7 @@ class SafeLocation extends BaseLocation {
                 types = [], //{type, xp per tick}
                 housing = null,
                 crafting = null,
+                property = null, //LocationProperty; a purchasable location should start locked
                 light_level = "normal",
                 getDescription,
                 background_noises = [],
@@ -221,6 +244,7 @@ class SafeLocation extends BaseLocation {
         if(crafting) {
             availabilities["location"][this.id+":crafting"] = this.crafting.getAvailabilityComponent();
         }
+        this.property = property;
 
         this.tags["safe_zone"] = true;
     }
@@ -598,7 +622,7 @@ function get_location_type_penalty(type, stage, stat, category) {
 availability_havers.push(BaseLocation, LocationHousing, LocationCrafting, LocationActivity);
 
 export {
-    LocationHousing, LocationCrafting, LocationGatheringActivity, LocationType, LocationActivity,
+    LocationHousing, LocationCrafting, LocationProperty, LocationGatheringActivity, LocationType, LocationActivity,
     SafeLocation, CombatZone, ChallengeZone,
     get_location_type_penalty
 };

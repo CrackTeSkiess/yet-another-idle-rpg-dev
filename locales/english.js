@@ -996,9 +996,12 @@ const locations = {
     "sleep text bedroll": "Take a nap on the bedroll",
     "sleep text cot": "Take a nap on the cot",
     "sleep text open cot": "Lie down on an open cot",
+    "sleep text straw mattress": "Lie down on the straw mattress",
+    "sleep text bed": "Sleep in your own bed",
     
     "craft default": "Try to craft something",
     "craft cook": "Cook something on a campfire",
+    "craft kitchen": "Cook something in the kitchen",
     "craft tribe": "Use the tribe's workhuts to craft something",
 }
 

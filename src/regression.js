@@ -118,6 +118,7 @@ const kept_save_keys = [
     "regression",
 ];
 //availability categories that survive a regression: known recipes, finished achievements and learned stances
+//locations are not kept, so bought properties (which are just unlocked locations) are lost along with the rest of the world
 const kept_availability_categories = ["recipe", "achievement", "stance"];
 //who the hero is
 const kept_character_keys = ["name", "titles", "selected_title", "bio"];

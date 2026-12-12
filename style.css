@@ -989,9 +989,13 @@ input[type=checkbox], input[type=radio] {
 	font-size: 16px;
 }
 
+.property_unaffordable {
+	opacity: 0.6;
+}
+
 .equipment_slot_div:hover .item_tooltip, .trader_item_control:hover .item_tooltip, .inventory_item_control:hover .item_tooltip, 
 .equipped_item_control:hover .item_tooltip, 
-.start_activity:hover .job_tooltip, .activity_unavailable:hover .job_tooltip, #gathering_progress_bar_max:hover .job_tooltip, #location_name_div:hover .location_tooltip, 
+.start_activity:hover .job_tooltip, .activity_unavailable:hover .job_tooltip, .start_property:hover .job_tooltip, #gathering_progress_bar_max:hover .job_tooltip, #location_name_div:hover .location_tooltip, 
 .selectable_component:hover .item_tooltip, .achievement_div:hover .achievement_tooltip{
 	display: block;
 }

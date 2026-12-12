@@ -96,6 +96,7 @@ import { end_activity_animation,
          update_displayed_souls,
          update_limbo_screen,
          close_limbo_screen,
+         get_property_benefits,
          notification_sources,
          remove_displayed_notification,
          add_achievement_to_display,
@@ -2471,6 +2472,8 @@ function unlock_location({location, skip_message}) {
         //reloads the current location just in case it needs the new unlock to be added to current display
         //current action check most probably unnecessary
         if(current_location && !current_dialogue_source.id && !current_game_action) {
+            //travel times have to include the new location before it's displayed, otherwise its travel time shows up empty
+            update_pathing();
             change_location({location_id: current_location.id, skip_travel_time: true});
         }
     }
@@ -3420,6 +3423,47 @@ function leave_limbo() {
     update_displayed_souls();
     log_message("You wake up in the village, with a lingering feeling that you have lived through this before", "activity_unlocked");
     save_to_localStorage({key: is_on_dev() ? dev_save_key : save_key});
+}
+
+/**
+ * buys a property (a location with a property component) that's sold at the current location;
+ * owning it simply means that the location is unlocked, so it's saved with all the other location unlocks
+ * @param {String} location_id 
+ */
+function buy_property(location_id) {
+    const location = locations[location_id];
+    if(!location?.property) {
+        console.warn(`Tried to buy "${location_id}", which is not a property that can be bought`);
+        return;
+    }
+    if(location.isUnlocked()) {
+        log_message(`You already own the ${location.name}`);
+        return;
+    }
+    if(current_location?.id !== location.property.sold_at) {
+        log_message(`The ${location.name} can only be bought in the ${location.property.sold_at}`);
+        return;
+    }
+
+    const price = location.property.price;
+    if(character.money < price) {
+        log_message(`You can't afford the ${location.name} yet, it costs ${format_money(price)}`);
+        return;
+    }
+
+    const confirmed = window.confirm(
+        `Buy the ${location.name} for ${format_money(price).replace(/<[^>]*>/g, "")}?\n\n`
+        +"Owning it gives you:\n"
+        +get_property_benefits(location).map(benefit => `- ${benefit}`).join("\n")
+    );
+    if(!confirmed) {
+        return;
+    }
+
+    character.money -= price;
+    update_displayed_money();
+    log_message(`You bought the ${location.name} for ${format_money(price)}! It's now one of your homes: you can rest there, use your personal chest, and fast travel back to it from anywhere`, "location_unlocked");
+    unlock_location({location, skip_message: true});
 }
 
 /**
@@ -6203,6 +6247,7 @@ window.equip_item = character_equip_item;
 window.turn_hourglass = turn_hourglass;
 window.buy_soul_upgrade = buy_soul_upgrade;
 window.leave_limbo = leave_limbo;
+window.buy_property = buy_property;
 window.unequip_item = character_unequip_item;
 
 window.change_location = change_location;

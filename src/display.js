@@ -20,7 +20,7 @@ import { game_options,
 import { activities } from "./activities.js";
 import { format_time, current_game_time, seasons } from "./game_time.js";
 import { book_stats, item_templates, Weapon, Armor, Shield, rarity_multipliers, getItemRarity, getItemFromKey, item_log } from "./items.js";
-import { favourite_locations, location_types, locations } from "./data/locations.js";
+import { favourite_locations, location_types, locations, get_properties_for_sale } from "./data/locations.js";
 import { get_location_type_penalty } from "./models/location.js";
 import { enemy_killcount, enemy_templates } from "./enemies.js";
 import { expo, format_reading_time, stat_names, round_item_price, format_working_time, task_type_names, celsius_to_fahrenheit, is_a_older_than_b, select_outline_class } from "./misc.js"
@@ -2168,6 +2168,15 @@ function update_displayed_normal_location(location) {
         location_choice_divs["traders"].append(...create_location_choices({location: location, category: "trade"}));
     }
 
+    ///////////////////////////////////
+    //add buttons for buying properties
+
+    if(get_properties_for_sale(location.id).length > 0) {
+        location_choice_divs["properties"] = create_location_choice_dropdown({name: "Buy a property", icon: "home", class_name: "choice_property"});
+
+        location_choice_divs["properties"].append(...create_location_choices({location: location, category: "property"}));
+    }
+
      ////////////////////////////////////
     //add buttons for using interactables
 
@@ -2352,6 +2361,26 @@ function create_location_choices({location, category, is_combat = false}) {
             trader_div.setAttribute("onclick", "startTrade(this.getAttribute('data-trader'));");
             choice_list.push(trader_div);
         }
+    } else if (category === "property") {
+        get_properties_for_sale(location.id).forEach(property_location => {
+            const property_div = document.createElement("div");
+            const price = property_location.property.price;
+            const affordability_class = character.money >= price ? "" : " property_unaffordable";
+
+            insert_HTML(property_div, `<i class="material-icons location_choice_icon">check_box_outline_blank</i> Buy the [${property_location.name}] for <span class="property_price${affordability_class}">${format_money(price)}</span>`);
+            property_div.classList.add("start_property", "location_choice");
+            property_div.setAttribute("data-property", property_location.id);
+            property_div.setAttribute("onclick", "buy_property(this.getAttribute('data-property'));");
+
+            const property_tooltip = document.createElement("div");
+            property_tooltip.classList.add("job_tooltip");
+            let tooltip_content = property_location.property.sale_description ? `${property_location.property.sale_description}<br><br>` : "";
+            tooltip_content += "Owning it gives you:<br>" + get_property_benefits(property_location).map(benefit => `- ${benefit}`).join("<br>");
+            insert_HTML(property_tooltip, tooltip_content);
+            property_div.appendChild(property_tooltip);
+
+            choice_list.push(property_div);
+        });
     } else if (category === "interact") {
         for(let i = 0; i < location.interactables.length; i++) { 
             const interactable = interactableRegistry.get(location.interactables[i]);
@@ -2857,6 +2886,27 @@ function close_crafting_window() {
     action_div.style.display = "block";
     document.getElementById("crafting_window").style.display = "none";
     update_displayed_normal_location(current_location);
+}
+
+/**
+ * @param {*} location a location with a property component
+ * @returns {Array} short plain-text descriptions of what owning it gives
+ */
+function get_property_benefits(location) {
+    const benefits = [];
+    if(location.housing?.isUnlocked()) {
+        benefits.push("a bed to rest in, which you can fast travel back to from anywhere");
+        benefits.push("access to your personal chest, the same one as in all your other homes");
+    }
+    if(location.crafting?.isUnlocked()) {
+        const tiers = Object.keys(location.crafting.tiers).filter(crafting_category => location.crafting.tiers[crafting_category] > 0)
+                            .map(crafting_category => `${translate("ui " + crafting_category)} ${translate("word tier")} ${location.crafting.tiers[crafting_category]}`);
+        benefits.push(`a crafting station (${tiers.join(", ")})`);
+    }
+    if(location.is_under_roof) {
+        benefits.push("a roof over your head");
+    }
+    return benefits;
 }
 
 function create_crafting_station_tooltip(location_crafting) {
@@ -6189,6 +6239,7 @@ function is_element_above_x(element, x) {
 
 export {
     update_displayed_character_title,
+    get_property_benefits,
     update_displayed_souls,
     update_limbo_screen,
     close_limbo_screen,

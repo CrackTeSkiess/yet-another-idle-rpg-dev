@@ -241,6 +241,36 @@ function Verify_Game_Objects() {
                     has_issue = true;
                 }
             }
+            if(location.housing && !translations[language]?.[location.housing.text_to_sleep]) {
+                console.error(`Location "${key}" has no translation provided for its sleeping text ("${location.housing.text_to_sleep}") for your chosen language "${language}"`);
+                has_issue = true;
+            }
+
+            if(location.property) {
+                const property = location.property;
+                if(!locations[property.sold_at]) {
+                    console.error(`Property "${key}" is sold at a non-existent location "${property.sold_at}"`);
+                    has_issue = true;
+                } else if(!locations[property.sold_at].tags["safe_zone"]) {
+                    console.error(`Property "${key}" is sold at "${property.sold_at}", which is not a safe location`);
+                    has_issue = true;
+                }
+                if(!Number.isInteger(property.price) || property.price <= 0) {
+                    console.error(`Property "${key}" needs a price that is a positive integer, but has "${property.price}"`);
+                    has_issue = true;
+                }
+                if(!location.housing && !location.crafting) {
+                    console.error(`Property "${key}" has neither a bed nor a crafting station, so owning it gives nothing`);
+                    has_issue = true;
+                }
+                const has_way_in = Object.values(locations).some(other => other.tags["safe_zone"] && other.connected_locations.some(connection => connection.location === location));
+                const has_way_out = location.connected_locations.some(connection => connection.location?.connected_locations?.some(back => back.location === location));
+                if(!has_way_in || !has_way_out) {
+                    console.error(`Property "${key}" needs to be connected both ways to another location`);
+                    has_issue = true;
+                }
+            }
+
             Object.keys(location.activities).forEach(activity_key => {
                 if(!activities[location.activities[activity_key].activity_name]) {
                     console.error(`Location "${key}" refers to a non-existent activity "${location.activities[activity_key].activity_name}"`);
