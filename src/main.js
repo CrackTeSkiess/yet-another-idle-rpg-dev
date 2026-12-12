@@ -95,6 +95,7 @@ import { end_activity_animation,
          update_displayed_character_title,
          update_displayed_souls,
          update_limbo_screen,
+         update_displayed_anchor_button,
          close_limbo_screen,
          get_property_benefits,
          notification_sources,
@@ -113,7 +114,8 @@ import { open_storage, close_storage, move_item_to_storage, remove_item_from_sto
 import { Verify_Game_Objects } from "./verifier.js";
 import { process_conditions } from "./conditions.js";
 import { item_count_rewards, claimed_item_count_rewards } from "./data/item_count_rewards.js";
-import { regression_state, get_souls_for_kill, add_loop_souls, buy_upgrade, get_upgrade_bonuses, get_kept_material, close_loop, load_regression_state, build_regressed_save } from "./regression.js";
+import { regression_state, get_souls_for_kill, add_loop_souls, buy_upgrade, get_upgrade_bonuses, get_kept_material, close_loop, load_regression_state, build_regressed_save,
+         wound_state, add_wound, is_next_defeat_deadly, add_sleep_time, reset_sleep_streak, get_anchor_cost, set_anchor, release_anchor } from "./regression.js";
 import { quests, questManager, active_quests } from "./quests.js";
 import { get_current_temperature_smoothed, is_raining } from "./weather.js";
 import { Pathfinder, speed_modifiers_from_skills } from "./pathfinding.js";
@@ -243,6 +245,7 @@ let is_resting = true;
 
 //sleeping, true -> health regenerates, timer goes up faster
 let is_sleeping = false;
+let is_free_anchor_pending = false; //set when loading a save from before anchors existed (see give_free_anchor)
 
 let last_location_with_bed = null; //actually last location where player slept!
 let last_combat_location = null;
@@ -1217,12 +1220,14 @@ function do_sleeping() {
 function start_sleeping() {
     start_sleeping_display();
     is_sleeping = true;
+    reset_sleep_streak();
 
     last_location_with_bed = current_location.id;
 }
 
 function end_sleeping() {
     is_sleeping = false;
+    reset_sleep_streak();
     change_location({location_id: current_location.id, skip_travel_time: true});
     end_activity_animation();
 }
@@ -2141,7 +2146,19 @@ function kill_player({is_combat = true}) {
         if(game_stats.total_deaths >= 10) {
             process_rewards({rewards: {achievements: ["Not dead yet"]}, source_type: "death", source_name: "death count"});
         }
+
+        if(is_next_defeat_deadly() && die()) {
+            return;
+        }
+
         log_message("%HeroName% has lost consciousness", "hero_defeat");
+        const wounds = add_wound();
+        if(is_next_defeat_deadly()) {
+            log_message(`%HeroName% suffered a grievous wound (${wounds}/${config.max_wounds}). Losing consciousness again before it heals will be your death! A full night of sleep in a bed heals all wounds`, "hero_defeat");
+        } else {
+            log_message(`%HeroName% suffered a grievous wound (${wounds}/${config.max_wounds}). A full night of sleep in a bed heals all wounds`, "hero_defeat");
+        }
+        update_displayed_souls();
 
         update_displayed_health();
         if(game_options.auto_return_to_bed && last_location_with_bed) {
@@ -3375,29 +3392,135 @@ function turn_hourglass() {
     if(kept.properties) {
         kept_material.push("the properties you bought");
     }
+    const anchor = regression_state.anchor;
+    const lost_things = `${kept_material.length ? "the rest of your items and money" : "items, money"}, character level, quests, unlocked places and the passing of time`;
     const confirmed = window.confirm(
         "Turn the cracked hourglass?\n\n"
-        +"You will wake up in the village again, as on the very first day. "
+        +(anchor ? `You will wake up at your anchor, in ${get_location_name(anchor.location_id)} on ${anchor.game_time}. `
+                 : "You will wake up in the village again, as on the very first day. ")
         +`You will keep your skills, known recipes, finished books, achievements, the bestiary, and the ${souls} souls gathered in this life. `
         +(kept_material.length ? `Your soulbound upgrades also keep ${kept_material.join(", ")}. ` : "")
-        +`Everything else (${kept_material.length ? "the rest of your items and money" : "items, money"}, character level, quests, unlocked places and the passing of time) will be lost.`
+        +(anchor ? `Everything else (${lost_things}) goes back to how it was at that moment.\n\nRelease the anchor first to go back to the very first day instead.`
+                 : `Everything else (${lost_things}) will be lost.`)
     );
     if(confirmed) {
-        regress();
+        regress({cause: "hourglass"});
     }
 }
 
-function regress() {
+/**
+ * losing consciousness with too many wounds: the hourglass takes the hero back, whether they carry it or not
+ * @returns {Boolean} whether the regression started (it doesn't if the game couldn't be saved)
+ */
+function die() {
+    log_message("%HeroName% has died", "hero_defeat");
+    return regress({cause: "death"});
+}
+
+function get_location_name(location_id) {
+    return locations[location_id]?.name || location_id;
+}
+
+/**
+ * @returns {Object|null} current save data, ready to be an anchor
+ */
+function create_anchor_snapshot() {
+    const save = create_save();
+    if(!save) {
+        return null;
+    }
+    const snapshot = JSON.parse(save);
+    //the kept parts of a regression come from the save being regressed, and without this the anchor would contain itself
+    delete snapshot.regression;
+    snapshot.is_sleeping = false;
+    return snapshot;
+}
+
+/**
+ * anchors the current moment as the regression point; only while sleeping in a bed, paid with stored souls
+ */
+function set_anchor_here() {
+    if(!is_sleeping || !current_location?.housing?.isUnlocked()) {
+        log_message("You can only anchor yourself while sleeping in a bed");
+        return;
+    }
+    const character_level = character.getCurrentLvl();
+    const cost = get_anchor_cost(character_level);
+    if(cost > regression_state.stored_souls) {
+        log_message(`Anchoring this moment needs ${cost} stored souls, but you only have ${regression_state.stored_souls}`);
+        return;
+    }
+
+    const previous_anchor = regression_state.anchor;
+    const confirmed = window.confirm(
+        `Anchor this moment for ${cost} stored souls?\n\n`
+        +`From now on, dying or turning the hourglass will bring you back here, to ${current_location.name} on ${current_game_time.toString()}, `
+        +"instead of to your awakening. You keep your skills and knowledge, as with any regression."
+        +(previous_anchor ? `\n\nThis replaces your current anchor, in ${get_location_name(previous_anchor.location_id)} on ${previous_anchor.game_time}.` : "")
+    );
+    if(!confirmed) {
+        return;
+    }
+
+    if(!set_anchor({save: create_anchor_snapshot(), location_id: current_location.id, character_level, game_time: current_game_time.toString()})) {
+        return;
+    }
+    log_message("You hold the hourglass tight as you drift off. The sand inside stops for a moment: this is now your anchor", "activity_unlocked");
+    update_displayed_souls();
+    update_displayed_anchor_button({is_sleeping});
+    save_to_localStorage({key: is_on_dev() ? dev_save_key : save_key});
+}
+
+function release_current_anchor() {
+    const anchor = regression_state.anchor;
+    if(!anchor) {
+        return;
+    }
+    const confirmed = window.confirm(
+        `Release your anchor in ${get_location_name(anchor.location_id)} (${anchor.game_time})?\n\n`
+        +"Dying or turning the hourglass will then bring you back to your very first awakening. The souls paid for it are not returned."
+    );
+    if(!confirmed) {
+        return;
+    }
+    release_anchor();
+    log_message("You let go of your anchor. The sand in the hourglass flows freely again", "activity_unlocked");
+    update_displayed_souls();
+    update_displayed_anchor_button({is_sleeping});
+}
+
+/**
+ * saves from before anchors existed get one at their current state, for free
+ */
+function give_free_anchor() {
+    is_free_anchor_pending = false;
+    if(regression_state.anchor) {
+        return;
+    }
+    set_anchor({
+        save: create_anchor_snapshot(), location_id: current_location.id, character_level: character.getCurrentLvl(), 
+        game_time: current_game_time.toString(), is_free: true
+    });
+    log_message("The hourglass feels heavier, as if it had caught this very moment. If you were to die, this is where you would wake up again", "activity_unlocked");
+    update_displayed_souls();
+}
+
+/**
+ * @param {Object} param0 
+ * @param {String} param0.cause "hourglass" or "death"
+ */
+function regress({cause = "hourglass"} = {}) {
     const state_before = structuredClone(regression_state);
-    close_loop();
+    close_loop({cause});
     const save = create_save();
     if(!save) {
         //create_save() already reported the problem; don't leave the souls half-moved
         load_regression_state(state_before);
-        return;
+        return false;
     }
     localStorage.setItem(get_regression_key(), save);
     window.location.reload();
+    return true;
 }
 
 /**
@@ -3437,7 +3560,11 @@ function leave_limbo() {
     regression_state.is_in_limbo = false;
     close_limbo_screen();
     update_displayed_souls();
-    log_message("You wake up in the village, with a lingering feeling that you have lived through this before", "activity_unlocked");
+    if(regression_state.last_destination) {
+        log_message(`You wake up in ${get_location_name(regression_state.last_destination)}, at your anchor, with the feeling that you have lived through this before`, "activity_unlocked");
+    } else {
+        log_message("You wake up in the village, with a lingering feeling that you have lived through this before", "activity_unlocked");
+    }
     save_to_localStorage({key: is_on_dev() ? dev_save_key : save_key});
 }
 
@@ -3585,6 +3712,7 @@ function create_save() {
         save_data.claimed_item_count_rewards = Object.keys(claimed_item_count_rewards);
         save_data.picked_textlines = Object.keys(picked_textlines);
         save_data.regression = regression_state;
+        save_data.wounds = wound_state.wounds;
         save_data.last_rewarded_export = last_rewarded_export || 0;
         save_data["character"] = {
                                 name: character.name, titles: character.titles, selected_title: character.selected_title,
@@ -3927,7 +4055,10 @@ function load(save_data) {
             picked_textlines[key] = true;
         });
 
+        //saves from before anchors existed get one for free at their current state, so that their first death doesn't send them back to the very start
+        is_free_anchor_pending = !save_data.regression?.has_anchors;
         load_regression_state(save_data.regression);
+        wound_state.wounds = Math.min(save_data.wounds || 0, config.max_wounds);
 
         (save_data.claimed_item_count_rewards || []).forEach(reward_id => {
             //saves from before this mechanic simply have none claimed
@@ -5998,6 +6129,10 @@ function update() {
             if(is_sleeping) {
                 do_sleeping();
                 add_xp_to_skill({skill: skills["Sleeping"], xp_to_add: current_location.housing?.sleeping_xp_per_tick});
+                if(add_sleep_time(config.time_speedup_when_sleeping)) {
+                    log_message("After a full night of sleep, your wounds have healed", "activity_unlocked");
+                    update_displayed_souls();
+                }
             }
             else {
                 if(is_resting) {
@@ -6263,6 +6398,8 @@ window.equip_item = character_equip_item;
 window.turn_hourglass = turn_hourglass;
 window.buy_soul_upgrade = buy_soul_upgrade;
 window.leave_limbo = leave_limbo;
+window.set_anchor_here = set_anchor_here;
+window.release_current_anchor = release_current_anchor;
 window.buy_property = buy_property;
 window.unequip_item = character_unequip_item;
 
@@ -6452,7 +6589,17 @@ function enable_dev_console() {
         add_money: (amount) => { add_money_to_character(amount); return character.money; },
         add_souls: (amount) => { regression_state.loop_souls += amount; update_displayed_souls(); return regression_state.loop_souls; },
         regress: () => regress(),
-        add_xp: (amount) => { add_xp_to_character(amount); return character.xp.current_level; },
+        //loses consciousness as if defeated in combat (adds a wound, or dies with too many)
+        knock_out: () => {
+            if(!current_location?.parent_location) {
+                console.error("Only works in a combat location. Try go_to() one first.");
+                return;
+            }
+            kill_player({is_combat: true});
+            return wound_state.wounds;
+        },
+        set_wounds: (amount) => { wound_state.wounds = Math.max(0, Math.min(amount, config.max_wounds)); update_displayed_souls(); return wound_state.wounds; },
+        add_xp: (amount) => { add_xp_to_character(amount); return character.getCurrentLvl(); },
         add_skill_xp: (skill, amount) => {
             if(!skills[skill]) {
                 console.error(`No such skill as "${skill}". Try list_skills().`);
@@ -6576,6 +6723,9 @@ if(!pending_regression && (!is_on_dev() && save_key in localStorage || is_on_dev
     load_from_localstorage();
     character.updateStatsAndDisplay();
     update_displayed_xp_bonuses();
+    if(is_free_anchor_pending && !is_loading_error) {
+        give_free_anchor();
+    }
 } else {
     set_loading_screen_versions();
     character.addToInventory([

@@ -39,7 +39,7 @@ import NPCRegistry from "./data/npcs.js";
 import { stances } from "./combat_stances.js";
 import { achievements } from "./data/achievements.js";
 import interactableRegistry from "./data/interactables.js";
-import { regression_state, get_upgrade_cost, get_upgrade_level } from "./regression.js";
+import { regression_state, get_upgrade_cost, get_upgrade_level, wound_state, get_anchor_cost } from "./regression.js";
 import { soul_upgrades } from "./data/soul_upgrades.js";
 let activity_anim; //for the activity and gameAction animation interval
 
@@ -4627,7 +4627,37 @@ function start_sleeping_display(){
 
     action_div.appendChild(action_status_div);
     action_div.appendChild(action_end_div);
+    update_displayed_anchor_button({is_sleeping: true});
     start_activity_animation();
+}
+
+/**
+ * the button for anchoring a regression point, shown while sleeping once regression is known
+ * @param {Object} param0
+ * @param {Boolean} param0.is_sleeping 
+ */
+function update_displayed_anchor_button({is_sleeping}) {
+    let anchor_button = document.getElementById("anchor_button");
+    const is_regression_known = regression_state.loop_count > 0 || regression_state.stored_souls > 0 || regression_state.anchor;
+    if(!is_sleeping || !is_regression_known) {
+        anchor_button?.remove();
+        return;
+    }
+    if(!anchor_button) {
+        anchor_button = document.createElement("div");
+        anchor_button.id = "anchor_button";
+        anchor_button.addEventListener("click", () => window.set_anchor_here());
+        action_div.appendChild(anchor_button);
+    }
+
+    const cost = get_anchor_cost(character.getCurrentLvl());
+    const is_here = regression_state.anchor?.location_id === current_location?.id;
+    anchor_button.textContent = `Anchor this moment as your regression point (${cost} souls)`;
+    anchor_button.classList.toggle("anchor_button_disabled", cost > regression_state.stored_souls);
+    anchor_button.title = (cost > regression_state.stored_souls ? `You have ${regression_state.stored_souls} stored souls. ` : "")
+                        + "Dying or turning the hourglass brings you back to your anchor instead of to your awakening. You can only have one."
+                        + (regression_state.anchor ? `\nCurrent anchor: ${locations[regression_state.anchor.location_id]?.name || regression_state.anchor.location_id}, ${regression_state.anchor.game_time}` : "")
+                        + (is_here ? " (here)" : "");
 }
 
 function start_reading_display(title) {
@@ -5704,8 +5734,12 @@ function update_displayed_character_title() {
  */
 function update_displayed_souls() {
     const soul_div = document.getElementById("soul_div");
-    const is_known = regression_state.loop_count > 0 || regression_state.stored_souls > 0 || regression_state.loop_souls >= 1;
+    const is_known = regression_state.loop_count > 0 || regression_state.stored_souls > 0 || regression_state.loop_souls >= 1 
+                    || wound_state.wounds > 0 || regression_state.anchor;
     soul_div.style.display = is_known ? "" : "none";
+    //the inventory list below has a fixed height, so it gets shorter by as many lines as are shown here (20px each, plus padding and border)
+    const line_count = 1 + (wound_state.wounds > 0 ? 1 : 0) + (regression_state.anchor ? 1 : 0);
+    document.documentElement.style.setProperty("--soul_div_height", is_known ? `${line_count * 20 + 5}px` : "0px");
     if(!is_known) {
         return;
     }
@@ -5717,7 +5751,37 @@ function update_displayed_souls() {
         turn_button.id = "turn_hourglass_button";
         turn_button.textContent = "Turn the hourglass";
         turn_button.addEventListener("click", () => window.turn_hourglass());
-        soul_div.append(soul_value, turn_button);
+
+        const wound_value = document.createElement("div");
+        wound_value.id = "wound_value";
+
+        const anchor_line = document.createElement("div");
+        anchor_line.id = "anchor_line";
+        const anchor_value = document.createElement("span");
+        anchor_value.id = "anchor_value";
+        const anchor_release_button = document.createElement("span");
+        anchor_release_button.id = "anchor_release_button";
+        anchor_release_button.textContent = "Release";
+        anchor_release_button.addEventListener("click", () => window.release_current_anchor());
+        anchor_line.append(anchor_value, anchor_release_button);
+
+        soul_div.append(soul_value, turn_button, wound_value, anchor_line);
+    }
+
+    const wound_value = document.getElementById("wound_value");
+    wound_value.style.display = wound_state.wounds > 0 ? "" : "none";
+    wound_value.textContent = `Wounds: ${wound_state.wounds}/${config.max_wounds}` + (wound_state.wounds >= config.max_wounds ? " - next defeat is death" : "");
+    wound_value.classList.toggle("wound_value_deadly", wound_state.wounds >= config.max_wounds);
+    wound_value.title = "You get a wound each time you lose consciousness in combat. Losing consciousness with "
+                        + `${config.max_wounds} wounds is death, which turns the hourglass. A full night of sleep in a bed heals all wounds`;
+
+    const anchor = regression_state.anchor;
+    const anchor_line = document.getElementById("anchor_line");
+    anchor_line.style.display = anchor ? "" : "none";
+    if(anchor) {
+        document.getElementById("anchor_value").textContent = `Anchor: ${locations[anchor.location_id]?.name || anchor.location_id}`;
+        anchor_line.title = `Your regression point: ${locations[anchor.location_id]?.name || anchor.location_id}, ${anchor.game_time}, character level ${anchor.character_level}.`
+                            + " Dying or turning the hourglass brings you back to it";
     }
 
     let text = `Souls: ${Math.floor(regression_state.loop_souls)}`;
@@ -5750,7 +5814,8 @@ function update_limbo_screen() {
 
     const intro = document.createElement("div");
     intro.id = "limbo_intro";
-    intro.textContent = "Between two heartbeats, in a place without time, the souls you gathered drift around the hourglass. "
+    intro.textContent = (regression_state.last_end === "death" ? "You died. Before your body even hit the ground, the hourglass caught your soul and turned on its own. " : "")
+                       +"Between two heartbeats, in a place without time, the souls you gathered drift around the hourglass. "
                        +"Some of them could be bound to you for good, before the sand settles and you wake up again.";
 
     const status = document.createElement("div");
@@ -5805,7 +5870,9 @@ function update_limbo_screen() {
 
     const wake_button = document.createElement("div");
     wake_button.id = "limbo_wake_button";
-    wake_button.textContent = "Wake up";
+    wake_button.textContent = regression_state.last_destination 
+                                ? `Wake up at your anchor (${locations[regression_state.last_destination]?.name || regression_state.last_destination})` 
+                                : "Wake up";
     wake_button.addEventListener("click", () => window.leave_limbo());
 
     panel.append(title, intro, status, upgrade_list, wake_button);
@@ -6251,6 +6318,7 @@ function is_element_above_x(element, x) {
 
 export {
     update_displayed_character_title,
+    update_displayed_anchor_button,
     get_property_benefits,
     update_displayed_souls,
     update_limbo_screen,

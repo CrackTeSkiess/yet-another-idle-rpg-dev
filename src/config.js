@@ -48,6 +48,12 @@ const config = {
     soul_kill_decay_scale: 100, //lower means farming the same enemy stops paying off sooner
     soul_kill_decay_floor: 0.05,
     soul_first_kill_multiplier: 5, //bonus for the first kill of an enemy type ever, as a multiplier of rank^2
+    //losing consciousness in combat gives a wound; losing it again with max_wounds wounds is death, which triggers a regression
+    max_wounds: 2,
+    wound_healing_sleep_minutes: 480, //uninterrupted sleep in a bed (in game minutes) that heals all wounds
+    //cost in stored souls of anchoring a regression point, base * max(1, character level)^exponent
+    anchor_cost_base: 60,
+    anchor_cost_exponent: 1.5,
 };
 
 

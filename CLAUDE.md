@@ -48,6 +48,7 @@ There are no automated tests. Validation means running the game in a browser and
 - **Dev console**: set `enable_dev_mode: true` in `src/config.js` (keep it `false` in commits). This puts
   helpers on `window`: `give({...rewards})`, `add_active_effect(key, minutes)`, `add_money`, `add_xp`,
   `add_skill_xp`, `go_to(location)`, `set_flag`, `set_speed(n)`, `simulate_combat`, `list_items()`,
+  `add_souls(n)`, `regress()`, `knock_out()` (a defeat in the current combat location), `set_wounds(n)`,
   `list_locations()`, `list_dialogues()`, `list_flags()`, `show_data_viewer()`, etc.
   (see `enable_dev_console()` in `src/main.js`).
 - Headless check: Playwright and Chromium are available in cloud sessions. Serve the repo, load the page
@@ -136,8 +137,16 @@ src/
   must be classified as kept or reset there. Material things (money, equipment, the personal chest,
   properties) are reset unless a "Soulbound" upgrade keeps them: its `getBonus(level).keeps` is read by
   `get_kept_material()`, using the upgrades of the save being regressed. They are bought in the limbo, after
-  the current regression, so they apply from the next one on. The carried inventory is always lost. Only
-  voluntary regression exists so far (death still only knocks the hero out).
+  the current regression, so they apply from the next one on. The carried inventory is always lost.
+  Death also regresses: `kill_player` gives a wound for each defeat in combat (`wound_state`, saved as
+  `wounds`, reset by a regression), and a defeat with `config.max_wounds` wounds calls `die()`. Eight hours of
+  uninterrupted sleep in a bed (`add_sleep_time`) heal all wounds. `regression_state.last_end` says whether the
+  loop ended by `"hourglass"` or `"death"`. An **anchor** (`regression_state.anchor`, set by `set_anchor_here()`
+  while sleeping, paid with stored souls: `anchor_cost_base × level^anchor_cost_exponent`) is a full save
+  without its `regression` part. `build_regressed_save()` uses it as the base instead of the fresh game, so a
+  regression returns to that moment with the current meta progress. Saves from before anchors (no
+  `regression.has_anchors`) get a free anchor at their current state on load (`give_free_anchor()`).
+  The souls block shrinks the inventory list through `--soul_div_height`.
 - **Properties**: a `SafeLocation` with `property: new LocationProperty({price, sold_at, sale_description})`
   (`src/models/location.js`) is a home the hero can buy. It starts locked and usually has a `LocationHousing`,
   and it is connected both ways to another location, like the Shack. Unowned properties are listed under

@@ -2459,7 +2459,8 @@ i {
 }
 
 #inventory_content_div {
-	height: 309px;
+	/* the souls line (regression) takes some of the space when it's shown, see update_displayed_souls() */
+	height: calc(309px - var(--soul_div_height, 0px));
 	overflow-y: scroll;
 	overflow-x: visible;
 }
@@ -2961,9 +2962,56 @@ i {
 	color: #c9b8ff;
 	border-bottom: 1px solid white;
 	padding: 2px 5px 2px 5px;
+	line-height: 20px; /* fixed, so that the inventory list can make room for it */
 	display: flex;
+	flex-wrap: wrap;
 	justify-content: space-between;
 	cursor: default;
+}
+
+#wound_value, #anchor_line {
+	flex-basis: 100%;
+}
+
+#wound_value {
+	color: #ff9a9a;
+}
+
+.wound_value_deadly {
+	color: #ff5050 !important;
+	font-weight: bold;
+}
+
+#anchor_line {
+	display: flex;
+	justify-content: space-between;
+}
+
+#anchor_release_button {
+	cursor: pointer;
+	font-style: italic;
+}
+
+#anchor_release_button:hover {
+	text-decoration: underline;
+}
+
+#anchor_button {
+	text-align: center;
+	font-size: 18px;
+	color: #c9b8ff;
+	border-bottom: 1px solid white;
+	cursor: pointer;
+	padding: 5px;
+}
+
+#anchor_button:hover {
+	background-color: var(--active_button_color);
+}
+
+.anchor_button_disabled {
+	opacity: 0.5;
+	cursor: default !important;
 }
 
 #turn_hourglass_button {
