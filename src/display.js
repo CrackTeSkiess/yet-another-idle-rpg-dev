@@ -40,7 +40,7 @@ import { stances } from "./combat_stances.js";
 import { achievements } from "./data/achievements.js";
 import interactableRegistry from "./data/interactables.js";
 import { regression_state, get_upgrade_cost, get_upgrade_level, wound_state, get_anchor_cost,
-         get_hero_soul_class, get_upgrade_max_level, get_upgrade_unlock_class } from "./regression.js";
+         get_hero_soul_class, get_upgrade_max_level, get_upgrade_unlock_class, get_max_wounds } from "./regression.js";
 import { monster_classes, get_monster_class, get_soul_pressure_gap } from "./data/monster_classes.js";
 import { soul_upgrades } from "./data/soul_upgrades.js";
 let activity_anim; //for the activity and gameAction animation interval
@@ -5776,10 +5776,11 @@ function update_displayed_souls() {
 
     const wound_value = document.getElementById("wound_value");
     wound_value.style.display = wound_state.wounds > 0 ? "" : "none";
-    wound_value.textContent = `Wounds: ${wound_state.wounds}/${config.max_wounds}` + (wound_state.wounds >= config.max_wounds ? " - next defeat is death" : "");
-    wound_value.classList.toggle("wound_value_deadly", wound_state.wounds >= config.max_wounds);
+    const max_wounds = get_max_wounds();
+    wound_value.textContent = `Wounds: ${wound_state.wounds}/${max_wounds}` + (wound_state.wounds >= max_wounds ? " - next defeat is death" : "");
+    wound_value.classList.toggle("wound_value_deadly", wound_state.wounds >= max_wounds);
     wound_value.title = "You get a wound each time you lose consciousness in combat. Losing consciousness with "
-                        + `${config.max_wounds} wounds is death, which turns the hourglass. A full night of sleep in a bed heals all wounds`;
+                        + `${max_wounds} wounds is death, which turns the hourglass. A full night of sleep in a bed heals all wounds`;
 
     const anchor = regression_state.anchor;
     const anchor_line = document.getElementById("anchor_line");

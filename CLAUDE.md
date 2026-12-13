@@ -147,6 +147,16 @@ src/
   regression returns to that moment with the current meta progress. Saves from before anchors (no
   `regression.has_anchors`) get a free anchor at their current state on load (`give_free_anchor()`).
   The souls block shrinks the inventory list through `--soul_div_height`.
+  Step 3 mechanics: more `keeps` (`pocket`: favourite stacks of the carried inventory, unique items excluded;
+  `paths`: the unlocked bit of locations that are neither properties nor `ChallengeZone`s; `level_share`: the hero starts
+  at that share of `regression_state.highest_character_level`, written to `levels.person[hero].total_xp`, which is what
+  v0.6 loads, and to `character.xp`), and `max_wounds` from upgrades (`get_max_wounds()`; use it, not
+  `config.max_wounds`). The first clear of a combat zone in all loops (`regression_state.cleared_zones`) gives
+  `config.soul_first_clear_multiplier` × the zone's highest soul value (`register_zone_clear()` in `finish_combat_round`).
+  The `hardcore_regression` option makes every defeat in combat a death. Conditions take
+  `regression: {loops: {at_least, at_most}, last_end: {yes, not}, soul_class: {at_least, at_most}, has_anchor}`
+  (`last_end` is `"hourglass"`, `"death"` or `"none"`); `get_context()` provides the state, and the verifier checks
+  the values on every availability.
 - **Monster classes and long-term balance** (`src/data/monster_classes.js`): classes F, E, D, C, B, A, S come from the
   enemy `rank` (F 1–2, E 3–4, D 5–6, C 7, B 8, A 9–10, S 11+), so a new enemy only needs a sensible rank (the verifier
   requires a whole number of at least 1). Each class has a `soul_value` (souls per kill, ×`config.soul_value_rank_multiplier`

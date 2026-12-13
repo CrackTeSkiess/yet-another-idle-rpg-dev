@@ -880,6 +880,7 @@ const ui = {
     "option bar outline": "Text outline on xp/stamina/mana/health bars",
     "option tooltip outline": "Text outline in item tooltips",
     "option bed return": "Return to last bed upon defeat",
+    "option hardcore regression": "Hardcore: every defeat in combat is death",
     "option remember filters": "Remember message log filters",
     "option dont autoswitch": "Don't autoswitch out from inventory when starting combat",
     "option dynamic message": "Use dynamically updated messages for loot and for location clear xp",
@@ -1073,6 +1074,14 @@ const achievements = {
     "soul upgrade soulbound chest desc": "Whatever lies in your personal chest is still there when you wake up",
     "soul upgrade soulbound gear name": "Soulbound gear",
     "soul upgrade soulbound gear desc": "The weapon in your hand and the clothes on your back wake up with you",
+    "soul upgrade soulbound pocket name": "Soulbound pocket",
+    "soul upgrade soulbound pocket desc": "A few of your favourite things (marked with a star) are still in your pockets when you wake up. Unique items can't be kept",
+    "soul upgrade soul echo name": "Soul echo",
+    "soul upgrade soul echo desc": "Your body remembers some of the strength it once had",
+    "soul upgrade remembered paths name": "Remembered paths",
+    "soul upgrade remembered paths desc": "The places you found stay open to you, though the world has forgotten that you ever went there. Homes and story fights are not included",
+    "soul upgrade enduring soul name": "Enduring soul",
+    "soul upgrade enduring soul desc": "Your soul clings a little longer to a broken body",
 }
 
 const english = {...dialogues, ...racial, ...ui, ...stats, ...skills, ...bio, ...misc_texts, ...locations, ...location_types, ...achievements};

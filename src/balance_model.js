@@ -28,7 +28,8 @@ const default_assumptions = {
     loop_ramp_factor: 0.92,     //each loop lived through makes the ramp shorter (kept skills, knowledge)...
     min_loop_ramp_factor: 0.5,  //...down to this
     //how much each soul upgrade bonus shortens the ramp: ramp / (1 + sum of effect * bonus)
-    upgrade_ramp_effects: {all_skill: 0.3, max_health: 0.5, equipment: 0.2, money: 0.1, storage: 0.05, properties: 0.05},
+    upgrade_ramp_effects: {all_skill: 0.3, max_health: 0.5, equipment: 0.2, money: 0.1, storage: 0.05, properties: 0.05,
+                           pocket: 0.02, paths: 0.1, level_share: 0.3, max_wounds: 0.05},
 };
 
 /**
@@ -45,7 +46,8 @@ function get_ramp_hours(class_index, ramp) {
 }
 
 function get_upgrade_effects(upgrades) {
-    const effects = {soul_gain: 1, all_skill: 0, max_health: 0, equipment: 0, money: 0, storage: 0, properties: 0};
+    const effects = {soul_gain: 1, all_skill: 0, max_health: 0, equipment: 0, money: 0, storage: 0, properties: 0,
+                     pocket: 0, paths: 0, level_share: 0, max_wounds: 0};
     Object.keys(upgrades).forEach(upgrade_id => {
         const bonus = soul_upgrades[upgrade_id].getBonus(upgrades[upgrade_id]);
         effects.soul_gain *= bonus.soul_gain || 1;
@@ -55,6 +57,10 @@ function get_upgrade_effects(upgrades) {
         effects.money += bonus.keeps?.money || 0;
         effects.storage += bonus.keeps?.storage ? 1 : 0;
         effects.properties += bonus.keeps?.properties ? 1 : 0;
+        effects.pocket += bonus.keeps?.pocket || 0;
+        effects.paths += bonus.keeps?.paths ? 1 : 0;
+        effects.level_share += bonus.keeps?.level_share || 0;
+        effects.max_wounds += bonus.max_wounds || 0;
     });
     return effects;
 }

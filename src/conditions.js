@@ -97,6 +97,22 @@
         guild_ranks: {
             "guild_key": Number
         }
+
+        regression: { //the hero's past lives (see regression.js); every given part has to match
+            loops: { //loops lived through, i.e. regressions so far
+                at_least: Number,
+                at_most: Number,
+            },
+            last_end: { //how the last loop ended: "hourglass", "death", or "none" before the first regression; each a String or an array of Strings
+                yes: String|[String],
+                not: String|[String],
+            },
+            soul_class: { //class of the hero's soul, "F" to "S" (see data/monster_classes.js)
+                at_least: String,
+                at_most: String,
+            },
+            has_anchor: Boolean,
+        }
     }
 */
 
@@ -375,6 +391,10 @@ const process_conditions = (conditions, context) => {
         });
     }
 
+    if(conditions[0].regression && !is_regression_condition_met(conditions[0].regression, context.regression)) {
+        met = 0;
+    }
+
     if(conditions[0].guild_ranks) {
         Object.keys(conditions[0].guild_ranks).forEach(guild => {
             if(character.getGuildMemberComponent().getGuildRank({guild_id: guild}) < conditions[0].guild_ranks[guild]) {
@@ -384,6 +404,41 @@ const process_conditions = (conditions, context) => {
     }
 
     return met;
+}
+
+/**
+ * @param {Object} rule the "regression" part of conditions
+ * @param {Object} state {loop_count, last_end, soul_class, soul_classes (ids from weakest to strongest), has_anchor}, from the context
+ * @returns {Boolean}
+ */
+const is_regression_condition_met = (rule, state) => {
+    if(!state) {
+        return false;
+    }
+    if(rule.loops) {
+        if("at_least" in rule.loops && state.loop_count < rule.loops.at_least) {
+            return false;
+        }
+        if("at_most" in rule.loops && state.loop_count > rule.loops.at_most) {
+            return false;
+        }
+    }
+    if(rule.last_end && !is_value_allowed(state.last_end || "none", rule.last_end)) {
+        return false;
+    }
+    if(rule.soul_class) {
+        const index = state.soul_classes.indexOf(state.soul_class);
+        if("at_least" in rule.soul_class && index < state.soul_classes.indexOf(rule.soul_class.at_least)) {
+            return false;
+        }
+        if("at_most" in rule.soul_class && index > state.soul_classes.indexOf(rule.soul_class.at_most)) {
+            return false;
+        }
+    }
+    if("has_anchor" in rule && !!rule.has_anchor !== !!state.has_anchor) {
+        return false;
+    }
+    return true;
 }
 
 /**
@@ -414,4 +469,4 @@ const is_hour_in_range = (hour, {from, to}) => {
     }
 }
 
-export {process_conditions, is_value_allowed, is_hour_in_range};
+export {process_conditions, is_value_allowed, is_hour_in_range, is_regression_condition_met};

@@ -20,6 +20,7 @@ import { item_count_rewards } from "./data/item_count_rewards.js";
 import { achievements } from "./data/achievements.js";
 import { soul_upgrades } from "./data/soul_upgrades.js";
 import { monster_classes, get_class_by_id } from "./data/monster_classes.js";
+import { availabilities } from "./data/component_references.js";
 import { config } from "./config.js";
 
 const trc = 1000000; //time rounding precision
@@ -28,7 +29,7 @@ const valid_moon_phases = ["Full", "Waning", "New", "Waxing"];
 const valid_days_of_week = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 /**
- * checks values of time-based condition keys (moon_phase, day_of_week, hours)
+ * checks values of time-based condition keys (moon_phase, day_of_week, hours) and of regression conditions
  * @param {Array} conditions in the usual format (see conditions.js)
  * @returns {Array} list of issue descriptions, empty if everything is fine
  */
@@ -55,6 +56,32 @@ function verify_time_conditions(conditions) {
             if(!(from >= 0 && from < 24 && to >= 0 && to <= 24)) {
                 issues.push(`invalid hours range {from: ${from}, to: ${to}} (should be within 0-24)`);
             }
+        }
+        if(condition.regression) {
+            const rule = condition.regression;
+            Object.keys(rule).forEach(key => {
+                if(!["loops", "last_end", "soul_class", "has_anchor"].includes(key)) {
+                    issues.push(`unknown regression condition "${key}" (should be one of: loops, last_end, soul_class, has_anchor)`);
+                }
+            });
+            ["at_least", "at_most"].forEach(bound => {
+                if(rule.loops && bound in rule.loops && !(Number.isInteger(rule.loops[bound]) && rule.loops[bound] >= 0)) {
+                    issues.push(`invalid regression loops ${bound} "${rule.loops[bound]}" (should be a whole number of at least 0)`);
+                }
+                if(rule.soul_class && bound in rule.soul_class && !get_class_by_id(rule.soul_class[bound])) {
+                    issues.push(`invalid regression soul_class ${bound} "${rule.soul_class[bound]}" (should be one of: ${monster_classes.map(c => c.id).join(", ")})`);
+                }
+            });
+            ["yes", "not"].forEach(key => {
+                if(rule.last_end?.[key] === undefined) {
+                    return;
+                }
+                [rule.last_end[key]].flat().forEach(value => {
+                    if(!["hourglass", "death", "none"].includes(value)) {
+                        issues.push(`invalid regression last_end "${value}" (should be one of: hourglass, death, none)`);
+                    }
+                });
+            });
         }
     });
     return issues;
@@ -640,6 +667,30 @@ function Verify_Game_Objects() {
     }
 
     start_time = performance.now();
+    let condition_results = [0,0];
+    console.log("Began verifying availability conditions.");
+    Object.keys(availabilities).forEach(category => {
+        Object.keys(availabilities[category]).forEach(availability_id => {
+            const availability = availabilities[category][availability_id];
+            ["display_conditions", "start_conditions", "success_conditions"].forEach(conditions_key => {
+                const conditions = [availability[conditions_key] || []].flat(Infinity).filter(condition => condition && typeof condition === "object");
+                const issues = verify_time_conditions(conditions);
+                issues.forEach(issue => console.error(`${category} "${availability_id}" has ${issue} in its ${conditions_key}`));
+                condition_results[0]++;
+                condition_results[1] += issues.length > 0;
+                results[0]++;
+                results[1] += issues.length > 0;
+            });
+        });
+    });
+    end_time = performance.now();
+    if(condition_results[1] > 0) {
+        console.log(`Finished verifying availability conditions in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound issue in ${condition_results[1]} out of ${condition_results[0]}`);
+    } else {
+        console.log(`Finished verifying ${condition_results[0]} availability conditions in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
+    }
+
+    start_time = performance.now();
     let soul_upgrade_results = [0,0];
     console.log("Began verifying soul upgrades.");
     if(!item_templates["Cracked hourglass"]) {
@@ -678,13 +729,25 @@ function Verify_Game_Objects() {
         const keeps = upgrade.getBonus(upgrade.max_level)?.keeps;
         Object.keys(keeps || {}).forEach(material => {
             const value = keeps[material];
-            const is_valid = material === "money" ? (typeof value === "number" && value >= 0 && value <= 1) 
-                                                  : (["equipment", "storage", "properties"].includes(material) && typeof value === "boolean");
+            let is_valid;
+            if(["money", "level_share"].includes(material)) {
+                is_valid = typeof value === "number" && value >= 0 && value <= 1;
+            } else if(material === "pocket") {
+                is_valid = Number.isInteger(value) && value >= 0;
+            } else {
+                is_valid = ["equipment", "storage", "properties", "paths"].includes(material) && typeof value === "boolean";
+            }
             if(!is_valid) {
-                console.error(`Soul upgrade "${upgrade_id}" keeps "${material}" with an invalid value "${value}" (money takes a share from 0 to 1; equipment, storage and properties take true or false)`);
+                console.error(`Soul upgrade "${upgrade_id}" keeps "${material}" with an invalid value "${value}" `
+                            + `(money and level_share take a share from 0 to 1; pocket a whole number; equipment, storage, properties and paths take true or false)`);
                 has_issue = true;
             }
         });
+        const max_wounds = upgrade.getBonus(upgrade.max_level)?.max_wounds;
+        if(max_wounds !== undefined && !(Number.isInteger(max_wounds) && max_wounds >= 0)) {
+            console.error(`Soul upgrade "${upgrade_id}" gives an invalid max_wounds "${max_wounds}" (should be a whole number of at least 0)`);
+            has_issue = true;
+        }
         Object.keys(upgrade.getBonus(1)?.stats || {}).forEach(stat => {
             if(character.getBaseStats()[stat] === undefined) {
                 console.error(`Soul upgrade "${upgrade_id}" gives a bonus to a non-existent stat "${stat}"`);

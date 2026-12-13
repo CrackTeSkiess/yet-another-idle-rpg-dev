@@ -114,10 +114,11 @@ import { open_storage, close_storage, move_item_to_storage, remove_item_from_sto
 import { Verify_Game_Objects } from "./verifier.js";
 import { process_conditions } from "./conditions.js";
 import { item_count_rewards, claimed_item_count_rewards } from "./data/item_count_rewards.js";
-import { get_soul_class } from "./data/monster_classes.js";
+import { get_soul_class, get_soul_value, monster_classes } from "./data/monster_classes.js";
 import { simulate_progression, format_progression_report } from "./balance_model.js";
 import { regression_state, get_souls_for_kill, add_loop_souls, buy_upgrade, get_upgrade_bonuses, get_kept_material, close_loop, load_regression_state, build_regressed_save,
-         wound_state, add_wound, is_next_defeat_deadly, add_sleep_time, reset_sleep_streak, get_anchor_cost, set_anchor, release_anchor } from "./regression.js";
+         wound_state, add_wound, is_next_defeat_deadly, add_sleep_time, reset_sleep_streak, get_anchor_cost, set_anchor, release_anchor,
+         record_character_level, register_zone_clear, get_max_wounds } from "./regression.js";
 import { quests, questManager, active_quests } from "./quests.js";
 import { get_current_temperature_smoothed, is_raining } from "./weather.js";
 import { Pathfinder, speed_modifiers_from_skills } from "./pathfinding.js";
@@ -296,6 +297,7 @@ const favourite_items = {};
 const game_options = {
     uniform_text_size_in_action: false,
     auto_return_to_bed: true,
+    hardcore_regression: false, //every defeat in combat is death (a regression) instead of a wound
     remember_message_log_filters: false,
     remember_sorting_options: false, //not in use?
     combat_disable_autoswitch: false,
@@ -365,6 +367,23 @@ function option_bed_return(option) {
         checkbox.checked = option;
     } else {
         game_options.auto_return_to_bed = checkbox.checked;
+    }
+}
+
+/**
+ * @param {Boolean} [option] value from a save; without it, the value comes from the checkbox (and turning it on asks for confirmation)
+ */
+function option_hardcore_regression(option) {
+    const checkbox = document.getElementById("options_hardcore_regression");
+
+    if(option !== undefined) {
+        game_options.hardcore_regression = !!option;
+        checkbox.checked = !!option;
+    } else {
+        if(checkbox.checked && !window.confirm("Hardcore: every defeat in combat will be death, which turns the hourglass. Wounds no longer protect you. Turn it on?")) {
+            checkbox.checked = false;
+        }
+        game_options.hardcore_regression = checkbox.checked;
     }
 }
 
@@ -1991,7 +2010,14 @@ function get_context() {
         height_values,
         playable_races,
         locations,
-        quests
+        quests,
+        regression: {
+            loop_count: regression_state.loop_count,
+            last_end: regression_state.last_end,
+            soul_class: get_soul_class(regression_state.total_souls).id,
+            soul_classes: monster_classes.map(monster_class => monster_class.id),
+            has_anchor: !!regression_state.anchor,
+        },
     }
 }
 
@@ -2076,18 +2102,35 @@ function start_combat() {
 function finish_combat_round(was_special_combat) {
     current_location.enemy_groups_killed += 1;
     if(current_location.enemy_groups_killed > 0 && current_location.enemy_groups_killed % current_location.enemy_count == 0) {
+        //a first clear sends the hero back to the parent location, so the zone is remembered first
+        const cleared_zone = current_location;
         get_location_rewards(current_location);
 
         if(!was_special_combat) {
             do_quest_event({
                 quest_event_type: "clear",
-                quest_event_target: current_location.id,
+                quest_event_target: cleared_zone.id,
                 quest_event_count: 1,
             });
+
+            const souls = register_zone_clear(cleared_zone.id, get_zone_soul_value(cleared_zone));
+            if(souls > 0) {
+                log_message(`First clear of ${cleared_zone.name}, in all your lives: the hourglass draws ${Math.floor(souls)} souls from the place`, "activity_unlocked");
+                update_displayed_souls();
+            }
         }
     }
     update_location_kill_count(current_location);
     set_new_combat();
+}
+
+/**
+ * @param {CombatZone} zone 
+ * @returns {Number} highest soul value among the enemies of the zone (see monster_classes.js)
+ */
+function get_zone_soul_value(zone) {
+    const enemy_ids = [...(zone.enemies_list || []), ...(zone.enemy_groups_list || []).flatMap(group => group.enemies)];
+    return Math.max(0, ...enemy_ids.filter(enemy_id => enemy_templates[enemy_id]).map(enemy_id => get_soul_value(enemy_templates[enemy_id].rank)));
 }
 
 /**
@@ -2149,16 +2192,17 @@ function kill_player({is_combat = true}) {
             process_rewards({rewards: {achievements: ["Not dead yet"]}, source_type: "death", source_name: "death count"});
         }
 
-        if(is_next_defeat_deadly() && die()) {
+        //in hardcore, any defeat in combat is death
+        if((game_options.hardcore_regression || is_next_defeat_deadly()) && die()) {
             return;
         }
 
         log_message("%HeroName% has lost consciousness", "hero_defeat");
         const wounds = add_wound();
         if(is_next_defeat_deadly()) {
-            log_message(`%HeroName% suffered a grievous wound (${wounds}/${config.max_wounds}). Losing consciousness again before it heals will be your death! A full night of sleep in a bed heals all wounds`, "hero_defeat");
+            log_message(`%HeroName% suffered a grievous wound (${wounds}/${get_max_wounds()}). Losing consciousness again before it heals will be your death! A full night of sleep in a bed heals all wounds`, "hero_defeat");
         } else {
-            log_message(`%HeroName% suffered a grievous wound (${wounds}/${config.max_wounds}). A full night of sleep in a bed heals all wounds`, "hero_defeat");
+            log_message(`%HeroName% suffered a grievous wound (${wounds}/${get_max_wounds()}). A full night of sleep in a bed heals all wounds`, "hero_defeat");
         }
         update_displayed_souls();
 
@@ -3394,8 +3438,19 @@ function turn_hourglass() {
     if(kept.properties) {
         kept_material.push("the properties you bought");
     }
+    if(kept.pocket > 0) {
+        kept_material.push(`${kept.pocket} favourite stack${kept.pocket > 1 ? "s" : ""} of the items you carry`);
+    }
+    if(kept.paths) {
+        kept_material.push("the places you discovered");
+    }
+    if(kept.level_share > 0) {
+        const level = Math.floor(Math.max(regression_state.highest_character_level || 0, character.getCurrentLvl()) * kept.level_share);
+        kept_material.push(`a character level of ${level} (${Math.round(kept.level_share * 100)}% of your highest)`);
+    }
     const anchor = regression_state.anchor;
-    const lost_things = `${kept_material.length ? "the rest of your items and money" : "items, money"}, character level, quests, unlocked places and the passing of time`;
+    const lost_things = `${kept_material.length ? "the rest of your items and money" : "items, money"}, character level, quests, `
+                        + `${kept.paths ? "" : "unlocked places, "}and the passing of time`;
     const confirmed = window.confirm(
         "Turn the cracked hourglass?\n\n"
         +(anchor ? `You will wake up at your anchor, in ${get_location_name(anchor.location_id)} on ${anchor.game_time}. `
@@ -3513,6 +3568,7 @@ function give_free_anchor() {
  */
 function regress({cause = "hourglass"} = {}) {
     const state_before = structuredClone(regression_state);
+    record_character_level(character.getCurrentLvl());
     close_loop({cause});
     const save = create_save();
     if(!save) {
@@ -3531,7 +3587,16 @@ function regress({cause = "hourglass"} = {}) {
 function finish_pending_regression(pending_save) {
     try {
         const property_ids = Object.keys(locations).filter(location_id => locations[location_id].property);
-        const regressed_save = build_regressed_save({fresh: JSON.parse(create_save()), previous: pending_save, hero_id, property_ids});
+        //discovered places kept by "Remembered paths": not homes (that's "Soulbound deeds") and not story fights
+        const path_location_ids = Object.keys(locations).filter(location_id => !locations[location_id].property && !locations[location_id].is_challenge);
+        const can_pocket_item = (inventory_key) => {
+            const item = getItemFromKey(inventory_key);
+            return !!item && !item.tags?.unique;
+        };
+        const levelable = character.getLevelableComponent();
+        const get_total_xp_for_level = (level) => levelable.base_xp_cost * (1 - levelable.xp_scaling ** level) / (1 - levelable.xp_scaling);
+        const regressed_save = build_regressed_save({fresh: JSON.parse(create_save()), previous: pending_save, hero_id, property_ids,
+                                                     path_location_ids, can_pocket_item, get_total_xp_for_level});
         localStorage.setItem(is_on_dev() ? dev_save_key : save_key, JSON.stringify(regressed_save));
     } catch(error) {
         //keep the pending save aside instead of failing on every startup; the regular save from before regressing loads instead
@@ -4060,7 +4125,7 @@ function load(save_data) {
         //saves from before anchors existed get one for free at their current state, so that their first death doesn't send them back to the very start
         is_free_anchor_pending = !save_data.regression?.has_anchors;
         load_regression_state(save_data.regression);
-        wound_state.wounds = Math.min(save_data.wounds || 0, config.max_wounds);
+        wound_state.wounds = Math.min(save_data.wounds || 0, get_max_wounds());
 
         (save_data.claimed_item_count_rewards || []).forEach(reward_id => {
             //saves from before this mechanic simply have none claimed
@@ -4086,6 +4151,8 @@ function load(save_data) {
 
         game_options.auto_return_to_bed = save_data.options?.auto_return_to_bed;
         option_bed_return(game_options.auto_return_to_bed);
+
+        option_hardcore_regression(save_data.options?.hardcore_regression ?? false);
 
         game_options.disable_combat_autoswitch = save_data.options?.disable_combat_autoswitch;
         option_combat_autoswitch(game_options.disable_combat_autoswitch);
@@ -6478,6 +6545,7 @@ window.remove_from_content_stack = remove_from_content_stack;
 
 window.option_uniform_textsize = option_uniform_textsize;
 window.option_bed_return = option_bed_return;
+window.option_hardcore_regression = option_hardcore_regression;
 window.option_combat_autoswitch = option_combat_autoswitch;
 window.option_remember_filters = option_remember_filters;
 window.option_use_uncivilised_temperature_scale = option_use_uncivilised_temperature_scale;
@@ -6600,7 +6668,7 @@ function enable_dev_console() {
             kill_player({is_combat: true});
             return wound_state.wounds;
         },
-        set_wounds: (amount) => { wound_state.wounds = Math.max(0, Math.min(amount, config.max_wounds)); update_displayed_souls(); return wound_state.wounds; },
+        set_wounds: (amount) => { wound_state.wounds = Math.max(0, Math.min(amount, get_max_wounds())); update_displayed_souls(); return wound_state.wounds; },
         //sets the souls stored in all loops, which give the soul class; doesn't change the spendable ones
         set_total_souls: (amount) => { 
             regression_state.total_souls = Math.max(0, amount); 

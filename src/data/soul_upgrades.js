@@ -10,8 +10,10 @@
     getBonus(level) returns the total bonus at that level:
         stats and xp_multipliers are added to the hero as a bonus source (same format as for achievements),
         soul_gain is a multiplier for souls gathered from kills
-        keeps says which material things survive a regression (see build_regressed_save):
-            money: share of the money that is kept (0 to 1); equipment, storage, properties: true if kept
+        max_wounds is added to config.max_wounds (applies right away)
+        keeps says what else survives a regression (see build_regressed_save), from the next regression on:
+            money: share of the money that is kept (0 to 1); equipment, storage, properties, paths: true if kept;
+            pocket: how many favourite stacks of the carried inventory are kept; level_share: share of the highest character level to start at
     name and description are translation keys
 
     material things (money, items, properties) are lost on regression unless the matching "Soulbound" upgrade is bound;
@@ -130,6 +132,52 @@ soul_upgrades["Soulbound gear"] = new SoulUpgrade({
     cost_scaling: 1,
     getBonus: (level) => ({keeps: {equipment: level > 0}}),
     getEffectText: () => "keeps everything you have equipped",
+});
+
+soul_upgrades["Soulbound pocket"] = new SoulUpgrade({
+    name: "soul upgrade soulbound pocket name",
+    description: "soul upgrade soulbound pocket desc",
+    max_level: 5,
+    base_max_level: 1,
+    levels_per_class: 1,
+    base_cost: 2000,
+    cost_scaling: 2,
+    getBonus: (level) => ({keeps: {pocket: level}}),
+    getEffectText: (level) => `keeps ${level} favourite stack${level > 1 ? "s" : ""} of the items you carry`,
+});
+
+soul_upgrades["Soul echo"] = new SoulUpgrade({
+    name: "soul upgrade soul echo name",
+    description: "soul upgrade soul echo desc",
+    max_level: 5,
+    base_max_level: 1,
+    levels_per_class: 1,
+    base_cost: 3000,
+    cost_scaling: 2.2,
+    getBonus: (level) => ({keeps: {level_share: 0.1 * level}}),
+    getEffectText: (level) => `start again at ${10 * level}% of your highest character level`,
+});
+
+soul_upgrades["Remembered paths"] = new SoulUpgrade({
+    name: "soul upgrade remembered paths name",
+    description: "soul upgrade remembered paths desc",
+    max_level: 1,
+    required_class: "C",
+    base_cost: 25000,
+    cost_scaling: 1,
+    getBonus: (level) => ({keeps: {paths: level > 0}}),
+    getEffectText: () => "keeps the places you discovered",
+});
+
+soul_upgrades["Enduring soul"] = new SoulUpgrade({
+    name: "soul upgrade enduring soul name",
+    description: "soul upgrade enduring soul desc",
+    max_level: 2,
+    required_class: "C",
+    base_cost: 20000,
+    cost_scaling: 4,
+    getBonus: (level) => ({max_wounds: level}),
+    getEffectText: (level) => `+${level} wound${level > 1 ? "s" : ""} before death`,
 });
 
 Object.keys(soul_upgrades).forEach(upgrade_id => {
