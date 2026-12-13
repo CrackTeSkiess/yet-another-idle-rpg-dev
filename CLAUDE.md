@@ -78,7 +78,8 @@ src/
   reputation.js, character_creation.js, particles.js, misc.js, regression.js, balance_model.js
   data/             content definitions and registries: locations, dialogues, skills, npcs,
                     traders, inventory_templates, interactables, achievements, guilds,
-                    storage, character, component_references, soul_upgrades, monster_classes
+                    storage, character, component_references, soul_upgrades, monster_classes,
+                    loop_challenges
   models/           classes: Location types, Person/Hero/NPC, Interactable, Skill, Combat,
                     GameAction/DialogueAction, Achievement, StatHaver, TradeItem, Story
   components/       composable parts: availability, dialogue, inventory, equipment,
@@ -157,18 +158,30 @@ src/
   `regression: {loops: {at_least, at_most}, last_end: {yes, not}, soul_class: {at_least, at_most}, has_anchor}`
   (`last_end` is `"hourglass"`, `"death"` or `"none"`); `get_context()` provides the state, and the verifier checks
   the values on every availability.
+  Step 4, **loop challenges** (`src/data/loop_challenges.js`): toggled in the limbo (`toggle_challenge()`, only while
+  `is_in_limbo`) into `regression_state.active_challenges`, applied when the hero wakes up (`apply_challenge_rules()` in
+  `leave_limbo()`: forbidden slots are emptied, sleep ends) and emptied by `close_loop()`. A challenge has `forbidden_slots`
+  and/or `rules` (`no_sleep`, `no_trade`, `glass_soul`, `crushing_pressure`), checked with `has_challenge_rule()` in
+  `character_equip_item`, `start_sleeping`, `can_trade` (called by `startTrade` in `index.html`), `kill_player`, and
+  `get_enemy_soul_pressure()` (use it rather than `get_soul_pressure_gap()` directly). Souls are multiplied by 1 + the sum
+  of the active `soul_bonus` (in `get_soul_gain_multiplier()`). Clearing a combat zone (not a story fight) whose class is
+  at least the soul class masters the active challenges at that class (`regression_state.challenge_records`: id → class
+  index); each class mastered, lower ones included, adds `config.challenge_mastery_soul_bonus` to all souls.
 - **Monster classes and long-term balance** (`src/data/monster_classes.js`): classes F, E, D, C, B, A, S come from the
   enemy `rank` (F 1–2, E 3–4, D 5–6, C 7, B 8, A 9–10, S 11+), so a new enemy only needs a sensible rank (the verifier
   requires a whole number of at least 1). Each class has a `soul_value` (souls per kill, ×`config.soul_value_rank_multiplier`
   per rank above the class's first) and a `soul_threshold`: the hero's **soul class** comes from
   `regression_state.total_souls` (spending doesn't lower it). **Soul pressure**: in combat zones (not `ChallengeZone`
   story fights), `get_next_enemies()` multiplies the stats of an enemy whose class is above both the soul class and
-  `config.soul_pressure_free_class` (C) by `config.soul_pressure_multipliers`, once per class of difference, and sets
+  `config.soul_pressure_free_class` (C) by `config.soul_pressure_multipliers`, once per class of difference (one more, and
+  without the free class, with the "Crushing pressure" challenge), and sets
   `enemy.soul_pressure` (shown as ▲ next to the class badge). Soul upgrades can have `base_max_level` + `levels_per_class`
   (max level grows with the soul class, `getMaxLevel()`) and a `required_class`. The tunables are set with a rough model,
   `src/balance_model.js` (`balance_report(assumptions)` in the dev console, also runs in node with an enemy list): with the
-  default assumptions (60 h loops, 40 kills/h at the frontier) an S-class soul takes about 3500 h and the first S kill about
-  500 h. The model doesn't simulate combat: re-run it and check its assumptions after changing souls, thresholds or upgrades.
+  default assumptions (60 h loops, 40 kills/h at the frontier, no loop challenges) an S-class soul takes about 3100 h and the
+  first S kill about 500 h; with loop challenges (`challenge_soul_bonus`, `challenge_ramp_penalty`, `mastered_challenges`)
+  about 2100–2500 h. The model doesn't simulate combat: re-run it and check its assumptions after changing souls,
+  thresholds, upgrades or challenges.
 - **Properties**: a `SafeLocation` with `property: new LocationProperty({price, sold_at, sale_description})`
   (`src/models/location.js`) is a home the hero can buy. It starts locked and usually has a `LocationHousing`,
   and it is connected both ways to another location, like the Shack. Unowned properties are listed under

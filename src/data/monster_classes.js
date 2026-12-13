@@ -81,11 +81,18 @@ function get_soul_value(rank) {
 /**
  * @param {Number} rank enemy rank
  * @param {Number} total_souls all souls ever stored by the hero
+ * @param {Object} [options]
+ * @param {Boolean} [options.crushing] "Crushing pressure" loop challenge: the free class is ignored
+ *                                     and the soul withstands one class less, so monsters of its own class are pressed too
  * @returns {Number} how many classes the enemy is above what the hero's soul withstands (0 if none)
  */
-function get_soul_pressure_gap(rank, total_souls) {
+function get_soul_pressure_gap(rank, total_souls, {crushing = false} = {}) {
+    const soul_index = get_soul_class(total_souls).index;
+    if(crushing) {
+        return Math.max(0, get_monster_class(rank).index - soul_index + 1);
+    }
     const free_index = get_class_by_id(config.soul_pressure_free_class)?.index ?? 0;
-    const withstood = Math.max(get_soul_class(total_souls).index, free_index);
+    const withstood = Math.max(soul_index, free_index);
     return Math.max(0, get_monster_class(rank).index - withstood);
 }
 

@@ -40,8 +40,10 @@ import { stances } from "./combat_stances.js";
 import { achievements } from "./data/achievements.js";
 import interactableRegistry from "./data/interactables.js";
 import { regression_state, get_upgrade_cost, get_upgrade_level, wound_state, get_anchor_cost,
-         get_hero_soul_class, get_upgrade_max_level, get_upgrade_unlock_class, get_max_wounds } from "./regression.js";
-import { monster_classes, get_monster_class, get_soul_pressure_gap } from "./data/monster_classes.js";
+         get_hero_soul_class, get_upgrade_max_level, get_upgrade_unlock_class, get_max_wounds,
+         get_active_challenges, get_challenge_soul_multiplier, get_challenge_mastery_count, get_mastery_soul_multiplier, get_enemy_soul_pressure } from "./regression.js";
+import { loop_challenges } from "./data/loop_challenges.js";
+import { monster_classes, get_monster_class } from "./data/monster_classes.js";
 import { soul_upgrades } from "./data/soul_upgrades.js";
 let activity_anim; //for the activity and gameAction animation interval
 
@@ -5242,7 +5244,7 @@ function create_bestiary_entry_tooltip(enemy_name) {
 
     const tooltip_xp = document.createElement("div"); //base xp enemy gives
     const monster_class = get_monster_class(enemy.rank);
-    const pressure = get_soul_pressure_gap(enemy.rank, regression_state.total_souls);
+    const pressure = get_enemy_soul_pressure(enemy.rank);
     insert_HTML(tooltip_xp, `<br>Class: ${monster_class.id}` 
                             + (pressure > 0 ? ` (${pressure} above what your soul withstands: stronger than listed)` : "")
                             + `<br>Base xp value: ${enemy.xp_value} <br><br>`);
@@ -5744,7 +5746,8 @@ function update_displayed_souls() {
                     || wound_state.wounds > 0 || regression_state.anchor;
     soul_div.style.display = is_known ? "" : "none";
     //the inventory list below has a fixed height, so it gets shorter by as many lines as are shown here (20px each, plus padding and border)
-    const line_count = 1 + (wound_state.wounds > 0 ? 1 : 0) + (regression_state.anchor ? 1 : 0);
+    const challenges = get_active_challenges();
+    const line_count = 1 + (wound_state.wounds > 0 ? 1 : 0) + (regression_state.anchor ? 1 : 0) + (challenges.length ? 1 : 0);
     document.documentElement.style.setProperty("--soul_div_height", is_known ? `${line_count * 20 + 5}px` : "0px");
     if(!is_known) {
         return;
@@ -5771,7 +5774,19 @@ function update_displayed_souls() {
         anchor_release_button.addEventListener("click", () => window.release_current_anchor());
         anchor_line.append(anchor_value, anchor_release_button);
 
-        soul_div.append(soul_value, turn_button, wound_value, anchor_line);
+        const challenge_line = document.createElement("div");
+        challenge_line.id = "challenge_line";
+
+        soul_div.append(soul_value, turn_button, wound_value, anchor_line, challenge_line);
+    }
+
+    const challenge_line = document.getElementById("challenge_line");
+    challenge_line.style.display = challenges.length ? "" : "none";
+    if(challenges.length) {
+        challenge_line.textContent = `Challenges: ${challenges.map(challenge => translate(challenge.name)).join(", ")} (souls x${format_multiplier(get_challenge_soul_multiplier())})`;
+        challenge_line.title = "Loop challenges, chosen in the limbo for this loop:\n" 
+                                + challenges.map(challenge => `${translate(challenge.name)}: ${translate(challenge.description)}`).join("\n")
+                                + `\nClear a combat zone of class ${get_hero_soul_class().id} or higher to master them at your soul's class`;
     }
 
     const wound_value = document.getElementById("wound_value");
@@ -5866,7 +5881,15 @@ function format_number(number) {
 }
 
 /**
- * (re)draws the limbo: stored souls and the soul upgrades that can be bought with them
+ * @param {Number} multiplier 
+ * @returns {String} multiplier with at most 2 decimals (1.8, 2.25)
+ */
+function format_multiplier(multiplier) {
+    return `${Math.round(multiplier * 100) / 100}`;
+}
+
+/**
+ * (re)draws the limbo: stored souls, the soul upgrades that can be bought with them, and the loop challenges
  */
 function update_limbo_screen() {
     let limbo_screen = document.getElementById("limbo_screen");
@@ -5948,6 +5971,49 @@ function update_limbo_screen() {
         upgrade_list.appendChild(row);
     });
 
+    const challenge_list = document.createElement("div");
+    challenge_list.id = "limbo_challenge_list";
+    const challenge_title = document.createElement("div");
+    challenge_title.id = "limbo_challenge_title";
+    const mastery_count = get_challenge_mastery_count();
+    challenge_title.textContent = `Challenges for the next loop (souls x${format_multiplier(get_challenge_soul_multiplier())})`;
+    const challenge_intro = document.createElement("div");
+    challenge_intro.id = "limbo_challenge_intro";
+    const soul_class = get_hero_soul_class();
+    challenge_intro.textContent = "You may take on challenges for the loop you are about to start: they last until it ends, and its souls are worth more. "
+                                + `Clear a combat zone of class ${soul_class.id} or higher with a challenge on to master it at your soul's class: `
+                                + `each class a challenge is mastered at makes all souls worth ${Math.round(config.challenge_mastery_soul_bonus * 100)}% more, for good`
+                                + (mastery_count > 0 ? ` (now ${mastery_count} mastered, souls x${format_multiplier(get_mastery_soul_multiplier())})` : "");
+    challenge_list.append(challenge_title, challenge_intro);
+    Object.keys(loop_challenges).forEach(challenge_id => {
+        const challenge = loop_challenges[challenge_id];
+        const is_active = regression_state.active_challenges.includes(challenge_id);
+        const record = regression_state.challenge_records[challenge_id];
+
+        const row = document.createElement("div");
+        row.classList.add("limbo_challenge");
+        row.classList.toggle("limbo_challenge_active", is_active);
+        row.dataset.challenge_id = challenge_id;
+        row.addEventListener("click", () => window.toggle_loop_challenge(challenge_id));
+
+        const name = document.createElement("div");
+        name.classList.add("limbo_challenge_name");
+        name.textContent = `${is_active ? "☑" : "☐"} ${translate(challenge.name)} (+${Math.round(challenge.soul_bonus * 100)}% souls)`;
+
+        const description = document.createElement("div");
+        description.classList.add("limbo_challenge_description");
+        description.textContent = translate(challenge.description);
+
+        const mastery = document.createElement("div");
+        mastery.classList.add("limbo_challenge_mastery");
+        mastery.textContent = typeof record === "number" 
+                                ? `Mastered at class ${monster_classes[record]?.id}` + (record < soul_class.index ? ` (can be mastered at class ${soul_class.id})` : "")
+                                : "Not mastered yet";
+
+        row.append(name, description, mastery);
+        challenge_list.appendChild(row);
+    });
+
     const wake_button = document.createElement("div");
     wake_button.id = "limbo_wake_button";
     wake_button.textContent = regression_state.last_destination 
@@ -5955,7 +6021,7 @@ function update_limbo_screen() {
                                 : "Wake up";
     wake_button.addEventListener("click", () => window.leave_limbo());
 
-    panel.append(title, intro, status, upgrade_list, wake_button);
+    panel.append(title, intro, status, upgrade_list, challenge_list, wake_button);
     limbo_screen.appendChild(panel);
 }
 

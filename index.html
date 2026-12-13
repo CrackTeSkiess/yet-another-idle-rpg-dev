@@ -1017,6 +1017,9 @@
             }
             
             function startTrade(trader_key) {
+                if(!window.can_trade(trader_key)) {
+                    return; //"Ascetic" loop challenge
+                }
                 in_trade = true;
                 total_price = 0;
                 trade_price_value.innerText = format_money(total_price);

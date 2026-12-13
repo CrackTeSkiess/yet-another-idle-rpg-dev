@@ -1082,6 +1082,19 @@ const achievements = {
     "soul upgrade remembered paths desc": "The places you found stay open to you, though the world has forgotten that you ever went there. Homes and story fights are not included",
     "soul upgrade enduring soul name": "Enduring soul",
     "soul upgrade enduring soul desc": "Your soul clings a little longer to a broken body",
+
+    "loop challenge unarmoured name": "Unarmoured",
+    "loop challenge unarmoured desc": "No armour, no clothes and no shield: the head, torso, arms, legs, feet, cape and off-hand slots stay empty",
+    "loop challenge bare-handed name": "Bare-handed",
+    "loop challenge bare-handed desc": "No weapon: you fight with your fists",
+    "loop challenge sleepless name": "Sleepless",
+    "loop challenge sleepless desc": "You can't sleep: wounds don't heal and no anchor can be set",
+    "loop challenge ascetic name": "Ascetic",
+    "loop challenge ascetic desc": "Merchants won't deal with you: no buying, no selling",
+    "loop challenge crushing pressure name": "Crushing pressure",
+    "loop challenge crushing pressure desc": "Every monster of your soul's class or above presses on your soul one class harder, and even weaker classes are no longer spared",
+    "loop challenge glass soul name": "Glass soul",
+    "loop challenge glass soul desc": "Any defeat in combat is death",
 }
 
 const english = {...dialogues, ...racial, ...ui, ...stats, ...skills, ...bio, ...misc_texts, ...locations, ...location_types, ...achievements};

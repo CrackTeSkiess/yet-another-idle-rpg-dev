@@ -61,6 +61,8 @@ const config = {
     //cost in stored souls of anchoring a regression point, base * max(1, character level)^exponent
     anchor_cost_base: 60,
     anchor_cost_exponent: 1.5,
+    //loop challenges (data/loop_challenges.js): each soul class a challenge was mastered at adds this to all souls gathered
+    challenge_mastery_soul_bonus: 0.01,
 };
 
 

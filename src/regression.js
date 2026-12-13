@@ -2,7 +2,8 @@
 
 import { config } from "./config.js";
 import { soul_upgrades } from "./data/soul_upgrades.js";
-import { monster_classes, get_soul_class, get_soul_value } from "./data/monster_classes.js";
+import { monster_classes, get_soul_class, get_soul_value, get_soul_pressure_gap } from "./data/monster_classes.js";
+import { loop_challenges } from "./data/loop_challenges.js";
 
 /*
     regression: the cracked hourglass the hero wakes up with can send them back to that awakening
@@ -19,6 +20,9 @@ import { monster_classes, get_soul_class, get_soul_value } from "./data/monster_
 
     an anchor is a regression point: a frozen save, made while sleeping in a bed and paid with stored souls;
     with an anchor, a regression goes back to it instead of to the awakening (it's used instead of the fresh game)
+
+    loop challenges (data/loop_challenges.js) are chosen in the limbo and constrain the loop that starts on waking up,
+    for more souls; clearing a zone of the soul's class or higher with one active masters it at that class, for good
 */
 
 const regression_state = {
@@ -34,6 +38,8 @@ const regression_state = {
     has_anchors: true, //missing in saves from before anchors existed, which get a free anchor on load
     highest_character_level: 0, //highest character level reached in any loop (for "Soul echo"), recorded when a loop ends
     cleared_zones: {}, //zone_id: true, for combat zones cleared at least once in any loop (their first clear ever gives souls)
+    active_challenges: [], //ids of the loop challenges of the current loop, chosen in the limbo; emptied when the loop ends
+    challenge_records: {}, //challenge_id: index of the highest soul class the challenge was mastered at
 };
 
 //wounds belong to the current loop: saved on their own and reset by a regression
@@ -58,12 +64,99 @@ function get_upgrade_level(upgrade_id) {
     return regression_state.upgrades[upgrade_id] || 0;
 }
 
+/**
+ * @returns {Number} multiplier of all souls gathered: upgrades, active loop challenges and challenge mastery
+ */
 function get_soul_gain_multiplier() {
     let multiplier = 1;
     Object.keys(regression_state.upgrades).forEach(upgrade_id => {
         multiplier *= soul_upgrades[upgrade_id]?.getBonus(get_upgrade_level(upgrade_id)).soul_gain || 1;
     });
-    return multiplier;
+    return multiplier * get_challenge_soul_multiplier() * get_mastery_soul_multiplier();
+}
+
+/**
+ * @returns {Array} active loop challenges (objects from data/loop_challenges.js)
+ */
+function get_active_challenges() {
+    return (regression_state.active_challenges || []).filter(challenge_id => loop_challenges[challenge_id]).map(challenge_id => loop_challenges[challenge_id]);
+}
+
+/**
+ * @param {String} rule one of challenge_rules (data/loop_challenges.js)
+ * @returns {Boolean} whether an active loop challenge has that rule
+ */
+function has_challenge_rule(rule) {
+    return get_active_challenges().some(challenge => challenge.rules[rule]);
+}
+
+/**
+ * @returns {Array} equipment slots that the active loop challenges keep empty
+ */
+function get_forbidden_slots() {
+    return [...new Set(get_active_challenges().flatMap(challenge => challenge.forbidden_slots))];
+}
+
+/**
+ * @returns {Number} souls multiplier from the active loop challenges (1 + the sum of their bonuses)
+ */
+function get_challenge_soul_multiplier(challenge_ids = regression_state.active_challenges) {
+    return 1 + (challenge_ids || []).reduce((sum, challenge_id) => sum + (loop_challenges[challenge_id]?.soul_bonus || 0), 0);
+}
+
+/**
+ * @returns {Number} how many soul classes the challenges were mastered at, all challenges together
+ *                   (a challenge mastered at class D counts F, E and D)
+ */
+function get_challenge_mastery_count() {
+    return Object.keys(regression_state.challenge_records || {})
+        .filter(challenge_id => loop_challenges[challenge_id])
+        .reduce((sum, challenge_id) => sum + (regression_state.challenge_records[challenge_id] + 1 || 0), 0);
+}
+
+function get_mastery_soul_multiplier() {
+    return 1 + config.challenge_mastery_soul_bonus * get_challenge_mastery_count();
+}
+
+/**
+ * turns a loop challenge on or off; only in the limbo, before the loop starts
+ * @returns {Boolean} whether it changed
+ */
+function toggle_challenge(challenge_id) {
+    if(!regression_state.is_in_limbo || !loop_challenges[challenge_id]) {
+        return false;
+    }
+    const active = regression_state.active_challenges || [];
+    regression_state.active_challenges = active.includes(challenge_id) 
+                                        ? active.filter(id => id !== challenge_id) 
+                                        : [...active, challenge_id];
+    return true;
+}
+
+/**
+ * a combat zone was cleared: the active loop challenges are mastered at the soul class if the zone is of that class or higher
+ * @param {Number} zone_class_index index of the zone's class (its strongest enemy's)
+ * @returns {Array} ids of the challenges that were mastered at a new class
+ */
+function register_challenge_clear(zone_class_index) {
+    const soul_index = get_hero_soul_class().index;
+    if(zone_class_index < soul_index) {
+        return [];
+    }
+    return get_active_challenges()
+        .filter(challenge => (regression_state.challenge_records[challenge.id] ?? -1) < soul_index)
+        .map(challenge => {
+            regression_state.challenge_records[challenge.id] = soul_index;
+            return challenge.id;
+        });
+}
+
+/**
+ * @param {Number} rank enemy rank
+ * @returns {Number} classes of soul pressure on such an enemy, with the hero's soul and the active challenges
+ */
+function get_enemy_soul_pressure(rank) {
+    return get_soul_pressure_gap(rank, regression_state.total_souls, {crushing: has_challenge_rule("crushing_pressure")});
 }
 
 function add_loop_souls(souls) {
@@ -169,13 +262,14 @@ function close_loop({cause = "hourglass"} = {}) {
     regression_state.loop_souls = 0;
     regression_state.loop_count += 1;
     regression_state.is_in_limbo = true;
+    regression_state.active_challenges = [];
     return souls;
 }
 
 function load_regression_state(saved) {
     Object.assign(regression_state, 
         {loop_souls: 0, stored_souls: 0, total_souls: 0, loop_count: 0, upgrades: {}, is_in_limbo: false, anchor: null, last_end: null, last_destination: null, has_anchors: true,
-         highest_character_level: 0, cleared_zones: {}}, 
+         highest_character_level: 0, cleared_zones: {}, active_challenges: [], challenge_records: {}}, 
         saved || {});
 }
 
@@ -419,4 +513,6 @@ export {
     close_loop, load_regression_state, build_regressed_save, record_character_level, register_zone_clear, get_max_wounds,
     wound_state, add_wound, is_next_defeat_deadly, add_sleep_time, reset_sleep_streak,
     get_anchor_cost, set_anchor, release_anchor,
+    get_active_challenges, has_challenge_rule, get_forbidden_slots, get_challenge_soul_multiplier, get_challenge_mastery_count,
+    get_mastery_soul_multiplier, toggle_challenge, register_challenge_clear, get_enemy_soul_pressure,
 };

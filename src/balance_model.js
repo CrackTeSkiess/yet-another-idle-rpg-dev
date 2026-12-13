@@ -30,6 +30,10 @@ const default_assumptions = {
     //how much each soul upgrade bonus shortens the ramp: ramp / (1 + sum of effect * bonus)
     upgrade_ramp_effects: {all_skill: 0.3, max_health: 0.5, equipment: 0.2, money: 0.1, storage: 0.05, properties: 0.05,
                            pocket: 0.02, paths: 0.1, level_share: 0.3, max_wounds: 0.05},
+    //loop challenges (data/loop_challenges.js), from the second loop on; none by default
+    challenge_soul_bonus: 0,    //sum of the soul_bonus of the challenges taken each loop
+    challenge_ramp_penalty: 0,  //how much longer the ramp is with them: ramp * (1 + penalty)
+    mastered_challenges: 0,     //how many challenges get mastered at each soul class reached
 };
 
 /**
@@ -91,12 +95,17 @@ function simulate_progression({enemies, assumptions = {}}) {
         const ramp_factor = Math.max(a.min_loop_ramp_factor, a.loop_ramp_factor ** loop)
                           / (1 + Object.keys(a.upgrade_ramp_effects).reduce((sum, key) => sum + a.upgrade_ramp_effects[key] * effects[key], 0));
         const soul_index = get_soul_class(total_souls).index;
+        const with_challenges = loop > 0;
+        const challenge_ramp = with_challenges ? 1 + a.challenge_ramp_penalty : 1;
+        const soul_gain = effects.soul_gain
+                        * (with_challenges ? 1 + a.challenge_soul_bonus : 1)
+                        * (with_challenges ? 1 + config.challenge_mastery_soul_bonus * a.mastered_challenges * (soul_index + 1) : 1);
 
         //highest effective class reachable now, and the best enemy to farm
         let frontier = 0;
         types.forEach(type => {
             const gap = Math.max(0, type.class_index - Math.max(soul_index, free_index));
-            if(get_ramp_hours(type.class_index + gap, a.class_ramp_hours) * ramp_factor <= loop_time) {
+            if(get_ramp_hours(type.class_index + gap, a.class_ramp_hours) * ramp_factor * challenge_ramp <= loop_time) {
                 frontier = Math.max(frontier, type.class_index + gap);
             }
         });
@@ -105,7 +114,7 @@ function simulate_progression({enemies, assumptions = {}}) {
         types.forEach(type => {
             const gap = Math.max(0, type.class_index - Math.max(soul_index, free_index));
             const effective = type.class_index + gap;
-            if(get_ramp_hours(effective, a.class_ramp_hours) * ramp_factor > loop_time) {
+            if(get_ramp_hours(effective, a.class_ramp_hours) * ramp_factor * challenge_ramp > loop_time) {
                 return;
             }
             const rate = Math.min(a.max_kills_per_hour, a.kills_per_hour * a.lower_class_speedup ** (frontier - effective));
@@ -122,7 +131,7 @@ function simulate_progression({enemies, assumptions = {}}) {
             const count = best.rate * a.step_hours;
             const lifetime = kills[best.type.name] || 0;
             if(lifetime === 0) {
-                loop_souls += config.soul_first_kill_multiplier * best.type.value * effects.soul_gain;
+                loop_souls += config.soul_first_kill_multiplier * best.type.value * soul_gain;
                 const class_id = monster_classes[best.type.class_index].id;
                 if(!first_kills.some(entry => entry.id === class_id)) {
                     first_kills.push({id: class_id, hours: time, loop});
@@ -134,7 +143,7 @@ function simulate_progression({enemies, assumptions = {}}) {
             const decaying = Math.max(0, Math.min(lifetime + count, floor_kills) - lifetime);
             const souls = best.type.value * (scale * Math.log((1 + (lifetime + decaying) / scale) / (1 + lifetime / scale))
                                               + (count - decaying) * config.soul_kill_decay_floor);
-            loop_souls += souls * effects.soul_gain;
+            loop_souls += souls * soul_gain;
             kills[best.type.name] = lifetime + count;
         }
 

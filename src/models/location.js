@@ -9,8 +9,8 @@ import { skills } from "../data/skills.js";
 import { location_types } from "../data/locations.js";
 import { character } from "../data/character.js";
 import { availability_havers } from "../data/component_references.js";
-import { get_soul_pressure_gap, get_soul_pressure_multipliers } from "../data/monster_classes.js";
-import { regression_state } from "../regression.js";
+import { get_soul_pressure_multipliers } from "../data/monster_classes.js";
+import { get_enemy_soul_pressure } from "../regression.js";
 import { Rewards } from "../rewards.js";
 
 
@@ -414,7 +414,7 @@ class CombatZone extends BaseLocation {
             }
 
             //soul pressure: monsters above what the hero's soul withstands are stronger; challenges (story fights) are left as they are
-            const soul_pressure = this.is_challenge ? 0 : get_soul_pressure_gap(enemy.rank, regression_state.total_souls);
+            const soul_pressure = this.is_challenge ? 0 : get_enemy_soul_pressure(enemy.rank);
             if(soul_pressure > 0) {
                 const multipliers = get_soul_pressure_multipliers(soul_pressure);
                 Object.keys(multipliers).forEach(stat => {

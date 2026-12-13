@@ -20,6 +20,7 @@ import { item_count_rewards } from "./data/item_count_rewards.js";
 import { achievements } from "./data/achievements.js";
 import { soul_upgrades } from "./data/soul_upgrades.js";
 import { monster_classes, get_class_by_id } from "./data/monster_classes.js";
+import { loop_challenges, challenge_rules } from "./data/loop_challenges.js";
 import { availabilities } from "./data/component_references.js";
 import { config } from "./config.js";
 
@@ -785,11 +786,58 @@ function Verify_Game_Objects() {
         }
     });
 
+    //loop challenges are counted with the soul upgrades
+    //same slots as equipment_slots_divs in display.js
+    const equipment_slots = ["head", "torso", "arms", "ring", "weapon", "off-hand", "legs", "feet", "amulet", "artifact", "cape",
+                             "pickaxe", "axe", "sickle", "shovel", "fishing_pole"];
+    Object.keys(loop_challenges).forEach(challenge_id => {
+        let has_issue = false;
+        const challenge = loop_challenges[challenge_id];
+        if(challenge.id !== challenge_id) {
+            console.error(`Loop challenge "${challenge_id}" has a mismatched id "${challenge.id}"`);
+            has_issue = true;
+        }
+        ["name", "description"].forEach(text_key => {
+            if(!translations[language]?.[challenge[text_key]]) {
+                console.error(`Loop challenge "${challenge_id}" has no translation provided for its ${text_key} ("${challenge[text_key]}") for your chosen language "${language}"`);
+                has_issue = true;
+            }
+        });
+        if(!(challenge.soul_bonus > 0)) {
+            console.error(`Loop challenge "${challenge_id}" needs a soul_bonus above 0`);
+            has_issue = true;
+        }
+        challenge.forbidden_slots.forEach(slot => {
+            if(!equipment_slots.includes(slot)) {
+                console.error(`Loop challenge "${challenge_id}" forbids a non-existent equipment slot "${slot}"`);
+                has_issue = true;
+            }
+        });
+        Object.keys(challenge.rules).forEach(rule => {
+            if(!challenge_rules.includes(rule) || challenge.rules[rule] !== true) {
+                console.error(`Loop challenge "${challenge_id}" has an invalid rule "${rule}": ${challenge.rules[rule]} (rules are ${challenge_rules.join(", ")}, set to true)`);
+                has_issue = true;
+            }
+        });
+        if(!challenge.forbidden_slots.length && !Object.keys(challenge.rules).length) {
+            console.error(`Loop challenge "${challenge_id}" doesn't forbid anything (it needs forbidden_slots or rules)`);
+            has_issue = true;
+        }
+        soul_upgrade_results[0]++;
+        soul_upgrade_results[1]+=has_issue;
+        results[0]++;
+        results[1]+=has_issue;
+    });
+    if(!(config.challenge_mastery_soul_bonus >= 0)) {
+        console.error(`config.challenge_mastery_soul_bonus should be at least 0`);
+        results[1]++;
+    }
+
     end_time = performance.now();
     if(soul_upgrade_results[1] > 0) {
-        console.log(`Finished verifying soul upgrades in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound issue in ${soul_upgrade_results[1]} out of ${soul_upgrade_results[0]}`);
+        console.log(`Finished verifying soul upgrades and loop challenges in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound issue in ${soul_upgrade_results[1]} out of ${soul_upgrade_results[0]}`);
     } else {
-        console.log(`Finished verifying ${soul_upgrade_results[0]} soul upgrades in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
+        console.log(`Finished verifying ${soul_upgrade_results[0]} soul upgrades and loop challenges in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
     }
 
     start_time = performance.now();

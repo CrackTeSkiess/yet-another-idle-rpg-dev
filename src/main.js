@@ -114,11 +114,14 @@ import { open_storage, close_storage, move_item_to_storage, remove_item_from_sto
 import { Verify_Game_Objects } from "./verifier.js";
 import { process_conditions } from "./conditions.js";
 import { item_count_rewards, claimed_item_count_rewards } from "./data/item_count_rewards.js";
-import { get_soul_class, get_soul_value, monster_classes } from "./data/monster_classes.js";
+import { get_soul_class, get_soul_value, get_monster_class, monster_classes } from "./data/monster_classes.js";
 import { simulate_progression, format_progression_report } from "./balance_model.js";
 import { regression_state, get_souls_for_kill, add_loop_souls, buy_upgrade, get_upgrade_bonuses, get_kept_material, close_loop, load_regression_state, build_regressed_save,
          wound_state, add_wound, is_next_defeat_deadly, add_sleep_time, reset_sleep_streak, get_anchor_cost, set_anchor, release_anchor,
-         record_character_level, register_zone_clear, get_max_wounds } from "./regression.js";
+         record_character_level, register_zone_clear, get_max_wounds,
+         get_active_challenges, has_challenge_rule, get_forbidden_slots, get_challenge_soul_multiplier, toggle_challenge, register_challenge_clear,
+         get_hero_soul_class } from "./regression.js";
+import { loop_challenges } from "./data/loop_challenges.js";
 import { quests, questManager, active_quests } from "./quests.js";
 import { get_current_temperature_smoothed, is_raining } from "./weather.js";
 import { Pathfinder, speed_modifiers_from_skills } from "./pathfinding.js";
@@ -1239,6 +1242,10 @@ function do_sleeping() {
 }
 
 function start_sleeping() {
+    if(has_challenge_rule("no_sleep")) {
+        log_message("You can't fall asleep during this loop (Sleepless challenge)");
+        return false;
+    }
     start_sleeping_display();
     is_sleeping = true;
     reset_sleep_streak();
@@ -2118,6 +2125,19 @@ function finish_combat_round(was_special_combat) {
                 log_message(`First clear of ${cleared_zone.name}, in all your lives: the hourglass draws ${Math.floor(souls)} souls from the place`, "activity_unlocked");
                 update_displayed_souls();
             }
+
+            //story fights don't count for loop challenges, as they aren't affected by soul pressure either
+            if(!cleared_zone.is_challenge) {
+                const mastered = register_challenge_clear(get_monster_class(get_zone_max_rank(cleared_zone)).index);
+                if(mastered.length) {
+                    const soul_class = get_hero_soul_class();
+                    mastered.forEach(challenge_id => {
+                        log_message(`Challenge mastered at class ${soul_class.id}: ${translate(loop_challenges[challenge_id].name)}. `
+                                    + `Every soul you gather from now on is worth a little more`, "activity_unlocked");
+                    });
+                    update_displayed_souls();
+                }
+            }
         }
     }
     update_location_kill_count(current_location);
@@ -2129,8 +2149,50 @@ function finish_combat_round(was_special_combat) {
  * @returns {Number} highest soul value among the enemies of the zone (see monster_classes.js)
  */
 function get_zone_soul_value(zone) {
+    return get_soul_value(get_zone_max_rank(zone));
+}
+
+/**
+ * @param {CombatZone} zone 
+ * @returns {Number} highest rank among the enemies of the zone, which gives its monster class (0 if it has none)
+ */
+function get_zone_max_rank(zone) {
     const enemy_ids = [...(zone.enemies_list || []), ...(zone.enemy_groups_list || []).flatMap(group => group.enemies)];
-    return Math.max(0, ...enemy_ids.filter(enemy_id => enemy_templates[enemy_id]).map(enemy_id => get_soul_value(enemy_templates[enemy_id].rank)));
+    return Math.max(0, ...enemy_ids.filter(enemy_id => enemy_templates[enemy_id]).map(enemy_id => enemy_templates[enemy_id].rank || 0));
+}
+
+/**
+ * @param {String} equip_slot 
+ * @returns {String} names of the active loop challenges that keep that slot empty
+ */
+function get_challenge_names_forbidding_slot(equip_slot) {
+    return get_active_challenges().filter(challenge => challenge.forbidden_slots.includes(equip_slot)).map(challenge => translate(challenge.name)).join(", ");
+}
+
+/**
+ * @returns {Boolean} whether the hero may trade with merchants (not with the "Ascetic" loop challenge); logs why not
+ */
+function can_trade() {
+    if(has_challenge_rule("no_trade")) {
+        log_message("Merchants won't deal with you during this loop (Ascetic challenge)");
+        return false;
+    }
+    return true;
+}
+
+/**
+ * applies the active loop challenges when the hero wakes up: forbidden equipment goes back to the inventory, sleep ends
+ */
+function apply_challenge_rules() {
+    const equipment = character.getEquipment();
+    const removed = get_forbidden_slots().filter(slot => equipment[slot]);
+    removed.forEach(slot => character_unequip_item(slot));
+    if(removed.length) {
+        log_message(`Your loop challenges make you put away what you wore in these slots: ${removed.join(", ")}`);
+    }
+    if(is_sleeping && has_challenge_rule("no_sleep")) {
+        end_sleeping();
+    }
 }
 
 /**
@@ -2192,8 +2254,8 @@ function kill_player({is_combat = true}) {
             process_rewards({rewards: {achievements: ["Not dead yet"]}, source_type: "death", source_name: "death count"});
         }
 
-        //in hardcore, any defeat in combat is death
-        if((game_options.hardcore_regression || is_next_defeat_deadly()) && die()) {
+        //in hardcore, and with the "Glass soul" loop challenge, any defeat in combat is death
+        if((game_options.hardcore_regression || has_challenge_rule("glass_soul") || is_next_defeat_deadly()) && die()) {
             return;
         }
 
@@ -3058,6 +3120,11 @@ function switch_action_box_content() {
 }
 
 function character_equip_item(item_key) {
+    const equip_slot = character.getItems()[item_key]?.item?.equip_slot;
+    if(equip_slot && get_forbidden_slots().includes(equip_slot)) {
+        log_message(`You can't equip anything in the ${equip_slot} slot during this loop (${get_challenge_names_forbidding_slot(equip_slot)} challenge)`);
+        return;
+    }
     character.equipItemFromInventory(item_key);
     if(current_combat) {
         current_combat.resetCombatLoops(true);
@@ -3623,6 +3690,16 @@ function buy_soul_upgrade(upgrade_id) {
     }
 }
 
+/**
+ * turns a loop challenge on or off in the limbo, for the loop that starts on waking up
+ */
+function toggle_loop_challenge(challenge_id) {
+    if(toggle_challenge(challenge_id)) {
+        update_limbo_screen();
+        update_displayed_souls();
+    }
+}
+
 function leave_limbo() {
     regression_state.is_in_limbo = false;
     close_limbo_screen();
@@ -3631,6 +3708,12 @@ function leave_limbo() {
         log_message(`You wake up in ${get_location_name(regression_state.last_destination)}, at your anchor, with the feeling that you have lived through this before`, "activity_unlocked");
     } else {
         log_message("You wake up in the village, with a lingering feeling that you have lived through this before", "activity_unlocked");
+    }
+    const challenges = get_active_challenges();
+    if(challenges.length) {
+        log_message(`Loop challenges: ${challenges.map(challenge => translate(challenge.name)).join(", ")}. `
+                    + `The souls of this loop are worth x${Math.round(get_challenge_soul_multiplier() * 100) / 100}`, "activity_unlocked");
+        apply_challenge_rules();
     }
     save_to_localStorage({key: is_on_dev() ? dev_save_key : save_key});
 }
@@ -6467,6 +6550,8 @@ window.equip_item = character_equip_item;
 window.turn_hourglass = turn_hourglass;
 window.buy_soul_upgrade = buy_soul_upgrade;
 window.leave_limbo = leave_limbo;
+window.toggle_loop_challenge = toggle_loop_challenge;
+window.can_trade = can_trade;
 window.set_anchor_here = set_anchor_here;
 window.release_current_anchor = release_current_anchor;
 window.buy_property = buy_property;

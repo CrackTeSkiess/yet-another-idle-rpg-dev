@@ -2969,8 +2969,16 @@ i {
 	cursor: default;
 }
 
-#wound_value, #anchor_line {
+#wound_value, #anchor_line, #challenge_line {
 	flex-basis: 100%;
+}
+
+/* one line at most, the tooltip has the details */
+#challenge_line {
+	color: #e0c16b;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 
 #wound_value {
@@ -3113,6 +3121,54 @@ i {
 #limbo_wake_button {
 	margin: 12px auto 0 auto;
 	width: fit-content;
+}
+
+#limbo_challenge_list {
+	margin-top: 12px;
+	border-top: 1px solid #8f7fd6;
+}
+
+#limbo_challenge_title {
+	margin-top: 8px;
+	font-size: 18px;
+	text-align: center;
+	color: #e0c16b;
+}
+
+#limbo_challenge_intro {
+	margin: 6px 0;
+	font-size: 14px;
+	font-style: italic;
+}
+
+.limbo_challenge {
+	padding: 6px 4px;
+	border-top: 1px solid #3a3466;
+	cursor: pointer;
+}
+
+.limbo_challenge:hover {
+	background-color: #2a2550;
+}
+
+.limbo_challenge_active {
+	background-color: #3b3320;
+}
+
+.limbo_challenge_active:hover {
+	background-color: #4a3f26;
+}
+
+.limbo_challenge_name {
+	font-weight: bold;
+}
+
+.limbo_challenge_description, .limbo_challenge_mastery {
+	font-size: 14px;
+}
+
+.limbo_challenge_mastery {
+	color: #e0c16b;
 }
 
 
