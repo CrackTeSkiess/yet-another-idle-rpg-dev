@@ -121,9 +121,11 @@ import { regression_state, get_souls_for_kill, add_loop_souls, buy_upgrade, get_
          wound_state, add_wound, is_next_defeat_deadly, add_sleep_time, reset_sleep_streak, get_anchor_cost, set_anchor, release_anchor,
          record_character_level, register_zone_clear, get_max_wounds,
          get_active_challenges, has_challenge_rule, get_forbidden_slots, get_challenge_soul_multiplier, toggle_challenge, register_challenge_clear,
-         get_hero_soul_class, get_earned_regression_achievements, remember, recover_lingering_souls } from "./regression.js";
+         get_hero_soul_class, get_earned_regression_achievements, remember, recover_lingering_souls,
+         get_current_omens, get_omen_soul_multiplier, draw_omens, reroll_omen, start_omens, advance_omens } from "./regression.js";
 import { loop_challenges } from "./data/loop_challenges.js";
 import { memories } from "./data/memories.js";
+import { omens } from "./data/omens.js";
 import { quests, questManager, active_quests } from "./quests.js";
 import { get_current_temperature_smoothed, is_raining } from "./weather.js";
 import { Pathfinder, speed_modifiers_from_skills } from "./pathfinding.js";
@@ -2143,8 +2145,9 @@ function finish_combat_round(was_special_combat) {
                 update_displayed_souls();
             }
 
-            //story fights don't count for loop challenges, as they aren't affected by soul pressure either
+            //story fights don't count for loop challenges (or omens), as they aren't affected by soul pressure either
             if(!cleared_zone.is_challenge) {
+                advance_omen_progress("clear", {class_index: get_monster_class(get_zone_max_rank(cleared_zone)).index});
                 const mastered = register_challenge_clear(get_monster_class(get_zone_max_rank(cleared_zone)).index);
                 if(mastered.length) {
                     grant_regression_achievements();
@@ -2233,6 +2236,7 @@ function kill_target({target_index, fighter_index, is_target_an_attacker, do_que
 
     if(fighter.tags.main_character && target.add_to_bestiary && !is_target_an_attacker && !is_special_combat) {
         add_loop_souls(get_souls_for_kill({rank: target.rank, lifetime_kills: enemy_killcount[target.name] || 0}));
+        advance_omen_progress("kill", {class_index: get_monster_class(target.rank).index, enemy: target.name, soul_pressure: target.soul_pressure || 0}, {update_display: false});
         update_displayed_souls();
     }
 
@@ -2280,6 +2284,7 @@ function kill_player({is_combat = true}) {
 
         log_message("%HeroName% has lost consciousness", "hero_defeat");
         const wounds = add_wound();
+        advance_omen_progress("wound");
         if(is_next_defeat_deadly()) {
             log_message(`%HeroName% suffered a grievous wound (${wounds}/${get_max_wounds()}). Losing consciousness again before it heals will be your death! A full night of sleep in a bed heals all wounds`, "hero_defeat");
         } else {
@@ -2511,6 +2516,7 @@ function add_xp_to_character(xp_to_add, should_info = true, use_bonus) {
         
         full_stats.health = full_stats.max_health; //free healing on level up, because it's a nice thing to have
         character.updateStatsAndDisplay();
+        advance_omen_progress("level", {level: character.getCurrentLvl()});
     }
 
     update_displayed_character_xp(level_up);
@@ -2758,6 +2764,7 @@ function use_recipe(target, ammount_wanted_to_craft = 1) {
 
                 game_stats.total_crafting_attempts += attempted_crafting_ammount;
                 game_stats.total_crafting_successes += successful_crafting_ammount;
+                advance_omen_progress("craft", {amount: successful_crafting_ammount});
 
                 //remove used materials
                 for (let i = 0; i < selected_recipe.materials.length; i++) {
@@ -2893,6 +2900,7 @@ function use_recipe(target, ammount_wanted_to_craft = 1) {
                     }
                     game_stats.total_crafting_attempts+=ammount_that_can_be_crafted;
                     game_stats.total_crafting_successes+=ammount_that_can_be_crafted;
+                    advance_omen_progress("craft", {amount: ammount_that_can_be_crafted});
 
                     if(crafted_count > 0) {
                         const qualities = Object.keys(crafted_items).map(x => Number(x)).sort((a,b)=>b-a);
@@ -3009,6 +3017,7 @@ function use_recipe(target, ammount_wanted_to_craft = 1) {
 
             game_stats.total_crafting_attempts+=ammount_that_can_be_crafted;
             game_stats.total_crafting_successes+=ammount_that_can_be_crafted;
+            advance_omen_progress("craft", {amount: ammount_that_can_be_crafted});
 
             if(crafted_count > 0) {
                 const qualities = Object.keys(crafted_items).map(x => Number(x)).sort((a,b)=>b-a);
@@ -3509,7 +3518,8 @@ function turn_hourglass() {
         log_message("You need to have the hourglass with you to turn it");
         return;
     }
-    const souls = Math.floor(regression_state.loop_souls);
+    const omen_multiplier = get_omen_soul_multiplier();
+    const souls = Math.floor(regression_state.loop_souls * omen_multiplier);
     const kept = get_kept_material();
     const kept_material = [];
     if(kept.money > 0) {
@@ -3541,7 +3551,8 @@ function turn_hourglass() {
         "Turn the cracked hourglass?\n\n"
         +(anchor ? `You will wake up at your anchor, in ${get_location_name(anchor.location_id)} on ${anchor.game_time}. `
                  : "You will wake up in the village again, as on the very first day. ")
-        +`You will keep your skills, known recipes, finished books, achievements, the bestiary, and the ${souls} souls gathered in this life. `
+        +`You will keep your skills, known recipes, finished books, achievements, the bestiary, and the ${souls} souls gathered in this life`
+        +(omen_multiplier > 1 ? ` (with x${Math.round(omen_multiplier * 100) / 100} from its fulfilled omens)` : "")+". "
         +(kept_material.length ? `Your soulbound upgrades also keep ${kept_material.join(", ")}. ` : "")
         +(anchor ? `Everything else (${lost_things}) goes back to how it was at that moment.\n\nRelease the anchor first to go back to the very first day instead.`
                  : `Everything else (${lost_things}) will be lost.`)
@@ -3569,6 +3580,57 @@ function check_lingering_souls() {
     const amount = recover_lingering_souls(current_location?.id);
     if(amount > 0) {
         log_message(`Where you fell in your past life, the hourglass catches the souls it lost: ${format_number(amount)} souls are yours again`, "activity_unlocked");
+        advance_omen_progress("lingering", {}, {update_display: false});
+        update_displayed_souls();
+    }
+}
+
+/**
+ * moves the omens of the current life forward (see data/omens.js) and tells which were fulfilled or lost
+ * @param {String} event 
+ * @param {Object} [details] 
+ * @param {Object} [options]
+ * @param {Boolean} [options.update_display] false when the caller updates the souls block right after anyway
+ */
+function advance_omen_progress(event, details = {}, {update_display = true} = {}) {
+    const {fulfilled, failed} = advance_omens(event, details);
+    fulfilled.forEach(omen => {
+        log_message(`Omen fulfilled: ${get_omen_text(omen)}. The souls of this life will be worth x${Math.round(get_omen_soul_multiplier() * 100) / 100} when it ends`, "activity_unlocked");
+    });
+    failed.forEach(omen => {
+        log_message(`Omen lost: ${get_omen_text(omen)}`);
+    });
+    if(update_display && (fulfilled.length || failed.length)) {
+        update_displayed_souls();
+    }
+}
+
+/**
+ * @param {Object} omen an omen of a life, as saved
+ * @returns {String} its name and what it asks for
+ */
+function get_omen_text(omen) {
+    const template = omens[omen.id];
+    return `${translate(template.name)} (${translate(template.description, template.getParams(omen, {get_location_name}))})`;
+}
+
+/**
+ * @returns {Array} [{name, class_index}] of the monsters in the bestiary that can still be fought outside of story fights, for omens
+ */
+function get_omen_known_enemies() {
+    const farmable = new Set(Object.values(locations).filter(location => !location.is_challenge)
+                            .flatMap(location => [...(location.enemies_list || []), ...(location.enemy_groups_list || []).flatMap(group => group.enemies)]));
+    return Object.keys(enemy_killcount).filter(enemy_id => farmable.has(enemy_id) && enemy_templates[enemy_id])
+                    .map(enemy_id => ({name: enemy_id, class_index: get_monster_class(enemy_templates[enemy_id].rank).index}));
+}
+
+/**
+ * rerolls an omen of the next life, in the limbo
+ * @param {Number} index 
+ */
+function reroll_loop_omen(index) {
+    if(reroll_omen(index, {known_enemies: get_omen_known_enemies()})) {
+        update_limbo_screen();
         update_displayed_souls();
     }
 }
@@ -3669,6 +3731,7 @@ function regress({cause = "hourglass", location_id = null} = {}) {
     const state_before = structuredClone(regression_state);
     record_character_level(character.getCurrentLvl());
     close_loop({cause, character_level: character.getCurrentLvl(), playtime: game_stats.total_playtime, kills: game_stats.total_kills, location_id});
+    draw_omens({known_enemies: get_omen_known_enemies()});
     const save = create_save();
     if(!save) {
         //create_save() already reported the problem; don't leave the souls half-moved
@@ -3782,6 +3845,13 @@ function leave_limbo() {
                     + `The souls of this loop are worth x${Math.round(get_challenge_soul_multiplier() * 100) / 100}`, "activity_unlocked");
         apply_challenge_rules();
     }
+    start_omens({character_level: character.getCurrentLvl()});
+    advance_omen_progress("level", {level: character.getCurrentLvl()}, {update_display: false});
+    const life_omens = get_current_omens();
+    if(life_omens.length) {
+        log_message(`The sand in the hourglass draws omens for this life: ${life_omens.map(omen => get_omen_text(omen)).join("; ")}`, "activity_unlocked");
+    }
+    update_displayed_souls();
     if(regression_state.lingering_souls) {
         log_message(`${format_number(regression_state.lingering_souls.amount)} souls linger where you died, in ${get_location_name(regression_state.lingering_souls.location_id)}. `
                     + "Reach that place in this life to take them back, before they fade", "activity_unlocked");
@@ -6418,6 +6488,7 @@ function update() {
 
                                 game_stats.gathered_materials[resource.name] = (game_stats.gathered_materials[resource.name] || 0) + count;
                                 current_activity.gathered_materials[resource.name] = (current_activity.gathered_materials[resource.name] || 0) + count;
+                                advance_omen_progress("gather", {amount: count});
                             }
                         }
 
@@ -6629,6 +6700,7 @@ window.turn_hourglass = turn_hourglass;
 window.buy_soul_upgrade = buy_soul_upgrade;
 window.leave_limbo = leave_limbo;
 window.toggle_loop_challenge = toggle_loop_challenge;
+window.reroll_loop_omen = reroll_loop_omen;
 window.can_trade = can_trade;
 window.set_anchor_here = set_anchor_here;
 window.release_current_anchor = release_current_anchor;

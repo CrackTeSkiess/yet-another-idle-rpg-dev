@@ -147,7 +147,7 @@ src/
   without its `regression` part. `build_regressed_save()` uses it as the base instead of the fresh game, so a
   regression returns to that moment with the current meta progress. Saves from before anchors (no
   `regression.has_anchors`) get a free anchor at their current state on load (`give_free_anchor()`).
-  The souls block shrinks the inventory list through `--soul_div_height`.
+  The souls block shrinks the inventory list through `--soul_div_height` (one line per shown row: souls, wounds, anchor, challenges, lingering souls, omens).
   Step 3 mechanics: more `keeps` (`pocket`: favourite stacks of the carried inventory, unique items excluded;
   `paths`: the unlocked bit of locations that are neither properties nor `ChallengeZone`s; `level_share`: the hero starts
   at that share of `regression_state.highest_character_level`, written to `levels.person[hero].total_xp`, which is what
@@ -173,7 +173,7 @@ src/
   when missing; `loop_wounds` counts healed wounds too), keeps the last `config.loop_history_size`, and updates `loop_end_counts`
   and `best_loop`. The limbo lists the last `config.loop_history_shown` in a collapsible "Past lives". `total_kills` counts the
   kills that count for the bestiary (it was never incremented before). **Regression achievements** ("Revenant", "Twice-born",
-  "Wheel of lives", "Unscathed", "Unbroken glass", "Challenger", "Ascended soul", in `data/achievements.js`, each with a title)
+  "Wheel of lives", "Unscathed", "Unbroken glass", "Challenger", "Ascended soul", "Foretold" (step 8), in `data/achievements.js`, each with a title)
   are earned when their check in `regression_achievement_checks` (`regression.js`) is true: `grant_regression_achievements()`
   runs at startup (so after each regression) and when a challenge is mastered. A new one needs an achievement and a check.
   Step 6, **memories** (`src/data/memories.js`): knowledge kept through regressions, unlike `global_flags`, which belong to
@@ -191,6 +191,15 @@ src/
   adds them to the loop's souls (`recover_lingering_souls()`); the next `close_loop()`, by death or hourglass, makes the ones
   not taken back fade (`faded_souls`, shown in the limbo). Turning the hourglass loses nothing. The balance model doesn't
   simulate deaths, so it doesn't account for this.
+  Step 8, **omens** (`src/data/omens.js`): `config.omen_count` goals drawn for the next life by `draw_omens()` (in `regress()`, right
+  after `close_loop()`), into `regression_state.omens` (`{life, list, rerolls, started}`; none before the first regression). The limbo
+  lists them, and each can be rerolled for stored souls (`reroll_omen()`, cost from the last life's souls, doubled for each reroll in
+  the same limbo). `start_omens()` runs on waking up. main.js reports events with `advance_omen_progress(event, details)`: `kill`
+  (`kill_target`), `clear` (`finish_combat_round`, not story fights), `craft` (next to each `total_crafting_successes`), `gather`,
+  `level` (`add_xp_to_character`), `lingering` (`check_lingering_souls`), `wound` (`kill_player`, it makes "Unbroken" fail), and
+  `close_loop()` reports `end`. A new omen needs an `event`, a `target` or `prepare()`, an `advance()` and texts; `isAvailable(context)`
+  limits when it's drawn. Each fulfilled omen adds its `soul_bonus` to `get_omen_soul_multiplier()`, which multiplies the loop's souls
+  in `close_loop()` (before the death loss). History entries get `omens` / `omen_total`, and fulfilling them all earns "Foretold".
 - **Monster classes and long-term balance** (`src/data/monster_classes.js`): classes F, E, D, C, B, A, S come from the
   enemy `rank` (F 1–2, E 3–4, D 5–6, C 7, B 8, A 9–10, S 11+), so a new enemy only needs a sensible rank (the verifier
   requires a whole number of at least 1). Each class has a `soul_value` (souls per kill, ×`config.soul_value_rank_multiplier`
@@ -205,9 +214,9 @@ src/
   Infinity`, cost ×1.15 per level, listed in their own compact section of the limbo with "+1" and "Max"
   (`buy_soul_upgrade(id, {max: true})`). The tunables are set with a rough model,
   `src/balance_model.js` (`balance_report(assumptions)` in the dev console, also runs in node with an enemy list): with the
-  default assumptions (60 h loops, 40 kills/h at the frontier, no loop challenges) an S-class soul takes about 3700 h and the
-  first S kill about 600 h; with loop challenges (`challenge_soul_bonus`, `challenge_ramp_penalty`, `mastered_challenges`)
-  about 2100–2800 h. The model buys the cheapest upgrade first, so it spreads souls over the attributes. The model doesn't simulate combat: re-run it and check its assumptions after changing souls,
+  default assumptions (60 h loops, 40 kills/h at the frontier, two omens of +5% fulfilled per loop (`omen_soul_bonus`), no loop
+  challenges) an S-class soul takes about 3300 h (3700 h without omens) and the first S kill about 600 h; with loop challenges
+  (`challenge_soul_bonus`, `challenge_ramp_penalty`, `mastered_challenges`) about 2000–2500 h. The model buys the cheapest upgrade first, so it spreads souls over the attributes. The model doesn't simulate combat: re-run it and check its assumptions after changing souls,
   thresholds, upgrades or challenges.
 - **Properties**: a `SafeLocation` with `property: new LocationProperty({price, sold_at, sale_description})`
   (`src/models/location.js`) is a home the hero can buy. It starts locked and usually has a `LocationHousing`,

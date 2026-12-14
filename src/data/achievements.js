@@ -131,6 +131,17 @@ const achievements = {};
             }
         }
     });
+    achievements["Foretold"] = new Achievement({
+        //for fulfilling every omen of a life (data/omens.js)
+        name: "achievement foretold name",
+        description: "achievement foretold desc",
+        title: "achievement foretold title",
+        bonuses: {
+            xp_multipliers: {
+                all_skill: 1.03,
+            }
+        }
+    });
 })();
 
 

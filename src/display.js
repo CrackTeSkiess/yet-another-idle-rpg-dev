@@ -41,9 +41,11 @@ import { achievements } from "./data/achievements.js";
 import interactableRegistry from "./data/interactables.js";
 import { regression_state, get_upgrade_cost, get_upgrade_level, wound_state, get_anchor_cost,
          get_hero_soul_class, get_upgrade_max_level, get_upgrade_unlock_class, get_max_wounds,
-         get_active_challenges, get_challenge_soul_multiplier, get_challenge_mastery_count, get_mastery_soul_multiplier, get_enemy_soul_pressure } from "./regression.js";
+         get_active_challenges, get_challenge_soul_multiplier, get_challenge_mastery_count, get_mastery_soul_multiplier, get_enemy_soul_pressure,
+         get_current_omens, get_omen_soul_multiplier, get_omen_reroll_cost } from "./regression.js";
 import { loop_challenges } from "./data/loop_challenges.js";
 import { memories } from "./data/memories.js";
+import { omens } from "./data/omens.js";
 import { monster_classes, get_monster_class } from "./data/monster_classes.js";
 import { soul_upgrades } from "./data/soul_upgrades.js";
 let activity_anim; //for the activity and gameAction animation interval
@@ -5749,7 +5751,9 @@ function update_displayed_souls() {
     //the inventory list below has a fixed height, so it gets shorter by as many lines as are shown here (20px each, plus padding and border)
     const challenges = get_active_challenges();
     const lingering = regression_state.lingering_souls;
-    const line_count = 1 + (wound_state.wounds > 0 ? 1 : 0) + (regression_state.anchor ? 1 : 0) + (challenges.length ? 1 : 0) + (lingering ? 1 : 0);
+    const life_omens = get_current_omens();
+    const line_count = 1 + (wound_state.wounds > 0 ? 1 : 0) + (regression_state.anchor ? 1 : 0) + (challenges.length ? 1 : 0) + (lingering ? 1 : 0)
+                        + (life_omens.length ? 1 : 0);
     document.documentElement.style.setProperty("--soul_div_height", is_known ? `${line_count * 20 + 5}px` : "0px");
     if(!is_known) {
         return;
@@ -5782,7 +5786,20 @@ function update_displayed_souls() {
         const lingering_line = document.createElement("div");
         lingering_line.id = "lingering_line";
 
-        soul_div.append(soul_value, turn_button, wound_value, anchor_line, challenge_line, lingering_line);
+        const omen_line = document.createElement("div");
+        omen_line.id = "omen_line";
+
+        soul_div.append(soul_value, turn_button, wound_value, anchor_line, challenge_line, lingering_line, omen_line);
+    }
+
+    const omen_line = document.getElementById("omen_line");
+    omen_line.style.display = life_omens.length ? "" : "none";
+    if(life_omens.length) {
+        const fulfilled = life_omens.filter(omen => omen.done).length;
+        omen_line.textContent = `Omens: ${fulfilled}/${life_omens.length} fulfilled (souls x${format_multiplier(get_omen_soul_multiplier())} when this life ends)`;
+        omen_line.title = (regression_state.is_in_limbo ? "Omens drawn for your next life:\n" : "Omens of this life, drawn by the hourglass:\n")
+                        + life_omens.map(omen => `${omen.done ? "✓" : (omen.failed ? "✗" : "•")} ${get_omen_line_text(omen)}`).join("\n")
+                        + "\nEach fulfilled omen makes all the souls of this life worth more when it ends";
     }
 
     const lingering_line = document.getElementById("lingering_line");
@@ -5886,6 +5903,81 @@ function get_soul_class_tooltip() {
 }
 
 /**
+ * @param {Object} omen an omen of a life, as saved (see data/omens.js)
+ * @returns {String} its name, what it asks for, its progress and its soul bonus
+ */
+function get_omen_line_text(omen) {
+    const template = omens[omen.id];
+    const progress = omen.done ? "fulfilled" : (omen.failed ? "lost" : `${format_number(omen.progress)}/${format_number(omen.target)}`);
+    return `${translate(template.name)}: ${get_omen_description(omen)} (${progress}, +${Math.round(template.soul_bonus * 100)}% souls)`;
+}
+
+/**
+ * @param {Object} omen 
+ * @returns {String} what the omen asks for
+ */
+function get_omen_description(omen) {
+    const template = omens[omen.id];
+    return translate(template.description, template.getParams(omen, {get_location_name: (location_id) => locations[location_id]?.name || location_id}));
+}
+
+/**
+ * @returns {HTMLElement} the omens drawn for the next life, each with a button to reroll it
+ */
+function create_limbo_omens() {
+    const container = document.createElement("div");
+    container.id = "limbo_omen_list";
+    const life_omens = get_current_omens();
+
+    const title = document.createElement("div");
+    title.id = "limbo_omen_title";
+    title.textContent = "Omens of the next life";
+    const intro = document.createElement("div");
+    intro.id = "limbo_omen_intro";
+    intro.textContent = "The sand in the hourglass settles into omens: things your next life could achieve. "
+                        + "Each one you fulfil makes all the souls of that life worth more when it ends. You may stir the sand to change one.";
+    container.append(title, intro);
+
+    if(life_omens.length === 0) {
+        const empty = document.createElement("div");
+        empty.classList.add("limbo_omen");
+        empty.textContent = "The sand is still. Your next life will have no omens.";
+        container.appendChild(empty);
+        return container;
+    }
+
+    const cost = get_omen_reroll_cost();
+    life_omens.forEach((omen, index) => {
+        const template = omens[omen.id];
+        const row = document.createElement("div");
+        row.classList.add("limbo_omen");
+        row.dataset.omen_id = omen.id;
+
+        const name = document.createElement("div");
+        name.classList.add("limbo_omen_name");
+        name.textContent = `${translate(template.name)} (+${Math.round(template.soul_bonus * 100)}% souls)`;
+
+        const description = document.createElement("div");
+        description.classList.add("limbo_omen_description");
+        description.textContent = get_omen_description(omen);
+
+        const reroll_button = document.createElement("div");
+        reroll_button.classList.add("limbo_upgrade_buy", "limbo_omen_reroll");
+        reroll_button.textContent = `Stir the sand (${format_number(cost)} souls)`;
+        reroll_button.title = "Replace this omen with another one. Each stir in this limbo costs twice as much as the one before";
+        if(cost > regression_state.stored_souls) {
+            reroll_button.classList.add("limbo_button_disabled");
+        } else {
+            reroll_button.addEventListener("click", () => window.reroll_loop_omen(index));
+        }
+
+        row.append(name, description, reroll_button);
+        container.appendChild(row);
+    });
+    return container;
+}
+
+/**
  * @param {Number} number 
  * @returns {String} number with thousands separated by spaces (so 15000000 => 15 000 000)
  */
@@ -5964,6 +6056,7 @@ function create_limbo_history() {
         }
         details.textContent = `Soul class ${entry.soul_class} | ${entry.wounds} wound${entry.wounds === 1 ? "" : "s"}`
                             + (entry.challenges.length ? ` | Challenges: ${entry.challenges.map(id => translate(loop_challenges[id]?.name || id)).join(", ")}` : "")
+                            + (entry.omen_total ? ` | Omens ${entry.omens}/${entry.omen_total}` : "")
                             + lingering_text;
 
         row.append(head, details);
@@ -6019,7 +6112,8 @@ function create_limbo_memories() {
 }
 
 /**
- * (re)draws the limbo: stored souls, the soul upgrades that can be bought with them, the loop challenges, the past lives and the memories
+ * (re)draws the limbo: stored souls, the soul upgrades that can be bought with them, the omens and challenges of the next loop,
+ * the past lives and the memories
  */
 function update_limbo_screen() {
     let limbo_screen = document.getElementById("limbo_screen");
@@ -6201,7 +6295,7 @@ function update_limbo_screen() {
                                 : "Wake up";
     wake_button.addEventListener("click", () => window.leave_limbo());
 
-    panel.append(title, intro, status, create_limbo_history(), create_limbo_memories(), upgrade_list, attribute_list, challenge_list, wake_button);
+    panel.append(title, intro, status, create_limbo_history(), create_limbo_memories(), upgrade_list, attribute_list, create_limbo_omens(), challenge_list, wake_button);
     limbo_screen.appendChild(panel);
 }
 

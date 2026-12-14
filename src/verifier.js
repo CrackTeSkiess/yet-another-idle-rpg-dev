@@ -25,6 +25,7 @@ import { availabilities } from "./data/component_references.js";
 import { config } from "./config.js";
 import { regression_achievement_checks } from "./regression.js";
 import { memories } from "./data/memories.js";
+import { omens, omen_events } from "./data/omens.js";
 
 const trc = 1000000; //time rounding precision
 
@@ -876,6 +877,38 @@ function Verify_Game_Objects() {
     });
     if(!(config.death_soul_loss >= 0 && config.death_soul_loss <= 1)) {
         console.error(`config.death_soul_loss should be between 0 and 1`);
+        results[1]++;
+    }
+    Object.keys(omens).forEach(omen_id => {
+        const omen = omens[omen_id];
+        if(omen.id !== omen_id) {
+            console.error(`Omen "${omen_id}" has a mismatched id "${omen.id}"`);
+            results[1]++;
+        }
+        ["name", "description"].forEach(text_key => {
+            if(!translations[language]?.[omen[text_key]]) {
+                console.error(`Omen "${omen_id}" has no translation provided for its ${text_key} ("${omen[text_key]}") for your chosen language "${language}"`);
+                results[1]++;
+            }
+        });
+        [omen.event, omen.fail_event].filter(event => event !== null).forEach(event => {
+            if(!omen_events.includes(event)) {
+                console.error(`Omen "${omen_id}" has an invalid event "${event}" (events are ${omen_events.join(", ")})`);
+                results[1]++;
+            }
+        });
+        if(!(omen.target >= 1) || !(omen.soul_bonus > 0) || !(omen.weight > 0)) {
+            console.error(`Omen "${omen_id}" needs a target of at least 1, and a soul_bonus and a weight above 0`);
+            results[1]++;
+        }
+        results[0]++;
+    });
+    if(!(Number.isInteger(config.omen_count) && config.omen_count >= 0 && config.omen_count <= Object.keys(omens).length)) {
+        console.error(`config.omen_count should be a whole number from 0 to the number of omens (${Object.keys(omens).length})`);
+        results[1]++;
+    }
+    if(!(config.omen_reroll_cost_share >= 0) || !(config.omen_reroll_min_cost >= 1) || !(config.omen_min_level >= 1) || !(config.omen_level_margin >= 0)) {
+        console.error(`config.omen_reroll_cost_share and omen_level_margin should be at least 0, omen_reroll_min_cost and omen_min_level at least 1`);
         results[1]++;
     }
     ["loop_history_size", "loop_history_shown"].forEach(key => {
