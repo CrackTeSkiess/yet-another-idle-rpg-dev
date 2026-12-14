@@ -1085,6 +1085,9 @@ const achievements = {
     "achievement ascended soul name": "Ascended soul",
     "achievement ascended soul desc": "Your soul reached class S",
     "achievement ascended soul title": "the Ascended",
+    "achievement foretold name": "Foretold",
+    "achievement foretold desc": "Fulfilled every omen of a life",
+    "achievement foretold title": "the Foretold",
 
     "soul upgrade sharpened soul name": "Sharpened soul",
     "soul upgrade sharpened soul desc": "Whatever you learn sinks in a little deeper",
@@ -1135,6 +1138,25 @@ const achievements = {
     "loop challenge crushing pressure desc": "Every monster of your soul's class or above presses on your soul one class harder, and even weaker classes are no longer spared",
     "loop challenge glass soul name": "Glass soul",
     "loop challenge glass soul desc": "Any defeat in combat is death",
+
+    "omen hunt name": "Omen of the hunt",
+    "omen hunt desc": "Slay {%param(0)%} monsters of class {%param(1)%} or higher",
+    "omen prey name": "Omen of the prey",
+    "omen prey desc": "Slay {%param(0)%} × {%param(1)%}",
+    "omen conquest name": "Omen of conquest",
+    "omen conquest desc": "Clear {%param(0)%} combat zones of class {%param(1)%} or higher (story fights don't count)",
+    "omen forge name": "Omen of the forge",
+    "omen forge desc": "Craft {%param(0)%} items",
+    "omen gatherer name": "Omen of the gatherer",
+    "omen gatherer desc": "Gather {%param(0)%} materials",
+    "omen growth name": "Omen of growth",
+    "omen growth desc": "Reach character level {%param(0)%}",
+    "omen unbroken name": "Omen of the unbroken",
+    "omen unbroken desc": "End this life by turning the hourglass, after at least {%param(0)%} kills, without taking a single wound",
+    "omen return name": "Omen of return",
+    "omen return desc": "Take back the souls that linger in {%param(0)%}",
+    "omen defiance name": "Omen of defiance",
+    "omen defiance desc": "Slay {%param(0)%} monsters that press on your soul",
 }
 
 const english = {...dialogues, ...racial, ...ui, ...stats, ...skills, ...bio, ...misc_texts, ...locations, ...location_types, ...achievements};

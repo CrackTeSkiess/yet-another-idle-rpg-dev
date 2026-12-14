@@ -69,6 +69,14 @@ const config = {
     //share of the loop's souls that slip from the hourglass at a death and linger where the hero fell;
     //they can be taken back by reaching that place in the next life (0 turns this off)
     death_soul_loss: 0.5,
+    //omens (data/omens.js): goals drawn for each life when the previous one ends; each fulfilled one adds its soul_bonus to the
+    //multiplier of all the souls of that life
+    omen_count: 3,
+    omen_min_level: 5, //lowest character level the "Growth" omen asks for...
+    omen_level_margin: 3, //...and at least that many levels above the one the hero wakes up with
+    //rerolling an omen in the limbo costs this share of the souls the last life stored (at least the min), doubled for each reroll in the same limbo
+    omen_reroll_cost_share: 0.02,
+    omen_reroll_min_cost: 10,
 };
 
 

@@ -4,6 +4,7 @@ import { config } from "./config.js";
 import { soul_upgrades } from "./data/soul_upgrades.js";
 import { monster_classes, get_soul_class, get_soul_value, get_soul_pressure_gap } from "./data/monster_classes.js";
 import { loop_challenges } from "./data/loop_challenges.js";
+import { omens } from "./data/omens.js";
 
 /*
     regression: the cracked hourglass the hero wakes up with can send them back to that awakening
@@ -23,6 +24,9 @@ import { loop_challenges } from "./data/loop_challenges.js";
 
     loop challenges (data/loop_challenges.js) are chosen in the limbo and constrain the loop that starts on waking up,
     for more souls; clearing a zone of the soul's class or higher with one active masters it at that class, for good
+
+    omens (data/omens.js) are goals drawn for the next life when a loop ends; each one fulfilled in that life multiplies
+    all its souls a little more when it ends
 */
 
 const regression_state = {
@@ -52,6 +56,9 @@ const regression_state = {
     //by reaching that place in the next life only, and fade when it ends
     lingering_souls: null,
     faded_souls: null, //{amount, location_id}, lingering souls that faded when the last loop ended (shown in the limbo)
+    //goals of the current life (or of the next one, in the limbo), drawn when the last one ended; null before the first regression
+    //{life, list: [{id, target, progress, done, failed, ...details}], rerolls (in this limbo), started (on waking up)}
+    omens: null,
 };
 
 //wounds belong to the current loop: saved on their own and reset by a regression
@@ -279,7 +286,13 @@ function close_loop({cause = "hourglass", character_level = 0, playtime = 0, kil
                                     : null;
     regression_state.lingering_souls = null;
 
-    let souls = Math.floor(regression_state.loop_souls);
+    const start = regression_state.loop_start || {playtime: 0, kills: 0};
+    const loop_kills = Math.max(0, kills - (start.kills || 0));
+    advance_omens("end", {cause, kills: loop_kills});
+    const life_omens = get_current_omens();
+    const omen_multiplier = get_omen_soul_multiplier();
+
+    let souls = Math.floor(regression_state.loop_souls * omen_multiplier);
     let lingering = 0;
     if(cause === "death" && location_id && config.death_soul_loss > 0) {
         lingering = Math.floor(souls * Math.min(1, config.death_soul_loss));
@@ -289,18 +302,21 @@ function close_loop({cause = "hourglass", character_level = 0, playtime = 0, kil
     regression_state.total_souls += souls;
     regression_state.loop_souls = 0;
 
-    const start = regression_state.loop_start || {playtime: 0, kills: 0};
     const entry = {
         life: regression_state.loop_count + 1,
         end: cause,
         souls,
         level: character_level,
-        kills: Math.max(0, kills - (start.kills || 0)),
+        kills: loop_kills,
         playtime: Math.max(0, Math.round(playtime - (start.playtime || 0))),
         wounds: regression_state.loop_wounds || 0,
         challenges: [...(regression_state.active_challenges || [])],
         soul_class: get_hero_soul_class().id,
     };
+    if(life_omens.length) {
+        entry.omens = life_omens.filter(omen => omen.done).length;
+        entry.omen_total = life_omens.length;
+    }
     if(lingering > 0) {
         entry.lingering = lingering;
         entry.lingering_location = location_id;
@@ -320,7 +336,145 @@ function close_loop({cause = "hourglass", character_level = 0, playtime = 0, kil
     regression_state.loop_count += 1;
     regression_state.is_in_limbo = true;
     regression_state.active_challenges = [];
+    regression_state.omens = null; //the next life's are drawn with draw_omens()
     return souls;
+}
+
+/**
+ * @returns {Array} omens of the current life (or of the next one, in the limbo), as saved
+ */
+function get_current_omens() {
+    const state = regression_state.omens;
+    if(!state || state.life !== regression_state.loop_count + 1) {
+        return [];
+    }
+    return state.list.filter(omen => omens[omen.id]);
+}
+
+/**
+ * @returns {Number} multiplier of the current life's souls when it ends: 1 + the soul_bonus of its fulfilled omens
+ */
+function get_omen_soul_multiplier() {
+    return 1 + get_current_omens().filter(omen => omen.done).reduce((sum, omen) => sum + omens[omen.id].soul_bonus, 0);
+}
+
+/**
+ * @param {Object} context see data/omens.js
+ * @param {Array} excluded ids of omens that can't be drawn
+ * @returns {Object|null} a drawn omen, or null if none is available
+ */
+function draw_omen(context, excluded = []) {
+    const candidates = Object.values(omens).filter(omen => !excluded.includes(omen.id) && omen.isAvailable(context));
+    let roll = Math.random() * candidates.reduce((sum, omen) => sum + omen.weight, 0);
+    const picked = candidates.find(omen => (roll -= omen.weight) < 0) || candidates[candidates.length - 1];
+    return picked ? picked.draw(context) : null;
+}
+
+/**
+ * draws the omens of the next life; called right after close_loop()
+ * @param {Object} context see data/omens.js; soul_index, highest_level and lingering are filled in when missing
+ */
+function draw_omens(context = {}) {
+    const full_context = get_omen_context(context);
+    const list = [];
+    for(let i = 0; i < config.omen_count; i++) {
+        const omen = draw_omen(full_context, list.map(drawn => drawn.id));
+        if(omen) {
+            list.push(omen);
+        }
+    }
+    regression_state.omens = {life: regression_state.loop_count + 1, list, rerolls: 0, started: false};
+    return list;
+}
+
+function get_omen_context(context = {}) {
+    return {
+        soul_index: get_hero_soul_class().index,
+        highest_level: regression_state.highest_character_level || 0,
+        lingering: regression_state.lingering_souls ? {location_id: regression_state.lingering_souls.location_id} : null,
+        known_enemies: [],
+        ...context,
+    };
+}
+
+/**
+ * @returns {Number} stored souls that rerolling an omen costs now
+ */
+function get_omen_reroll_cost() {
+    const last_life = regression_state.loop_history[regression_state.loop_history.length - 1];
+    const last_souls = last_life ? last_life.souls + (last_life.lingering || 0) : 0;
+    const base = Math.max(config.omen_reroll_min_cost, Math.round(last_souls * config.omen_reroll_cost_share));
+    return base * 2 ** (regression_state.omens?.rerolls || 0);
+}
+
+/**
+ * replaces an omen of the next life by another one; only in the limbo, paid with stored souls
+ * @param {Number} index position of the omen in the list
+ * @param {Object} context see data/omens.js
+ * @returns {Boolean} whether it was rerolled
+ */
+function reroll_omen(index, context = {}) {
+    const list = regression_state.is_in_limbo ? get_current_omens() : [];
+    if(!list[index]) {
+        return false;
+    }
+    const cost = get_omen_reroll_cost();
+    if(cost > regression_state.stored_souls) {
+        return false;
+    }
+    const omen = draw_omen(get_omen_context(context), regression_state.omens.list.map(drawn => drawn.id));
+    if(!omen) {
+        return false;
+    }
+    regression_state.stored_souls -= cost;
+    regression_state.omens.list.splice(regression_state.omens.list.indexOf(list[index]), 1, omen);
+    regression_state.omens.rerolls = (regression_state.omens.rerolls || 0) + 1;
+    return true;
+}
+
+/**
+ * the life starts (on waking up): omens that depend on how the hero wakes up get ready
+ * @param {Object} param0
+ * @param {Number} param0.character_level level the hero wakes up with
+ */
+function start_omens({character_level = 0} = {}) {
+    const state = regression_state.omens;
+    if(!state || state.started || state.life !== regression_state.loop_count + 1) {
+        return;
+    }
+    state.started = true;
+    get_current_omens().forEach(omen => omens[omen.id].start(omen, {character_level}));
+}
+
+/**
+ * moves the omens of the current life forward; nothing happens in the limbo
+ * @param {String} event one of omen_events (data/omens.js)
+ * @param {Object} [details] see data/omens.js
+ * @returns {Object} {fulfilled, failed}: omens (as saved) that were just fulfilled or failed
+ */
+function advance_omens(event, details = {}) {
+    const result = {fulfilled: [], failed: []};
+    if(regression_state.is_in_limbo) {
+        return result;
+    }
+    get_current_omens().filter(omen => !omen.done && !omen.failed).forEach(omen => {
+        const template = omens[omen.id];
+        if(template.fail_event === event) {
+            omen.failed = true;
+            result.failed.push(omen);
+            return;
+        }
+        if(template.event !== event) {
+            return;
+        }
+        omen.progress = template.advance(omen, details);
+        if(omen.progress >= omen.target) {
+            omen.progress = omen.target;
+            omen.done = true;
+            result.fulfilled.push(omen);
+        }
+    });
+    return result;
 }
 
 //achievements (data/achievements.js) earned through regression, with what earns them; granted by main.js
@@ -335,6 +489,7 @@ const regression_achievement_checks = {
                                                                         && entry.kills >= config.loop_achievement_min_kills),
     "Challenger": () => Object.values(regression_state.challenge_records || {}).some(class_index => class_index >= 3), //C or higher
     "Ascended soul": () => get_hero_soul_class().index === monster_classes.length - 1,
+    "Foretold": () => regression_state.loop_history.some(entry => entry.omen_total >= config.omen_count && entry.omens >= entry.omen_total),
 };
 
 /**
@@ -381,7 +536,7 @@ function load_regression_state(saved) {
         {loop_souls: 0, stored_souls: 0, total_souls: 0, loop_count: 0, upgrades: {}, is_in_limbo: false, anchor: null, last_end: null, last_destination: null, has_anchors: true,
          highest_character_level: 0, cleared_zones: {}, active_challenges: [], challenge_records: {},
          loop_history: [], loop_end_counts: {hourglass: 0, death: 0}, best_loop: null, loop_start: null, loop_wounds: 0, memories: {},
-         lingering_souls: null, faded_souls: null}, 
+         lingering_souls: null, faded_souls: null, omens: null}, 
         saved || {});
 }
 
@@ -629,4 +784,5 @@ export {
     get_active_challenges, has_challenge_rule, get_forbidden_slots, get_challenge_soul_multiplier, get_challenge_mastery_count,
     get_mastery_soul_multiplier, toggle_challenge, register_challenge_clear, get_enemy_soul_pressure,
     regression_achievement_checks, get_earned_regression_achievements, remember, recover_lingering_souls,
+    get_current_omens, get_omen_soul_multiplier, draw_omens, get_omen_reroll_cost, reroll_omen, start_omens, advance_omens,
 };

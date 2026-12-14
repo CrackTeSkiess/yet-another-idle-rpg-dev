@@ -2969,12 +2969,12 @@ i {
 	cursor: default;
 }
 
-#wound_value, #anchor_line, #challenge_line, #lingering_line {
+#wound_value, #anchor_line, #challenge_line, #lingering_line, #omen_line {
 	flex-basis: 100%;
 }
 
 /* one line at most, the tooltip has the details */
-#challenge_line, #lingering_line {
+#challenge_line, #lingering_line, #omen_line {
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -2982,6 +2982,10 @@ i {
 
 #lingering_line {
 	color: #9fd6c9;
+}
+
+#omen_line {
+	color: #d6a7e0;
 }
 
 #challenge_line {
@@ -3168,6 +3172,49 @@ i {
 	grid-column: auto;
 	grid-row: auto;
 	padding: 2px 8px;
+	font-size: 14px;
+}
+
+#limbo_omen_list {
+	margin-top: 12px;
+	border-top: 1px solid #8f7fd6;
+}
+
+#limbo_omen_title {
+	margin-top: 8px;
+	font-size: 18px;
+	text-align: center;
+	color: #d6a7e0;
+}
+
+#limbo_omen_intro {
+	margin: 6px 0;
+	font-size: 14px;
+	font-style: italic;
+}
+
+.limbo_omen {
+	display: grid;
+	grid-template-columns: 1fr auto;
+	column-gap: 8px;
+	align-items: center;
+	padding: 6px 4px;
+	border-top: 1px solid #3a3466;
+}
+
+.limbo_omen_name {
+	font-weight: bold;
+	grid-column: 1;
+}
+
+.limbo_omen_description {
+	font-size: 14px;
+	grid-column: 1;
+}
+
+.limbo_omen .limbo_omen_reroll {
+	grid-column: 2;
+	grid-row: 1 / span 2;
 	font-size: 14px;
 }
 

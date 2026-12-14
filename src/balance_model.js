@@ -35,6 +35,9 @@ const default_assumptions = {
     challenge_soul_bonus: 0,    //sum of the soul_bonus of the challenges taken each loop
     challenge_ramp_penalty: 0,  //how much longer the ramp is with them: ramp * (1 + penalty)
     mastered_challenges: 0,     //how many challenges get mastered at each soul class reached
+    //omens (data/omens.js), from the second loop on (the first ones are drawn when the first loop ends):
+    //sum of the soul_bonus of the omens fulfilled each loop; by default two of the three, at +5% each
+    omen_soul_bonus: 0.1,
 };
 
 /**
@@ -154,8 +157,8 @@ function simulate_progression({enemies, assumptions = {}}) {
 
         loop_time += a.step_hours;
         if(loop_time >= a.loop_hours) {
-            //turn the hourglass: store the souls, buy the cheapest upgrades the soul class allows
-            const stored_now = Math.floor(loop_souls);
+            //turn the hourglass: store the souls (multiplied by the fulfilled omens), buy the cheapest upgrades the soul class allows
+            const stored_now = Math.floor(loop_souls * (loop > 0 ? 1 + a.omen_soul_bonus : 1));
             total_souls += stored_now;
             stored_souls += stored_now;
             loop_souls = 0;
