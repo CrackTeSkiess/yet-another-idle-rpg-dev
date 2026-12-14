@@ -173,7 +173,7 @@ src/
   when missing; `loop_wounds` counts healed wounds too), keeps the last `config.loop_history_size`, and updates `loop_end_counts`
   and `best_loop`. The limbo lists the last `config.loop_history_shown` in a collapsible "Past lives". `total_kills` counts the
   kills that count for the bestiary (it was never incremented before). **Regression achievements** ("Revenant", "Twice-born",
-  "Wheel of lives", "Unscathed", "Unbroken glass", "Challenger", "Ascended soul", "Foretold" (step 8), in `data/achievements.js`, each with a title)
+  "Wheel of lives", "Unscathed", "Unbroken glass", "Challenger", "Ascended soul", "Foretold" (step 8), "Fate-changer" (step 11), in `data/achievements.js`, each with a title)
   are earned when their check in `regression_achievement_checks` (`regression.js`) is true: `grant_regression_achievements()`
   runs at startup (so after each regression) and when a challenge is mastered. A new one needs an achievement and a check.
   Step 6, **memories** (`src/data/memories.js`): knowledge kept through regressions, unlike `global_flags`, which belong to
@@ -223,6 +223,21 @@ src/
   is redrawn if nothing is shown on top of it. No game time passes in the limbo (`update()` only autosaves there, `tick_autosaves()`), so
   the hero wakes up at the moment the regression goes back to. Current events: "Falling star" (03/04/999 22:00, Village, the "Star shard"
   trinket) and "Merchant caravan" (06/04/999 10:00–20:00, Village, the caravan trader sells steel gear).
+  Step 11, **changing fate**: an event can have `outcomes` (`[{id, name, text, conditions, rewards}]`). When it has run its course (it
+  leaves the active ones at or after its end, not because its conditions failed), the first outcome whose conditions are met is its
+  outcome in this loop (`resolve_world_event_outcome()`, wherever the hero is, asleep or not), saved in `world_event_state.outcomes` (event
+  id → outcome id, in the save's `world_events`), and its rewards are processed. A hero who noticed the event reads its text and learns it:
+  `learn_world_event_outcome()` keeps `regression_state.event_outcomes` (event id → `{outcome, life}`), and an outcome other than the one
+  learned last time counts in `changed_fates` (achievement "Fate-changer"). Witnessing an event that `follows` another teaches the hero how
+  that one ended. A consequence is an event with `follows: {event, outcome}`: it only happens in loops where that event ended that way
+  (`doesFollow()`), and it isn't foreseen once that event ended otherwise (`canFollow()`). The condition `world_events: {outcomes: {event_id:
+  outcome_id | [ids]}}` checks how events ended. Locations take `start_conditions` (BaseLocation, CombatZone), which hide them from the
+  connected locations and pathfinding: a combat zone with an event condition sends the hero back to its `parent_location` when the event
+  ends (and on load). Being in a combat zone of the event's location counts as being at it (`is_at_world_event_location()`). The chronicle
+  and the souls tooltip show the last outcome learned and what a consequence needs. Content: "Wolf raid" (08/04/999 20:00, 6 h, Village):
+  clearing "Village outskirts" (only there during the raid) sets `is_wolf_raid_repelled`, so it ends "repelled" (reputation, a thank-you
+  from the elder, "Village feast" on 09/04 18:00) rather than "ravaged" ("Ravaged village", 09/04 06:00 for three days: the village
+  market is closed).
 - **Monster classes and long-term balance** (`src/data/monster_classes.js`): classes F, E, D, C, B, A, S come from the
   enemy `rank` (F 1–2, E 3–4, D 5–6, C 7, B 8, A 9–10, S 11+), so a new enemy only needs a sensible rank (the verifier
   requires a whole number of at least 1). Each class has a `soul_value` (souls per kill, ×`config.soul_value_rank_multiplier`

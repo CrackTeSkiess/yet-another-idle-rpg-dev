@@ -142,6 +142,17 @@ const achievements = {};
             }
         }
     });
+    achievements["Fate-changer"] = new Achievement({
+        //for making a world event end otherwise than in an earlier life (data/world_events.js)
+        name: "achievement fate-changer name",
+        description: "achievement fate-changer desc",
+        title: "achievement fate-changer title",
+        bonuses: {
+            xp_multipliers: {
+                Perception: 1.1,
+            }
+        }
+    });
 })();
 
 

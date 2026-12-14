@@ -63,6 +63,9 @@ const regression_state = {
     //goals of the current life (or of the next one, in the limbo), drawn when the last one ended; null before the first regression
     //{life, list: [{id, target, progress, done, failed, ...details}], rerolls (in this limbo), started (on waking up)}
     omens: null,
+    //how the world events the hero knew about ended (see data/world_events.js): event_id: {outcome, life (in which they learned it)}
+    event_outcomes: {},
+    changed_fates: 0, //how many times an event ended otherwise than the last time the hero knew of
 };
 
 //wounds belong to the current loop: saved on their own and reset by a regression
@@ -494,6 +497,7 @@ const regression_achievement_checks = {
     "Challenger": () => Object.values(regression_state.challenge_records || {}).some(class_index => class_index >= 3), //C or higher
     "Ascended soul": () => get_hero_soul_class().index === monster_classes.length - 1,
     "Foretold": () => regression_state.loop_history.some(entry => entry.omen_total >= config.omen_count && entry.omens >= entry.omen_total),
+    "Fate-changer": () => (regression_state.changed_fates || 0) >= 1,
 };
 
 /**
@@ -529,6 +533,26 @@ function remember(memory_id) {
 }
 
 /**
+ * the hero learns how a world event ended in this life (once per life and event)
+ * @param {String} event_id 
+ * @param {String} outcome_id 
+ * @returns {Boolean} whether that changed fate: it ended otherwise the last time the hero knew of
+ */
+function learn_world_event_outcome(event_id, outcome_id) {
+    const life = regression_state.loop_count + 1;
+    const known = regression_state.event_outcomes[event_id];
+    if(known?.life === life) {
+        return false;
+    }
+    regression_state.event_outcomes[event_id] = {outcome: outcome_id, life};
+    if(known && known.outcome !== outcome_id) {
+        regression_state.changed_fates = (regression_state.changed_fates || 0) + 1;
+        return true;
+    }
+    return false;
+}
+
+/**
  * @returns {Array} ids of the regression achievements whose condition is met (finished or not)
  */
 function get_earned_regression_achievements() {
@@ -541,7 +565,7 @@ function load_regression_state(saved) {
          last_end: null, last_destination: null, has_anchors: true,
          highest_character_level: 0, cleared_zones: {}, active_challenges: [], challenge_records: {},
          loop_history: [], loop_end_counts: {hourglass: 0, death: 0}, best_loop: null, loop_start: null, loop_wounds: 0, memories: {},
-         lingering_souls: null, faded_souls: null, omens: null}, 
+         lingering_souls: null, faded_souls: null, omens: null, event_outcomes: {}, changed_fates: 0}, 
         saved || {});
 }
 
@@ -876,4 +900,5 @@ export {
     get_mastery_soul_multiplier, toggle_challenge, register_challenge_clear, get_enemy_soul_pressure,
     regression_achievement_checks, get_earned_regression_achievements, remember, recover_lingering_souls,
     get_current_omens, get_omen_soul_multiplier, draw_omens, get_omen_reroll_cost, reroll_omen, start_omens, advance_omens,
+    learn_world_event_outcome,
 };

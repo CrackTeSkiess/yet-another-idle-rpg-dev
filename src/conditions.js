@@ -124,6 +124,10 @@
             inactive: String|[String], //not happening now
             witnessed: String|[String], //witnessed in this loop
             not_witnessed: String|[String], //not witnessed in this loop
+            outcomes: { //how events ended in this loop: event_id: an outcome id or an array of them (one has to match); 
+                        //an event that hasn't ended yet matches none
+                event_id: String|[String],
+            },
         }
     }
 */
@@ -471,12 +475,14 @@ const is_regression_condition_met = (rule, state) => {
 
 /**
  * @param {Object} rule the "world_events" part of conditions
- * @param {Object} state {active, witnessed}, arrays of event ids, from the context (missing while the active events are being computed)
+ * @param {Object} state {active, witnessed, outcomes}: arrays of event ids, and event_id: outcome_id, from the context
+ *                       (missing while the active events are being computed)
  * @returns {Boolean}
  */
 const is_world_event_condition_met = (rule, state) => {
     const active = state?.active || [];
     const witnessed = state?.witnessed || [];
+    const outcomes = state?.outcomes || {};
     if(rule.active !== undefined && ![rule.active].flat().every(event_id => active.includes(event_id))) {
         return false;
     }
@@ -487,6 +493,9 @@ const is_world_event_condition_met = (rule, state) => {
         return false;
     }
     if(rule.not_witnessed !== undefined && [rule.not_witnessed].flat().some(event_id => witnessed.includes(event_id))) {
+        return false;
+    }
+    if(rule.outcomes && !Object.keys(rule.outcomes).every(event_id => [rule.outcomes[event_id]].flat().includes(outcomes[event_id]))) {
         return false;
     }
     return true;

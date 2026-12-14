@@ -37,6 +37,21 @@ memories["Merchant caravan"] = new Memory({
     description: "memory merchant caravan desc",
 });
 
+memories["Wolf raid"] = new Memory({
+    name: "memory wolf raid name",
+    description: "memory wolf raid desc",
+});
+
+memories["Ravaged village"] = new Memory({
+    name: "memory ravaged village name",
+    description: "memory ravaged village desc",
+});
+
+memories["Village feast"] = new Memory({
+    name: "memory village feast name",
+    description: "memory village feast desc",
+});
+
 Object.keys(memories).forEach(memory_id => {
     memories[memory_id].id = memory_id;
 });

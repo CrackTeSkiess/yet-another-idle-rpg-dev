@@ -47,6 +47,18 @@ const dialogues = {};
                 is_unlocked: false,
                 locks_lines: ["hourglass"],
             }),
+            "wolf raid": new Textline({
+                //after the hero repelled the "Wolf raid" world event in this loop (data/world_events.js)
+                name: "elder wolf raid",
+                text: "elder wolf raid answ",
+                display_conditions: {
+                    world_events: {outcomes: {"Wolf raid": "repelled"}},
+                },
+                rewards: {
+                    money: 500,
+                },
+                locks_lines: ["wolf raid"],
+            }),
             "what happened": new Textline({
                 name: "elder head hurts",
                 text: "elder head hurts answ",

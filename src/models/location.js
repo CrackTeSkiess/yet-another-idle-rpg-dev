@@ -123,12 +123,13 @@ class BaseLocation {
         temperature_modifier = 0,
         is_under_roof = false,
         entrance_rewards = {}, //rewards gained on entering it
+        start_conditions = {}, //conditions to enter it and see it among the connected locations, e.g. a world event (see conditions.js)
     }) {
 
 
         this.name = name;
         this.id = id || name;
-        this.#availability = new AvailabilityComponent({is_unlocked});
+        this.#availability = new AvailabilityComponent({is_unlocked, start_conditions});
         availabilities["location"][this.id] = this.#availability;
         this.description = description;
         this.description_texts = description_texts; //put all possible values used in getDescription in this so they can be verified properly
@@ -283,13 +284,14 @@ class CombatZone extends BaseLocation {
                  temperature_range_modifier = 1,
                  temperature_modifier = 0,
                  is_under_roof = false,
+                 start_conditions = {}, //e.g. {world_events: {active: "Wolf raid"}} for a zone that is only there during a world event
                 }) {
 
         super({
             name, id, description, getDescription,
             types, light_level, tags, 
             is_temperature_static, static_temperature, reverse_day_night_temperatures, temperature_range_modifier, temperature_modifier, is_under_roof,
-            entrance_rewards, is_unlocked
+            entrance_rewards, is_unlocked, start_conditions
         });
 
         this.unlock_text = unlock_text;
