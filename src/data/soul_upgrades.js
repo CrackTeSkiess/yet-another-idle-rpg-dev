@@ -15,6 +15,8 @@
             money: share of the money that is kept (0 to 1); equipment, storage, properties, paths: true if kept;
             pocket: how many favourite stacks of the carried inventory are kept; level_share: share of the highest character level to start at
     name and description are translation keys
+    category "attribute" marks the repeatable flat bonuses to the basic stats (no max level, each level costs more),
+    shown in their own compact list in the limbo
 
     material things (money, items, properties) are lost on regression unless the matching "Soulbound" upgrade is bound;
     since upgrades are bought in the limbo, after a regression already happened, they apply from the next regression on
@@ -23,8 +25,9 @@
 import { get_class_by_id } from "./monster_classes.js";
 
 class SoulUpgrade {
-    constructor({id, name, description, max_level, base_max_level, levels_per_class = 0, required_class, base_cost, cost_scaling, getBonus, getEffectText}) {
+    constructor({id, name, description, category = "general", max_level, base_max_level, levels_per_class = 0, required_class, base_cost, cost_scaling, getBonus, getEffectText}) {
         this.id = id;
+        this.category = category; //"general" or "attribute"
         this.name = name;
         this.description = description;
         this.max_level = max_level;
@@ -178,6 +181,31 @@ soul_upgrades["Enduring soul"] = new SoulUpgrade({
     cost_scaling: 4,
     getBonus: (level) => ({max_wounds: level}),
     getEffectText: (level) => `+${level} wound${level > 1 ? "s" : ""} before death`,
+});
+
+//attributes: repeatable flat bonuses to the basic stats, bought one level at a time with no max level;
+//each level costs cost_scaling times more than the one before, so they keep soaking up souls for the whole game
+const soul_attributes = [
+    {id: "Soul strength", stat: "strength", per_level: 1, label: "strength"},
+    {id: "Soul agility", stat: "agility", per_level: 1, label: "agility"},
+    {id: "Soul dexterity", stat: "dexterity", per_level: 1, label: "dexterity"},
+    {id: "Soul intuition", stat: "intuition", per_level: 1, label: "intuition"},
+    {id: "Soul vitality", stat: "max_health", per_level: 10, label: "max health"},
+    {id: "Soul stamina", stat: "max_stamina", per_level: 5, label: "max stamina"},
+    {id: "Soul guard", stat: "defense", per_level: 1, label: "defense", base_cost: 300},
+];
+
+soul_attributes.forEach(({id, stat, per_level, label, base_cost = 200}) => {
+    soul_upgrades[id] = new SoulUpgrade({
+        name: `soul upgrade ${stat} name`,
+        description: `soul upgrade ${stat} desc`,
+        category: "attribute",
+        max_level: Infinity,
+        base_cost,
+        cost_scaling: 1.15,
+        getBonus: (level) => ({stats: {[stat]: {flat: per_level * level}}}),
+        getEffectText: (level) => `+${per_level * level} ${label}`,
+    });
 });
 
 Object.keys(soul_upgrades).forEach(upgrade_id => {

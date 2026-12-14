@@ -3123,6 +3123,44 @@ i {
 	width: fit-content;
 }
 
+#limbo_attribute_list {
+	margin-top: 12px;
+	border-top: 1px solid #8f7fd6;
+}
+
+#limbo_attribute_title {
+	margin: 8px 0 4px 0;
+	font-size: 18px;
+	text-align: center;
+	color: #c9b8ff;
+	cursor: help;
+}
+
+.limbo_attribute {
+	display: grid;
+	grid-template-columns: 7em 1fr auto auto;
+	column-gap: 8px;
+	align-items: center;
+	padding: 3px 4px;
+	border-top: 1px solid #3a3466;
+	font-size: 14px;
+}
+
+.limbo_attribute_name {
+	font-weight: bold;
+}
+
+.limbo_attribute_effect {
+	color: #c9b8ff;
+}
+
+.limbo_attribute .limbo_upgrade_buy {
+	grid-column: auto;
+	grid-row: auto;
+	padding: 2px 8px;
+	font-size: 14px;
+}
+
 #limbo_challenge_list {
 	margin-top: 12px;
 	border-top: 1px solid #8f7fd6;

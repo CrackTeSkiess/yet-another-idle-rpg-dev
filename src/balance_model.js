@@ -29,7 +29,8 @@ const default_assumptions = {
     min_loop_ramp_factor: 0.5,  //...down to this
     //how much each soul upgrade bonus shortens the ramp: ramp / (1 + sum of effect * bonus)
     upgrade_ramp_effects: {all_skill: 0.3, max_health: 0.5, equipment: 0.2, money: 0.1, storage: 0.05, properties: 0.05,
-                           pocket: 0.02, paths: 0.1, level_share: 0.3, max_wounds: 0.05},
+                           pocket: 0.02, paths: 0.1, level_share: 0.3, max_wounds: 0.05,
+                           attribute_levels: 0.0015}, //per level of any attribute upgrade (repeatable flat stats)
     //loop challenges (data/loop_challenges.js), from the second loop on; none by default
     challenge_soul_bonus: 0,    //sum of the soul_bonus of the challenges taken each loop
     challenge_ramp_penalty: 0,  //how much longer the ramp is with them: ramp * (1 + penalty)
@@ -51,8 +52,12 @@ function get_ramp_hours(class_index, ramp) {
 
 function get_upgrade_effects(upgrades) {
     const effects = {soul_gain: 1, all_skill: 0, max_health: 0, equipment: 0, money: 0, storage: 0, properties: 0,
-                     pocket: 0, paths: 0, level_share: 0, max_wounds: 0};
+                     pocket: 0, paths: 0, level_share: 0, max_wounds: 0, attribute_levels: 0.0015};
     Object.keys(upgrades).forEach(upgrade_id => {
+        if(soul_upgrades[upgrade_id].category === "attribute") {
+            effects.attribute_levels += upgrades[upgrade_id];
+            return;
+        }
         const bonus = soul_upgrades[upgrade_id].getBonus(upgrades[upgrade_id]);
         effects.soul_gain *= bonus.soul_gain || 1;
         effects.all_skill += (bonus.xp_multipliers?.all_skill || 1) - 1;

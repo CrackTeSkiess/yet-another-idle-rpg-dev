@@ -3678,11 +3678,20 @@ function open_limbo() {
     update_limbo_screen();
 }
 
-function buy_soul_upgrade(upgrade_id) {
+/**
+ * @param {String} upgrade_id 
+ * @param {Object} [options]
+ * @param {Boolean} [options.max] buy as many levels as the stored souls allow
+ */
+function buy_soul_upgrade(upgrade_id, {max = false} = {}) {
     if(!regression_state.is_in_limbo) {
         return;
     }
-    if(buy_upgrade(upgrade_id)) {
+    const bought = buy_upgrade(upgrade_id);
+    while(max && bought && buy_upgrade(upgrade_id)) {
+        //keeps buying
+    }
+    if(bought) {
         character.setSoulUpgradeBonuses(get_upgrade_bonuses());
         character.updateStatsAndDisplay();
         update_limbo_screen();

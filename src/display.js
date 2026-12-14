@@ -5924,7 +5924,7 @@ function update_limbo_screen() {
 
     const upgrade_list = document.createElement("div");
     upgrade_list.id = "limbo_upgrade_list";
-    Object.keys(soul_upgrades).forEach(upgrade_id => {
+    Object.keys(soul_upgrades).filter(upgrade_id => soul_upgrades[upgrade_id].category !== "attribute").forEach(upgrade_id => {
         const upgrade = soul_upgrades[upgrade_id];
         const level = get_upgrade_level(upgrade_id);
         const cost = get_upgrade_cost(upgrade_id);
@@ -5969,6 +5969,51 @@ function update_limbo_screen() {
 
         row.append(name, description, effect, buy_button);
         upgrade_list.appendChild(row);
+    });
+
+    //attributes: repeatable flat stats, one compact line each
+    const attribute_list = document.createElement("div");
+    attribute_list.id = "limbo_attribute_list";
+    const attribute_title = document.createElement("div");
+    attribute_title.id = "limbo_attribute_title";
+    attribute_title.textContent = "Attributes";
+    attribute_title.title = "Flat bonuses to your basic stats, with no limit: each level costs 15% more than the one before";
+    attribute_list.appendChild(attribute_title);
+    Object.keys(soul_upgrades).filter(upgrade_id => soul_upgrades[upgrade_id].category === "attribute").forEach(upgrade_id => {
+        const upgrade = soul_upgrades[upgrade_id];
+        const level = get_upgrade_level(upgrade_id);
+        const cost = get_upgrade_cost(upgrade_id);
+
+        const row = document.createElement("div");
+        row.classList.add("limbo_attribute");
+        row.dataset.upgrade_id = upgrade_id;
+        row.title = translate(upgrade.description);
+
+        const name = document.createElement("span");
+        name.classList.add("limbo_attribute_name");
+        name.textContent = translate(upgrade.name);
+
+        const effect = document.createElement("span");
+        effect.classList.add("limbo_attribute_effect");
+        effect.textContent = level > 0 ? `${upgrade.getEffectText(level)} (level ${level})` : "-";
+
+        const buy_button = document.createElement("span");
+        buy_button.classList.add("limbo_upgrade_buy", "limbo_attribute_buy");
+        buy_button.textContent = `+1 (${format_number(cost)})`;
+        const max_button = document.createElement("span");
+        max_button.classList.add("limbo_upgrade_buy", "limbo_attribute_max");
+        max_button.textContent = "Max";
+        max_button.title = "Bind as many levels as your stored souls allow";
+        if(cost > regression_state.stored_souls) {
+            buy_button.classList.add("limbo_button_disabled");
+            max_button.classList.add("limbo_button_disabled");
+        } else {
+            buy_button.addEventListener("click", () => window.buy_soul_upgrade(upgrade_id));
+            max_button.addEventListener("click", () => window.buy_soul_upgrade(upgrade_id, {max: true}));
+        }
+
+        row.append(name, effect, buy_button, max_button);
+        attribute_list.appendChild(row);
     });
 
     const challenge_list = document.createElement("div");
@@ -6021,7 +6066,7 @@ function update_limbo_screen() {
                                 : "Wake up";
     wake_button.addEventListener("click", () => window.leave_limbo());
 
-    panel.append(title, intro, status, upgrade_list, challenge_list, wake_button);
+    panel.append(title, intro, status, upgrade_list, attribute_list, challenge_list, wake_button);
     limbo_screen.appendChild(panel);
 }
 
