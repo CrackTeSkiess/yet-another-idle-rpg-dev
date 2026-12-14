@@ -43,6 +43,7 @@ import { regression_state, get_upgrade_cost, get_upgrade_level, wound_state, get
          get_hero_soul_class, get_upgrade_max_level, get_upgrade_unlock_class, get_max_wounds,
          get_active_challenges, get_challenge_soul_multiplier, get_challenge_mastery_count, get_mastery_soul_multiplier, get_enemy_soul_pressure } from "./regression.js";
 import { loop_challenges } from "./data/loop_challenges.js";
+import { memories } from "./data/memories.js";
 import { monster_classes, get_monster_class } from "./data/monster_classes.js";
 import { soul_upgrades } from "./data/soul_upgrades.js";
 let activity_anim; //for the activity and gameAction animation interval
@@ -5888,8 +5889,118 @@ function format_multiplier(multiplier) {
     return `${Math.round(multiplier * 100) / 100}`;
 }
 
+let is_limbo_history_open = false; //kept across redraws of the limbo
+let is_limbo_memories_open = false;
+
 /**
- * (re)draws the limbo: stored souls, the soul upgrades that can be bought with them, and the loop challenges
+ * @param {Number} seconds 
+ * @returns {String} real playtime, e.g. "3 h 25 min" or "12 min"
+ */
+function format_playtime(seconds) {
+    const minutes = Math.floor((seconds || 0) / 60);
+    const hours = Math.floor(minutes / 60);
+    return hours > 0 ? `${format_number(hours)} h ${minutes % 60} min` : (minutes > 0 ? `${minutes} min` : "under a minute");
+}
+
+/**
+ * @returns {HTMLElement} collapsible list of the past loops (lives), most recent first
+ */
+function create_limbo_history() {
+    const history = regression_state.loop_history;
+    const counts = regression_state.loop_end_counts;
+
+    const container = document.createElement("details");
+    container.id = "limbo_history";
+    container.open = is_limbo_history_open;
+    container.addEventListener("toggle", () => {is_limbo_history_open = container.open;});
+
+    const summary = document.createElement("summary");
+    summary.id = "limbo_history_title";
+    summary.textContent = `Past lives (${regression_state.loop_count})`;
+    container.appendChild(summary);
+
+    const overview = document.createElement("div");
+    overview.id = "limbo_history_overview";
+    overview.textContent = `Turned the hourglass ${counts.hourglass || 0} time${counts.hourglass === 1 ? "" : "s"}, died ${counts.death || 0} time${counts.death === 1 ? "" : "s"}`
+                            + (regression_state.best_loop ? ` | Best life: life ${regression_state.best_loop.life}, ${format_number(regression_state.best_loop.souls)} souls` : "");
+    container.appendChild(overview);
+
+    if(history.length === 0) {
+        const empty = document.createElement("div");
+        empty.classList.add("limbo_history_entry");
+        empty.textContent = regression_state.loop_count > 0 ? "Your earlier lives left no clear memory." : "This is your first life.";
+        container.appendChild(empty);
+        return container;
+    }
+
+    history.slice(-config.loop_history_shown).reverse().forEach(entry => {
+        const row = document.createElement("div");
+        row.classList.add("limbo_history_entry", entry.end === "death" ? "limbo_history_death" : "limbo_history_hourglass");
+
+        const head = document.createElement("div");
+        head.classList.add("limbo_history_head");
+        head.textContent = `Life ${entry.life}: ${entry.end === "death" ? "died" : "turned the hourglass"}`
+                            + ` | ${format_number(entry.souls)} souls | level ${entry.level} | ${format_number(entry.kills)} kills | ${format_playtime(entry.playtime)}`;
+
+        const details = document.createElement("div");
+        details.classList.add("limbo_history_details");
+        details.textContent = `Soul class ${entry.soul_class} | ${entry.wounds} wound${entry.wounds === 1 ? "" : "s"}`
+                            + (entry.challenges.length ? ` | Challenges: ${entry.challenges.map(id => translate(loop_challenges[id]?.name || id)).join(", ")}` : "");
+
+        row.append(head, details);
+        container.appendChild(row);
+    });
+
+    return container;
+}
+
+/**
+ * @returns {HTMLElement} collapsible list of the memories (data/memories.js) the hero kept, in the order they were remembered
+ */
+function create_limbo_memories() {
+    const remembered = Object.keys(regression_state.memories || {}).filter(memory_id => memories[memory_id])
+                        .sort((a, b) => regression_state.memories[a] - regression_state.memories[b]);
+
+    const container = document.createElement("details");
+    container.id = "limbo_memories";
+    container.open = is_limbo_memories_open;
+    container.addEventListener("toggle", () => {is_limbo_memories_open = container.open;});
+
+    const summary = document.createElement("summary");
+    summary.id = "limbo_memories_title";
+    summary.textContent = `Memories (${remembered.length})`;
+    summary.title = "What you learned stays with you through every loop, even when the world forgets it";
+    container.appendChild(summary);
+
+    if(remembered.length === 0) {
+        const empty = document.createElement("div");
+        empty.classList.add("limbo_memory");
+        empty.textContent = "Nothing yet. Some of what you learn could stay with you.";
+        container.appendChild(empty);
+        return container;
+    }
+
+    remembered.forEach(memory_id => {
+        const row = document.createElement("div");
+        row.classList.add("limbo_memory");
+        row.dataset.memory_id = memory_id;
+
+        const name = document.createElement("div");
+        name.classList.add("limbo_memory_name");
+        name.textContent = `${translate(memories[memory_id].name)} (life ${regression_state.memories[memory_id]})`;
+
+        const description = document.createElement("div");
+        description.classList.add("limbo_memory_description");
+        description.textContent = translate(memories[memory_id].description);
+
+        row.append(name, description);
+        container.appendChild(row);
+    });
+    return container;
+}
+
+/**
+ * (re)draws the limbo: stored souls, the soul upgrades that can be bought with them, the loop challenges, the past lives and the memories
  */
 function update_limbo_screen() {
     let limbo_screen = document.getElementById("limbo_screen");
@@ -6066,7 +6177,7 @@ function update_limbo_screen() {
                                 : "Wake up";
     wake_button.addEventListener("click", () => window.leave_limbo());
 
-    panel.append(title, intro, status, upgrade_list, attribute_list, challenge_list, wake_button);
+    panel.append(title, intro, status, create_limbo_history(), create_limbo_memories(), upgrade_list, attribute_list, challenge_list, wake_button);
     limbo_screen.appendChild(panel);
 }
 

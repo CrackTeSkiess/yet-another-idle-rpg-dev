@@ -23,6 +23,8 @@ import { monster_classes, get_class_by_id } from "./data/monster_classes.js";
 import { loop_challenges, challenge_rules } from "./data/loop_challenges.js";
 import { availabilities } from "./data/component_references.js";
 import { config } from "./config.js";
+import { regression_achievement_checks } from "./regression.js";
+import { memories } from "./data/memories.js";
 
 const trc = 1000000; //time rounding precision
 
@@ -61,9 +63,18 @@ function verify_time_conditions(conditions) {
         if(condition.regression) {
             const rule = condition.regression;
             Object.keys(rule).forEach(key => {
-                if(!["loops", "last_end", "soul_class", "has_anchor"].includes(key)) {
-                    issues.push(`unknown regression condition "${key}" (should be one of: loops, last_end, soul_class, has_anchor)`);
+                if(!["loops", "last_end", "soul_class", "has_anchor", "memories"].includes(key)) {
+                    issues.push(`unknown regression condition "${key}" (should be one of: loops, last_end, soul_class, has_anchor, memories)`);
                 }
+            });
+            Object.keys(rule.memories || {}).forEach(key => {
+                if(!["all", "any", "none"].includes(key) || !Array.isArray(rule.memories[key])) {
+                    issues.push(`invalid regression memories "${key}" (should be all, any or none, each an array of memory keys)`);
+                    return;
+                }
+                rule.memories[key].filter(memory_id => !memories[memory_id]).forEach(memory_id => {
+                    issues.push(`non-existent memory "${memory_id}" in regression memories ${key}`);
+                });
             });
             ["at_least", "at_most"].forEach(bound => {
                 if(rule.loops && bound in rule.loops && !(Number.isInteger(rule.loops[bound]) && rule.loops[bound] >= 0)) {
@@ -842,6 +853,33 @@ function Verify_Game_Objects() {
         console.error(`config.challenge_mastery_soul_bonus should be at least 0`);
         results[1]++;
     }
+    Object.keys(regression_achievement_checks).forEach(achievement_id => {
+        //the achievements themselves are verified with the other achievements
+        if(!achievements[achievement_id]) {
+            console.error(`Regression achievement check "${achievement_id}" is for a non-existent achievement`);
+            results[1]++;
+        }
+    });
+    Object.keys(memories).forEach(memory_id => {
+        const memory = memories[memory_id];
+        if(memory.id !== memory_id) {
+            console.error(`Memory "${memory_id}" has a mismatched id "${memory.id}"`);
+            results[1]++;
+        }
+        ["name", "description"].forEach(text_key => {
+            if(!translations[language]?.[memory[text_key]]) {
+                console.error(`Memory "${memory_id}" has no translation provided for its ${text_key} ("${memory[text_key]}") for your chosen language "${language}"`);
+                results[1]++;
+            }
+        });
+        results[0]++;
+    });
+    ["loop_history_size", "loop_history_shown"].forEach(key => {
+        if(!(Number.isInteger(config[key]) && config[key] >= 1)) {
+            console.error(`config.${key} should be a whole number of at least 1`);
+            results[1]++;
+        }
+    });
 
     end_time = performance.now();
     if(soul_upgrade_results[1] > 0) {
@@ -933,6 +971,16 @@ function verify_rewards(rewards, source_type, source_key, subsource_key) {
                             is_correct = false;
                         }
                     }
+                }
+            } else if(reward_type === "memories") {
+                if(!Array.isArray(rewards_to_process[i][reward_type])) {
+                    console.error(create_reward_error_message(source_type, source_key, subsource_key) + `memories should be an array of memory keys`);
+                    is_correct = false;
+                } else {
+                    rewards_to_process[i][reward_type].filter(memory_id => !memories[memory_id]).forEach(memory_id => {
+                        console.error(create_reward_error_message(source_type, source_key, subsource_key) + `non-existent memory '${memory_id}'`);
+                        is_correct = false;
+                    });
                 }
             } else if(reward_type === "move_to") {
                 if(!locations[rewards_to_process[i][reward_type].location]) {

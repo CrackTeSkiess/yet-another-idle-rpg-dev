@@ -128,6 +128,9 @@ class Rewards {
         this.achievements = data.achievements;
         //[String],
 
+        this.memories = data.memories;
+        //[String], memory keys (see data/memories.js); kept through regressions, unlike flags
+
         this.locks = data.locks;
         /*
         {
@@ -183,7 +186,7 @@ const reward_keys = [
     "actions", "activities", "crafting", "dialogues", "flags", "global_activities",
     "housing", "items", "locations", "locks", "messages", "money", "move_to", "npcs",
     "quest_progress", "quests", "recipes", "reputation", "skill_xp", "skills", "stances",
-    "textlines", "traders", "xp", "active_effects", "progress_timer", "achievements",
+    "textlines", "traders", "xp", "active_effects", "progress_timer", "achievements", "memories",
 ];
 const special_keys = ["required_clear_count", "chance"];
 const lock_keys = ["actions", "locations", "npcs", "quests", "textlines"];

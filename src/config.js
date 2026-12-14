@@ -63,6 +63,9 @@ const config = {
     anchor_cost_exponent: 1.5,
     //loop challenges (data/loop_challenges.js): each soul class a challenge was mastered at adds this to all souls gathered
     challenge_mastery_soul_bonus: 0.01,
+    loop_history_size: 50, //past lives kept in the limbo's history
+    loop_history_shown: 10, //past lives listed in the limbo, most recent first
+    loop_achievement_min_kills: 200, //kills in a loop for it to count for "Unscathed" and "Unbroken glass"
 };
 
 

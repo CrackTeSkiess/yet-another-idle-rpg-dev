@@ -3209,6 +3209,66 @@ i {
 	color: #e0c16b;
 }
 
+#limbo_history {
+	margin-bottom: 8px;
+	font-size: 14px;
+}
+
+#limbo_history_title {
+	cursor: pointer;
+	text-align: center;
+	color: #c9b8ff;
+}
+
+#limbo_history_overview {
+	margin: 4px 0;
+	text-align: center;
+	font-style: italic;
+}
+
+.limbo_history_entry {
+	padding: 3px 4px 3px 8px;
+	border-top: 1px solid #3a3466;
+	border-left: 3px solid #8f7fd6;
+}
+
+.limbo_history_death {
+	border-left-color: #c25b5b;
+}
+
+.limbo_history_head {
+	font-weight: bold;
+}
+
+.limbo_history_details {
+	color: #c9b8ff;
+}
+
+#limbo_memories {
+	margin-bottom: 8px;
+	font-size: 14px;
+}
+
+#limbo_memories_title {
+	cursor: pointer;
+	text-align: center;
+	color: #9fd6c9;
+}
+
+.limbo_memory {
+	padding: 3px 4px 3px 8px;
+	border-top: 1px solid #3a3466;
+	border-left: 3px solid #9fd6c9;
+}
+
+.limbo_memory_name {
+	font-weight: bold;
+}
+
+.limbo_memory_description {
+	font-style: italic;
+}
+
 
 #saved_file_input {
 	display: none;
