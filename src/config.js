@@ -61,6 +61,7 @@ const config = {
     //cost in stored souls of anchoring a regression point, base * max(1, character level)^exponent
     anchor_cost_base: 60,
     anchor_cost_exponent: 1.5,
+    anchor_slots: 1, //anchors the hero can keep at once, before soul upgrades
     //loop challenges (data/loop_challenges.js): each soul class a challenge was mastered at adds this to all souls gathered
     challenge_mastery_soul_bonus: 0.01,
     loop_history_size: 50, //past lives kept in the limbo's history

@@ -11,6 +11,7 @@
         stats and xp_multipliers are added to the hero as a bonus source (same format as for achievements),
         soul_gain is a multiplier for souls gathered from kills
         max_wounds is added to config.max_wounds (applies right away)
+        anchor_slots is added to config.anchor_slots (applies right away)
         keeps says what else survives a regression (see build_regressed_save), from the next regression on:
             money: share of the money that is kept (0 to 1); equipment, storage, properties, paths: true if kept;
             pocket: how many favourite stacks of the carried inventory are kept; level_share: share of the highest character level to start at
@@ -23,6 +24,7 @@
 */
 
 import { get_class_by_id } from "./monster_classes.js";
+import { config } from "../config.js";
 
 class SoulUpgrade {
     constructor({id, name, description, category = "general", max_level, base_max_level, levels_per_class = 0, required_class, base_cost, cost_scaling, getBonus, getEffectText}) {
@@ -181,6 +183,17 @@ soul_upgrades["Enduring soul"] = new SoulUpgrade({
     cost_scaling: 4,
     getBonus: (level) => ({max_wounds: level}),
     getEffectText: (level) => `+${level} wound${level > 1 ? "s" : ""} before death`,
+});
+
+soul_upgrades["Notched hourglass"] = new SoulUpgrade({
+    name: "soul upgrade notched hourglass name",
+    description: "soul upgrade notched hourglass desc",
+    max_level: 2,
+    required_class: "D",
+    base_cost: 3000,
+    cost_scaling: 4,
+    getBonus: (level) => ({anchor_slots: level}),
+    getEffectText: (level) => `${config.anchor_slots + level} anchors at once`,
 });
 
 //attributes: repeatable flat bonuses to the basic stats, bought one level at a time with no max level;

@@ -903,6 +903,10 @@ function Verify_Game_Objects() {
         }
         results[0]++;
     });
+    if(!(Number.isInteger(config.anchor_slots) && config.anchor_slots >= 1)) {
+        console.error(`config.anchor_slots should be a whole number of at least 1`);
+        results[1]++;
+    }
     if(!(Number.isInteger(config.omen_count) && config.omen_count >= 0 && config.omen_count <= Object.keys(omens).length)) {
         console.error(`config.omen_count should be a whole number from 0 to the number of omens (${Object.keys(omens).length})`);
         results[1]++;
