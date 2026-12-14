@@ -147,7 +147,7 @@ src/
   without its `regression` part. `build_regressed_save()` uses it as the base instead of the fresh game, so a
   regression returns to that moment with the current meta progress. Saves from before anchors (no
   `regression.has_anchors`) get a free anchor at their current state on load (`give_free_anchor()`).
-  The souls block shrinks the inventory list through `--soul_div_height` (one line per shown row: souls, wounds, anchors, challenges, lingering souls, omens).
+  The souls block shrinks the inventory list through `--soul_div_height` (one line per shown row: souls, wounds, anchors, challenges, lingering souls, omens, foreseen world event).
   Step 3 mechanics: more `keeps` (`pocket`: favourite stacks of the carried inventory, unique items excluded;
   `paths`: the unlocked bit of locations that are neither properties nor `ChallengeZone`s; `level_share`: the hero starts
   at that share of `regression_state.highest_character_level`, written to `levels.person[hero].total_xp`, which is what
@@ -210,6 +210,19 @@ src/
   limbo's `regression_state` and reloads, so the regression is built again from the other anchor. The save also gets
   `regression_material_upgrades` (the upgrades from before the limbo), which `build_regressed_save()` uses for what Soulbound upgrades
   keep. Spare anchors can be released in the limbo (`release_limbo_anchor()`). The `has_anchor` condition is about the destination.
+  Step 10, **world events** (`src/data/world_events.js`): each loop replays the same days, so an event at a fixed in-game date (`start`,
+  `duration` in minutes, `location_id`) happens in every loop. Being awake while it lasts, anywhere, outside or at its location
+  (`noticed_from`), notices it and gives its memory (`memory`, in `data/memories.js`). In later loops, the souls block then shows the next
+  foreseen one (`get_foreseen_world_events()`: remembered, not over, not witnessed in this loop), waking up lists them, and the limbo has a
+  "Chronicle" of the known ones (their memories are left out of the memories list), each still to come or not at the destination. Being
+  awake at its location witnesses it (`witness_rewards`, once per loop). `check_world_events()` runs every tick, in `change_location()` and
+  in `leave_limbo()`, once `run()` has set `has_game_started`. `world_event_state` (`noticed`, `witnessed`) is saved as `world_events` and
+  reset by a regression like the rest of the world (an anchor keeps its own). Content depends on an event with the condition
+  `world_events: {active, inactive, witnessed, not_witnessed}` (`get_context()` lists the active ones; an event's own `conditions` decide
+  whether it happens in a loop). Traders take `display_conditions` for that. When an event starts or ends where the hero is, the location
+  is redrawn if nothing is shown on top of it. No game time passes in the limbo (`update()` only autosaves there, `tick_autosaves()`), so
+  the hero wakes up at the moment the regression goes back to. Current events: "Falling star" (03/04/999 22:00, Village, the "Star shard"
+  trinket) and "Merchant caravan" (06/04/999 10:00–20:00, Village, the caravan trader sells steel gear).
 - **Monster classes and long-term balance** (`src/data/monster_classes.js`): classes F, E, D, C, B, A, S come from the
   enemy `rank` (F 1–2, E 3–4, D 5–6, C 7, B 8, A 9–10, S 11+), so a new enemy only needs a sensible rank (the verifier
   requires a whole number of at least 1). Each class has a `soul_value` (souls per kill, ×`config.soul_value_rank_multiplier`

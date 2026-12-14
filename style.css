@@ -2969,12 +2969,12 @@ i {
 	cursor: default;
 }
 
-#wound_value, #anchor_line, #challenge_line, #lingering_line, #omen_line {
+#wound_value, #anchor_line, #challenge_line, #lingering_line, #omen_line, #world_event_line {
 	flex-basis: 100%;
 }
 
 /* one line at most, the tooltip has the details */
-#challenge_line, #lingering_line, #omen_line {
+#challenge_line, #lingering_line, #omen_line, #world_event_line {
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -2986,6 +2986,14 @@ i {
 
 #omen_line {
 	color: #d6a7e0;
+}
+
+#world_event_line {
+	color: #a9c4f0;
+}
+
+#world_event_line.world_event_now {
+	color: #f0e0a0;
 }
 
 #challenge_line {
@@ -3375,6 +3383,41 @@ i {
 }
 
 .limbo_memory_description {
+	font-style: italic;
+}
+
+#limbo_chronicle {
+	margin-bottom: 8px;
+	font-size: 14px;
+}
+
+#limbo_chronicle_title {
+	cursor: pointer;
+	text-align: center;
+	color: #a9c4f0;
+}
+
+#limbo_chronicle_intro, #limbo_chronicle_unknown {
+	padding: 3px 4px;
+	font-style: italic;
+	color: #b8b3d9;
+}
+
+.limbo_world_event {
+	padding: 3px 4px 3px 8px;
+	border-top: 1px solid #3a3466;
+	border-left: 3px solid #a9c4f0;
+}
+
+.limbo_world_event_past {
+	opacity: 0.55;
+}
+
+.limbo_world_event_name {
+	font-weight: bold;
+}
+
+.limbo_world_event_description {
 	font-style: italic;
 }
 

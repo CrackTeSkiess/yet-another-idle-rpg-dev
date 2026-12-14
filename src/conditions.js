@@ -118,6 +118,13 @@
                 none: [String], //remembers none of them
             },
         }
+
+        world_events: { //events of the world at fixed dates (see data/world_events.js); each a String or an array of event ids, all have to match
+            active: String|[String], //happening now
+            inactive: String|[String], //not happening now
+            witnessed: String|[String], //witnessed in this loop
+            not_witnessed: String|[String], //not witnessed in this loop
+        }
     }
 */
 
@@ -400,6 +407,10 @@ const process_conditions = (conditions, context) => {
         met = 0;
     }
 
+    if(conditions[0].world_events && !is_world_event_condition_met(conditions[0].world_events, context.world_events)) {
+        met = 0;
+    }
+
     if(conditions[0].guild_ranks) {
         Object.keys(conditions[0].guild_ranks).forEach(guild => {
             if(character.getGuildMemberComponent().getGuildRank({guild_id: guild}) < conditions[0].guild_ranks[guild]) {
@@ -459,6 +470,29 @@ const is_regression_condition_met = (rule, state) => {
 }
 
 /**
+ * @param {Object} rule the "world_events" part of conditions
+ * @param {Object} state {active, witnessed}, arrays of event ids, from the context (missing while the active events are being computed)
+ * @returns {Boolean}
+ */
+const is_world_event_condition_met = (rule, state) => {
+    const active = state?.active || [];
+    const witnessed = state?.witnessed || [];
+    if(rule.active !== undefined && ![rule.active].flat().every(event_id => active.includes(event_id))) {
+        return false;
+    }
+    if(rule.inactive !== undefined && [rule.inactive].flat().some(event_id => active.includes(event_id))) {
+        return false;
+    }
+    if(rule.witnessed !== undefined && ![rule.witnessed].flat().every(event_id => witnessed.includes(event_id))) {
+        return false;
+    }
+    if(rule.not_witnessed !== undefined && [rule.not_witnessed].flat().some(event_id => witnessed.includes(event_id))) {
+        return false;
+    }
+    return true;
+}
+
+/**
  * @param {String} value current value (e.g. moon phase name)
  * @param {Object} rule {yes, not}, each either a String or an array of Strings
  * @returns {Boolean} true if value is in "yes" (when provided) and not in "not" (when provided)
@@ -486,4 +520,4 @@ const is_hour_in_range = (hour, {from, to}) => {
     }
 }
 
-export {process_conditions, is_value_allowed, is_hour_in_range, is_regression_condition_met};
+export {process_conditions, is_value_allowed, is_hour_in_range, is_regression_condition_met, is_world_event_condition_met};

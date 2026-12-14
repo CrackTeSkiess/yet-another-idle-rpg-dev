@@ -69,6 +69,7 @@ NPCRegistry.add("villageGuard", new NPC({name: "village guard", dialogue: dialog
 NPCRegistry.add("oldCraftsman", new NPC({name: "old craftsman", dialogue: dialogues["old craftsman"]}));
 NPCRegistry.add("villageMillers", new NPC({name: "village millers", dialogue: dialogues["village millers"]}));
 NPCRegistry.add("villageTrader", new NPC({name: "village trader", trader: traders["village trader"]}));
+NPCRegistry.add("caravanMerchant", new NPC({name: "caravan merchant", trader: traders["caravan trader"]}));
 
 //slums
 NPCRegistry.add("suspiciousMan", new NPC({name: "suspicious man", dialogue: dialogues["suspicious man"]}));

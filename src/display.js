@@ -16,7 +16,7 @@ import { game_options,
     travel_times, 
     favourite_items,
     get_context,
-    can_change_wake_destination,
+    can_change_wake_destination, get_foreseen_world_events, world_event_state,
     translate} from "./main.js";
 import { activities } from "./activities.js";
 import { format_time, current_game_time, seasons } from "./game_time.js";
@@ -46,6 +46,7 @@ import { regression_state, get_upgrade_cost, get_upgrade_level, wound_state, get
          get_current_omens, get_omen_soul_multiplier, get_omen_reroll_cost, get_anchor_slots, get_all_anchors, get_anchor_to_replace } from "./regression.js";
 import { loop_challenges } from "./data/loop_challenges.js";
 import { memories } from "./data/memories.js";
+import { world_events, get_world_minutes, format_world_date } from "./data/world_events.js";
 import { omens } from "./data/omens.js";
 import { monster_classes, get_monster_class } from "./data/monster_classes.js";
 import { soul_upgrades } from "./data/soul_upgrades.js";
@@ -5758,8 +5759,9 @@ function update_displayed_souls() {
     const challenges = get_active_challenges();
     const lingering = regression_state.lingering_souls;
     const life_omens = get_current_omens();
+    const foreseen = get_foreseen_world_events();
     const line_count = 1 + (wound_state.wounds > 0 ? 1 : 0) + (anchors.length ? 1 : 0) + (challenges.length ? 1 : 0) + (lingering ? 1 : 0)
-                        + (life_omens.length ? 1 : 0);
+                        + (life_omens.length ? 1 : 0) + (foreseen.length ? 1 : 0);
     document.documentElement.style.setProperty("--soul_div_height", is_known ? `${line_count * 20 + 5}px` : "0px");
     if(!is_known) {
         return;
@@ -5795,7 +5797,24 @@ function update_displayed_souls() {
         const omen_line = document.createElement("div");
         omen_line.id = "omen_line";
 
-        soul_div.append(soul_value, turn_button, wound_value, anchor_line, challenge_line, lingering_line, omen_line);
+        const world_event_line = document.createElement("div");
+        world_event_line.id = "world_event_line";
+
+        soul_div.append(soul_value, turn_button, wound_value, anchor_line, challenge_line, lingering_line, omen_line, world_event_line);
+    }
+
+    const world_event_line = document.getElementById("world_event_line");
+    world_event_line.style.display = foreseen.length ? "" : "none";
+    if(foreseen.length) {
+        const next = foreseen[0];
+        const is_now = next.isInTime(get_world_minutes(current_game_time));
+        world_event_line.textContent = is_now 
+                                        ? `Now: ${translate(next.name)} in ${get_location_display_name(next.location_id)}, until ${format_short_world_date(next.getEndDate())}`
+                                        : `Foreseen: ${translate(next.name)}, ${format_short_world_date(next.start)} in ${get_location_display_name(next.location_id)}`;
+        world_event_line.classList.toggle("world_event_now", is_now);
+        world_event_line.title = "What you remember of this world's days, from your past lives:\n"
+                                + foreseen.map(event => `• ${translate(event.name)}: ${format_world_date(event.start)} to ${format_world_date(event.getEndDate())}, `
+                                                      + `${get_location_display_name(event.location_id)}. ${translate(event.description)}`).join("\n");
     }
 
     const omen_line = document.getElementById("omen_line");
@@ -5858,6 +5877,22 @@ function update_displayed_souls() {
     soul_div.title = "Souls of slain creatures, caught by the cracked hourglass. They are only kept once the hourglass is turned"
                     + (regression_state.loop_count > 0 ? `\nLoops lived through: ${regression_state.loop_count}` : "")
                     + `\n${get_soul_class_text()}\n${get_soul_class_tooltip()}`;
+}
+
+/**
+ * @param {Object} date {year, month, day, hour, minute}
+ * @returns {String} e.g. "03/04 22:00", without the year
+ */
+function format_short_world_date(date) {
+    return format_world_date(date).replace(/\/\d+ /, " ");
+}
+
+/**
+ * @param {String} location_id 
+ * @returns {String} the location's name, or its id if there's no such location
+ */
+function get_location_display_name(location_id) {
+    return locations[location_id]?.name || location_id;
 }
 
 /**
@@ -6153,7 +6188,9 @@ function create_limbo_history() {
  * @returns {HTMLElement} collapsible list of the memories (data/memories.js) the hero kept, in the order they were remembered
  */
 function create_limbo_memories() {
-    const remembered = Object.keys(regression_state.memories || {}).filter(memory_id => memories[memory_id])
+    //memories of world events are in the chronicle instead
+    const event_memories = Object.values(world_events).map(event => event.memory);
+    const remembered = Object.keys(regression_state.memories || {}).filter(memory_id => memories[memory_id] && !event_memories.includes(memory_id))
                         .sort((a, b) => regression_state.memories[a] - regression_state.memories[b]);
 
     const container = document.createElement("details");
@@ -6191,6 +6228,76 @@ function create_limbo_memories() {
         row.append(name, description);
         container.appendChild(row);
     });
+    return container;
+}
+
+let is_limbo_chronicle_open = true;
+
+/**
+ * @returns {HTMLElement} the world events the hero remembers, in order, with whether each is still to come when they wake up
+ *                        (in the limbo, the game's time is already the time of the destination); null if they remember none
+ */
+function create_limbo_chronicle() {
+    const all_events = Object.values(world_events).sort((a, b) => a.getStartMinutes() - b.getStartMinutes());
+    const known = all_events.filter(event => regression_state.memories?.[event.memory]);
+    if(known.length === 0) {
+        return null;
+    }
+    const now = get_world_minutes(current_game_time);
+
+    const container = document.createElement("details");
+    container.id = "limbo_chronicle";
+    container.open = is_limbo_chronicle_open;
+    container.addEventListener("toggle", () => {is_limbo_chronicle_open = container.open;});
+
+    const summary = document.createElement("summary");
+    summary.id = "limbo_chronicle_title";
+    summary.textContent = `Chronicle (${known.length}/${all_events.length})`;
+    summary.title = "Each loop replays the same days: what you once saw happen, you can now see coming";
+    container.appendChild(summary);
+
+    const intro = document.createElement("div");
+    intro.id = "limbo_chronicle_intro";
+    intro.textContent = `You will wake up on ${format_world_date(current_game_time)}.`;
+    container.appendChild(intro);
+
+    known.forEach(event => {
+        const row = document.createElement("div");
+        row.classList.add("limbo_world_event");
+        row.dataset.event_id = event.id;
+
+        let status;
+        if(world_event_state.witnessed[event.id]) {
+            status = "already witnessed";
+            row.classList.add("limbo_world_event_past");
+        } else if(event.getEndMinutes() <= now) {
+            status = "already over when you wake up";
+            row.classList.add("limbo_world_event_past");
+        } else if(event.isInTime(now)) {
+            status = "happening when you wake up";
+        } else {
+            status = "to come";
+        }
+
+        const name = document.createElement("div");
+        name.classList.add("limbo_world_event_name");
+        name.textContent = `${format_world_date(event.start)}: ${translate(event.name)}, ${get_location_display_name(event.location_id)} (${status})`;
+
+        const description = document.createElement("div");
+        description.classList.add("limbo_world_event_description");
+        description.textContent = `${translate(event.description)} Until ${format_world_date(event.getEndDate())}.`;
+
+        row.append(name, description);
+        container.appendChild(row);
+    });
+
+    if(known.length < all_events.length) {
+        const unknown = document.createElement("div");
+        unknown.id = "limbo_chronicle_unknown";
+        const count = all_events.length - known.length;
+        unknown.textContent = `The sand hints at ${count} more ${count === 1 ? "thing" : "things"} these days hold, that you haven't seen yet.`;
+        container.appendChild(unknown);
+    }
     return container;
 }
 
@@ -6379,8 +6486,9 @@ function update_limbo_screen() {
     wake_button.addEventListener("click", () => window.leave_limbo());
 
     const destinations = get_all_anchors().length > 0 ? [create_limbo_destinations()] : [];
+    const chronicle = create_limbo_chronicle();
     panel.append(title, intro, status, create_limbo_history(), create_limbo_memories(), upgrade_list, attribute_list, create_limbo_omens(), challenge_list, 
-                 ...destinations, wake_button);
+                 ...(chronicle ? [chronicle] : []), ...destinations, wake_button);
     limbo_screen.appendChild(panel);
 }
 

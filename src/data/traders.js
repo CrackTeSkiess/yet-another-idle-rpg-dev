@@ -13,6 +13,14 @@ const traders = {};
         unlock_message: "You can now visit the village market",
         profit_margin: 4,
     });
+    traders["caravan trader"] = new TraderComponent({
+        //only in the village during the "Merchant caravan" world event (data/world_events.js)
+        inventory_template: "Caravan",
+        is_unlocked: true,
+        trade_text: "Trade with the merchant caravan",
+        profit_margin: 6,
+        display_conditions: {world_events: {active: "Merchant caravan"}},
+    });
     traders["suspicious trader"] = new TraderComponent({
         inventory_template: "Slums",
         is_unlocked: true,

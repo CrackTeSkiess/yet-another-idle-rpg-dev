@@ -27,6 +27,7 @@ class TraderComponent {
                 inventory_template,
                 profit_margin = 3,
                 is_unlocked = false,
+                display_conditions = {}, //e.g. a trader that is only there during a world event
             } = {})
     {
         
@@ -49,7 +50,7 @@ class TraderComponent {
         //how much more expensive are the trader's items than their actual value, with default being 2 (so 2x more)
         //don't make it too low to prevent easy xp grinding for the haggling skill
 
-        this.#availability = new AvailabilityComponent({is_unlocked, unlock_message});
+        this.#availability = new AvailabilityComponent({is_unlocked, unlock_message, display_conditions});
 
         this.#inventory = new InventoryComponent();
     }
