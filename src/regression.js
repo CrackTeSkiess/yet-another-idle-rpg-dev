@@ -66,6 +66,9 @@ const regression_state = {
     //how the world events the hero knew about ended (see data/world_events.js): event_id: {outcome, life (in which they learned it)}
     event_outcomes: {},
     changed_fates: 0, //how many times an event ended otherwise than the last time the hero knew of
+    //soul imprints: inventory keys of the items of the life that ended that the hero imprinted in this limbo, so that they wake up with them;
+    //they are added to the save right away, and again if the destination is changed; emptied on waking up and when a loop ends
+    limbo_imprints: [],
 };
 
 //wounds belong to the current loop: saved on their own and reset by a regression
@@ -287,6 +290,7 @@ function get_kept_material(upgrades = regression_state.upgrades) {
  */
 function close_loop({cause = "hourglass", character_level = 0, playtime = 0, kills = 0, location_id = null} = {}) {
     regression_state.last_end = cause;
+    regression_state.limbo_imprints = [];
     //souls left at the previous death that weren't taken back in this life are gone
     regression_state.faded_souls = regression_state.lingering_souls 
                                     ? {amount: regression_state.lingering_souls.amount, location_id: regression_state.lingering_souls.location_id} 
@@ -565,7 +569,7 @@ function load_regression_state(saved) {
          last_end: null, last_destination: null, has_anchors: true,
          highest_character_level: 0, cleared_zones: {}, active_challenges: [], challenge_records: {},
          loop_history: [], loop_end_counts: {hourglass: 0, death: 0}, best_loop: null, loop_start: null, loop_wounds: 0, memories: {},
-         lingering_souls: null, faded_souls: null, omens: null, event_outcomes: {}, changed_fates: 0}, 
+         lingering_souls: null, faded_souls: null, omens: null, event_outcomes: {}, changed_fates: 0, limbo_imprints: []}, 
         saved || {});
 }
 
@@ -645,6 +649,61 @@ function get_anchor_cost(character_level) {
 /**
  * @returns {Number} how many anchors the hero can keep at once
  */
+/**
+ * @returns {Number} how many items of the life that ended the hero can imprint in a limbo ("Soul imprint"; applies right away)
+ */
+function get_imprint_slots() {
+    let slots = 0;
+    Object.keys(regression_state.upgrades).forEach(upgrade_id => {
+        slots += soul_upgrades[upgrade_id]?.getBonus(get_upgrade_level(upgrade_id)).imprint_slots || 0;
+    });
+    return slots;
+}
+
+/**
+ * @param {Number} value the item's base value (in money)
+ * @returns {Number} stored souls it takes to imprint it
+ */
+function get_imprint_cost(value) {
+    return Math.max(config.imprint_min_cost, Math.round((value || 0) * config.imprint_cost_per_value));
+}
+
+/**
+ * @param {Object} saved_item an item as a save keeps it (e.g. in character.equipment)
+ * @returns {String} its inventory key (see Item.createInventoryKey in items.js)
+ */
+function get_saved_item_key(saved_item) {
+    if(!saved_item) {
+        return null;
+    }
+    if(saved_item.inventory_key) {
+        return saved_item.inventory_key;
+    }
+    const key = {};
+    if(!saved_item.components) {
+        key.id = saved_item.id;
+    } else {
+        key.components = {...saved_item.components};
+    }
+    if(saved_item.quality) {
+        key.quality = saved_item.quality;
+    }
+    return JSON.stringify(key);
+}
+
+/**
+ * @param {Object} save a whole save
+ * @param {String} hero_id 
+ * @param {String} item_key 
+ * @returns {Boolean} whether the hero of that save carries or wears the item
+ */
+function does_save_hold_item(save, hero_id, item_key) {
+    if(save.inventories?.person?.[hero_id]?.[item_key]?.count > 0) {
+        return true;
+    }
+    return Object.values(save.character?.equipment || {}).some(saved_item => get_saved_item_key(saved_item) === item_key);
+}
+
 function get_anchor_slots() {
     let extra = 0;
     Object.keys(regression_state.upgrades).forEach(upgrade_id => {
@@ -874,6 +933,17 @@ function build_regressed_save({fresh, previous, hero_id, property_ids = [], path
             });
         }
     }
+    //items imprinted in the limbo (when the place to wake up is changed, the regression is built again and they come along),
+    //unless the destination already has them
+    (previous.regression?.limbo_imprints || []).forEach(key => {
+        if(does_save_hold_item(save, hero_id, key)) {
+            return;
+        }
+        save.inventories ||= {};
+        save.inventories.person ||= {};
+        save.inventories.person[hero_id] ||= {};
+        save.inventories.person[hero_id][key] = {count: 1};
+    });
     if(kept.level_share > 0 && get_total_xp_for_level) {
         //the hero's level is loaded from levels.person (character.xp is only read by saves from before v0.6), both are kept in step
         const level = Math.floor((previous.regression?.highest_character_level || 0) * kept.level_share);
@@ -901,4 +971,5 @@ export {
     regression_achievement_checks, get_earned_regression_achievements, remember, recover_lingering_souls,
     get_current_omens, get_omen_soul_multiplier, draw_omens, get_omen_reroll_cost, reroll_omen, start_omens, advance_omens,
     learn_world_event_outcome,
+    get_imprint_slots, get_imprint_cost, get_saved_item_key, does_save_hold_item,
 };

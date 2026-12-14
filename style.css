@@ -3226,6 +3226,47 @@ i {
 	font-size: 14px;
 }
 
+#limbo_imprint_list {
+	margin-top: 12px;
+	border-top: 1px solid #8f7fd6;
+}
+
+#limbo_imprint_title {
+	margin-top: 8px;
+	font-size: 18px;
+	text-align: center;
+	color: #d6a7e0;
+}
+
+#limbo_imprint_intro {
+	margin: 6px 0;
+	font-size: 14px;
+	font-style: italic;
+}
+
+.limbo_imprint {
+	display: grid;
+	grid-template-columns: 1fr auto;
+	column-gap: 8px;
+	align-items: center;
+	padding: 6px 4px;
+	border-top: 1px solid #3a3466;
+}
+
+.limbo_imprint_name {
+	grid-column: 1;
+}
+
+.limbo_imprint_done .limbo_imprint_name {
+	font-weight: bold;
+	color: #d6a7e0;
+}
+
+.limbo_imprint .limbo_imprint_button {
+	grid-column: 2;
+	font-size: 14px;
+}
+
 #limbo_challenge_list {
 	margin-top: 12px;
 	border-top: 1px solid #8f7fd6;

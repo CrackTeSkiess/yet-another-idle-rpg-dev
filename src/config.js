@@ -78,6 +78,9 @@ const config = {
     //rerolling an omen in the limbo costs this share of the souls the last life stored (at least the min), doubled for each reroll in the same limbo
     omen_reroll_cost_share: 0.02,
     omen_reroll_min_cost: 10,
+    //soul imprints (step 12): in the limbo, an item of the life that ended can be imprinted to wake up with it, for this share of its value in souls
+    imprint_cost_per_value: 0.5,
+    imprint_min_cost: 50,
 };
 
 

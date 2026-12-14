@@ -124,7 +124,7 @@ import { regression_state, get_souls_for_kill, add_loop_souls, buy_upgrade, get_
          get_active_challenges, has_challenge_rule, get_forbidden_slots, get_challenge_soul_multiplier, toggle_challenge, register_challenge_clear,
          get_hero_soul_class, get_earned_regression_achievements, remember, recover_lingering_souls,
          get_current_omens, get_omen_soul_multiplier, draw_omens, reroll_omen, start_omens, advance_omens,
-         learn_world_event_outcome } from "./regression.js";
+         learn_world_event_outcome, get_imprint_slots, get_imprint_cost, get_saved_item_key } from "./regression.js";
 import { loop_challenges } from "./data/loop_challenges.js";
 import { memories } from "./data/memories.js";
 import { omens } from "./data/omens.js";
@@ -4066,6 +4066,84 @@ function buy_soul_upgrade(upgrade_id, {max = false} = {}) {
 }
 
 /**
+ * @param {String} item_key 
+ * @returns {Boolean} whether the hero carries or wears the item
+ */
+function is_item_held(item_key) {
+    return !!character.getItems()[item_key] || Object.values(character.getEquipment()).some(item => item?.getInventoryKey() === item_key);
+}
+
+/**
+ * soul imprints: in the limbo, items of the life that ended can be imprinted, so that the hero wakes up with them
+ * @returns {Array|null} [{key, name, slot (where it was worn, or null), value, cost, is_imprinted, is_present (the hero already has it
+ *                       where they wake up)}]: the items that life wore, then the equippable ones it carried (unique ones excluded);
+ *                       null outside the limbo or if that life can't be read anymore
+ */
+function get_limbo_imprint_choices() {
+    if(!regression_state.is_in_limbo) {
+        return null;
+    }
+    const source = read_regression_source();
+    if(!source) {
+        return null;
+    }
+    const choices = [];
+    const add_choice = (item_key, slot) => {
+        if(!item_key || choices.some(choice => choice.key === item_key)) {
+            return;
+        }
+        let item;
+        try {
+            item = getItemFromKey(item_key);
+        } catch(error) {
+            return; //an item that doesn't exist anymore
+        }
+        if(!item || item.tags?.unique || (!slot && item.item_type !== "EQUIPPABLE")) {
+            return;
+        }
+        const value = item.getBaseValue();
+        const is_imprinted = regression_state.limbo_imprints.includes(item_key);
+        choices.push({key: item_key, name: item.getName(), slot, value, cost: get_imprint_cost(value), is_imprinted, 
+                      is_present: !is_imprinted && is_item_held(item_key)});
+    };
+    Object.keys(source.character?.equipment || {}).forEach(slot => add_choice(get_saved_item_key(source.character.equipment[slot]), slot));
+    const carried = source.inventories?.person?.[hero_id] || {};
+    Object.keys(carried).filter(item_key => carried[item_key]?.count > 0).forEach(item_key => add_choice(item_key, null));
+    return choices;
+}
+
+/**
+ * imprints an item of the life that ended: paid with stored souls, it's in the hero's inventory when they wake up
+ * @param {String} item_key 
+ */
+function imprint_item(item_key) {
+    if(!regression_state.is_in_limbo) {
+        return;
+    }
+    const choice = get_limbo_imprint_choices()?.find(entry => entry.key === item_key);
+    if(!choice || choice.is_imprinted || choice.is_present) {
+        return;
+    }
+    if(regression_state.limbo_imprints.length >= get_imprint_slots()) {
+        log_message("Your soul can't hold another imprint");
+        return;
+    }
+    if(regression_state.stored_souls < choice.cost) {
+        log_message(`Imprinting ${choice.name} takes ${format_number(choice.cost)} souls`);
+        return;
+    }
+    if(!window.confirm(`Imprint ${choice.name} for ${format_number(choice.cost)} souls?\n\nYou will wake up with it. The souls are not returned.`)) {
+        return;
+    }
+    regression_state.stored_souls -= choice.cost;
+    regression_state.limbo_imprints.push(item_key);
+    character.addToInventory([{item_key, count: 1}]);
+    update_displayed_character_inventory();
+    update_limbo_screen();
+    update_displayed_souls();
+}
+
+/**
  * remembers the memories given by textlines the hero already picked, in any loop (picked_textlines is kept by regression),
  * so that memories added to content a save already went past still reach it; silent
  */
@@ -4104,6 +4182,17 @@ function toggle_loop_challenge(challenge_id) {
 function leave_limbo() {
     regression_state.is_in_limbo = false;
     localStorage.removeItem(get_regression_source_key());
+    if(regression_state.limbo_imprints.length) {
+        const names = regression_state.limbo_imprints.map(item_key => {
+            try {
+                return getItemFromKey(item_key).getName();
+            } catch(error) {
+                return null;
+            }
+        }).filter(name => name);
+        log_message(`The imprints held: you wake up with ${names.join(", ")}`, "activity_unlocked");
+        regression_state.limbo_imprints = [];
+    }
     close_limbo_screen();
     update_displayed_souls();
     if(regression_state.last_destination) {
@@ -7023,6 +7112,7 @@ window.buy_soul_upgrade = buy_soul_upgrade;
 window.leave_limbo = leave_limbo;
 window.change_wake_destination = change_wake_destination;
 window.release_limbo_anchor = release_limbo_anchor;
+window.imprint_item = imprint_item;
 window.toggle_loop_challenge = toggle_loop_challenge;
 window.reroll_loop_omen = reroll_loop_omen;
 window.can_trade = can_trade;
@@ -7549,5 +7639,6 @@ export {
     process_rewards,
     can_change_wake_destination,
     get_foreseen_world_events, world_event_state,
+    get_limbo_imprint_choices,
     translate
 };

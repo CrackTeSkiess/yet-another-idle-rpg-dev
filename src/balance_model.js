@@ -30,6 +30,7 @@ const default_assumptions = {
     //how much each soul upgrade bonus shortens the ramp: ramp / (1 + sum of effect * bonus)
     upgrade_ramp_effects: {all_skill: 0.3, max_health: 0.5, equipment: 0.2, money: 0.1, storage: 0.05, properties: 0.05,
                            pocket: 0.02, paths: 0.1, level_share: 0.3, max_wounds: 0.05, anchor_slots: 0.02,
+                           imprint_slots: 0.015, //per item that can be imprinted in the limbo (the souls each imprint costs aren't counted)
                            attribute_levels: 0.0015}, //per level of any attribute upgrade (repeatable flat stats)
     //loop challenges (data/loop_challenges.js), from the second loop on; none by default
     challenge_soul_bonus: 0,    //sum of the soul_bonus of the challenges taken each loop
@@ -55,7 +56,7 @@ function get_ramp_hours(class_index, ramp) {
 
 function get_upgrade_effects(upgrades) {
     const effects = {soul_gain: 1, all_skill: 0, max_health: 0, equipment: 0, money: 0, storage: 0, properties: 0,
-                     pocket: 0, paths: 0, level_share: 0, max_wounds: 0, anchor_slots: 0, attribute_levels: 0.0015};
+                     pocket: 0, paths: 0, level_share: 0, max_wounds: 0, anchor_slots: 0, imprint_slots: 0, attribute_levels: 0};
     Object.keys(upgrades).forEach(upgrade_id => {
         if(soul_upgrades[upgrade_id].category === "attribute") {
             effects.attribute_levels += upgrades[upgrade_id];
@@ -74,6 +75,7 @@ function get_upgrade_effects(upgrades) {
         effects.level_share += bonus.keeps?.level_share || 0;
         effects.max_wounds += bonus.max_wounds || 0;
         effects.anchor_slots += bonus.anchor_slots || 0;
+        effects.imprint_slots += bonus.imprint_slots || 0;
     });
     return effects;
 }

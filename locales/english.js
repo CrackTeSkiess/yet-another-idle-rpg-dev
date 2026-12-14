@@ -1147,6 +1147,8 @@ const achievements = {
     "soul upgrade soulbound gear desc": "The weapon in your hand and the clothes on your back wake up with you",
     "soul upgrade soulbound pocket name": "Soulbound pocket",
     "soul upgrade soulbound pocket desc": "A few of your favourite things (marked with a star) are still in your pockets when you wake up. Unique items can't be kept",
+    "soul upgrade soul imprint name": "Soul imprint",
+    "soul upgrade soul imprint desc": "Whatever your soul clings to hard enough, the hourglass can't take from you",
     "soul upgrade soul echo name": "Soul echo",
     "soul upgrade soul echo desc": "Your body remembers some of the strength it once had",
     "soul upgrade remembered paths name": "Remembered paths",

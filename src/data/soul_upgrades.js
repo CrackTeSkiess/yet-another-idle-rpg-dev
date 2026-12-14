@@ -12,6 +12,7 @@
         soul_gain is a multiplier for souls gathered from kills
         max_wounds is added to config.max_wounds (applies right away)
         anchor_slots is added to config.anchor_slots (applies right away)
+        imprint_slots: how many items of the life that ended can be imprinted in a limbo (applies right away, see get_imprint_slots)
         keeps says what else survives a regression (see build_regressed_save), from the next regression on:
             money: share of the money that is kept (0 to 1); equipment, storage, properties, paths: true if kept;
             pocket: how many favourite stacks of the carried inventory are kept; level_share: share of the highest character level to start at
@@ -149,6 +150,18 @@ soul_upgrades["Soulbound pocket"] = new SoulUpgrade({
     cost_scaling: 2,
     getBonus: (level) => ({keeps: {pocket: level}}),
     getEffectText: (level) => `keeps ${level} favourite stack${level > 1 ? "s" : ""} of the items you carry`,
+});
+
+soul_upgrades["Soul imprint"] = new SoulUpgrade({
+    name: "soul upgrade soul imprint name",
+    description: "soul upgrade soul imprint desc",
+    max_level: 5,
+    base_max_level: 1,
+    levels_per_class: 1,
+    base_cost: 1500,
+    cost_scaling: 2.5,
+    getBonus: (level) => ({imprint_slots: level}),
+    getEffectText: (level) => `imprint ${level} item${level > 1 ? "s" : ""} of the life that ended, in the limbo`,
 });
 
 soul_upgrades["Soul echo"] = new SoulUpgrade({
