@@ -147,7 +147,7 @@ src/
   without its `regression` part. `build_regressed_save()` uses it as the base instead of the fresh game, so a
   regression returns to that moment with the current meta progress. Saves from before anchors (no
   `regression.has_anchors`) get a free anchor at their current state on load (`give_free_anchor()`).
-  The souls block shrinks the inventory list through `--soul_div_height` (one line per shown row: souls, wounds, anchor, challenges, lingering souls, omens).
+  The souls block shrinks the inventory list through `--soul_div_height` (one line per shown row: souls, wounds, anchors, challenges, lingering souls, omens).
   Step 3 mechanics: more `keeps` (`pocket`: favourite stacks of the carried inventory, unique items excluded;
   `paths`: the unlocked bit of locations that are neither properties nor `ChallengeZone`s; `level_share`: the hero starts
   at that share of `regression_state.highest_character_level`, written to `levels.person[hero].total_xp`, which is what
@@ -200,6 +200,16 @@ src/
   `close_loop()` reports `end`. A new omen needs an `event`, a `target` or `prepare()`, an `advance()` and texts; `isAvailable(context)`
   limits when it's drawn. Each fulfilled omen adds its `soul_bonus` to `get_omen_soul_multiplier()`, which multiplies the loop's souls
   in `close_loop()` (before the death loss). History entries get `omens` / `omen_total`, and fulfilling them all earns "Foretold".
+  Step 9, **several anchors**: the hero keeps up to `get_anchor_slots()` anchors (`config.anchor_slots` + the `anchor_slots` of
+  upgrades, "Notched hourglass"). `regression_state.anchor` is the destination of the next regression (null: the awakening) and
+  `spare_anchors` holds the others (same format, with a `created` time). `set_anchor()` makes the new one the destination: the old
+  destination becomes a spare if there's room, otherwise `get_anchor_to_replace()` goes (the destination, or the oldest spare when
+  the destination is the awakening). In the limbo, the hero can wake up elsewhere: `finish_pending_regression()` keeps the save the
+  regression was made from under `"regression source"` (`"dev regression source"` on the dev site) until `leave_limbo()` removes it,
+  and `change_wake_destination(spare_index | null)` calls `choose_destination()`, puts that save back as a pending regression with the
+  limbo's `regression_state` and reloads, so the regression is built again from the other anchor. The save also gets
+  `regression_material_upgrades` (the upgrades from before the limbo), which `build_regressed_save()` uses for what Soulbound upgrades
+  keep. Spare anchors can be released in the limbo (`release_limbo_anchor()`). The `has_anchor` condition is about the destination.
 - **Monster classes and long-term balance** (`src/data/monster_classes.js`): classes F, E, D, C, B, A, S come from the
   enemy `rank` (F 1–2, E 3–4, D 5–6, C 7, B 8, A 9–10, S 11+), so a new enemy only needs a sensible rank (the verifier
   requires a whole number of at least 1). Each class has a `soul_value` (souls per kill, ×`config.soul_value_rank_multiplier`

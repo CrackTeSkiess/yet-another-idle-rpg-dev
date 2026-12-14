@@ -119,6 +119,7 @@ import { get_soul_class, get_soul_value, get_monster_class, monster_classes } fr
 import { simulate_progression, format_progression_report } from "./balance_model.js";
 import { regression_state, get_souls_for_kill, add_loop_souls, buy_upgrade, get_upgrade_bonuses, get_kept_material, close_loop, load_regression_state, build_regressed_save,
          wound_state, add_wound, is_next_defeat_deadly, add_sleep_time, reset_sleep_streak, get_anchor_cost, set_anchor, release_anchor,
+         get_anchor_slots, get_all_anchors, get_anchor_to_replace, release_spare_anchor, choose_destination,
          record_character_level, register_zone_clear, get_max_wounds,
          get_active_challenges, has_challenge_rule, get_forbidden_slots, get_challenge_soul_multiplier, toggle_challenge, register_challenge_clear,
          get_hero_soul_class, get_earned_regression_achievements, remember, recover_lingering_souls,
@@ -158,6 +159,9 @@ const backup_key = "backup save";
 const dev_backup_key = "dev backup save";
 const regression_key = "regression pending";
 const dev_regression_key = "dev regression pending";
+//the save a regression was made from, kept while in the limbo so the regression can be made again with another destination
+const regression_source_key = "regression source";
+const dev_regression_source_key = "dev regression source";
 
 const global_flags = {
     is_gathering_unlocked: false,
@@ -3498,9 +3502,40 @@ function add_all_achievement_bonuses() {
     2. on startup, a pending regression makes the game start fresh, then finish_pending_regression() merges
        the kept parts of the pending save into it, writes the result as the save and reloads
     3. the merged save loads normally and opens the limbo
+    the pending save is kept under the regression source key until the hero wakes up: choosing another place to wake up
+    (change_wake_destination()) puts it back as a pending regression, with the regression state of the limbo
 */
 function get_regression_key() {
     return is_on_dev() ? dev_regression_key : regression_key;
+}
+
+function get_regression_source_key() {
+    return is_on_dev() ? dev_regression_source_key : regression_source_key;
+}
+
+/**
+ * @returns {Boolean} whether the place to wake up can still be changed (in the limbo, with the regression's source save kept)
+ */
+function can_change_wake_destination() {
+    return regression_state.is_in_limbo && !!read_regression_source();
+}
+
+/**
+ * @returns {Object|null} the save the current limbo's regression was made from, or null if it's missing or belongs to another limbo
+ *                        (e.g. left behind by an imported save)
+ */
+function read_regression_source() {
+    let source = null;
+    try {
+        source = JSON.parse(localStorage.getItem(get_regression_source_key()));
+    } catch(error) {
+        console.error("The save the regression was made from could not be read", error);
+        return null;
+    }
+    if(!source?.regression || source.regression.loop_count !== regression_state.loop_count) {
+        return null;
+    }
+    return source;
 }
 
 function get_pending_regression() {
@@ -3554,8 +3589,10 @@ function turn_hourglass() {
         +`You will keep your skills, known recipes, finished books, achievements, the bestiary, and the ${souls} souls gathered in this life`
         +(omen_multiplier > 1 ? ` (with x${Math.round(omen_multiplier * 100) / 100} from its fulfilled omens)` : "")+". "
         +(kept_material.length ? `Your soulbound upgrades also keep ${kept_material.join(", ")}. ` : "")
-        +(anchor ? `Everything else (${lost_things}) goes back to how it was at that moment.\n\nRelease the anchor first to go back to the very first day instead.`
+        +(anchor ? `Everything else (${lost_things}) goes back to how it was at that moment.`
                  : `Everything else (${lost_things}) will be lost.`)
+        +(get_all_anchors().length ? "\n\nIn the limbo, you can choose to wake up elsewhere: "
+                                    +(anchor ? "on the very first day" : "") + (regression_state.spare_anchors.length ? `${anchor ? " or " : ""}at another anchor` : "")+"." : "")
     );
     if(confirmed) {
         regress({cause: "hourglass"});
@@ -3670,11 +3707,14 @@ function set_anchor_here() {
     }
 
     const previous_anchor = regression_state.anchor;
+    const replaced = get_anchor_to_replace();
     const confirmed = window.confirm(
         `Anchor this moment for ${cost} stored souls?\n\n`
         +`From now on, dying or turning the hourglass will bring you back here, to ${current_location.name} on ${current_game_time.toString()}, `
         +"instead of to your awakening. You keep your skills and knowledge, as with any regression."
-        +(previous_anchor ? `\n\nThis replaces your current anchor, in ${get_location_name(previous_anchor.location_id)} on ${previous_anchor.game_time}.` : "")
+        +(replaced ? `\n\nThis replaces ${get_anchor_description(replaced)}.` 
+                   : (previous_anchor ? `\n\n${get_anchor_description(previous_anchor)[0].toUpperCase() + get_anchor_description(previous_anchor).slice(1)} is kept: `
+                                        +"in the limbo, you can choose to wake up there instead." : ""))
     );
     if(!confirmed) {
         return;
@@ -3696,7 +3736,8 @@ function release_current_anchor() {
     }
     const confirmed = window.confirm(
         `Release your anchor in ${get_location_name(anchor.location_id)} (${anchor.game_time})?\n\n`
-        +"Dying or turning the hourglass will then bring you back to your very first awakening. The souls paid for it are not returned."
+        +"Dying or turning the hourglass will then bring you back to your very first awakening"
+        +(regression_state.spare_anchors.length ? ", unless you choose another anchor in the limbo" : "")+". The souls paid for it are not returned."
     );
     if(!confirmed) {
         return;
@@ -3760,6 +3801,13 @@ function finish_pending_regression(pending_save) {
         const regressed_save = build_regressed_save({fresh: JSON.parse(create_save()), previous: pending_save, hero_id, property_ids,
                                                      path_location_ids, can_pocket_item, get_total_xp_for_level});
         localStorage.setItem(is_on_dev() ? dev_save_key : save_key, JSON.stringify(regressed_save));
+        try {
+            localStorage.setItem(get_regression_source_key(), JSON.stringify(pending_save));
+        } catch(error) {
+            //without it, the place to wake up just can't be changed in the limbo
+            console.warn("The save the regression was made from could not be kept", error);
+            localStorage.removeItem(get_regression_source_key());
+        }
     } catch(error) {
         //keep the pending save aside instead of failing on every startup; the regular save from before regressing loads instead
         console.error("Regression failed, the save from before it will be loaded instead", error);
@@ -3771,6 +3819,70 @@ function finish_pending_regression(pending_save) {
 
 function open_limbo() {
     update_limbo_screen();
+}
+
+/**
+ * @param {Object|null} anchor 
+ * @returns {String} where and when an anchor is, or the awakening for null
+ */
+function get_anchor_description(anchor) {
+    return anchor ? `your anchor in ${get_location_name(anchor.location_id)} (${anchor.game_time}, character level ${anchor.character_level})` 
+                  : "your very first awakening, in the village";
+}
+
+/**
+ * in the limbo: makes the regression again, to wake up at another anchor or at the awakening;
+ * what was done in the limbo (upgrades, challenges, omens...) is kept
+ * @param {Number|null} spare_index position in spare_anchors, or null for the awakening
+ */
+function change_wake_destination(spare_index) {
+    if(!regression_state.is_in_limbo) {
+        return;
+    }
+    const source = read_regression_source();
+    if(!source) {
+        log_message("The sand has settled: you can't choose another place to wake up in this limbo");
+        return;
+    }
+    const target = spare_index === null ? null : regression_state.spare_anchors[spare_index];
+    if(spare_index !== null && !target) {
+        return;
+    }
+    if(!window.confirm(`Wake up at ${get_anchor_description(target)} instead?\n\n`
+                      +"The hourglass turns once more. Your skills, knowledge and souls stay the same, and so does what you did in this limbo.")) {
+        return;
+    }
+    if(!choose_destination(spare_index)) {
+        return;
+    }
+    //material things kept by soul upgrades still depend on the upgrades bound before this regression, not on those bound in the limbo
+    source.regression_material_upgrades ??= source.regression.upgrades;
+    source.regression = structuredClone(regression_state);
+    try {
+        localStorage.setItem(get_regression_key(), JSON.stringify(source));
+    } catch(error) {
+        console.error("The regression could not be made again", error);
+        choose_destination(null); //nothing changed in the save, so neither should the state
+        return;
+    }
+    window.location.reload();
+}
+
+/**
+ * in the limbo: releases an anchor that isn't the destination
+ * @param {Number} spare_index position in spare_anchors
+ */
+function release_limbo_anchor(spare_index) {
+    const anchor = regression_state.spare_anchors[spare_index];
+    if(!regression_state.is_in_limbo || !anchor) {
+        return;
+    }
+    if(!window.confirm(`Release ${get_anchor_description(anchor)}?\n\nThe souls paid for it are not returned.`)) {
+        return;
+    }
+    release_spare_anchor(spare_index);
+    update_limbo_screen();
+    update_displayed_souls();
 }
 
 /**
@@ -3832,6 +3944,7 @@ function toggle_loop_challenge(challenge_id) {
 
 function leave_limbo() {
     regression_state.is_in_limbo = false;
+    localStorage.removeItem(get_regression_source_key());
     close_limbo_screen();
     update_displayed_souls();
     if(regression_state.last_destination) {
@@ -6066,6 +6179,8 @@ function load(save_data) {
  */
 function load_from_file(save_string) {
     try{
+        //the regression source belongs to the save being replaced
+        localStorage.removeItem(get_regression_source_key());
         if(is_on_dev()) {
             localStorage.setItem(dev_save_key, from_base64(save_string));
         } else {
@@ -6109,6 +6224,7 @@ function load_backup() {
     try{
         if(is_on_dev()) {
             if(localStorage.getItem(dev_backup_key)){
+                localStorage.removeItem(get_regression_source_key());
                 localStorage.setItem(dev_save_key, localStorage.getItem(dev_backup_key));
                 window.location.reload(false);
             } else {
@@ -6117,6 +6233,7 @@ function load_backup() {
             }
         } else {
             if(localStorage.getItem(backup_key)){
+                localStorage.removeItem(get_regression_source_key());
                 localStorage.setItem(save_key, localStorage.getItem(backup_key));
                 window.location.reload(false);
             } else {
@@ -6159,6 +6276,7 @@ function hard_reset() {
     let confirmation = prompt(`This will erase all your progress and you will have to start from the very beginning. If you are sure this is what you want, type "reset" below`);
 
     if(confirmation === "reset" || confirmation === `"reset"`) {
+        localStorage.removeItem(get_regression_source_key());
         if(is_on_dev()) {
             localStorage.removeItem(dev_save_key);
             localStorage.setItem("skip_live_import", "true");
@@ -6699,6 +6817,8 @@ window.equip_item = character_equip_item;
 window.turn_hourglass = turn_hourglass;
 window.buy_soul_upgrade = buy_soul_upgrade;
 window.leave_limbo = leave_limbo;
+window.change_wake_destination = change_wake_destination;
+window.release_limbo_anchor = release_limbo_anchor;
 window.toggle_loop_challenge = toggle_loop_challenge;
 window.reroll_loop_omen = reroll_loop_omen;
 window.can_trade = can_trade;
@@ -7223,5 +7343,6 @@ export {
     remove_location_from_favourites,
     change_location, change_current_location,
     process_rewards,
+    can_change_wake_destination,
     translate
 };

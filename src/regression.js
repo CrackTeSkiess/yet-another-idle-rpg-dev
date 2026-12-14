@@ -20,7 +20,9 @@ import { omens } from "./data/omens.js";
     and losing it again with config.max_wounds wounds is death; a full night of sleep in a bed heals all wounds
 
     an anchor is a regression point: a frozen save, made while sleeping in a bed and paid with stored souls;
-    with an anchor, a regression goes back to it instead of to the awakening (it's used instead of the fresh game)
+    with an anchor, a regression goes back to it instead of to the awakening (it's used instead of the fresh game);
+    the hero can keep several (get_anchor_slots()): the destination (anchor) and the spare ones; in the limbo,
+    they can choose to wake up at another one, or at the awakening (main.js rebuilds the regression from its source save)
 
     loop challenges (data/loop_challenges.js) are chosen in the limbo and constrain the loop that starts on waking up,
     for more souls; clearing a zone of the soul's class or higher with one active masters it at that class, for good
@@ -36,7 +38,9 @@ const regression_state = {
     loop_count: 0,
     upgrades: {},    //upgrade_id: level
     is_in_limbo: false,
-    anchor: null,    //{save, location_id, character_level, game_time, loop}; save is a full save without its "regression" part
+    anchor: null,    //{save, location_id, character_level, game_time, loop, created}; save is a full save without its "regression" part
+                     //the destination of the next regression; null for the awakening
+    spare_anchors: [], //the other anchors kept, in the same format; there are at most get_anchor_slots() anchors in all
     last_end: null,  //how the last loop ended: "hourglass" or "death"
     last_destination: null, //location id of the anchor the last regression went back to, null for the awakening
     has_anchors: true, //missing in saves from before anchors existed, which get a free anchor on load
@@ -533,7 +537,8 @@ function get_earned_regression_achievements() {
 
 function load_regression_state(saved) {
     Object.assign(regression_state, 
-        {loop_souls: 0, stored_souls: 0, total_souls: 0, loop_count: 0, upgrades: {}, is_in_limbo: false, anchor: null, last_end: null, last_destination: null, has_anchors: true,
+        {loop_souls: 0, stored_souls: 0, total_souls: 0, loop_count: 0, upgrades: {}, is_in_limbo: false, anchor: null, spare_anchors: [], 
+         last_end: null, last_destination: null, has_anchors: true,
          highest_character_level: 0, cleared_zones: {}, active_challenges: [], challenge_records: {},
          loop_history: [], loop_end_counts: {hourglass: 0, death: 0}, best_loop: null, loop_start: null, loop_wounds: 0, memories: {},
          lingering_souls: null, faded_souls: null, omens: null}, 
@@ -614,7 +619,41 @@ function get_anchor_cost(character_level) {
 }
 
 /**
- * replaces the anchor with a new one; it's paid with stored souls unless it's free
+ * @returns {Number} how many anchors the hero can keep at once
+ */
+function get_anchor_slots() {
+    let extra = 0;
+    Object.keys(regression_state.upgrades).forEach(upgrade_id => {
+        extra += soul_upgrades[upgrade_id]?.getBonus(get_upgrade_level(upgrade_id)).anchor_slots || 0;
+    });
+    return config.anchor_slots + extra;
+}
+
+/**
+ * @returns {Array} all anchors kept: the destination first (if any), then the spare ones
+ */
+function get_all_anchors() {
+    return [...(regression_state.anchor ? [regression_state.anchor] : []), ...regression_state.spare_anchors];
+}
+
+/**
+ * @returns {Object|null} the anchor that a new one would replace, or null if there's room for one more:
+ *                        the destination, or the oldest spare anchor when the destination is the awakening
+ */
+function get_anchor_to_replace() {
+    if(get_all_anchors().length < get_anchor_slots()) {
+        return null;
+    }
+    if(regression_state.anchor) {
+        return regression_state.anchor;
+    }
+    return regression_state.spare_anchors.reduce((oldest, anchor) => (anchor.created || 0) < (oldest.created || 0) ? anchor : oldest, 
+                                                 regression_state.spare_anchors[0]) || null;
+}
+
+/**
+ * sets a new anchor, which becomes the destination; the previous destination becomes a spare anchor if there's room,
+ * otherwise get_anchor_to_replace() is replaced; it's paid with stored souls unless it's free
  * @param {Object} param0
  * @param {Object} param0.save full save data of the moment to anchor, without its "regression" part
  * @returns {Boolean} whether the anchor was set
@@ -625,12 +664,63 @@ function set_anchor({save, location_id, character_level, game_time, is_free = fa
         return false;
     }
     regression_state.stored_souls -= cost;
-    regression_state.anchor = {save, location_id, character_level, game_time, loop: regression_state.loop_count};
+    const replaced = get_anchor_to_replace();
+    if(replaced && replaced !== regression_state.anchor) {
+        regression_state.spare_anchors = regression_state.spare_anchors.filter(anchor => anchor !== replaced);
+    } else if(!replaced && regression_state.anchor) {
+        regression_state.spare_anchors.push(regression_state.anchor);
+    }
+    //with too many anchors (fewer slots than before, e.g. an old save), the oldest spare ones go
+    while(regression_state.spare_anchors.length > 0 && regression_state.spare_anchors.length + 1 > get_anchor_slots()) {
+        regression_state.spare_anchors.shift();
+    }
+    regression_state.anchor = {save, location_id, character_level, game_time, loop: regression_state.loop_count, created: Date.now()};
     return true;
 }
 
+/**
+ * releases the destination anchor: the next regression goes back to the awakening, unless another anchor is chosen in the limbo
+ */
 function release_anchor() {
     regression_state.anchor = null;
+}
+
+/**
+ * @param {Number} index position in spare_anchors
+ * @returns {Boolean} whether it was released
+ */
+function release_spare_anchor(index) {
+    if(!regression_state.spare_anchors[index]) {
+        return false;
+    }
+    regression_state.spare_anchors.splice(index, 1);
+    return true;
+}
+
+/**
+ * makes a spare anchor the destination (the current destination becomes a spare one), or the awakening with null
+ * @param {Number|null} index position in spare_anchors, or null for the awakening
+ * @returns {Boolean} whether the destination changed
+ */
+function choose_destination(index) {
+    if(index === null) {
+        if(!regression_state.anchor) {
+            return false;
+        }
+        regression_state.spare_anchors.push(regression_state.anchor);
+        regression_state.anchor = null;
+        return true;
+    }
+    const chosen = regression_state.spare_anchors[index];
+    if(!chosen) {
+        return false;
+    }
+    regression_state.spare_anchors.splice(index, 1);
+    if(regression_state.anchor) {
+        regression_state.spare_anchors.push(regression_state.anchor);
+    }
+    regression_state.anchor = chosen;
+    return true;
 }
 
 //save keys that survive a regression; everything else comes from the fresh game
@@ -706,8 +796,9 @@ function build_regressed_save({fresh, previous, hero_id, property_ids = [], path
         save.levels.person[hero_id].skill_xp = structuredClone(previous_skills);
     }
 
-    //material things are lost, unless kept by soul upgrades; previous.regression has the upgrades bound before this regression
-    const kept = get_kept_material(previous.regression?.upgrades);
+    //material things are lost, unless kept by soul upgrades; previous.regression has the upgrades bound before this regression,
+    //except when the destination is changed in the limbo: then the upgrades from before are in regression_material_upgrades
+    const kept = get_kept_material(previous.regression_material_upgrades || previous.regression?.upgrades);
     if(kept.money > 0) {
         save.character.money = (save.character.money || 0) + Math.floor((previous.character?.money || 0) * kept.money);
     }
@@ -780,7 +871,7 @@ export {
     get_hero_soul_class, get_upgrade_max_level, get_upgrade_unlock_class,
     close_loop, load_regression_state, build_regressed_save, record_character_level, register_zone_clear, get_max_wounds,
     wound_state, add_wound, is_next_defeat_deadly, add_sleep_time, reset_sleep_streak,
-    get_anchor_cost, set_anchor, release_anchor,
+    get_anchor_cost, set_anchor, release_anchor, get_anchor_slots, get_all_anchors, get_anchor_to_replace, release_spare_anchor, choose_destination,
     get_active_challenges, has_challenge_rule, get_forbidden_slots, get_challenge_soul_multiplier, get_challenge_mastery_count,
     get_mastery_soul_multiplier, toggle_challenge, register_challenge_clear, get_enemy_soul_pressure,
     regression_achievement_checks, get_earned_regression_achievements, remember, recover_lingering_souls,

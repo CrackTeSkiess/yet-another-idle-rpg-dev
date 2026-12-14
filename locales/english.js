@@ -1111,6 +1111,8 @@ const achievements = {
     "soul upgrade remembered paths desc": "The places you found stay open to you, though the world has forgotten that you ever went there. Homes and story fights are not included",
     "soul upgrade enduring soul name": "Enduring soul",
     "soul upgrade enduring soul desc": "Your soul clings a little longer to a broken body",
+    "soul upgrade notched hourglass name": "Notched hourglass",
+    "soul upgrade notched hourglass desc": "Each notch you carve in the glass holds one more moment to come back to. In the limbo, you choose where to wake up",
     "soul upgrade strength name": "Strength",
     "soul upgrade strength desc": "Every life you lived adds a little weight to your blows",
     "soul upgrade agility name": "Agility",

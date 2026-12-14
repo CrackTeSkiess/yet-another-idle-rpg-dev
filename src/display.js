@@ -16,6 +16,7 @@ import { game_options,
     travel_times, 
     favourite_items,
     get_context,
+    can_change_wake_destination,
     translate} from "./main.js";
 import { activities } from "./activities.js";
 import { format_time, current_game_time, seasons } from "./game_time.js";
@@ -42,7 +43,7 @@ import interactableRegistry from "./data/interactables.js";
 import { regression_state, get_upgrade_cost, get_upgrade_level, wound_state, get_anchor_cost,
          get_hero_soul_class, get_upgrade_max_level, get_upgrade_unlock_class, get_max_wounds,
          get_active_challenges, get_challenge_soul_multiplier, get_challenge_mastery_count, get_mastery_soul_multiplier, get_enemy_soul_pressure,
-         get_current_omens, get_omen_soul_multiplier, get_omen_reroll_cost } from "./regression.js";
+         get_current_omens, get_omen_soul_multiplier, get_omen_reroll_cost, get_anchor_slots, get_all_anchors, get_anchor_to_replace } from "./regression.js";
 import { loop_challenges } from "./data/loop_challenges.js";
 import { memories } from "./data/memories.js";
 import { omens } from "./data/omens.js";
@@ -4645,7 +4646,7 @@ function start_sleeping_display(){
  */
 function update_displayed_anchor_button({is_sleeping}) {
     let anchor_button = document.getElementById("anchor_button");
-    const is_regression_known = regression_state.loop_count > 0 || regression_state.stored_souls > 0 || regression_state.anchor;
+    const is_regression_known = regression_state.loop_count > 0 || regression_state.stored_souls > 0 || get_all_anchors().length > 0;
     if(!is_sleeping || !is_regression_known) {
         anchor_button?.remove();
         return;
@@ -4661,10 +4662,14 @@ function update_displayed_anchor_button({is_sleeping}) {
     const is_here = regression_state.anchor?.location_id === current_location?.id;
     anchor_button.textContent = `Anchor this moment as your regression point (${cost} souls)`;
     anchor_button.classList.toggle("anchor_button_disabled", cost > regression_state.stored_souls);
+    const slots = get_anchor_slots();
+    const replaced = get_anchor_to_replace();
     anchor_button.title = (cost > regression_state.stored_souls ? `You have ${regression_state.stored_souls} stored souls. ` : "")
-                        + "Dying or turning the hourglass brings you back to your anchor instead of to your awakening. You can only have one."
+                        + "Dying or turning the hourglass brings you back to your anchor instead of to your awakening. "
+                        + (slots > 1 ? `You can keep ${slots} anchors, and choose where to wake up in the limbo.` : "You can only have one.")
                         + (regression_state.anchor ? `\nCurrent anchor: ${locations[regression_state.anchor.location_id]?.name || regression_state.anchor.location_id}, ${regression_state.anchor.game_time}` : "")
-                        + (is_here ? " (here)" : "");
+                        + (is_here ? " (here)" : "")
+                        + (replaced && slots > 1 ? `\nA new anchor replaces the one in ${locations[replaced.location_id]?.name || replaced.location_id}, ${replaced.game_time}` : "");
 }
 
 function start_reading_display(title) {
@@ -5745,14 +5750,15 @@ function update_displayed_character_title() {
  */
 function update_displayed_souls() {
     const soul_div = document.getElementById("soul_div");
+    const anchors = get_all_anchors();
     const is_known = regression_state.loop_count > 0 || regression_state.stored_souls > 0 || regression_state.loop_souls >= 1 
-                    || wound_state.wounds > 0 || regression_state.anchor;
+                    || wound_state.wounds > 0 || anchors.length > 0;
     soul_div.style.display = is_known ? "" : "none";
     //the inventory list below has a fixed height, so it gets shorter by as many lines as are shown here (20px each, plus padding and border)
     const challenges = get_active_challenges();
     const lingering = regression_state.lingering_souls;
     const life_omens = get_current_omens();
-    const line_count = 1 + (wound_state.wounds > 0 ? 1 : 0) + (regression_state.anchor ? 1 : 0) + (challenges.length ? 1 : 0) + (lingering ? 1 : 0)
+    const line_count = 1 + (wound_state.wounds > 0 ? 1 : 0) + (anchors.length ? 1 : 0) + (challenges.length ? 1 : 0) + (lingering ? 1 : 0)
                         + (life_omens.length ? 1 : 0);
     document.documentElement.style.setProperty("--soul_div_height", is_known ? `${line_count * 20 + 5}px` : "0px");
     if(!is_known) {
@@ -5828,12 +5834,19 @@ function update_displayed_souls() {
                         + `${max_wounds} wounds is death, which turns the hourglass. A full night of sleep in a bed heals all wounds`;
 
     const anchor = regression_state.anchor;
+    const spare_count = regression_state.spare_anchors.length;
     const anchor_line = document.getElementById("anchor_line");
-    anchor_line.style.display = anchor ? "" : "none";
-    if(anchor) {
-        document.getElementById("anchor_value").textContent = `Anchor: ${locations[anchor.location_id]?.name || anchor.location_id}`;
-        anchor_line.title = `Your regression point: ${locations[anchor.location_id]?.name || anchor.location_id}, ${anchor.game_time}, character level ${anchor.character_level}.`
-                            + " Dying or turning the hourglass brings you back to it";
+    anchor_line.style.display = anchors.length ? "" : "none";
+    document.getElementById("anchor_release_button").style.display = anchor ? "" : "none";
+    if(anchors.length) {
+        document.getElementById("anchor_value").textContent = anchor 
+                                                            ? `Anchor: ${locations[anchor.location_id]?.name || anchor.location_id}` + (spare_count ? ` (+${spare_count} more)` : "")
+                                                            : `Anchors: ${spare_count} (you return to your first awakening)`;
+        anchor_line.title = (anchor ? `Your regression point: ${locations[anchor.location_id]?.name || anchor.location_id}, ${anchor.game_time}, character level ${anchor.character_level}.`
+                                      + " Dying or turning the hourglass brings you back to it"
+                                    : "Dying or turning the hourglass brings you back to your very first awakening")
+                            + (spare_count ? `\nOther anchors (you can choose to wake up there in the limbo): `
+                                             + regression_state.spare_anchors.map(spare => `${locations[spare.location_id]?.name || spare.location_id}, ${spare.game_time}`).join("; ") : "");
     }
 
     let text = `Souls: ${Math.floor(regression_state.loop_souls)}`;
@@ -5919,6 +5932,76 @@ function get_omen_line_text(omen) {
 function get_omen_description(omen) {
     const template = omens[omen.id];
     return translate(template.description, template.getParams(omen, {get_location_name: (location_id) => locations[location_id]?.name || location_id}));
+}
+
+/**
+ * @returns {HTMLElement} where the hero wakes up (the destination of this regression), and the other places they could wake up at:
+ *                        the awakening and the spare anchors
+ */
+function create_limbo_destinations() {
+    const container = document.createElement("div");
+    container.id = "limbo_destination_list";
+    const can_change = can_change_wake_destination();
+
+    const title = document.createElement("div");
+    title.id = "limbo_destination_title";
+    title.textContent = `Where you wake up (anchors: ${get_all_anchors().length}/${get_anchor_slots()})`;
+    const intro = document.createElement("div");
+    intro.id = "limbo_destination_intro";
+    intro.textContent = "The hourglass holds every moment you anchored. You may wake up at another of them, or on your very first day: "
+                        + "the sand turns once more, and everything you did here stays done."
+                        + (can_change ? "" : " (The sand has settled: in this limbo, you can't change where you wake up.)");
+    container.append(title, intro);
+
+    const add_row = ({text, details, is_current, spare_index}) => {
+        const row = document.createElement("div");
+        row.classList.add("limbo_destination");
+        row.classList.toggle("limbo_destination_current", is_current);
+
+        const name = document.createElement("div");
+        name.classList.add("limbo_destination_name");
+        name.textContent = text + (is_current ? " (you wake up here)" : "");
+        const description = document.createElement("div");
+        description.classList.add("limbo_destination_description");
+        description.textContent = details;
+        row.append(name, description);
+
+        if(!is_current) {
+            const buttons = document.createElement("div");
+            buttons.classList.add("limbo_destination_buttons");
+            const wake_button = document.createElement("span");
+            wake_button.classList.add("limbo_upgrade_buy", "limbo_destination_wake");
+            wake_button.textContent = "Wake up here";
+            if(can_change) {
+                wake_button.addEventListener("click", () => window.change_wake_destination(spare_index));
+            } else {
+                wake_button.classList.add("limbo_button_disabled");
+            }
+            buttons.appendChild(wake_button);
+            if(spare_index !== null) {
+                const release_button = document.createElement("span");
+                release_button.classList.add("limbo_upgrade_buy", "limbo_destination_release");
+                release_button.textContent = "Release";
+                release_button.title = "Forget this anchor; the souls paid for it are not returned";
+                release_button.addEventListener("click", () => window.release_limbo_anchor(spare_index));
+                buttons.appendChild(release_button);
+            }
+            row.appendChild(buttons);
+        }
+        container.appendChild(row);
+    };
+
+    const describe = (anchor) => `${anchor.game_time}, character level ${anchor.character_level}, anchored in life ${(anchor.loop || 0) + 1}`;
+    add_row({text: "Your first awakening, in the village", details: "Everything starts over from the very first day",
+             is_current: !regression_state.anchor, spare_index: null});
+    if(regression_state.anchor) {
+        add_row({text: `Anchor: ${locations[regression_state.anchor.location_id]?.name || regression_state.anchor.location_id}`,
+                 details: describe(regression_state.anchor), is_current: true, spare_index: null});
+    }
+    regression_state.spare_anchors.forEach((spare, index) => {
+        add_row({text: `Anchor: ${locations[spare.location_id]?.name || spare.location_id}`, details: describe(spare), is_current: false, spare_index: index});
+    });
+    return container;
 }
 
 /**
@@ -6295,7 +6378,9 @@ function update_limbo_screen() {
                                 : "Wake up";
     wake_button.addEventListener("click", () => window.leave_limbo());
 
-    panel.append(title, intro, status, create_limbo_history(), create_limbo_memories(), upgrade_list, attribute_list, create_limbo_omens(), challenge_list, wake_button);
+    const destinations = get_all_anchors().length > 0 ? [create_limbo_destinations()] : [];
+    panel.append(title, intro, status, create_limbo_history(), create_limbo_memories(), upgrade_list, attribute_list, create_limbo_omens(), challenge_list, 
+                 ...destinations, wake_button);
     limbo_screen.appendChild(panel);
 }
 

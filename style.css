@@ -3223,6 +3223,58 @@ i {
 	border-top: 1px solid #8f7fd6;
 }
 
+#limbo_destination_list {
+	margin-top: 12px;
+	border-top: 1px solid #8f7fd6;
+}
+
+#limbo_destination_title {
+	margin-top: 8px;
+	font-size: 18px;
+	text-align: center;
+	color: #9fc6e0;
+}
+
+#limbo_destination_intro {
+	margin: 6px 0;
+	font-size: 14px;
+	font-style: italic;
+}
+
+.limbo_destination {
+	display: grid;
+	grid-template-columns: 1fr auto;
+	column-gap: 8px;
+	align-items: center;
+	padding: 6px 4px;
+	border-top: 1px solid #3a3466;
+}
+
+.limbo_destination_current {
+	background-color: #22304a;
+}
+
+.limbo_destination_name {
+	font-weight: bold;
+	grid-column: 1;
+}
+
+.limbo_destination_description {
+	font-size: 14px;
+	grid-column: 1;
+}
+
+.limbo_destination_buttons {
+	grid-column: 2;
+	grid-row: 1 / span 2;
+	display: flex;
+	gap: 6px;
+}
+
+.limbo_destination .limbo_upgrade_buy {
+	font-size: 14px;
+}
+
 #limbo_challenge_title {
 	margin-top: 8px;
 	font-size: 18px;
