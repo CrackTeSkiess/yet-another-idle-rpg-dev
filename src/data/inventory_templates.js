@@ -643,6 +643,25 @@ inventory_templates["Alchemist"] =
     }),
 ]
 
+//the merchant caravan that stops in the village during the "Merchant caravan" world event (data/world_events.js): town gear, early
+inventory_templates["Caravan"] = 
+[
+    new TradeItemGroup({
+        items: [
+            new TradeItem({item_name: "Steel dagger", count: [1], quality: [100,140], chance: 0.6}),
+            new TradeItem({item_name: "Steel sword", count: [1], quality: [100,140], chance: 0.6}),
+            new TradeItem({item_name: "Steel spear", count: [1], quality: [100,140], chance: 0.6}),
+            new TradeItem({item_name: "Steel battle hammer", count: [1], quality: [100,140], chance: 0.6}),
+            new TradeItem({item_name: "Steel axe", count: [1], quality: [100,140], chance: 0.6}),
+
+            new TradeItem({item_name: "Steel chainmail armor", count: [1], quality: [100,140], chance: 0.5}),
+            new TradeItem({item_name: "Steel chainmail helmet", count: [1], quality: [100,140], chance: 0.5}),
+            new TradeItem({item_name: "Steel chainmail pants", count: [1], quality: [100,140], chance: 0.5}),
+            new TradeItem({item_name: "Steel shield", count: [1], quality: [100,140], chance: 0.5}),
+        ],
+    }),
+]
+
 inventory_templates["Weapon trader"] = 
 [
     new TradeItemGroup({

@@ -127,6 +127,7 @@ import { regression_state, get_souls_for_kill, add_loop_souls, buy_upgrade, get_
 import { loop_challenges } from "./data/loop_challenges.js";
 import { memories } from "./data/memories.js";
 import { omens } from "./data/omens.js";
+import { world_events, get_world_minutes, format_world_date } from "./data/world_events.js";
 import { quests, questManager, active_quests } from "./quests.js";
 import { get_current_temperature_smoothed, is_raining } from "./weather.js";
 import { Pathfinder, speed_modifiers_from_skills } from "./pathfinding.js";
@@ -212,6 +213,12 @@ let last_rewarded_export = 0;
 
 //textlines ("dialogue name:textline key") the hero has picked at least once; used for Curiosity skill xp
 const picked_textlines = {};
+
+//world events of this loop (data/world_events.js): noticed and witnessed ones are saved, and reset by a regression with the rest
+//of the world; active ones are only kept to see when one starts or ends
+const world_event_state = {noticed: {}, witnessed: {}, active: {}};
+//set by run(): before it, the save is still being loaded and the world doesn't move
+let has_game_started = false;
 
 //temperature
 let current_temperature = 20;
@@ -792,6 +799,7 @@ function change_location({location_id, event, skip_travel_time = false, do_quest
 
     process_rewards({rewards: current_location.entrance_rewards});
     check_lingering_souls();
+    check_world_events();
 }
 
 function handle_location_icon_click() {
@@ -2031,7 +2039,7 @@ function get_textline_answer(textline) {
  * @returns context for condition processing
  */
 function get_context() {
-    return {
+    const context = {
         character,
         current_game_time,
         season: current_game_time.getSeason(),
@@ -2048,6 +2056,86 @@ function get_context() {
             has_anchor: !!regression_state.anchor,
             memories: Object.keys(regression_state.memories || {}),
         },
+    };
+    context.world_events = {
+        active: get_active_world_event_ids(context),
+        witnessed: Object.keys(world_event_state.witnessed),
+    };
+    return context;
+}
+
+/**
+ * @param {Object} context context without its world_events part, for the events' own conditions
+ * @returns {Array} ids of the world events happening now
+ */
+function get_active_world_event_ids(context) {
+    const now = get_world_minutes(current_game_time);
+    return Object.values(world_events).filter(event => event.isInTime(now) && process_conditions([event.conditions], context))
+                                      .map(event => event.id);
+}
+
+/**
+ * @returns {Array} world events the hero remembers (they noticed them in a past loop) that aren't over and weren't witnessed
+ *                  in this loop, soonest first; in the limbo, "now" is when the hero will wake up
+ */
+function get_foreseen_world_events() {
+    const now = get_world_minutes(current_game_time);
+    return Object.values(world_events).filter(event => regression_state.memories?.[event.memory] && !world_event_state.witnessed[event.id] && event.getEndMinutes() > now)
+                                      .sort((a, b) => a.getStartMinutes() - b.getStartMinutes());
+}
+
+/**
+ * @param {WorldEvent} event 
+ * @returns {Boolean} whether the hero, awake, can notice the event from where they are (at its location, they always can)
+ */
+function can_notice_world_event(event) {
+    if(event.location_id === current_location.id || event.noticed_from === "anywhere") {
+        return true;
+    }
+    return event.noticed_from === "outside" && !current_location.is_under_roof;
+}
+
+/**
+ * notices and witnesses the world events happening now (data/world_events.js), once per loop each, and shows the content that
+ * depends on them when one starts or ends where the hero is; called every tick and on changing location, not in the limbo
+ */
+function check_world_events() {
+    if(!has_game_started || regression_state.is_in_limbo || !current_location) {
+        return;
+    }
+    const context = get_context();
+    const active_ids = context.world_events.active;
+    const previous = world_event_state.active;
+    world_event_state.active = Object.fromEntries(active_ids.map(event_id => [event_id, true]));
+    const changed_ids = [...active_ids.filter(event_id => !previous[event_id]), ...Object.keys(previous).filter(event_id => !world_event_state.active[event_id])];
+    let needs_reload = changed_ids.some(event_id => world_events[event_id]?.location_id === current_location.id);
+    let was_anything_new = changed_ids.length > 0;
+
+    if(!is_sleeping) {
+        active_ids.forEach(event_id => {
+            const event = world_events[event_id];
+            if(!world_event_state.noticed[event_id] && can_notice_world_event(event)) {
+                world_event_state.noticed[event_id] = true;
+                was_anything_new = true;
+                log_message(translate(event.notice_text), "activity_unlocked");
+                process_rewards({rewards: {memories: [event.memory]}, source_type: "world_event", source_name: event_id});
+            }
+            if(event.location_id === current_location.id && !world_event_state.witnessed[event_id]) {
+                world_event_state.witnessed[event_id] = true;
+                was_anything_new = true;
+                needs_reload = true;
+                log_message(translate(event.witness_text), "activity_unlocked");
+                process_rewards({rewards: event.witness_rewards, source_type: "world_event", source_name: event_id});
+            }
+        });
+    }
+
+    //redraws the location only when nothing is shown on top of it; otherwise it's redrawn when that ends
+    if(needs_reload && current_location.tags.safe_zone && content_stack.length === 0 && !is_in_trade() && !is_sleeping && !is_reading) {
+        reload_normal_location();
+    }
+    if(was_anything_new) {
+        update_displayed_souls();
     }
 }
 
@@ -3970,6 +4058,11 @@ function leave_limbo() {
                     + "Reach that place in this life to take them back, before they fade", "activity_unlocked");
     }
     check_lingering_souls(); //in case the hero wakes up right where they fell
+    const foreseen = get_foreseen_world_events();
+    if(foreseen.length) {
+        log_message(`You remember what is to come: ${foreseen.map(event => `${translate(event.name)} (${get_location_name(event.location_id)}, ${format_world_date(event.start)})`).join("; ")}`, "activity_unlocked");
+    }
+    check_world_events();
     save_to_localStorage({key: is_on_dev() ? dev_save_key : save_key});
 }
 
@@ -4116,6 +4209,7 @@ function create_save() {
         save_data.global_flags = global_flags;
         save_data.claimed_item_count_rewards = Object.keys(claimed_item_count_rewards);
         save_data.picked_textlines = Object.keys(picked_textlines);
+        save_data.world_events = {noticed: Object.keys(world_event_state.noticed), witnessed: Object.keys(world_event_state.witnessed)};
         save_data.regression = regression_state;
         save_data.wounds = wound_state.wounds;
         save_data.last_rewarded_export = last_rewarded_export || 0;
@@ -4458,6 +4552,14 @@ function load(save_data) {
 
         (save_data.picked_textlines || []).forEach(key => {
             picked_textlines[key] = true;
+        });
+
+        //world events noticed and witnessed in this loop; older saves have none
+        (save_data.world_events?.noticed || []).forEach(event_id => {
+            world_event_state.noticed[event_id] = true;
+        });
+        (save_data.world_events?.witnessed || []).forEach(event_id => {
+            world_event_state.witnessed[event_id] = true;
         });
 
         //saves from before anchors existed get one for free at their current state, so that their first death doesn't send them back to the very start
@@ -6339,6 +6441,38 @@ function update_effect_durations({time_in_minutes = 1, is_travel}) {
     return were_stats_updated;
 }
 
+/**
+ * saves the game and makes a backup in regular intervals (irl time, independent from tickrate); called every tick
+ */
+function tick_autosaves() {
+    save_counter += 1;
+    if(save_counter >= save_period*tickrate) {
+        save_counter = 0;
+        if(is_on_dev()) {
+            save_to_localStorage({key: dev_save_key});
+        } else {
+            save_to_localStorage({key: save_key});
+        }
+        console.log("Auto-saved the game!");
+    } //save in regular intervals, irl time independent from tickrate
+
+    backup_counter += 1;
+    if(backup_counter >= backup_period*tickrate) {
+        backup_counter = 0;
+        let saved_at;
+        if(is_on_dev()) {
+            saved_at = save_to_localStorage({key: dev_backup_key});
+        } else {
+            saved_at = save_to_localStorage({key: backup_key});
+        }
+
+        if(saved_at) {
+            update_backup_load_button(saved_at);
+        }
+        console.log("Created an automatic backup!");
+    }
+}
+
 function update() {
     setTimeout(() => {
         end_date = Date.now();
@@ -6355,9 +6489,18 @@ function update() {
         and end_date is when previous_tick ended
         */
 
+        if(regression_state.is_in_limbo) {
+            //the world waits for the hero in the limbo: no game time passes and nothing happens there, but the game is still saved
+            tick_autosaves();
+            game_stats.total_playtime += 1/tickrate;
+            update();
+            return;
+        }
+
         let were_stats_updated = false;
         const prev_day = current_game_time.day;
         update_timer();
+        check_world_events();
 
         check_item_count_rewards();
 
@@ -6714,32 +6857,7 @@ function update() {
             update_displayed_stamina();
         }
         
-        save_counter += 1;
-        if(save_counter >= save_period*tickrate) {
-            save_counter = 0;
-            if(is_on_dev()) {
-                save_to_localStorage({key: dev_save_key});
-            } else {
-                save_to_localStorage({key: save_key});
-            }
-            console.log("Auto-saved the game!");
-        } //save in regular intervals, irl time independent from tickrate
-
-        backup_counter += 1;
-        if(backup_counter >= backup_period*tickrate) {
-            backup_counter = 0;
-            let saved_at;
-            if(is_on_dev()) {
-                saved_at = save_to_localStorage({key: dev_backup_key});
-            } else {
-                saved_at = save_to_localStorage({key: backup_key});
-            }
-
-            if(saved_at) {
-                update_backup_load_button(saved_at);
-            }
-            console.log("Created an automatic backup!");
-        }
+        tick_autosaves();
 
         if(!is_sleeping && current_location && current_location.light_level === "normal" && is_night()) {
             add_xp_to_skill({skill: skills["Night vision"], xp_to_add: 1});
@@ -6805,6 +6923,7 @@ function run() {
         open_limbo();
     }
         
+    has_game_started = true;
     start_date = Date.now();
     update();
 
@@ -7344,5 +7463,6 @@ export {
     change_location, change_current_location,
     process_rewards,
     can_change_wake_destination,
+    get_foreseen_world_events, world_event_state,
     translate
 };

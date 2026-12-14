@@ -26,6 +26,7 @@ import { config } from "./config.js";
 import { regression_achievement_checks } from "./regression.js";
 import { memories } from "./data/memories.js";
 import { omens, omen_events } from "./data/omens.js";
+import { world_events, world_event_notice_places } from "./data/world_events.js";
 
 const trc = 1000000; //time rounding precision
 
@@ -33,7 +34,7 @@ const valid_moon_phases = ["Full", "Waning", "New", "Waxing"];
 const valid_days_of_week = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 /**
- * checks values of time-based condition keys (moon_phase, day_of_week, hours) and of regression conditions
+ * checks values of time-based condition keys (moon_phase, day_of_week, hours), of regression conditions and of world event conditions
  * @param {Array} conditions in the usual format (see conditions.js)
  * @returns {Array} list of issue descriptions, empty if everything is fine
  */
@@ -93,6 +94,17 @@ function verify_time_conditions(conditions) {
                     if(!["hourglass", "death", "none"].includes(value)) {
                         issues.push(`invalid regression last_end "${value}" (should be one of: hourglass, death, none)`);
                     }
+                });
+            });
+        }
+        if(condition.world_events) {
+            Object.keys(condition.world_events).forEach(key => {
+                if(!["active", "inactive", "witnessed", "not_witnessed"].includes(key)) {
+                    issues.push(`unknown world_events condition "${key}" (should be one of: active, inactive, witnessed, not_witnessed)`);
+                    return;
+                }
+                [condition.world_events[key]].flat().filter(event_id => !world_events[event_id]).forEach(event_id => {
+                    issues.push(`non-existent world event "${event_id}" in world_events ${key}`);
                 });
             });
         }
@@ -441,6 +453,12 @@ function Verify_Game_Objects() {
                 }
             }
         }
+
+        //traders aren't in the availabilities lists, so their conditions are checked here
+        verify_time_conditions(traders[key].getAvailabilityComponent().display_conditions).forEach(issue => {
+            has_issue = true;
+            console.error(`Trader "${key}" has ${issue} in its display_conditions`);
+        });
 
         trader_results[0]++;
         trader_results[1]+=has_issue;
@@ -903,6 +921,47 @@ function Verify_Game_Objects() {
         }
         results[0]++;
     });
+    Object.keys(world_events).forEach(event_id => {
+        const event = world_events[event_id];
+        const issues = [];
+        if(event.id !== event_id) {
+            issues.push(`a mismatched id "${event.id}"`);
+        }
+        ["name", "description", "notice_text", "witness_text"].forEach(text_key => {
+            if(!translations[language]?.[event[text_key]]) {
+                issues.push(`no translation provided for its ${text_key} ("${event[text_key]}") for your chosen language "${language}"`);
+            }
+        });
+        const {year, month, day, hour = 0, minute = 0} = event.start || {};
+        if(!(Number.isInteger(year) && month >= 1 && month <= 12 && day >= 1 && day <= 30 && hour >= 0 && hour < 24 && minute >= 0 && minute < 60)) {
+            issues.push(`an invalid start ${JSON.stringify(event.start)} (year, month 1-12, day 1-30, hour 0-23, minute 0-59)`);
+        }
+        if(!(event.duration > 0)) {
+            issues.push(`a duration that isn't above 0`);
+        }
+        if(!locations[event.location_id]) {
+            issues.push(`a non-existent location "${event.location_id}"`);
+        }
+        if(!memories[event.memory]) {
+            issues.push(`a non-existent memory "${event.memory}"`);
+        }
+        if(!world_event_notice_places.includes(event.noticed_from)) {
+            issues.push(`an invalid noticed_from "${event.noticed_from}" (should be one of: ${world_event_notice_places.join(", ")})`);
+        }
+        verify_time_conditions([event.conditions]).forEach(issue => issues.push(`${issue} in its conditions`));
+        //verify_rewards doesn't cover items
+        (event.witness_rewards.items || []).map(entry => typeof entry === "string" ? entry : entry.item).filter(item_id => !item_templates[item_id]).forEach(item_id => {
+            issues.push(`a non-existent item "${item_id}" in its witness rewards`);
+        });
+        issues.forEach(issue => console.error(`World event "${event_id}" has ${issue}`));
+        if(!verify_rewards(event.witness_rewards, "world event", event_id)) {
+            issues.push("invalid witness rewards");
+        }
+        soul_upgrade_results[0]++;
+        soul_upgrade_results[1] += issues.length > 0;
+        results[0]++;
+        results[1] += issues.length > 0;
+    });
     if(!(Number.isInteger(config.anchor_slots) && config.anchor_slots >= 1)) {
         console.error(`config.anchor_slots should be a whole number of at least 1`);
         results[1]++;
@@ -924,9 +983,9 @@ function Verify_Game_Objects() {
 
     end_time = performance.now();
     if(soul_upgrade_results[1] > 0) {
-        console.log(`Finished verifying soul upgrades and loop challenges in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound issue in ${soul_upgrade_results[1]} out of ${soul_upgrade_results[0]}`);
+        console.log(`Finished verifying soul upgrades, loop challenges and world events in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound issue in ${soul_upgrade_results[1]} out of ${soul_upgrade_results[0]}`);
     } else {
-        console.log(`Finished verifying ${soul_upgrade_results[0]} soul upgrades and loop challenges in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
+        console.log(`Finished verifying ${soul_upgrade_results[0]} soul upgrades, loop challenges and world events in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
     }
 
     start_time = performance.now();
@@ -1051,6 +1110,8 @@ function create_reward_error_message(source_type, source_key, subsource_key) {
         return `Location "${source_key}" has a `;
     } else if(source_type === "textline") {
         return `Textline "${subsource_key}" in dialogue "${source_key}" has a `;
+    } else if(source_type === "world event") {
+        return `World event "${source_key}" has a `;
     }
 }
 

@@ -26,6 +26,17 @@ memories["Elder's request"] = new Memory({
     description: "memory elder request desc",
 });
 
+//world events (data/world_events.js): noticing one gives its memory, and the chronicle then shows when and where it comes
+memories["Falling star"] = new Memory({
+    name: "memory falling star name",
+    description: "memory falling star desc",
+});
+
+memories["Merchant caravan"] = new Memory({
+    name: "memory merchant caravan name",
+    description: "memory merchant caravan desc",
+});
+
 Object.keys(memories).forEach(memory_id => {
     memories[memory_id].id = memory_id;
 });

@@ -3004,6 +3004,21 @@ function add_gear() {
 
     //trinkets:
     (function(){
+        item_templates["Star shard"] = new Artifact({
+            //from the "Falling star" world event (data/world_events.js)
+            name: "Star shard",
+            description: "A shard of the star that fell near the village, still faintly warm. Holding it makes the world feel a little slower",
+            value: 300,
+            stats: {
+                intuition: {
+                    flat: 3,
+                },
+                agility: {
+                    flat: 2,
+                },
+            }
+        });
+
         item_templates["Wolf trophy"] = new Artifact({
             name: "Wolf trophy",
             value: 100,
