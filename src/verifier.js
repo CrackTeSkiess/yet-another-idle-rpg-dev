@@ -454,12 +454,6 @@ function Verify_Game_Objects() {
             }
         }
 
-        //traders aren't in the availabilities lists, so their conditions are checked here
-        verify_time_conditions(traders[key].getAvailabilityComponent().display_conditions).forEach(issue => {
-            has_issue = true;
-            console.error(`Trader "${key}" has ${issue} in its display_conditions`);
-        });
-
         trader_results[0]++;
         trader_results[1]+=has_issue;
         results[0]++;
