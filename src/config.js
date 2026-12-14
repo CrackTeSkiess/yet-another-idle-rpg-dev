@@ -66,6 +66,9 @@ const config = {
     loop_history_size: 50, //past lives kept in the limbo's history
     loop_history_shown: 10, //past lives listed in the limbo, most recent first
     loop_achievement_min_kills: 200, //kills in a loop for it to count for "Unscathed" and "Unbroken glass"
+    //share of the loop's souls that slip from the hourglass at a death and linger where the hero fell;
+    //they can be taken back by reaching that place in the next life (0 turns this off)
+    death_soul_loss: 0.5,
 };
 
 

@@ -184,6 +184,13 @@ src/
   When a memory is added to a textline, also lock the shortcut from the normal line (`locks_lines`), so it can't be used in
   the same loop. `catch_up_memories()` (startup) remembers what textlines in `picked_textlines` give, for saves that went
   past them before the memory existed. The limbo lists the memories; the verifier checks ids in rewards and conditions.
+  Step 7, **lingering souls**: a death (`die()` → `regress({cause: "death", location_id})`, a story fight's parent location
+  for a `ChallengeZone`) stores only part of the loop's souls; `config.death_soul_loss` of them become
+  `regression_state.lingering_souls` (`{amount, location_id, life}`), also written in that life's history entry. Reaching that
+  place in the next life (`check_lingering_souls()` at the end of `change_location()` and in `leave_limbo()`, not in the limbo)
+  adds them to the loop's souls (`recover_lingering_souls()`); the next `close_loop()`, by death or hourglass, makes the ones
+  not taken back fade (`faded_souls`, shown in the limbo). Turning the hourglass loses nothing. The balance model doesn't
+  simulate deaths, so it doesn't account for this.
 - **Monster classes and long-term balance** (`src/data/monster_classes.js`): classes F, E, D, C, B, A, S come from the
   enemy `rank` (F 1–2, E 3–4, D 5–6, C 7, B 8, A 9–10, S 11+), so a new enemy only needs a sensible rank (the verifier
   requires a whole number of at least 1). Each class has a `soul_value` (souls per kill, ×`config.soul_value_rank_multiplier`

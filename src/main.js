@@ -95,6 +95,7 @@ import { end_activity_animation,
          update_displayed_character_title,
          update_displayed_souls,
          update_limbo_screen,
+         format_number,
          update_displayed_anchor_button,
          close_limbo_screen,
          get_property_benefits,
@@ -120,7 +121,7 @@ import { regression_state, get_souls_for_kill, add_loop_souls, buy_upgrade, get_
          wound_state, add_wound, is_next_defeat_deadly, add_sleep_time, reset_sleep_streak, get_anchor_cost, set_anchor, release_anchor,
          record_character_level, register_zone_clear, get_max_wounds,
          get_active_challenges, has_challenge_rule, get_forbidden_slots, get_challenge_soul_multiplier, toggle_challenge, register_challenge_clear,
-         get_hero_soul_class, get_earned_regression_achievements, remember } from "./regression.js";
+         get_hero_soul_class, get_earned_regression_achievements, remember, recover_lingering_souls } from "./regression.js";
 import { loop_challenges } from "./data/loop_challenges.js";
 import { memories } from "./data/memories.js";
 import { quests, questManager, active_quests } from "./quests.js";
@@ -784,6 +785,7 @@ function change_location({location_id, event, skip_travel_time = false, do_quest
     }
 
     process_rewards({rewards: current_location.entrance_rewards});
+    check_lingering_souls();
 }
 
 function handle_location_icon_click() {
@@ -3555,7 +3557,20 @@ function turn_hourglass() {
  */
 function die() {
     log_message("%HeroName% has died", "hero_defeat");
-    return regress({cause: "death"});
+    //souls linger where the hero fell; a story fight can't be entered again, so they linger at the place it's in
+    const death_place = current_location?.is_challenge ? (current_location.parent_location?.id || null) : (current_location?.id || null);
+    return regress({cause: "death", location_id: death_place});
+}
+
+/**
+ * takes back the souls left at the last death, if the hero is where they linger
+ */
+function check_lingering_souls() {
+    const amount = recover_lingering_souls(current_location?.id);
+    if(amount > 0) {
+        log_message(`Where you fell in your past life, the hourglass catches the souls it lost: ${format_number(amount)} souls are yours again`, "activity_unlocked");
+        update_displayed_souls();
+    }
 }
 
 function get_location_name(location_id) {
@@ -3650,10 +3665,10 @@ function give_free_anchor() {
  * @param {Object} param0 
  * @param {String} param0.cause "hourglass" or "death"
  */
-function regress({cause = "hourglass"} = {}) {
+function regress({cause = "hourglass", location_id = null} = {}) {
     const state_before = structuredClone(regression_state);
     record_character_level(character.getCurrentLvl());
-    close_loop({cause, character_level: character.getCurrentLvl(), playtime: game_stats.total_playtime, kills: game_stats.total_kills});
+    close_loop({cause, character_level: character.getCurrentLvl(), playtime: game_stats.total_playtime, kills: game_stats.total_kills, location_id});
     const save = create_save();
     if(!save) {
         //create_save() already reported the problem; don't leave the souls half-moved
@@ -3767,6 +3782,11 @@ function leave_limbo() {
                     + `The souls of this loop are worth x${Math.round(get_challenge_soul_multiplier() * 100) / 100}`, "activity_unlocked");
         apply_challenge_rules();
     }
+    if(regression_state.lingering_souls) {
+        log_message(`${format_number(regression_state.lingering_souls.amount)} souls linger where you died, in ${get_location_name(regression_state.lingering_souls.location_id)}. `
+                    + "Reach that place in this life to take them back, before they fade", "activity_unlocked");
+    }
+    check_lingering_souls(); //in case the hero wakes up right where they fell
     save_to_localStorage({key: is_on_dev() ? dev_save_key : save_key});
 }
 

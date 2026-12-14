@@ -5748,7 +5748,8 @@ function update_displayed_souls() {
     soul_div.style.display = is_known ? "" : "none";
     //the inventory list below has a fixed height, so it gets shorter by as many lines as are shown here (20px each, plus padding and border)
     const challenges = get_active_challenges();
-    const line_count = 1 + (wound_state.wounds > 0 ? 1 : 0) + (regression_state.anchor ? 1 : 0) + (challenges.length ? 1 : 0);
+    const lingering = regression_state.lingering_souls;
+    const line_count = 1 + (wound_state.wounds > 0 ? 1 : 0) + (regression_state.anchor ? 1 : 0) + (challenges.length ? 1 : 0) + (lingering ? 1 : 0);
     document.documentElement.style.setProperty("--soul_div_height", is_known ? `${line_count * 20 + 5}px` : "0px");
     if(!is_known) {
         return;
@@ -5778,7 +5779,18 @@ function update_displayed_souls() {
         const challenge_line = document.createElement("div");
         challenge_line.id = "challenge_line";
 
-        soul_div.append(soul_value, turn_button, wound_value, anchor_line, challenge_line);
+        const lingering_line = document.createElement("div");
+        lingering_line.id = "lingering_line";
+
+        soul_div.append(soul_value, turn_button, wound_value, anchor_line, challenge_line, lingering_line);
+    }
+
+    const lingering_line = document.getElementById("lingering_line");
+    lingering_line.style.display = lingering ? "" : "none";
+    if(lingering) {
+        lingering_line.textContent = `Lingering: ${format_number(lingering.amount)} souls in ${locations[lingering.location_id]?.name || lingering.location_id}`;
+        lingering_line.title = "Souls that slipped from the hourglass when you died. Reach that place in this life to take them back: "
+                                + "they fade when this loop ends";
     }
 
     const challenge_line = document.getElementById("challenge_line");
@@ -5944,8 +5956,15 @@ function create_limbo_history() {
 
         const details = document.createElement("div");
         details.classList.add("limbo_history_details");
+        let lingering_text = "";
+        if(entry.lingering) {
+            const is_waiting = regression_state.lingering_souls?.life === entry.life;
+            lingering_text = ` | Left ${format_number(entry.lingering)} souls in ${locations[entry.lingering_location]?.name || entry.lingering_location} `
+                            + `(${entry.lingering_recovered ? "taken back" : (is_waiting ? "still there" : "faded")})`;
+        }
         details.textContent = `Soul class ${entry.soul_class} | ${entry.wounds} wound${entry.wounds === 1 ? "" : "s"}`
-                            + (entry.challenges.length ? ` | Challenges: ${entry.challenges.map(id => translate(loop_challenges[id]?.name || id)).join(", ")}` : "");
+                            + (entry.challenges.length ? ` | Challenges: ${entry.challenges.map(id => translate(loop_challenges[id]?.name || id)).join(", ")}` : "")
+                            + lingering_text;
 
         row.append(head, details);
         container.appendChild(row);
@@ -6020,9 +6039,14 @@ function update_limbo_screen() {
 
     const intro = document.createElement("div");
     intro.id = "limbo_intro";
+    const lingering = regression_state.lingering_souls;
+    const faded = regression_state.faded_souls;
     intro.textContent = (regression_state.last_end === "death" ? "You died. Before your body even hit the ground, the hourglass caught your soul and turned on its own. " : "")
                        +"Between two heartbeats, in a place without time, the souls you gathered drift around the hourglass. "
-                       +"Some of them could be bound to you for good, before the sand settles and you wake up again.";
+                       +"Some of them could be bound to you for good, before the sand settles and you wake up again."
+                       +(lingering ? ` ${format_number(lingering.amount)} souls slipped through the crack as you fell, and linger in ${locations[lingering.location_id]?.name || lingering.location_id}. `
+                                     +"Reach that place in your next life to take them back, or they will fade." : "")
+                       +(faded ? ` The ${format_number(faded.amount)} souls you left in ${locations[faded.location_id]?.name || faded.location_id} have faded.` : "");
 
     const status = document.createElement("div");
     status.id = "limbo_status";
@@ -6620,6 +6644,7 @@ function is_element_above_x(element, x) {
 
 export {
     get_enemy_name_html,
+    format_number,
     update_displayed_character_title,
     update_displayed_anchor_button,
     get_property_benefits,
