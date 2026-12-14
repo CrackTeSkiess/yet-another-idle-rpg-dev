@@ -5888,8 +5888,72 @@ function format_multiplier(multiplier) {
     return `${Math.round(multiplier * 100) / 100}`;
 }
 
+let is_limbo_history_open = false; //kept across redraws of the limbo
+
 /**
- * (re)draws the limbo: stored souls, the soul upgrades that can be bought with them, and the loop challenges
+ * @param {Number} seconds 
+ * @returns {String} real playtime, e.g. "3 h 25 min" or "12 min"
+ */
+function format_playtime(seconds) {
+    const minutes = Math.floor((seconds || 0) / 60);
+    const hours = Math.floor(minutes / 60);
+    return hours > 0 ? `${format_number(hours)} h ${minutes % 60} min` : (minutes > 0 ? `${minutes} min` : "under a minute");
+}
+
+/**
+ * @returns {HTMLElement} collapsible list of the past loops (lives), most recent first
+ */
+function create_limbo_history() {
+    const history = regression_state.loop_history;
+    const counts = regression_state.loop_end_counts;
+
+    const container = document.createElement("details");
+    container.id = "limbo_history";
+    container.open = is_limbo_history_open;
+    container.addEventListener("toggle", () => {is_limbo_history_open = container.open;});
+
+    const summary = document.createElement("summary");
+    summary.id = "limbo_history_title";
+    summary.textContent = `Past lives (${regression_state.loop_count})`;
+    container.appendChild(summary);
+
+    const overview = document.createElement("div");
+    overview.id = "limbo_history_overview";
+    overview.textContent = `Turned the hourglass ${counts.hourglass || 0} time${counts.hourglass === 1 ? "" : "s"}, died ${counts.death || 0} time${counts.death === 1 ? "" : "s"}`
+                            + (regression_state.best_loop ? ` | Best life: life ${regression_state.best_loop.life}, ${format_number(regression_state.best_loop.souls)} souls` : "");
+    container.appendChild(overview);
+
+    if(history.length === 0) {
+        const empty = document.createElement("div");
+        empty.classList.add("limbo_history_entry");
+        empty.textContent = regression_state.loop_count > 0 ? "Your earlier lives left no clear memory." : "This is your first life.";
+        container.appendChild(empty);
+        return container;
+    }
+
+    history.slice(-config.loop_history_shown).reverse().forEach(entry => {
+        const row = document.createElement("div");
+        row.classList.add("limbo_history_entry", entry.end === "death" ? "limbo_history_death" : "limbo_history_hourglass");
+
+        const head = document.createElement("div");
+        head.classList.add("limbo_history_head");
+        head.textContent = `Life ${entry.life}: ${entry.end === "death" ? "died" : "turned the hourglass"}`
+                            + ` | ${format_number(entry.souls)} souls | level ${entry.level} | ${format_number(entry.kills)} kills | ${format_playtime(entry.playtime)}`;
+
+        const details = document.createElement("div");
+        details.classList.add("limbo_history_details");
+        details.textContent = `Soul class ${entry.soul_class} | ${entry.wounds} wound${entry.wounds === 1 ? "" : "s"}`
+                            + (entry.challenges.length ? ` | Challenges: ${entry.challenges.map(id => translate(loop_challenges[id]?.name || id)).join(", ")}` : "");
+
+        row.append(head, details);
+        container.appendChild(row);
+    });
+
+    return container;
+}
+
+/**
+ * (re)draws the limbo: stored souls, the soul upgrades that can be bought with them, the loop challenges and the past lives
  */
 function update_limbo_screen() {
     let limbo_screen = document.getElementById("limbo_screen");
@@ -6066,7 +6130,7 @@ function update_limbo_screen() {
                                 : "Wake up";
     wake_button.addEventListener("click", () => window.leave_limbo());
 
-    panel.append(title, intro, status, upgrade_list, attribute_list, challenge_list, wake_button);
+    panel.append(title, intro, status, create_limbo_history(), upgrade_list, attribute_list, challenge_list, wake_button);
     limbo_screen.appendChild(panel);
 }
 

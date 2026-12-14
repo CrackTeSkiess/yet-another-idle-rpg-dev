@@ -52,6 +52,85 @@ const achievements = {};
             }
         }
     });
+
+    //regression achievements: what earns them is in regression_achievement_checks (regression.js)
+    achievements["Revenant"] = new Achievement({
+        //for the first regression, by the hourglass or by death
+        name: "achievement revenant name",
+        description: "achievement revenant desc",
+        title: "achievement revenant title",
+        bonuses: {
+            xp_multipliers: {
+                all_skill: 1.02,
+            }
+        }
+    });
+    achievements["Twice-born"] = new Achievement({
+        //for the first death (a loop that ended by death)
+        name: "achievement twice-born name",
+        description: "achievement twice-born desc",
+        title: "achievement twice-born title",
+        bonuses: {
+            xp_multipliers: {
+                Stubbornness: 1.2,
+            }
+        }
+    });
+    achievements["Wheel of lives"] = new Achievement({
+        //for living through 10 loops
+        name: "achievement wheel of lives name",
+        description: "achievement wheel of lives desc",
+        title: "achievement wheel of lives title",
+        bonuses: {
+            xp_multipliers: {
+                all_skill: 1.05,
+            }
+        }
+    });
+    achievements["Unscathed"] = new Achievement({
+        //for ending a loop by the hourglass without a single wound, after some fighting
+        name: "achievement unscathed name",
+        description: "achievement unscathed desc",
+        title: "achievement unscathed title",
+        bonuses: {
+            xp_multipliers: {
+                Evasion: 1.1,
+            }
+        }
+    });
+    achievements["Unbroken glass"] = new Achievement({
+        //for ending a loop by the hourglass with the "Glass soul" challenge, after some fighting
+        name: "achievement unbroken glass name",
+        description: "achievement unbroken glass desc",
+        title: "achievement unbroken glass title",
+        bonuses: {
+            xp_multipliers: {
+                Combat: 1.1,
+            }
+        }
+    });
+    achievements["Challenger"] = new Achievement({
+        //for mastering a loop challenge at soul class C or higher
+        name: "achievement challenger name",
+        description: "achievement challenger desc",
+        title: "achievement challenger title",
+        bonuses: {
+            xp_multipliers: {
+                all_skill: 1.03,
+            }
+        }
+    });
+    achievements["Ascended soul"] = new Achievement({
+        //for reaching soul class S
+        name: "achievement ascended soul name",
+        description: "achievement ascended soul desc",
+        title: "achievement ascended soul title",
+        bonuses: {
+            xp_multipliers: {
+                all: 1.1,
+            }
+        }
+    });
 })();
 
 

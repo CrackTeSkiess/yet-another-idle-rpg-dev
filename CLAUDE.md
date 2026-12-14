@@ -167,6 +167,15 @@ src/
   of the active `soul_bonus` (in `get_soul_gain_multiplier()`). Clearing a combat zone (not a story fight) whose class is
   at least the soul class masters the active challenges at that class (`regression_state.challenge_records`: id → class
   index); each class mastered, lower ones included, adds `config.challenge_mastery_soul_bonus` to all souls.
+  Step 5, **past lives**: `close_loop()` (called by `regress()` with the level, `game_stats.total_playtime` and
+  `game_stats.total_kills`) appends an entry to `regression_state.loop_history` (`{life, end, souls, level, kills, playtime,
+  wounds, challenges, soul_class}`; kills and playtime are the loop's own, counted from `loop_start`, which is set at startup
+  when missing; `loop_wounds` counts healed wounds too), keeps the last `config.loop_history_size`, and updates `loop_end_counts`
+  and `best_loop`. The limbo lists the last `config.loop_history_shown` in a collapsible "Past lives". `total_kills` counts the
+  kills that count for the bestiary (it was never incremented before). **Regression achievements** ("Revenant", "Twice-born",
+  "Wheel of lives", "Unscathed", "Unbroken glass", "Challenger", "Ascended soul", in `data/achievements.js`, each with a title)
+  are earned when their check in `regression_achievement_checks` (`regression.js`) is true: `grant_regression_achievements()`
+  runs at startup (so after each regression) and when a challenge is mastered. A new one needs an achievement and a check.
 - **Monster classes and long-term balance** (`src/data/monster_classes.js`): classes F, E, D, C, B, A, S come from the
   enemy `rank` (F 1–2, E 3–4, D 5–6, C 7, B 8, A 9–10, S 11+), so a new enemy only needs a sensible rank (the verifier
   requires a whole number of at least 1). Each class has a `soul_value` (souls per kill, ×`config.soul_value_rank_multiplier`

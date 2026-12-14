@@ -23,6 +23,7 @@ import { monster_classes, get_class_by_id } from "./data/monster_classes.js";
 import { loop_challenges, challenge_rules } from "./data/loop_challenges.js";
 import { availabilities } from "./data/component_references.js";
 import { config } from "./config.js";
+import { regression_achievement_checks } from "./regression.js";
 
 const trc = 1000000; //time rounding precision
 
@@ -842,6 +843,19 @@ function Verify_Game_Objects() {
         console.error(`config.challenge_mastery_soul_bonus should be at least 0`);
         results[1]++;
     }
+    Object.keys(regression_achievement_checks).forEach(achievement_id => {
+        //the achievements themselves are verified with the other achievements
+        if(!achievements[achievement_id]) {
+            console.error(`Regression achievement check "${achievement_id}" is for a non-existent achievement`);
+            results[1]++;
+        }
+    });
+    ["loop_history_size", "loop_history_shown"].forEach(key => {
+        if(!(Number.isInteger(config[key]) && config[key] >= 1)) {
+            console.error(`config.${key} should be a whole number of at least 1`);
+            results[1]++;
+        }
+    });
 
     end_time = performance.now();
     if(soul_upgrade_results[1] > 0) {

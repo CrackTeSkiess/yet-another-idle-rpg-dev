@@ -120,7 +120,7 @@ import { regression_state, get_souls_for_kill, add_loop_souls, buy_upgrade, get_
          wound_state, add_wound, is_next_defeat_deadly, add_sleep_time, reset_sleep_streak, get_anchor_cost, set_anchor, release_anchor,
          record_character_level, register_zone_clear, get_max_wounds,
          get_active_challenges, has_challenge_rule, get_forbidden_slots, get_challenge_soul_multiplier, toggle_challenge, register_challenge_clear,
-         get_hero_soul_class } from "./regression.js";
+         get_hero_soul_class, get_earned_regression_achievements } from "./regression.js";
 import { loop_challenges } from "./data/loop_challenges.js";
 import { quests, questManager, active_quests } from "./quests.js";
 import { get_current_temperature_smoothed, is_raining } from "./weather.js";
@@ -2130,6 +2130,7 @@ function finish_combat_round(was_special_combat) {
             if(!cleared_zone.is_challenge) {
                 const mastered = register_challenge_clear(get_monster_class(get_zone_max_rank(cleared_zone)).index);
                 if(mastered.length) {
+                    grant_regression_achievements();
                     const soul_class = get_hero_soul_class();
                     mastered.forEach(challenge_id => {
                         log_message(`Challenge mastered at class ${soul_class.id}: ${translate(loop_challenges[challenge_id].name)}. `
@@ -2219,6 +2220,7 @@ function kill_target({target_index, fighter_index, is_target_an_attacker, do_que
     }
 
     if(target.add_to_bestiary && !is_target_an_attacker && !is_special_combat) {
+        game_stats.total_kills++; //the kills that count for the bestiary; was never counted before the loop history
         if(enemy_killcount[target.name]) {
             enemy_killcount[target.name] += 1;
             update_bestiary_entry_killcount(target.name);
@@ -3636,7 +3638,7 @@ function give_free_anchor() {
 function regress({cause = "hourglass"} = {}) {
     const state_before = structuredClone(regression_state);
     record_character_level(character.getCurrentLvl());
-    close_loop({cause});
+    close_loop({cause, character_level: character.getCurrentLvl(), playtime: game_stats.total_playtime, kills: game_stats.total_kills});
     const save = create_save();
     if(!save) {
         //create_save() already reported the problem; don't leave the souls half-moved
@@ -3696,6 +3698,17 @@ function buy_soul_upgrade(upgrade_id, {max = false} = {}) {
         character.updateStatsAndDisplay();
         update_limbo_screen();
         update_displayed_souls();
+    }
+}
+
+/**
+ * gives the regression achievements (data/achievements.js) whose condition is met and that aren't finished yet;
+ * called on startup (so also right after a regression, as it reloads) and when a loop challenge is mastered
+ */
+function grant_regression_achievements() {
+    const earned = get_earned_regression_achievements().filter(achievement_id => achievements[achievement_id] && !achievements[achievement_id].isFinished());
+    if(earned.length) {
+        process_rewards({rewards: {achievements: earned}, source_type: "regression", source_name: "regression"});
     }
 }
 
@@ -6543,6 +6556,11 @@ function run() {
     }
     update_displayed_character_title();
     update_displayed_souls();
+    if(!regression_state.loop_start) {
+        //a new game, or a save from before the loop history: the current loop is counted from now on
+        regression_state.loop_start = {playtime: game_stats.total_playtime, kills: game_stats.total_kills};
+    }
+    grant_regression_achievements();
     if(regression_state.is_in_limbo) {
         open_limbo();
     }

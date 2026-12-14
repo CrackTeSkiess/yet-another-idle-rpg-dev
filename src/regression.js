@@ -40,6 +40,13 @@ const regression_state = {
     cleared_zones: {}, //zone_id: true, for combat zones cleared at least once in any loop (their first clear ever gives souls)
     active_challenges: [], //ids of the loop challenges of the current loop, chosen in the limbo; emptied when the loop ends
     challenge_records: {}, //challenge_id: index of the highest soul class the challenge was mastered at
+    //past lives: one entry per loop that ended, oldest first, at most config.loop_history_size
+    //{life, end, souls, level, kills, playtime (seconds), wounds, challenges, soul_class}
+    loop_history: [],
+    loop_end_counts: {hourglass: 0, death: 0},
+    best_loop: null,  //{life, souls} of the loop that stored the most souls
+    loop_start: null, //{playtime, kills} (game_stats) when the current loop started; set at startup if missing
+    loop_wounds: 0,   //wounds taken in the current loop, healed ones included
 };
 
 //wounds belong to the current loop: saved on their own and reset by a regression
@@ -250,26 +257,76 @@ function get_kept_material(upgrades = regression_state.upgrades) {
 }
 
 /**
- * moves souls of the current loop to the stored ones and marks the start of a new loop; called right before regressing
+ * moves souls of the current loop to the stored ones, writes the loop into the history and marks the start of a new loop;
+ * called right before regressing
  * @param {Object} param0
  * @param {String} param0.cause "hourglass" (turned by choice) or "death"
+ * @param {Number} [param0.character_level] level the hero reached in the loop
+ * @param {Number} [param0.playtime] game_stats.total_playtime now (seconds)
+ * @param {Number} [param0.kills] game_stats.total_kills now
  */
-function close_loop({cause = "hourglass"} = {}) {
+function close_loop({cause = "hourglass", character_level = 0, playtime = 0, kills = 0} = {}) {
     regression_state.last_end = cause;
     const souls = Math.floor(regression_state.loop_souls);
     regression_state.stored_souls += souls;
     regression_state.total_souls += souls;
     regression_state.loop_souls = 0;
+
+    const start = regression_state.loop_start || {playtime: 0, kills: 0};
+    const entry = {
+        life: regression_state.loop_count + 1,
+        end: cause,
+        souls,
+        level: character_level,
+        kills: Math.max(0, kills - (start.kills || 0)),
+        playtime: Math.max(0, Math.round(playtime - (start.playtime || 0))),
+        wounds: regression_state.loop_wounds || 0,
+        challenges: [...(regression_state.active_challenges || [])],
+        soul_class: get_hero_soul_class().id,
+    };
+    regression_state.loop_history.push(entry);
+    if(regression_state.loop_history.length > config.loop_history_size) {
+        regression_state.loop_history.splice(0, regression_state.loop_history.length - config.loop_history_size);
+    }
+    regression_state.loop_end_counts[cause] = (regression_state.loop_end_counts[cause] || 0) + 1;
+    if(!regression_state.best_loop || souls > regression_state.best_loop.souls) {
+        regression_state.best_loop = {life: entry.life, souls};
+    }
+    regression_state.loop_start = {playtime, kills};
+    regression_state.loop_wounds = 0;
+
     regression_state.loop_count += 1;
     regression_state.is_in_limbo = true;
     regression_state.active_challenges = [];
     return souls;
 }
 
+//achievements (data/achievements.js) earned through regression, with what earns them; granted by main.js
+const regression_achievement_checks = {
+    "Revenant": () => regression_state.loop_count >= 1,
+    "Twice-born": () => (regression_state.loop_end_counts.death || 0) >= 1,
+    "Wheel of lives": () => regression_state.loop_count >= 10,
+    //a real loop (some fighting), ended by choice, without a single wound
+    "Unscathed": () => regression_state.loop_history.some(entry => entry.end === "hourglass" && entry.wounds === 0 
+                                                                   && entry.kills >= config.loop_achievement_min_kills),
+    "Unbroken glass": () => regression_state.loop_history.some(entry => entry.end === "hourglass" && entry.challenges.includes("Glass soul") 
+                                                                        && entry.kills >= config.loop_achievement_min_kills),
+    "Challenger": () => Object.values(regression_state.challenge_records || {}).some(class_index => class_index >= 3), //C or higher
+    "Ascended soul": () => get_hero_soul_class().index === monster_classes.length - 1,
+};
+
+/**
+ * @returns {Array} ids of the regression achievements whose condition is met (finished or not)
+ */
+function get_earned_regression_achievements() {
+    return Object.keys(regression_achievement_checks).filter(achievement_id => regression_achievement_checks[achievement_id]());
+}
+
 function load_regression_state(saved) {
     Object.assign(regression_state, 
         {loop_souls: 0, stored_souls: 0, total_souls: 0, loop_count: 0, upgrades: {}, is_in_limbo: false, anchor: null, last_end: null, last_destination: null, has_anchors: true,
-         highest_character_level: 0, cleared_zones: {}, active_challenges: [], challenge_records: {}}, 
+         highest_character_level: 0, cleared_zones: {}, active_challenges: [], challenge_records: {},
+         loop_history: [], loop_end_counts: {hourglass: 0, death: 0}, best_loop: null, loop_start: null, loop_wounds: 0}, 
         saved || {});
 }
 
@@ -312,6 +369,7 @@ function get_max_wounds() {
  * @returns {Number} wounds after adding one
  */
 function add_wound() {
+    regression_state.loop_wounds = (regression_state.loop_wounds || 0) + 1;
     wound_state.wounds = Math.min(wound_state.wounds + 1, get_max_wounds());
     return wound_state.wounds;
 }
@@ -515,4 +573,5 @@ export {
     get_anchor_cost, set_anchor, release_anchor,
     get_active_challenges, has_challenge_rule, get_forbidden_slots, get_challenge_soul_multiplier, get_challenge_mastery_count,
     get_mastery_soul_multiplier, toggle_challenge, register_challenge_clear, get_enemy_soul_pressure,
+    regression_achievement_checks, get_earned_regression_achievements,
 };
