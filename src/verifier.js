@@ -99,8 +99,20 @@ function verify_time_conditions(conditions) {
         }
         if(condition.world_events) {
             Object.keys(condition.world_events).forEach(key => {
-                if(!["active", "inactive", "witnessed", "not_witnessed"].includes(key)) {
-                    issues.push(`unknown world_events condition "${key}" (should be one of: active, inactive, witnessed, not_witnessed)`);
+                if(!["active", "inactive", "witnessed", "not_witnessed", "outcomes"].includes(key)) {
+                    issues.push(`unknown world_events condition "${key}" (should be one of: active, inactive, witnessed, not_witnessed, outcomes)`);
+                    return;
+                }
+                if(key === "outcomes") {
+                    Object.keys(condition.world_events.outcomes || {}).forEach(event_id => {
+                        if(!world_events[event_id]) {
+                            issues.push(`non-existent world event "${event_id}" in world_events outcomes`);
+                            return;
+                        }
+                        [condition.world_events.outcomes[event_id]].flat().filter(outcome_id => !world_events[event_id].getOutcome(outcome_id)).forEach(outcome_id => {
+                            issues.push(`non-existent outcome "${outcome_id}" of world event "${event_id}" in world_events outcomes`);
+                        });
+                    });
                     return;
                 }
                 [condition.world_events[key]].flat().filter(event_id => !world_events[event_id]).forEach(event_id => {
@@ -947,10 +959,47 @@ function Verify_Game_Objects() {
         (event.witness_rewards.items || []).map(entry => typeof entry === "string" ? entry : entry.item).filter(item_id => !item_templates[item_id]).forEach(item_id => {
             issues.push(`a non-existent item "${item_id}" in its witness rewards`);
         });
+        const outcome_ids = event.outcomes.map(outcome => outcome.id);
+        event.outcomes.forEach(outcome => {
+            if(!outcome.id || outcome_ids.indexOf(outcome.id) !== outcome_ids.lastIndexOf(outcome.id)) {
+                issues.push(`an outcome without an id of its own ("${outcome.id}")`);
+            }
+            ["name", "text"].forEach(text_key => {
+                if(!translations[language]?.[outcome[text_key]]) {
+                    issues.push(`no translation provided for the ${text_key} of its outcome "${outcome.id}" ("${outcome[text_key]}") for your chosen language "${language}"`);
+                }
+            });
+            verify_time_conditions([outcome.conditions]).forEach(issue => issues.push(`${issue} in the conditions of its outcome "${outcome.id}"`));
+            (outcome.rewards.items || []).map(entry => typeof entry === "string" ? entry : entry.item).filter(item_id => !item_templates[item_id]).forEach(item_id => {
+                issues.push(`a non-existent item "${item_id}" in the rewards of its outcome "${outcome.id}"`);
+            });
+        });
+        if(event.outcomes.length > 0 && Object.keys(event.outcomes[event.outcomes.length - 1].conditions).length > 0) {
+            //not an error as such, but then the event can end without an outcome
+            console.warn(`World event "${event_id}" has conditions on its last outcome, so it can end without any`);
+        }
+        if(event.follows) {
+            const followed = world_events[event.follows.event];
+            if(!followed || followed === event) {
+                issues.push(`a non-existent or invalid followed event "${event.follows.event}"`);
+            } else {
+                [event.follows.outcome].flat().filter(outcome_id => !followed.getOutcome(outcome_id)).forEach(outcome_id => {
+                    issues.push(`a non-existent outcome "${outcome_id}" of the event it follows ("${event.follows.event}")`);
+                });
+                if(event.getStartMinutes() < followed.getEndMinutes()) {
+                    issues.push(`a start before the end of the event it follows ("${event.follows.event}"), whose outcome isn't known yet then`);
+                }
+            }
+        }
         issues.forEach(issue => console.error(`World event "${event_id}" has ${issue}`));
         if(!verify_rewards(event.witness_rewards, "world event", event_id)) {
             issues.push("invalid witness rewards");
         }
+        event.outcomes.forEach(outcome => {
+            if(!verify_rewards(outcome.rewards, "world event outcome", event_id, outcome.id)) {
+                issues.push(`invalid rewards of its outcome "${outcome.id}"`);
+            }
+        });
         soul_upgrade_results[0]++;
         soul_upgrade_results[1] += issues.length > 0;
         results[0]++;
@@ -1106,6 +1155,8 @@ function create_reward_error_message(source_type, source_key, subsource_key) {
         return `Textline "${subsource_key}" in dialogue "${source_key}" has a `;
     } else if(source_type === "world event") {
         return `World event "${source_key}" has a `;
+    } else if(source_type === "world event outcome") {
+        return `Outcome "${subsource_key}" of world event "${source_key}" has a `;
     }
 }
 

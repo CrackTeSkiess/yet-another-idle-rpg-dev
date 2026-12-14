@@ -537,6 +537,29 @@ const favourite_locations = {};
     });
     locations["Village"].connected_locations.push({location: locations["Infested field"], travel_time: 15});
 
+    locations["Village outskirts"] = new CombatZone({
+        //only there during the "Wolf raid" world event (data/world_events.js); clearing it once repels the raid
+        description: "The fences at the edge of the village, where wolves come out of the dark one after another, drawn by the smell of the livestock",
+        enemy_count: 8,
+        enemies_list: ["Starving wolf", "Young wolf", "Wolf"],
+        enemy_group_size: [1, 2],
+        types: [{type: "open", stage: 1, xp_gain: 1}, {type: "dark", stage: 1, xp_gain: 1}],
+        enemy_stat_variation: 0.1,
+        is_unlocked: true,
+        start_conditions: {world_events: {active: "Wolf raid"}},
+        name: "Village outskirts",
+        parent_location: locations["Village"],
+        leave_text: "Fall back to the village",
+        first_reward: {
+            xp: 40,
+            flags: ["is_wolf_raid_repelled"],
+        },
+        repeatable_reward: {
+            xp: 10,
+        },
+    });
+    locations["Village"].connected_locations.push({location: locations["Village outskirts"], custom_text: "Defend the [Village outskirts]", travel_time: 5});
+
     locations["Infested woods"] = new CombatZone({
         description: "",
         enemy_count: 40,

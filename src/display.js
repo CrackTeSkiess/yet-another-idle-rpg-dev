@@ -5814,7 +5814,7 @@ function update_displayed_souls() {
         world_event_line.classList.toggle("world_event_now", is_now);
         world_event_line.title = "What you remember of this world's days, from your past lives:\n"
                                 + foreseen.map(event => `• ${translate(event.name)}: ${format_world_date(event.start)} to ${format_world_date(event.getEndDate())}, `
-                                                      + `${get_location_display_name(event.location_id)}. ${translate(event.description)}`).join("\n");
+                                                      + `${get_location_display_name(event.location_id)}. ${translate(event.description)}${get_world_event_fate_text(event)}`).join("\n");
     }
 
     const omen_line = document.getElementById("omen_line");
@@ -6234,6 +6234,25 @@ function create_limbo_memories() {
 let is_limbo_chronicle_open = true;
 
 /**
+ * @param {WorldEvent} event 
+ * @returns {String} what the hero knows of how the event can end: the outcome it had in their last life that knew it, 
+ *                   and, for a consequence of another event, which outcome of that one it needs; empty if none (starts with a space)
+ */
+function get_world_event_fate_text(event) {
+    let text = "";
+    if(event.follows) {
+        const followed = world_events[event.follows.event];
+        const outcome_names = [event.follows.outcome].flat().map(outcome_id => translate(followed?.getOutcome(outcome_id)?.name || outcome_id));
+        text += ` Only if ${translate(followed?.name || event.follows.event)} ends this way: ${outcome_names.join(" or ")}.`;
+    }
+    const known = regression_state.event_outcomes?.[event.id];
+    if(known && event.getOutcome(known.outcome)) {
+        text += ` Last time (life ${known.life}): ${translate(event.getOutcome(known.outcome).name)}.`;
+    }
+    return text;
+}
+
+/**
  * @returns {HTMLElement} the world events the hero remembers, in order, with whether each is still to come when they wake up
  *                        (in the limbo, the game's time is already the time of the destination); null if they remember none
  */
@@ -6270,6 +6289,9 @@ function create_limbo_chronicle() {
         if(world_event_state.witnessed[event.id]) {
             status = "already witnessed";
             row.classList.add("limbo_world_event_past");
+        } else if(!event.canFollow(world_event_state.outcomes)) {
+            status = "won't happen in this life";
+            row.classList.add("limbo_world_event_past");
         } else if(event.getEndMinutes() <= now) {
             status = "already over when you wake up";
             row.classList.add("limbo_world_event_past");
@@ -6285,7 +6307,10 @@ function create_limbo_chronicle() {
 
         const description = document.createElement("div");
         description.classList.add("limbo_world_event_description");
-        description.textContent = `${translate(event.description)} Until ${format_world_date(event.getEndDate())}.`;
+        description.textContent = `${translate(event.description)} Until ${format_world_date(event.getEndDate())}.${get_world_event_fate_text(event)}`;
+        if(world_event_state.outcomes[event.id]) {
+            description.textContent += ` In this life: ${translate(event.getOutcome(world_event_state.outcomes[event.id])?.name || world_event_state.outcomes[event.id])}.`;
+        }
 
         row.append(name, description);
         container.appendChild(row);

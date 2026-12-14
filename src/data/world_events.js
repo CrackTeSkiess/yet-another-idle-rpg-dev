@@ -10,9 +10,18 @@
     witnessing it, i.e. being awake at its location while it lasts, gives witness_rewards (once per loop, like noticing)
     conditions: whether it happens in this loop at all (e.g. so that the hero can prevent it), checked while it lasts
 
-    content can depend on an event with the world_events condition (active, inactive, witnessed, not_witnessed; see conditions.js),
+    content can depend on an event with the world_events condition (active, inactive, witnessed, not_witnessed, outcomes; see conditions.js),
     e.g. a trader that is only there while it lasts; main.js keeps which events were noticed and witnessed in this loop
     name, description, notice_text and witness_text are translation keys
+
+    changing fate: an event can end in different ways, depending on what the hero did in this loop
+    outcomes: [{id, name, text, conditions, rewards}], the first one whose conditions are met is the outcome, decided when the event ends
+              (wherever the hero is, asleep or not; once per loop); its rewards are processed then (they are the world's consequences,
+              e.g. flags), and the hero, if they noticed the event, reads its text and learns it (the chronicle shows it in later loops)
+              the last one usually has no conditions: it's what happens if the hero does nothing
+    follows: {event, outcome}, for a consequence of another event: it only happens in loops where that event ended with that outcome
+             (outcome can be an array of outcome ids)
+    name and text of an outcome are translation keys
 */
 
 /**
@@ -50,9 +59,19 @@ function format_world_date({year, month, day, hour = 0, minute = 0}) {
 
 const world_event_notice_places = ["anywhere", "outside", "location"];
 
+class WorldEventOutcome {
+    constructor({id, name, text, conditions = {}, rewards = {}}) {
+        this.id = id;
+        this.name = name;
+        this.text = text;
+        this.conditions = conditions;
+        this.rewards = rewards;
+    }
+}
+
 class WorldEvent {
     constructor({id, name, description, notice_text, witness_text, start, duration, location_id, memory,
-                 noticed_from = "anywhere", witness_rewards = {}, conditions = {}}) {
+                 noticed_from = "anywhere", witness_rewards = {}, conditions = {}, outcomes = [], follows = null}) {
         this.id = id;
         this.name = name;
         this.description = description;
@@ -65,6 +84,35 @@ class WorldEvent {
         this.noticed_from = noticed_from;
         this.witness_rewards = witness_rewards;
         this.conditions = conditions;
+        this.outcomes = outcomes.map(outcome => new WorldEventOutcome(outcome));
+        this.follows = follows;
+    }
+
+    /**
+     * @param {String} outcome_id 
+     * @returns {WorldEventOutcome|undefined}
+     */
+    getOutcome(outcome_id) {
+        return this.outcomes.find(outcome => outcome.id === outcome_id);
+    }
+
+    /**
+     * @param {Object} outcomes event_id: outcome_id, of the events that ended in this loop
+     * @returns {Boolean} false if it follows an event that ended with another outcome in this loop
+     */
+    canFollow(outcomes) {
+        if(!this.follows || !outcomes[this.follows.event]) {
+            return true;
+        }
+        return [this.follows.outcome].flat().includes(outcomes[this.follows.event]);
+    }
+
+    /**
+     * @param {Object} outcomes event_id: outcome_id, of the events that ended in this loop
+     * @returns {Boolean} true only if it follows an event that ended with the right outcome in this loop (or follows none)
+     */
+    doesFollow(outcomes) {
+        return !this.follows || [this.follows.outcome].flat().includes(outcomes[this.follows.event]);
     }
 
     getStartMinutes() {
@@ -116,8 +164,64 @@ world_events["Merchant caravan"] = new WorldEvent({
     noticed_from: "location",
 });
 
+world_events["Wolf raid"] = new WorldEvent({
+    //wolves come down from the forest at night; clearing the "Village outskirts" while it lasts (data/locations.js) repels them
+    name: "world event wolf raid name",
+    description: "world event wolf raid desc",
+    notice_text: "world event wolf raid notice",
+    witness_text: "world event wolf raid witness",
+    start: {year: 999, month: 4, day: 8, hour: 20, minute: 0},
+    duration: 360,
+    location_id: "Village",
+    memory: "Wolf raid",
+    noticed_from: "location",
+    outcomes: [
+        {
+            id: "repelled",
+            name: "world event wolf raid outcome repelled",
+            text: "world event wolf raid outcome repelled text",
+            conditions: {flags: ["is_wolf_raid_repelled"]},
+            rewards: {reputation: {Village: 50}},
+        },
+        {
+            id: "ravaged",
+            name: "world event wolf raid outcome ravaged",
+            text: "world event wolf raid outcome ravaged text",
+        },
+    ],
+});
+
+world_events["Ravaged village"] = new WorldEvent({
+    //the village market (data/traders.js) is closed while it lasts
+    name: "world event ravaged village name",
+    description: "world event ravaged village desc",
+    notice_text: "world event ravaged village notice",
+    witness_text: "world event ravaged village witness",
+    start: {year: 999, month: 4, day: 9, hour: 6, minute: 0},
+    duration: 4320,
+    location_id: "Village",
+    memory: "Ravaged village",
+    noticed_from: "location",
+    follows: {event: "Wolf raid", outcome: "ravaged"},
+    witness_rewards: {memories: ["Wolf raid"]}, //the villagers tell the hero when the wolves came
+});
+
+world_events["Village feast"] = new WorldEvent({
+    name: "world event village feast name",
+    description: "world event village feast desc",
+    notice_text: "world event village feast notice",
+    witness_text: "world event village feast witness",
+    start: {year: 999, month: 4, day: 9, hour: 18, minute: 0},
+    duration: 300,
+    location_id: "Village",
+    memory: "Village feast",
+    noticed_from: "location",
+    follows: {event: "Wolf raid", outcome: "repelled"},
+    witness_rewards: {items: [{item: "Roasted rat meat", count: 3}], xp: 50},
+});
+
 Object.keys(world_events).forEach(event_id => {
     world_events[event_id].id = event_id;
 });
 
-export { world_events, WorldEvent, get_world_minutes, get_world_date, format_world_date, world_event_notice_places };
+export { world_events, WorldEvent, WorldEventOutcome, get_world_minutes, get_world_date, format_world_date, world_event_notice_places };

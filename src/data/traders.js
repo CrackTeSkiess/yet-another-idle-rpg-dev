@@ -12,6 +12,7 @@ const traders = {};
         trade_text: "Trade on the village market",
         unlock_message: "You can now visit the village market",
         profit_margin: 4,
+        display_conditions: {world_events: {inactive: "Ravaged village"}}, //closed while the village recovers from the wolves (data/world_events.js)
     });
     traders["caravan trader"] = new TraderComponent({
         //only in the village during the "Merchant caravan" world event (data/world_events.js)

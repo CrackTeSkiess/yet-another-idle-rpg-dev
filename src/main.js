@@ -123,7 +123,8 @@ import { regression_state, get_souls_for_kill, add_loop_souls, buy_upgrade, get_
          record_character_level, register_zone_clear, get_max_wounds,
          get_active_challenges, has_challenge_rule, get_forbidden_slots, get_challenge_soul_multiplier, toggle_challenge, register_challenge_clear,
          get_hero_soul_class, get_earned_regression_achievements, remember, recover_lingering_souls,
-         get_current_omens, get_omen_soul_multiplier, draw_omens, reroll_omen, start_omens, advance_omens } from "./regression.js";
+         get_current_omens, get_omen_soul_multiplier, draw_omens, reroll_omen, start_omens, advance_omens,
+         learn_world_event_outcome } from "./regression.js";
 import { loop_challenges } from "./data/loop_challenges.js";
 import { memories } from "./data/memories.js";
 import { omens } from "./data/omens.js";
@@ -175,6 +176,7 @@ const global_flags = {
     are_temple_blessings_unlocked: false, //in case new blessings are added, easier to keep them available without redoing some dialogue
     does_know_about_ritual: false,
     is_memory_restored: false, //no use yet
+    is_wolf_raid_repelled: false, //"Village outskirts" cleared during the "Wolf raid" world event, which decides how it ends
 };
 const flag_unlock_texts = {
     is_gathering_unlocked: "You have gained the ability to gather new materials! Remember to equip your tools first <br>[Note: equipped tools do not appear in inventory as you will be swapping them very rarely]",
@@ -214,9 +216,9 @@ let last_rewarded_export = 0;
 //textlines ("dialogue name:textline key") the hero has picked at least once; used for Curiosity skill xp
 const picked_textlines = {};
 
-//world events of this loop (data/world_events.js): noticed and witnessed ones are saved, and reset by a regression with the rest
-//of the world; active ones are only kept to see when one starts or ends
-const world_event_state = {noticed: {}, witnessed: {}, active: {}};
+//world events of this loop (data/world_events.js): noticed and witnessed ones, and the outcomes of those that ended (event_id: outcome_id),
+//are saved, and reset by a regression with the rest of the world; active ones are only kept to see when one starts or ends
+const world_event_state = {noticed: {}, witnessed: {}, active: {}, outcomes: {}};
 //set by run(): before it, the save is still being loaded and the world doesn't move
 let has_game_started = false;
 
@@ -2060,6 +2062,7 @@ function get_context() {
     context.world_events = {
         active: get_active_world_event_ids(context),
         witnessed: Object.keys(world_event_state.witnessed),
+        outcomes: {...world_event_state.outcomes},
     };
     return context;
 }
@@ -2070,18 +2073,29 @@ function get_context() {
  */
 function get_active_world_event_ids(context) {
     const now = get_world_minutes(current_game_time);
-    return Object.values(world_events).filter(event => event.isInTime(now) && process_conditions([event.conditions], context))
+    return Object.values(world_events).filter(event => event.isInTime(now) && event.doesFollow(world_event_state.outcomes) 
+                                                    && process_conditions([event.conditions], context))
                                       .map(event => event.id);
 }
 
 /**
  * @returns {Array} world events the hero remembers (they noticed them in a past loop) that aren't over and weren't witnessed
- *                  in this loop, soonest first; in the limbo, "now" is when the hero will wake up
+ *                  in this loop, soonest first, without those that follow an event that ended otherwise in this loop;
+ *                  in the limbo, "now" is when the hero will wake up
  */
 function get_foreseen_world_events() {
     const now = get_world_minutes(current_game_time);
-    return Object.values(world_events).filter(event => regression_state.memories?.[event.memory] && !world_event_state.witnessed[event.id] && event.getEndMinutes() > now)
+    return Object.values(world_events).filter(event => regression_state.memories?.[event.memory] && !world_event_state.witnessed[event.id] 
+                                                       && event.getEndMinutes() > now && event.canFollow(world_event_state.outcomes))
                                       .sort((a, b) => a.getStartMinutes() - b.getStartMinutes());
+}
+
+/**
+ * @param {WorldEvent} event 
+ * @returns {Boolean} whether the hero is at the event's location, or in one of its combat zones
+ */
+function is_at_world_event_location(event) {
+    return event.location_id === current_location.id || event.location_id === current_location.parent_location?.id;
 }
 
 /**
@@ -2089,10 +2103,46 @@ function get_foreseen_world_events() {
  * @returns {Boolean} whether the hero, awake, can notice the event from where they are (at its location, they always can)
  */
 function can_notice_world_event(event) {
-    if(event.location_id === current_location.id || event.noticed_from === "anywhere") {
+    if(is_at_world_event_location(event) || event.noticed_from === "anywhere") {
         return true;
     }
     return event.noticed_from === "outside" && !current_location.is_under_roof;
+}
+
+/**
+ * decides how a world event that just ended turned out in this loop (the first outcome whose conditions are met) and processes it;
+ * the hero reads it and learns it only if they noticed the event
+ * @param {WorldEvent} event 
+ * @param {Object} context 
+ * @returns {Boolean} whether it had an outcome
+ */
+function resolve_world_event_outcome(event, context) {
+    if(event.outcomes.length === 0 || world_event_state.outcomes[event.id]) {
+        return false;
+    }
+    const outcome = event.outcomes.find(outcome => process_conditions([outcome.conditions], context));
+    if(!outcome) {
+        return false;
+    }
+    world_event_state.outcomes[event.id] = outcome.id;
+    process_rewards({rewards: outcome.rewards, source_type: "world_event", source_name: event.id});
+    if(world_event_state.noticed[event.id]) {
+        log_message(translate(outcome.text), "activity_unlocked");
+        learn_world_event_ending(event);
+    }
+    return true;
+}
+
+/**
+ * the hero learns how the event ended in this loop (they keep it through regressions, for the chronicle), and is told if fate changed
+ * @param {WorldEvent} event 
+ */
+function learn_world_event_ending(event) {
+    const outcome = event.getOutcome(world_event_state.outcomes[event.id]);
+    if(outcome && learn_world_event_outcome(event.id, outcome.id)) {
+        log_message(translate("world event fate changed", {event: translate(event.name), outcome: translate(outcome.name)}), "activity_unlocked");
+        grant_regression_achievements();
+    }
 }
 
 /**
@@ -2107,9 +2157,19 @@ function check_world_events() {
     const active_ids = context.world_events.active;
     const previous = world_event_state.active;
     world_event_state.active = Object.fromEntries(active_ids.map(event_id => [event_id, true]));
-    const changed_ids = [...active_ids.filter(event_id => !previous[event_id]), ...Object.keys(previous).filter(event_id => !world_event_state.active[event_id])];
+    const ended_ids = Object.keys(previous).filter(event_id => !world_event_state.active[event_id]);
+    const changed_ids = [...active_ids.filter(event_id => !previous[event_id]), ...ended_ids];
     let needs_reload = changed_ids.some(event_id => world_events[event_id]?.location_id === current_location.id);
     let was_anything_new = changed_ids.length > 0;
+
+    //an event that ran its course (not one whose conditions stopped being met) has its outcome, wherever the hero is
+    const now = get_world_minutes(current_game_time);
+    ended_ids.forEach(event_id => {
+        const event = world_events[event_id];
+        if(event && now >= event.getEndMinutes() && resolve_world_event_outcome(event, context)) {
+            needs_reload = needs_reload || event.location_id === current_location.id;
+        }
+    });
 
     if(!is_sleeping) {
         active_ids.forEach(event_id => {
@@ -2120,22 +2180,33 @@ function check_world_events() {
                 log_message(translate(event.notice_text), "activity_unlocked");
                 process_rewards({rewards: {memories: [event.memory]}, source_type: "world_event", source_name: event_id});
             }
-            if(event.location_id === current_location.id && !world_event_state.witnessed[event_id]) {
+            if(is_at_world_event_location(event) && !world_event_state.witnessed[event_id]) {
                 world_event_state.witnessed[event_id] = true;
                 was_anything_new = true;
                 needs_reload = true;
                 log_message(translate(event.witness_text), "activity_unlocked");
                 process_rewards({rewards: event.witness_rewards, source_type: "world_event", source_name: event_id});
+                if(event.follows && world_events[event.follows.event]) {
+                    //seeing the consequences tells how the event it follows ended
+                    learn_world_event_ending(world_events[event.follows.event]);
+                }
             }
         });
+    }
+
+    if(was_anything_new) {
+        update_displayed_souls();
+    }
+
+    //a combat zone that is only there during an event (e.g. "Village outskirts") sends the hero back when it ends
+    if(changed_ids.length > 0 && current_location.tags.combat_zone && current_location.parent_location && !current_location.canBeStarted(get_context())) {
+        change_location({location_id: current_location.parent_location.id});
+        return;
     }
 
     //redraws the location only when nothing is shown on top of it; otherwise it's redrawn when that ends
     if(needs_reload && current_location.tags.safe_zone && content_stack.length === 0 && !is_in_trade() && !is_sleeping && !is_reading) {
         reload_normal_location();
-    }
-    if(was_anything_new) {
-        update_displayed_souls();
     }
 }
 
@@ -4209,7 +4280,11 @@ function create_save() {
         save_data.global_flags = global_flags;
         save_data.claimed_item_count_rewards = Object.keys(claimed_item_count_rewards);
         save_data.picked_textlines = Object.keys(picked_textlines);
-        save_data.world_events = {noticed: Object.keys(world_event_state.noticed), witnessed: Object.keys(world_event_state.witnessed)};
+        save_data.world_events = {
+            noticed: Object.keys(world_event_state.noticed), 
+            witnessed: Object.keys(world_event_state.witnessed),
+            outcomes: world_event_state.outcomes,
+        };
         save_data.regression = regression_state;
         save_data.wounds = wound_state.wounds;
         save_data.last_rewarded_export = last_rewarded_export || 0;
@@ -4554,12 +4629,17 @@ function load(save_data) {
             picked_textlines[key] = true;
         });
 
-        //world events noticed and witnessed in this loop; older saves have none
+        //world events noticed and witnessed in this loop, and outcomes of those that ended; older saves have none
         (save_data.world_events?.noticed || []).forEach(event_id => {
             world_event_state.noticed[event_id] = true;
         });
         (save_data.world_events?.witnessed || []).forEach(event_id => {
             world_event_state.witnessed[event_id] = true;
+        });
+        Object.keys(save_data.world_events?.outcomes || {}).forEach(event_id => {
+            if(world_events[event_id]?.getOutcome(save_data.world_events.outcomes[event_id])) {
+                world_event_state.outcomes[event_id] = save_data.world_events.outcomes[event_id];
+            }
         });
 
         //saves from before anchors existed get one for free at their current state, so that their first death doesn't send them back to the very start
@@ -6220,7 +6300,12 @@ function load(save_data) {
         update_displayed_effects();
         
         create_displayed_crafting_recipes();
-        change_location({location_id: save_data["current location"], skip_travel_time: true, do_quest_events: false, skip_combat: true});
+        let loaded_location = locations[save_data["current location"]];
+        if(loaded_location && !loaded_location.canBeStarted(get_context()) && loaded_location.parent_location) {
+            //a combat zone that is only there for a while (e.g. during a world event), and isn't anymore
+            loaded_location = loaded_location.parent_location;
+        }
+        change_location({location_id: loaded_location?.id ?? save_data["current location"], skip_travel_time: true, do_quest_events: false, skip_combat: true});
 
         //temperature and background are location dependent so display settings are loaded after location is set
         game_options.use_uncivilised_temperature_scale = save_data.options?.use_uncivilised_temperature_scale;
