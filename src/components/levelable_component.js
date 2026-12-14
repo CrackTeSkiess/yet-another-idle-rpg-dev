@@ -53,6 +53,7 @@ class LevelableComponent extends StatHaver {
                 //equipment: {},
                 books: {},
                 achievements: {},
+                soul_upgrades: {},
                 active_effects: {},
             }
         };

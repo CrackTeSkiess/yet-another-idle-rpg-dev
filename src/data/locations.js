@@ -8,7 +8,7 @@ import { fill_market_regions } from "../market_saturation.js";
 import { global_flags } from "../main.js";
 import { availabilities } from "./component_references.js";
 import { LocationType, SafeLocation, CombatZone, ChallengeZone, LocationCrafting, 
-    LocationHousing, LocationActivity, LocationGatheringActivity } from "../models/location.js";
+    LocationHousing, LocationProperty, LocationActivity, LocationGatheringActivity } from "../models/location.js";
 const locations = {}; //contains all the created locations
 const location_types = {};
 
@@ -1566,6 +1566,62 @@ There's another gate on the wall in front of you, but you have a strange feeling
         {location: locations["Dungeon entrance"], travel_time: 25},
     );
 
+    ////////////////////////////////////////
+    //properties that can be bought in town
+
+    locations["Slum hovel"] = new SafeLocation({
+        connected_locations: [{location: locations["Slums"], custom_text: "Go outside to the [Slums]", travel_time: 10}],
+        description: "A crooked one-room hovel squeezed against the town walls. The roof leaks and the door barely closes, but the lock works and the place is yours",
+        name: "Slum hovel",
+        is_unlocked: false,
+        property: new LocationProperty({
+            price: 8000,
+            sold_at: "Slums",
+            sale_description: "A crooked one-room hovel next to the town walls. Cramped and drafty, but cheap, with a straw mattress and a door that locks",
+        }),
+        housing: new LocationHousing({
+            is_unlocked: true,
+            sleeping_xp_per_tick: 2,
+            text_to_sleep: "sleep text straw mattress",
+        }),
+        getBackgroundNoises: function() {
+            return ["*Water drips from the ceiling into a bucket*", "*Someone is arguing loudly behind the wall*", "*A mouse scurries under the floorboards*", "*The door creaks in the wind*"];
+        },
+        temperature_range_modifier: 0.6,
+        is_under_roof: true,
+    });
+    locations["Slums"].connected_locations.push({location: locations["Slum hovel"], custom_text: "Go to your [Slum hovel]", travel_time: 10});
+
+    locations["Townhouse"] = new SafeLocation({
+        connected_locations: [{location: locations["Artisans' quarter"], custom_text: "Go outside to the [Artisans' quarter]", travel_time: 10}],
+        description: "A narrow two-storey house wedged between a cooper's workshop and a dye shop. Thick walls, a proper bed and a small kitchen, with only a faint smell of dye",
+        name: "Townhouse",
+        is_unlocked: false,
+        property: new LocationProperty({
+            price: 40000,
+            sold_at: "Artisans' quarter",
+            sale_description: "A narrow two-storey house in the middle of the artisans' quarter, with thick walls, a proper bed and a small kitchen",
+        }),
+        housing: new LocationHousing({
+            is_unlocked: true,
+            sleeping_xp_per_tick: 6,
+            text_to_sleep: "sleep text bed",
+        }),
+        crafting: new LocationCrafting({
+            is_unlocked: true,
+            use_text: "craft kitchen",
+            tiers: {
+                cooking: 1,
+            }
+        }),
+        getBackgroundNoises: function() {
+            return ["*Muffled hammering comes from the cooper's workshop next door*", "*A faint smell of dye drifts in through the window*", "*Carriage wheels rattle on the cobblestones outside*"];
+        },
+        temperature_range_modifier: 0.3,
+        is_under_roof: true,
+    });
+    locations["Artisans' quarter"].connected_locations.push({location: locations["Townhouse"], custom_text: "Go to your [Townhouse]", travel_time: 10});
+
     locations["Mountain path"] = new SafeLocation({
         connected_locations: [{location: locations["Nearby cave"], custom_text: "Climb down to [Nearby Cave]", travel_time: 20, travel_time_skills: ["Climbing"]}],
         description: "A treacherous path high above the village",
@@ -2335,7 +2391,12 @@ There's another gate on the wall in front of you, but you have a strange feeling
                 resources: [
                     {name: "Oneberry", chance: [0.1, 0.5]},
                     {name: "Golmoon leaf", chance: [0.1, 0.7]},
-                    {name: "Belmart leaf", chance: [0.1, 0.7]}
+                    {name: "Belmart leaf", chance: [0.1, 0.7]},
+                    {   //bonus roll, golmoon thrives under full moon
+                        name: "Golmoon leaf", chance: [0.2, 0.6],
+                        conditions: [{moon_phase: {yes: "Full"}, hours: {from: 21, to: 4}}],
+                        conditions_text: "only at night, under a full moon",
+                    },
                 ], 
                 time_period: [120, 20],
                 skill_required: [0, 15]
@@ -4190,4 +4251,12 @@ You almost muster the courage to venture in, but hesitate at the last moment`],
 
 fill_market_regions();
 
-export { locations, location_types, favourite_locations };
+/**
+ * @param {String} location_id 
+ * @returns {Array} properties sold at that location that the hero doesn't own yet
+ */
+function get_properties_for_sale(location_id) {
+    return Object.values(locations).filter(location => location.property?.sold_at === location_id && !location.isUnlocked());
+}
+
+export { locations, location_types, favourite_locations, get_properties_for_sale };

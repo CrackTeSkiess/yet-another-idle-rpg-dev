@@ -13,6 +13,7 @@ const achievements = {};
         //for eating rat meat with full possible rat equipment
         name: "achievement rat name",
         description: "achievement rat desc",
+        title: "achievement rat title",
         bonuses: {
             xp_multipliers: {
                 Perception: 1.1,
@@ -33,9 +34,21 @@ const achievements = {};
         //for finding all 4 rats
         name: "achievement trenchcoats name",
         description: "achievement trenchcoats desc",
+        title: "achievement trenchcoats title",
         bonuses: {
             xp_multipliers: {
                 Perception: 1.2,
+            }
+        }
+    });
+    achievements["Not dead yet"] = new Achievement({
+        //for losing consciousness in combat 10 times
+        name: "achievement not dead yet name",
+        description: "achievement not dead yet desc",
+        title: "achievement not dead yet title",
+        bonuses: {
+            xp_multipliers: {
+                Stubbornness: 1.1,
             }
         }
     });

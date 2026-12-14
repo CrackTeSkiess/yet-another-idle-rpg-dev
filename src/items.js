@@ -1475,6 +1475,14 @@ book_stats["Tragedy of the wise master"] = new BookData({
 
 //miscellaneous, and useless loot:
 (function(){
+    item_templates["Cracked hourglass"] = new OtherItem({
+        name: "Cracked hourglass",
+        description: "A small hourglass that was sewn into the waistband of your pants. Its glass is cracked, yet not a single grain escapes, "
+                    +"and every now and then you could swear that the sand is flowing upwards. It seems to grow heavier with each creature you slay",
+        value: 1,
+        saturates_market: false,
+        tags: {unique: true, unsellable: true},
+    });
     item_templates["Rat fang"] = new OtherItem({
         name: "Rat fang",
         description: "Fang of a huge rat, not very sharp, but can still pierce a human skin if enough force is applied",

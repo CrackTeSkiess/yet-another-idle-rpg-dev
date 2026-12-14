@@ -1,0 +1,518 @@
+"use strict";
+
+import { config } from "./config.js";
+import { soul_upgrades } from "./data/soul_upgrades.js";
+import { monster_classes, get_soul_class, get_soul_value, get_soul_pressure_gap } from "./data/monster_classes.js";
+import { loop_challenges } from "./data/loop_challenges.js";
+
+/*
+    regression: the cracked hourglass the hero wakes up with can send them back to that awakening
+
+    souls are gathered from kills during a loop and only get stored when the hourglass is turned;
+    stored souls are spent on permanent upgrades (data/soul_upgrades.js) in the limbo, between two loops
+
+    regressing keeps skills and knowledge (recipes, books, bestiary, achievements...), everything else is reset;
+    material things (money, items, properties) only survive through "Soulbound" upgrades (see get_kept_material);
+    it's done by starting a fresh game and merging the kept parts of the previous save into it (see build_regressed_save)
+
+    a regression happens when the hourglass is turned, or when the hero dies: losing consciousness in combat gives a wound,
+    and losing it again with config.max_wounds wounds is death; a full night of sleep in a bed heals all wounds
+
+    an anchor is a regression point: a frozen save, made while sleeping in a bed and paid with stored souls;
+    with an anchor, a regression goes back to it instead of to the awakening (it's used instead of the fresh game)
+
+    loop challenges (data/loop_challenges.js) are chosen in the limbo and constrain the loop that starts on waking up,
+    for more souls; clearing a zone of the soul's class or higher with one active masters it at that class, for good
+*/
+
+const regression_state = {
+    loop_souls: 0,   //gathered in the current loop, not spendable yet
+    stored_souls: 0, //spendable in the limbo
+    total_souls: 0,  //all souls ever stored
+    loop_count: 0,
+    upgrades: {},    //upgrade_id: level
+    is_in_limbo: false,
+    anchor: null,    //{save, location_id, character_level, game_time, loop}; save is a full save without its "regression" part
+    last_end: null,  //how the last loop ended: "hourglass" or "death"
+    last_destination: null, //location id of the anchor the last regression went back to, null for the awakening
+    has_anchors: true, //missing in saves from before anchors existed, which get a free anchor on load
+    highest_character_level: 0, //highest character level reached in any loop (for "Soul echo"), recorded when a loop ends
+    cleared_zones: {}, //zone_id: true, for combat zones cleared at least once in any loop (their first clear ever gives souls)
+    active_challenges: [], //ids of the loop challenges of the current loop, chosen in the limbo; emptied when the loop ends
+    challenge_records: {}, //challenge_id: index of the highest soul class the challenge was mastered at
+};
+
+//wounds belong to the current loop: saved on their own and reset by a regression
+const wound_state = {
+    wounds: 0,
+    sleep_streak: 0, //minutes of uninterrupted sleep, not saved
+};
+
+/**
+ * @param {Number} rank enemy rank
+ * @param {Number} lifetime_kills how many of that enemy were killed before, in all loops
+ * @returns {Number} souls for killing it, before the soul gain multiplier
+ */
+function get_souls_for_kill({rank, lifetime_kills}) {
+    const base = get_soul_value(rank);
+    const decay = Math.max(config.soul_kill_decay_floor, 1 / (1 + lifetime_kills / config.soul_kill_decay_scale));
+    const first_kill_bonus = lifetime_kills === 0 ? base * config.soul_first_kill_multiplier : 0;
+    return base * decay + first_kill_bonus;
+}
+
+function get_upgrade_level(upgrade_id) {
+    return regression_state.upgrades[upgrade_id] || 0;
+}
+
+/**
+ * @returns {Number} multiplier of all souls gathered: upgrades, active loop challenges and challenge mastery
+ */
+function get_soul_gain_multiplier() {
+    let multiplier = 1;
+    Object.keys(regression_state.upgrades).forEach(upgrade_id => {
+        multiplier *= soul_upgrades[upgrade_id]?.getBonus(get_upgrade_level(upgrade_id)).soul_gain || 1;
+    });
+    return multiplier * get_challenge_soul_multiplier() * get_mastery_soul_multiplier();
+}
+
+/**
+ * @returns {Array} active loop challenges (objects from data/loop_challenges.js)
+ */
+function get_active_challenges() {
+    return (regression_state.active_challenges || []).filter(challenge_id => loop_challenges[challenge_id]).map(challenge_id => loop_challenges[challenge_id]);
+}
+
+/**
+ * @param {String} rule one of challenge_rules (data/loop_challenges.js)
+ * @returns {Boolean} whether an active loop challenge has that rule
+ */
+function has_challenge_rule(rule) {
+    return get_active_challenges().some(challenge => challenge.rules[rule]);
+}
+
+/**
+ * @returns {Array} equipment slots that the active loop challenges keep empty
+ */
+function get_forbidden_slots() {
+    return [...new Set(get_active_challenges().flatMap(challenge => challenge.forbidden_slots))];
+}
+
+/**
+ * @returns {Number} souls multiplier from the active loop challenges (1 + the sum of their bonuses)
+ */
+function get_challenge_soul_multiplier(challenge_ids = regression_state.active_challenges) {
+    return 1 + (challenge_ids || []).reduce((sum, challenge_id) => sum + (loop_challenges[challenge_id]?.soul_bonus || 0), 0);
+}
+
+/**
+ * @returns {Number} how many soul classes the challenges were mastered at, all challenges together
+ *                   (a challenge mastered at class D counts F, E and D)
+ */
+function get_challenge_mastery_count() {
+    return Object.keys(regression_state.challenge_records || {})
+        .filter(challenge_id => loop_challenges[challenge_id])
+        .reduce((sum, challenge_id) => sum + (regression_state.challenge_records[challenge_id] + 1 || 0), 0);
+}
+
+function get_mastery_soul_multiplier() {
+    return 1 + config.challenge_mastery_soul_bonus * get_challenge_mastery_count();
+}
+
+/**
+ * turns a loop challenge on or off; only in the limbo, before the loop starts
+ * @returns {Boolean} whether it changed
+ */
+function toggle_challenge(challenge_id) {
+    if(!regression_state.is_in_limbo || !loop_challenges[challenge_id]) {
+        return false;
+    }
+    const active = regression_state.active_challenges || [];
+    regression_state.active_challenges = active.includes(challenge_id) 
+                                        ? active.filter(id => id !== challenge_id) 
+                                        : [...active, challenge_id];
+    return true;
+}
+
+/**
+ * a combat zone was cleared: the active loop challenges are mastered at the soul class if the zone is of that class or higher
+ * @param {Number} zone_class_index index of the zone's class (its strongest enemy's)
+ * @returns {Array} ids of the challenges that were mastered at a new class
+ */
+function register_challenge_clear(zone_class_index) {
+    const soul_index = get_hero_soul_class().index;
+    if(zone_class_index < soul_index) {
+        return [];
+    }
+    return get_active_challenges()
+        .filter(challenge => (regression_state.challenge_records[challenge.id] ?? -1) < soul_index)
+        .map(challenge => {
+            regression_state.challenge_records[challenge.id] = soul_index;
+            return challenge.id;
+        });
+}
+
+/**
+ * @param {Number} rank enemy rank
+ * @returns {Number} classes of soul pressure on such an enemy, with the hero's soul and the active challenges
+ */
+function get_enemy_soul_pressure(rank) {
+    return get_soul_pressure_gap(rank, regression_state.total_souls, {crushing: has_challenge_rule("crushing_pressure")});
+}
+
+function add_loop_souls(souls) {
+    regression_state.loop_souls += souls * get_soul_gain_multiplier();
+}
+
+/**
+ * @returns {Object} class of the hero's soul (data/monster_classes.js), from all souls ever stored
+ */
+function get_hero_soul_class() {
+    return get_soul_class(regression_state.total_souls);
+}
+
+/**
+ * @returns {Number} highest level of the upgrade that the hero's soul class allows
+ */
+function get_upgrade_max_level(upgrade_id) {
+    return soul_upgrades[upgrade_id]?.getMaxLevel(get_hero_soul_class().index) || 0;
+}
+
+/**
+ * @returns {Object|null} lowest soul class that allows a level above the current one, or null if the upgrade is fully maxed
+ */
+function get_upgrade_unlock_class(upgrade_id) {
+    const upgrade = soul_upgrades[upgrade_id];
+    const level = get_upgrade_level(upgrade_id);
+    if(!upgrade || level >= upgrade.max_level) {
+        return null;
+    }
+    return monster_classes.find(soul_class => upgrade.getMaxLevel(soul_class.index) > level) || null;
+}
+
+/**
+ * @returns {Number|null} cost of the next level, or null if the upgrade is maxed for the hero's soul class or doesn't exist
+ */
+function get_upgrade_cost(upgrade_id) {
+    const upgrade = soul_upgrades[upgrade_id];
+    if(!upgrade || get_upgrade_level(upgrade_id) >= get_upgrade_max_level(upgrade_id)) {
+        return null;
+    }
+    return upgrade.getCost(get_upgrade_level(upgrade_id));
+}
+
+/**
+ * @returns {Boolean} whether it was bought
+ */
+function buy_upgrade(upgrade_id) {
+    const cost = get_upgrade_cost(upgrade_id);
+    if(cost === null || cost > regression_state.stored_souls) {
+        return false;
+    }
+    regression_state.stored_souls -= cost;
+    regression_state.upgrades[upgrade_id] = get_upgrade_level(upgrade_id) + 1;
+    return true;
+}
+
+/**
+ * @returns {Array} bonuses of all bought upgrades, each {stats, xp_multipliers}, ready to be added to the hero
+ */
+function get_upgrade_bonuses() {
+    return Object.keys(regression_state.upgrades)
+        .filter(upgrade_id => soul_upgrades[upgrade_id])
+        .map(upgrade_id => {
+            const {stats, xp_multipliers} = soul_upgrades[upgrade_id].getBonus(get_upgrade_level(upgrade_id));
+            return {stats, xp_multipliers};
+        });
+}
+
+/**
+ * @param {Object} upgrades upgrade_id: level, as in regression_state.upgrades
+ * @returns {Object} what a regression keeps besides skills and knowledge:
+ *      money: share from 0 to 1; equipment, storage, properties, paths: Boolean;
+ *      pocket: how many favourite stacks of the carried inventory; level_share: share of the highest character level to start at
+ */
+function get_kept_material(upgrades = regression_state.upgrades) {
+    const kept = {money: 0, equipment: false, storage: false, properties: false, paths: false, pocket: 0, level_share: 0};
+    Object.keys(upgrades || {}).forEach(upgrade_id => {
+        const keeps = soul_upgrades[upgrade_id]?.getBonus(upgrades[upgrade_id] || 0).keeps;
+        if(!keeps) {
+            return;
+        }
+        kept.money = Math.min(1, kept.money + (keeps.money || 0));
+        kept.equipment ||= !!keeps.equipment;
+        kept.storage ||= !!keeps.storage;
+        kept.properties ||= !!keeps.properties;
+        kept.paths ||= !!keeps.paths;
+        kept.pocket += keeps.pocket || 0;
+        kept.level_share = Math.min(1, kept.level_share + (keeps.level_share || 0));
+    });
+    return kept;
+}
+
+/**
+ * moves souls of the current loop to the stored ones and marks the start of a new loop; called right before regressing
+ * @param {Object} param0
+ * @param {String} param0.cause "hourglass" (turned by choice) or "death"
+ */
+function close_loop({cause = "hourglass"} = {}) {
+    regression_state.last_end = cause;
+    const souls = Math.floor(regression_state.loop_souls);
+    regression_state.stored_souls += souls;
+    regression_state.total_souls += souls;
+    regression_state.loop_souls = 0;
+    regression_state.loop_count += 1;
+    regression_state.is_in_limbo = true;
+    regression_state.active_challenges = [];
+    return souls;
+}
+
+function load_regression_state(saved) {
+    Object.assign(regression_state, 
+        {loop_souls: 0, stored_souls: 0, total_souls: 0, loop_count: 0, upgrades: {}, is_in_limbo: false, anchor: null, last_end: null, last_destination: null, has_anchors: true,
+         highest_character_level: 0, cleared_zones: {}, active_challenges: [], challenge_records: {}}, 
+        saved || {});
+}
+
+/**
+ * remembers the character level reached in the loop that is ending (levels don't go down within a loop)
+ * @param {Number} level 
+ */
+function record_character_level(level) {
+    regression_state.highest_character_level = Math.max(regression_state.highest_character_level || 0, level || 0);
+}
+
+/**
+ * marks a combat zone as cleared; the first clear in all loops gives bonus souls (to the current loop's souls)
+ * @param {String} zone_id 
+ * @param {Number} soul_value highest soul value among the enemies of the zone
+ * @returns {Number} souls given (0 if the zone was cleared before, in this loop or an earlier one)
+ */
+function register_zone_clear(zone_id, soul_value) {
+    if(regression_state.cleared_zones[zone_id]) {
+        return 0;
+    }
+    regression_state.cleared_zones[zone_id] = true;
+    const souls = config.soul_first_clear_multiplier * (soul_value || 0) * get_soul_gain_multiplier();
+    regression_state.loop_souls += souls;
+    return souls;
+}
+
+/**
+ * @returns {Number} wounds the hero can bear: losing consciousness with that many is death
+ */
+function get_max_wounds() {
+    let extra = 0;
+    Object.keys(regression_state.upgrades).forEach(upgrade_id => {
+        extra += soul_upgrades[upgrade_id]?.getBonus(get_upgrade_level(upgrade_id)).max_wounds || 0;
+    });
+    return config.max_wounds + extra;
+}
+
+/**
+ * @returns {Number} wounds after adding one
+ */
+function add_wound() {
+    wound_state.wounds = Math.min(wound_state.wounds + 1, get_max_wounds());
+    return wound_state.wounds;
+}
+
+function is_next_defeat_deadly() {
+    return wound_state.wounds >= get_max_wounds();
+}
+
+/**
+ * counts uninterrupted sleep; a full night of it heals all wounds
+ * @param {Number} minutes slept in this tick
+ * @returns {Boolean} whether wounds were healed just now
+ */
+function add_sleep_time(minutes) {
+    if(wound_state.wounds === 0) {
+        return false;
+    }
+    wound_state.sleep_streak += minutes;
+    if(wound_state.sleep_streak >= config.wound_healing_sleep_minutes) {
+        wound_state.wounds = 0;
+        return true;
+    }
+    return false;
+}
+
+function reset_sleep_streak() {
+    wound_state.sleep_streak = 0;
+}
+
+function get_anchor_cost(character_level) {
+    return Math.round(config.anchor_cost_base * Math.max(1, character_level || 0) ** config.anchor_cost_exponent);
+}
+
+/**
+ * replaces the anchor with a new one; it's paid with stored souls unless it's free
+ * @param {Object} param0
+ * @param {Object} param0.save full save data of the moment to anchor, without its "regression" part
+ * @returns {Boolean} whether the anchor was set
+ */
+function set_anchor({save, location_id, character_level, game_time, is_free = false}) {
+    const cost = is_free ? 0 : get_anchor_cost(character_level);
+    if(cost > regression_state.stored_souls || !save) {
+        return false;
+    }
+    regression_state.stored_souls -= cost;
+    regression_state.anchor = {save, location_id, character_level, game_time, loop: regression_state.loop_count};
+    return true;
+}
+
+function release_anchor() {
+    regression_state.anchor = null;
+}
+
+//save keys that survive a regression; everything else comes from the fresh game
+const kept_save_keys = [
+    //statistics
+    "total_playtime", "total_deaths", "total_crafting_attempts", "total_crafting_successes", "total_kills", "total_crits_done",
+    "total_crits_taken", "total_hits_done", "total_hits_taken", "strongest_hit", "gathered_materials",
+    //knowledge
+    "books", "enemy_killcount", "item_log", "picked_textlines", "claimed_item_count_rewards",
+    //preferences
+    "language", "options", "message_filters", "skill_list_state", "skill_category_order", "are_finished_quests_hidden",
+    "favourite_consumables", "favourite_items", "favourite_locations", "faved_stances",
+    //real time based
+    "last_rewarded_export",
+    "regression",
+];
+//availability categories that survive a regression: known recipes, finished achievements and learned stances
+//locations are not kept, so bought properties (which are just unlocked locations) are lost along with the rest of the world,
+//unless "Soulbound deeds" is bound
+const kept_availability_categories = ["recipe", "achievement", "stance"];
+//who the hero is
+const kept_character_keys = ["name", "titles", "selected_title", "bio"];
+
+/**
+ * @param {Object} fresh save data of a new game
+ * @param {Object} previous save data from right before regressing
+ * @param {String} hero_id key of the hero in save_data.levels.person
+ * @param {Array} property_ids ids of locations that are properties, kept if "Soulbound deeds" is bound
+ * @param {Array} path_location_ids ids of locations that count as discovered places, kept unlocked if "Remembered paths" is bound
+ *                                  (so not properties and not story fights)
+ * @param {Function} can_pocket_item (inventory_key) => Boolean, false for items that can't be kept by "Soulbound pocket" (unique ones)
+ * @param {Function} get_total_xp_for_level (level) => total character xp needed to reach that level, for "Soul echo"
+ * @returns {Object} save data of the new loop: the fresh game, with skills and knowledge of the previous one,
+ *                   and the material things that soul upgrades bound in earlier limbos keep
+ */
+function build_regressed_save({fresh, previous, hero_id, property_ids = [], path_location_ids = [], can_pocket_item = () => true, get_total_xp_for_level}) {
+    //with an anchor, the world comes back to how it was at the anchor instead of to the awakening
+    //(the anchor keeps its own game version, so load() migrates its parts if it ever gets old)
+    const anchor = previous.regression?.anchor;
+    const save = structuredClone(anchor?.save || fresh);
+
+    kept_save_keys.forEach(key => {
+        if(key in previous) {
+            save[key] = structuredClone(previous[key]);
+        }
+    });
+
+    save.availabilities ||= {};
+    kept_availability_categories.forEach(category => {
+        if(previous.availabilities?.[category]) {
+            save.availabilities[category] = structuredClone(previous.availabilities[category]);
+        }
+    });
+
+    save.character ||= {};
+    kept_character_keys.forEach(key => {
+        if(key in (previous.character || {})) {
+            save.character[key] = structuredClone(previous.character[key]);
+        }
+    });
+
+    save.global_flags ||= {};
+    save.global_flags.is_hero_created = previous.global_flags?.is_hero_created ?? save.global_flags.is_hero_created;
+
+    save.regression ||= {};
+    save.regression.last_destination = anchor ? anchor.location_id : null;
+    save.wounds = 0;
+    save.is_sleeping = false;
+
+    //skills are kept, hero level is not
+    const previous_skills = previous.levels?.person?.[hero_id]?.skill_xp;
+    if(previous_skills && save.levels?.person?.[hero_id]) {
+        save.levels.person[hero_id].skill_xp = structuredClone(previous_skills);
+    }
+
+    //material things are lost, unless kept by soul upgrades; previous.regression has the upgrades bound before this regression
+    const kept = get_kept_material(previous.regression?.upgrades);
+    if(kept.money > 0) {
+        save.character.money = (save.character.money || 0) + Math.floor((previous.character?.money || 0) * kept.money);
+    }
+    if(kept.equipment && previous.character?.equipment) {
+        save.character.equipment ||= {};
+        Object.keys(previous.character.equipment).forEach(slot => {
+            if(previous.character.equipment[slot]) {
+                save.character.equipment[slot] = structuredClone(previous.character.equipment[slot]);
+            }
+        });
+    }
+    if(kept.storage && previous.inventories?.storage) {
+        save.inventories ||= {};
+        save.inventories.storage = structuredClone(previous.inventories.storage);
+    }
+    if(kept.properties) {
+        save.availabilities.location ||= {};
+        property_ids.forEach(property_id => {
+            //the location itself is the ownership, its bed and crafting station have their own availabilities
+            [property_id, property_id + ":housing", property_id + ":crafting"].forEach(availability_id => {
+                if(previous.availabilities?.location?.[availability_id] !== undefined) {
+                    save.availabilities.location[availability_id] = previous.availabilities.location[availability_id];
+                }
+            });
+        });
+    }
+    if(kept.paths) {
+        //only the "unlocked" bit is carried over, the place is as the world left it otherwise (not finished, not locked)
+        save.availabilities.location ||= {};
+        path_location_ids.forEach(location_id => {
+            if((previous.availabilities?.location?.[location_id] ?? 0) & 1) {
+                save.availabilities.location[location_id] = (save.availabilities.location[location_id] ?? 0) | 1;
+            }
+        });
+    }
+    if(kept.pocket > 0) {
+        //favourite stacks of the carried inventory, in inventory order, added to what the new start has
+        const previous_items = previous.inventories?.person?.[hero_id] || {};
+        const pocketed = Object.keys(previous_items)
+                            .filter(key => previous.favourite_items?.[key] && previous_items[key]?.count > 0 && can_pocket_item(key))
+                            .slice(0, kept.pocket);
+        if(pocketed.length) {
+            save.inventories ||= {};
+            save.inventories.person ||= {};
+            save.inventories.person[hero_id] ||= {};
+            pocketed.forEach(key => {
+                const current = save.inventories.person[hero_id][key]?.count || 0;
+                save.inventories.person[hero_id][key] = {count: current + previous_items[key].count};
+            });
+        }
+    }
+    if(kept.level_share > 0 && get_total_xp_for_level) {
+        //the hero's level is loaded from levels.person (character.xp is only read by saves from before v0.6), both are kept in step
+        const level = Math.floor((previous.regression?.highest_character_level || 0) * kept.level_share);
+        const xp = Math.ceil(get_total_xp_for_level(level));
+        if(save.levels?.person?.[hero_id]) {
+            save.levels.person[hero_id].total_xp = Math.max(save.levels.person[hero_id].total_xp || 0, xp);
+        }
+        save.character.xp ||= {};
+        save.character.xp.total_xp = Math.max(save.character.xp.total_xp || 0, xp);
+    }
+
+    return save;
+}
+
+export {
+    regression_state,
+    get_souls_for_kill, add_loop_souls, get_soul_gain_multiplier,
+    get_upgrade_level, get_upgrade_cost, buy_upgrade, get_upgrade_bonuses, get_kept_material,
+    get_hero_soul_class, get_upgrade_max_level, get_upgrade_unlock_class,
+    close_loop, load_regression_state, build_regressed_save, record_character_level, register_zone_clear, get_max_wounds,
+    wound_state, add_wound, is_next_defeat_deadly, add_sleep_time, reset_sleep_streak,
+    get_anchor_cost, set_anchor, release_anchor,
+    get_active_challenges, has_challenge_rule, get_forbidden_slots, get_challenge_soul_multiplier, get_challenge_mastery_count,
+    get_mastery_soul_multiplier, toggle_challenge, register_challenge_clear, get_enemy_soul_pressure,
+};
