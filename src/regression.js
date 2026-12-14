@@ -48,6 +48,10 @@ const regression_state = {
     loop_start: null, //{playtime, kills} (game_stats) when the current loop started; set at startup if missing
     loop_wounds: 0,   //wounds taken in the current loop, healed ones included
     memories: {},     //memory_id: life in which it was first remembered (see data/memories.js); never forgotten
+    //souls that slipped from the hourglass at a death: {amount, location_id, life (the one that ended)}; they can be taken back
+    //by reaching that place in the next life only, and fade when it ends
+    lingering_souls: null,
+    faded_souls: null, //{amount, location_id}, lingering souls that faded when the last loop ended (shown in the limbo)
 };
 
 //wounds belong to the current loop: saved on their own and reset by a regression
@@ -265,10 +269,22 @@ function get_kept_material(upgrades = regression_state.upgrades) {
  * @param {Number} [param0.character_level] level the hero reached in the loop
  * @param {Number} [param0.playtime] game_stats.total_playtime now (seconds)
  * @param {Number} [param0.kills] game_stats.total_kills now
+ * @param {String} [param0.location_id] where the hero died; with a death, config.death_soul_loss of the loop's souls linger there
  */
-function close_loop({cause = "hourglass", character_level = 0, playtime = 0, kills = 0} = {}) {
+function close_loop({cause = "hourglass", character_level = 0, playtime = 0, kills = 0, location_id = null} = {}) {
     regression_state.last_end = cause;
-    const souls = Math.floor(regression_state.loop_souls);
+    //souls left at the previous death that weren't taken back in this life are gone
+    regression_state.faded_souls = regression_state.lingering_souls 
+                                    ? {amount: regression_state.lingering_souls.amount, location_id: regression_state.lingering_souls.location_id} 
+                                    : null;
+    regression_state.lingering_souls = null;
+
+    let souls = Math.floor(regression_state.loop_souls);
+    let lingering = 0;
+    if(cause === "death" && location_id && config.death_soul_loss > 0) {
+        lingering = Math.floor(souls * Math.min(1, config.death_soul_loss));
+        souls -= lingering;
+    }
     regression_state.stored_souls += souls;
     regression_state.total_souls += souls;
     regression_state.loop_souls = 0;
@@ -285,6 +301,11 @@ function close_loop({cause = "hourglass", character_level = 0, playtime = 0, kil
         challenges: [...(regression_state.active_challenges || [])],
         soul_class: get_hero_soul_class().id,
     };
+    if(lingering > 0) {
+        entry.lingering = lingering;
+        entry.lingering_location = location_id;
+        regression_state.lingering_souls = {amount: lingering, location_id, life: entry.life};
+    }
     regression_state.loop_history.push(entry);
     if(regression_state.loop_history.length > config.loop_history_size) {
         regression_state.loop_history.splice(0, regression_state.loop_history.length - config.loop_history_size);
@@ -317,6 +338,25 @@ const regression_achievement_checks = {
 };
 
 /**
+ * takes back the souls left at the last death, if the hero is where they linger; they go to the current loop's souls
+ * @param {String} location_id where the hero is
+ * @returns {Number} souls taken back (0 if none)
+ */
+function recover_lingering_souls(location_id) {
+    const lingering = regression_state.lingering_souls;
+    if(!lingering || regression_state.is_in_limbo || lingering.location_id !== location_id) {
+        return 0;
+    }
+    regression_state.loop_souls += lingering.amount;
+    regression_state.lingering_souls = null;
+    const entry = regression_state.loop_history.find(past_life => past_life.life === lingering.life);
+    if(entry) {
+        entry.lingering_recovered = true;
+    }
+    return lingering.amount;
+}
+
+/**
  * makes the hero remember something for good (see data/memories.js)
  * @param {String} memory_id 
  * @returns {Boolean} true if it wasn't remembered before
@@ -340,7 +380,8 @@ function load_regression_state(saved) {
     Object.assign(regression_state, 
         {loop_souls: 0, stored_souls: 0, total_souls: 0, loop_count: 0, upgrades: {}, is_in_limbo: false, anchor: null, last_end: null, last_destination: null, has_anchors: true,
          highest_character_level: 0, cleared_zones: {}, active_challenges: [], challenge_records: {},
-         loop_history: [], loop_end_counts: {hourglass: 0, death: 0}, best_loop: null, loop_start: null, loop_wounds: 0, memories: {}}, 
+         loop_history: [], loop_end_counts: {hourglass: 0, death: 0}, best_loop: null, loop_start: null, loop_wounds: 0, memories: {},
+         lingering_souls: null, faded_souls: null}, 
         saved || {});
 }
 
@@ -587,5 +628,5 @@ export {
     get_anchor_cost, set_anchor, release_anchor,
     get_active_challenges, has_challenge_rule, get_forbidden_slots, get_challenge_soul_multiplier, get_challenge_mastery_count,
     get_mastery_soul_multiplier, toggle_challenge, register_challenge_clear, get_enemy_soul_pressure,
-    regression_achievement_checks, get_earned_regression_achievements, remember,
+    regression_achievement_checks, get_earned_regression_achievements, remember, recover_lingering_souls,
 };

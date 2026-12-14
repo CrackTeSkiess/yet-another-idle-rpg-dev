@@ -874,6 +874,10 @@ function Verify_Game_Objects() {
         });
         results[0]++;
     });
+    if(!(config.death_soul_loss >= 0 && config.death_soul_loss <= 1)) {
+        console.error(`config.death_soul_loss should be between 0 and 1`);
+        results[1]++;
+    }
     ["loop_history_size", "loop_history_shown"].forEach(key => {
         if(!(Number.isInteger(config[key]) && config[key] >= 1)) {
             console.error(`config.${key} should be a whole number of at least 1`);

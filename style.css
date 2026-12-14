@@ -2969,11 +2969,21 @@ i {
 	cursor: default;
 }
 
-#wound_value, #anchor_line, #challenge_line {
+#wound_value, #anchor_line, #challenge_line, #lingering_line {
 	flex-basis: 100%;
 }
 
 /* one line at most, the tooltip has the details */
+#challenge_line, #lingering_line {
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+#lingering_line {
+	color: #9fd6c9;
+}
+
 #challenge_line {
 	color: #e0c16b;
 	white-space: nowrap;
