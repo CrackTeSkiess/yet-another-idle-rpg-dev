@@ -15,6 +15,9 @@ const dialogues = {
             + "It would seem you were on your way to a nearby town when someone attacked you and hit you really hard in the head.",
     "elder who": "Who are you?",
     "elder who answ": "I'm the unofficial leader of this village. If you have any questions, come to me.",
+    "elder deja vu": "I know. You found me in the forest, and you want me to clear the fields of wolf rats before I go anywhere.",
+    "elder deja vu answ": "...I haven't said a word of that yet. You have the look of someone who has already lived through this day. "
+            + "Well, if you already know, there's no point in me repeating myself. The fields are yours, and there's a spare weapon for you if you want one.",
     "elder hourglass": "There was this cracked hourglass sewn into my pants. Do you know what it is?",
     "elder hourglass answ": "Never seen anything like that. Strange, it almost looks as if the sand was flowing upwards... "
             + "Whatever it is, someone clearly didn't want you to lose it, so I would keep it close if I were you.",
@@ -1059,6 +1062,8 @@ const achievements = {
     "achievement not dead yet name": "Not dead yet",
     "achievement not dead yet desc": "Lost consciousness 10 times, and got back up every single time",
     "achievement not dead yet title": "the Undeterred",
+    "memory elder request name": "The elder's request",
+    "memory elder request desc": "The village elder wants the fields cleared of wolf rats before letting you go. You can tell him so before he asks.",
     "achievement revenant name": "Revenant",
     "achievement revenant desc": "Turned back by the hourglass for the first time, and woke up remembering",
     "achievement revenant title": "the Revenant",

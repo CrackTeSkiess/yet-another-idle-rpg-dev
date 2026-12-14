@@ -47,6 +47,7 @@ const regression_state = {
     best_loop: null,  //{life, souls} of the loop that stored the most souls
     loop_start: null, //{playtime, kills} (game_stats) when the current loop started; set at startup if missing
     loop_wounds: 0,   //wounds taken in the current loop, healed ones included
+    memories: {},     //memory_id: life in which it was first remembered (see data/memories.js); never forgotten
 };
 
 //wounds belong to the current loop: saved on their own and reset by a regression
@@ -316,6 +317,19 @@ const regression_achievement_checks = {
 };
 
 /**
+ * makes the hero remember something for good (see data/memories.js)
+ * @param {String} memory_id 
+ * @returns {Boolean} true if it wasn't remembered before
+ */
+function remember(memory_id) {
+    if(regression_state.memories[memory_id]) {
+        return false;
+    }
+    regression_state.memories[memory_id] = regression_state.loop_count + 1;
+    return true;
+}
+
+/**
  * @returns {Array} ids of the regression achievements whose condition is met (finished or not)
  */
 function get_earned_regression_achievements() {
@@ -326,7 +340,7 @@ function load_regression_state(saved) {
     Object.assign(regression_state, 
         {loop_souls: 0, stored_souls: 0, total_souls: 0, loop_count: 0, upgrades: {}, is_in_limbo: false, anchor: null, last_end: null, last_destination: null, has_anchors: true,
          highest_character_level: 0, cleared_zones: {}, active_challenges: [], challenge_records: {},
-         loop_history: [], loop_end_counts: {hourglass: 0, death: 0}, best_loop: null, loop_start: null, loop_wounds: 0}, 
+         loop_history: [], loop_end_counts: {hourglass: 0, death: 0}, best_loop: null, loop_start: null, loop_wounds: 0, memories: {}}, 
         saved || {});
 }
 
@@ -573,5 +587,5 @@ export {
     get_anchor_cost, set_anchor, release_anchor,
     get_active_challenges, has_challenge_rule, get_forbidden_slots, get_challenge_soul_multiplier, get_challenge_mastery_count,
     get_mastery_soul_multiplier, toggle_challenge, register_challenge_clear, get_enemy_soul_pressure,
-    regression_achievement_checks, get_earned_regression_achievements,
+    regression_achievement_checks, get_earned_regression_achievements, remember,
 };

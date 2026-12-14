@@ -1,0 +1,33 @@
+"use strict";
+
+/*
+    memories: knowledge the hero keeps through regressions (see regression.js), unlike flags, which belong to the world of one loop
+
+    given with rewards.memories: [memory_id] (from textlines, locations, actions...), kept in regression_state.memories
+    and checked with the regression condition memories: {all, any, none} (see conditions.js); that's how content can let
+    the hero use, in a later loop, what they learned in an earlier one (e.g. skip a conversation they already had)
+
+    the limbo lists the remembered ones; name and description are translation keys
+*/
+
+class Memory {
+    constructor({id, name, description}) {
+        this.id = id;
+        this.name = name;
+        this.description = description;
+    }
+}
+
+const memories = {};
+
+memories["Elder's request"] = new Memory({
+    //from the village elder's "need to" textline; lets the hero skip the elder's introduction in later loops ("deja vu" textline)
+    name: "memory elder request name",
+    description: "memory elder request desc",
+});
+
+Object.keys(memories).forEach(memory_id => {
+    memories[memory_id].id = memory_id;
+});
+
+export { memories, Memory };

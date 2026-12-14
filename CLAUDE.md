@@ -79,7 +79,7 @@ src/
   data/             content definitions and registries: locations, dialogues, skills, npcs,
                     traders, inventory_templates, interactables, achievements, guilds,
                     storage, character, component_references, soul_upgrades, monster_classes,
-                    loop_challenges
+                    loop_challenges, memories
   models/           classes: Location types, Person/Hero/NPC, Interactable, Skill, Combat,
                     GameAction/DialogueAction, Achievement, StatHaver, TradeItem, Story
   components/       composable parts: availability, dialogue, inventory, equipment,
@@ -176,6 +176,14 @@ src/
   "Wheel of lives", "Unscathed", "Unbroken glass", "Challenger", "Ascended soul", in `data/achievements.js`, each with a title)
   are earned when their check in `regression_achievement_checks` (`regression.js`) is true: `grant_regression_achievements()`
   runs at startup (so after each regression) and when a challenge is mastered. A new one needs an achievement and a check.
+  Step 6, **memories** (`src/data/memories.js`): knowledge kept through regressions, unlike `global_flags`, which belong to
+  the world of one loop. `rewards.memories: [id]` calls `remember()` (`regression_state.memories`: id → life it was first
+  remembered in), and the condition `regression: {memories: {all, any, none}}` checks them (`get_context()` lists the ids).
+  That's how content lets the hero use in a later loop what they learned in an earlier one: the village elder's `"deja vu"`
+  textline (shown with the memory "Elder's request", given by `"need to"`) skips his introduction and gives the same rewards.
+  When a memory is added to a textline, also lock the shortcut from the normal line (`locks_lines`), so it can't be used in
+  the same loop. `catch_up_memories()` (startup) remembers what textlines in `picked_textlines` give, for saves that went
+  past them before the memory existed. The limbo lists the memories; the verifier checks ids in rewards and conditions.
 - **Monster classes and long-term balance** (`src/data/monster_classes.js`): classes F, E, D, C, B, A, S come from the
   enemy `rank` (F 1–2, E 3–4, D 5–6, C 7, B 8, A 9–10, S 11+), so a new enemy only needs a sensible rank (the verifier
   requires a whole number of at least 1). Each class has a `soul_value` (souls per kill, ×`config.soul_value_rank_multiplier`

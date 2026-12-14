@@ -120,8 +120,9 @@ import { regression_state, get_souls_for_kill, add_loop_souls, buy_upgrade, get_
          wound_state, add_wound, is_next_defeat_deadly, add_sleep_time, reset_sleep_streak, get_anchor_cost, set_anchor, release_anchor,
          record_character_level, register_zone_clear, get_max_wounds,
          get_active_challenges, has_challenge_rule, get_forbidden_slots, get_challenge_soul_multiplier, toggle_challenge, register_challenge_clear,
-         get_hero_soul_class, get_earned_regression_achievements } from "./regression.js";
+         get_hero_soul_class, get_earned_regression_achievements, remember } from "./regression.js";
 import { loop_challenges } from "./data/loop_challenges.js";
+import { memories } from "./data/memories.js";
 import { quests, questManager, active_quests } from "./quests.js";
 import { get_current_temperature_smoothed, is_raining } from "./weather.js";
 import { Pathfinder, speed_modifiers_from_skills } from "./pathfinding.js";
@@ -1654,6 +1655,19 @@ function process_rewards({rewards = {}, source_type, source_name, is_first_clear
         }
     }
 
+    if(rewards.memories) {
+        //knowledge that survives regression (data/memories.js)
+        rewards.memories.forEach(memory_id => {
+            if(!memories[memory_id]) {
+                console.warn(`Tried to give memory "${memory_id}", but no such memory exists!`);
+                return;
+            }
+            if(remember(memory_id) && inform_overall && !is_from_loading) {
+                log_message(`You will remember this, whatever happens: ${translate(memories[memory_id].name)}`);
+            }
+        });
+    }
+
     if(rewards.locks) {
         if(rewards.locks.textlines) {
             Object.keys(rewards.locks.textlines).forEach(dialogue_key => {
@@ -2024,6 +2038,7 @@ function get_context() {
             soul_class: get_soul_class(regression_state.total_souls).id,
             soul_classes: monster_classes.map(monster_class => monster_class.id),
             has_anchor: !!regression_state.anchor,
+            memories: Object.keys(regression_state.memories || {}),
         },
     }
 }
@@ -3699,6 +3714,21 @@ function buy_soul_upgrade(upgrade_id, {max = false} = {}) {
         update_limbo_screen();
         update_displayed_souls();
     }
+}
+
+/**
+ * remembers the memories given by textlines the hero already picked, in any loop (picked_textlines is kept by regression),
+ * so that memories added to content a save already went past still reach it; silent
+ */
+function catch_up_memories() {
+    Object.values(dialogues).forEach(dialogue => {
+        Object.keys(dialogue.textlines).forEach(textline_key => {
+            const memory_ids = dialogue.textlines[textline_key].rewards?.memories;
+            if(memory_ids?.length && picked_textlines[dialogue.name + ":" + textline_key]) {
+                memory_ids.filter(memory_id => memories[memory_id]).forEach(memory_id => remember(memory_id));
+            }
+        });
+    });
 }
 
 /**
@@ -6560,6 +6590,7 @@ function run() {
         //a new game, or a save from before the loop history: the current loop is counted from now on
         regression_state.loop_start = {playtime: game_stats.total_playtime, kills: game_stats.total_kills};
     }
+    catch_up_memories();
     grant_regression_achievements();
     if(regression_state.is_in_limbo) {
         open_limbo();

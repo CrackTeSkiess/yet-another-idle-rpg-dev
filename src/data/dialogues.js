@@ -23,6 +23,24 @@ const dialogues = {};
                 },
                 locks_lines: ["hello"],
             }),
+            "deja vu": new Textline({
+                //for a hero who remembers the elder's request from a past loop: skips the introduction
+                name: "elder deja vu",
+                text: "elder deja vu answ",
+                display_conditions: {
+                    regression: {memories: {all: ["Elder's request"]}},
+                },
+                rewards: {
+                    textlines: [{dialogue: "village elder", lines: ["about", "hourglass", "rats", "ask to leave 2", "starting gear"]}],
+                    locations: [{location: "Infested field"}],
+                    activities: [{location:"Village", activity:"weightlifting"}, {location:"Village",activity:"running"}],
+                    quest_progress: [
+                        {quest_id: "Lost memory", task_index: 0},
+                        {quest_id: "Lost memory", task_index: 1},
+                    ]
+                },
+                locks_lines: ["hello", "what happened", "where am i", "dont remember", "ask to leave 1", "need to", "deja vu"],
+            }),
             "hourglass": new Textline({
                 name: "elder hourglass",
                 text: "elder hourglass answ",
@@ -90,9 +108,10 @@ const dialogues = {};
                     activities: [{location:"Village", activity:"weightlifting"}, {location:"Village",activity:"running"}],
                     quest_progress: [
                         {quest_id: "Lost memory", task_index: 1},
-                    ]
+                    ],
+                    memories: ["Elder's request"],
                 },
-                locks_lines: ["need to"],
+                locks_lines: ["need to", "deja vu"],
             }),
             "starting gear": new Textline({
                 name: "elder starting gear",

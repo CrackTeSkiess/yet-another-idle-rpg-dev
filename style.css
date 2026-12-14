@@ -3244,6 +3244,31 @@ i {
 	color: #c9b8ff;
 }
 
+#limbo_memories {
+	margin-bottom: 8px;
+	font-size: 14px;
+}
+
+#limbo_memories_title {
+	cursor: pointer;
+	text-align: center;
+	color: #9fd6c9;
+}
+
+.limbo_memory {
+	padding: 3px 4px 3px 8px;
+	border-top: 1px solid #3a3466;
+	border-left: 3px solid #9fd6c9;
+}
+
+.limbo_memory_name {
+	font-weight: bold;
+}
+
+.limbo_memory_description {
+	font-style: italic;
+}
+
 
 #saved_file_input {
 	display: none;

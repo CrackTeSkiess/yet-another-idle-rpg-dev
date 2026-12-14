@@ -112,6 +112,11 @@
                 at_most: String,
             },
             has_anchor: Boolean,
+            memories: { //what the hero remembers from past loops (see data/memories.js); each an array of memory keys
+                all: [String], //remembers all of them
+                any: [String], //remembers at least one of them
+                none: [String], //remembers none of them
+            },
         }
     }
 */
@@ -408,7 +413,7 @@ const process_conditions = (conditions, context) => {
 
 /**
  * @param {Object} rule the "regression" part of conditions
- * @param {Object} state {loop_count, last_end, soul_class, soul_classes (ids from weakest to strongest), has_anchor}, from the context
+ * @param {Object} state {loop_count, last_end, soul_class, soul_classes (ids from weakest to strongest), has_anchor, memories (ids)}, from the context
  * @returns {Boolean}
  */
 const is_regression_condition_met = (rule, state) => {
@@ -437,6 +442,18 @@ const is_regression_condition_met = (rule, state) => {
     }
     if("has_anchor" in rule && !!rule.has_anchor !== !!state.has_anchor) {
         return false;
+    }
+    if(rule.memories) {
+        const known = state.memories || [];
+        if(rule.memories.all && !rule.memories.all.every(memory_id => known.includes(memory_id))) {
+            return false;
+        }
+        if(rule.memories.any && !rule.memories.any.some(memory_id => known.includes(memory_id))) {
+            return false;
+        }
+        if(rule.memories.none && rule.memories.none.some(memory_id => known.includes(memory_id))) {
+            return false;
+        }
     }
     return true;
 }
