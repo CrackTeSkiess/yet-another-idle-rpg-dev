@@ -176,11 +176,14 @@ src/
   `config.soul_pressure_free_class` (C) by `config.soul_pressure_multipliers`, once per class of difference (one more, and
   without the free class, with the "Crushing pressure" challenge), and sets
   `enemy.soul_pressure` (shown as ▲ next to the class badge). Soul upgrades can have `base_max_level` + `levels_per_class`
-  (max level grows with the soul class, `getMaxLevel()`) and a `required_class`. The tunables are set with a rough model,
+  (max level grows with the soul class, `getMaxLevel()`) and a `required_class`. **Attributes** are soul upgrades with
+  `category: "attribute"` (`soul_attributes` in `soul_upgrades.js`): a flat bonus to one basic stat per level, `max_level:
+  Infinity`, cost ×1.15 per level, listed in their own compact section of the limbo with "+1" and "Max"
+  (`buy_soul_upgrade(id, {max: true})`). The tunables are set with a rough model,
   `src/balance_model.js` (`balance_report(assumptions)` in the dev console, also runs in node with an enemy list): with the
-  default assumptions (60 h loops, 40 kills/h at the frontier, no loop challenges) an S-class soul takes about 3100 h and the
-  first S kill about 500 h; with loop challenges (`challenge_soul_bonus`, `challenge_ramp_penalty`, `mastered_challenges`)
-  about 2100–2500 h. The model doesn't simulate combat: re-run it and check its assumptions after changing souls,
+  default assumptions (60 h loops, 40 kills/h at the frontier, no loop challenges) an S-class soul takes about 3700 h and the
+  first S kill about 600 h; with loop challenges (`challenge_soul_bonus`, `challenge_ramp_penalty`, `mastered_challenges`)
+  about 2100–2800 h. The model buys the cheapest upgrade first, so it spreads souls over the attributes. The model doesn't simulate combat: re-run it and check its assumptions after changing souls,
   thresholds, upgrades or challenges.
 - **Properties**: a `SafeLocation` with `property: new LocationProperty({price, sold_at, sale_description})`
   (`src/models/location.js`) is a home the hero can buy. It starts locked and usually has a `LocationHousing`,

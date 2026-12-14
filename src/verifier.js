@@ -749,6 +749,16 @@ function Verify_Game_Objects() {
             console.error(`Soul upgrade "${upgrade_id}" gives an invalid max_wounds "${max_wounds}" (should be a whole number of at least 0)`);
             has_issue = true;
         }
+        if(!["general", "attribute"].includes(upgrade.category)) {
+            console.error(`Soul upgrade "${upgrade_id}" has an invalid category "${upgrade.category}" (should be "general" or "attribute")`);
+            has_issue = true;
+        } else if(upgrade.category === "attribute") {
+            const stats = upgrade.getBonus(1)?.stats || {};
+            if(upgrade.max_level !== Infinity || Object.keys(stats).length !== 1 || !(Object.values(stats)[0]?.flat > 0) || !(upgrade.cost_scaling > 1)) {
+                console.error(`Soul upgrade "${upgrade_id}" is an attribute: it needs max_level Infinity, cost_scaling above 1, and a flat bonus to a single stat`);
+                has_issue = true;
+            }
+        }
         Object.keys(upgrade.getBonus(1)?.stats || {}).forEach(stat => {
             if(character.getBaseStats()[stat] === undefined) {
                 console.error(`Soul upgrade "${upgrade_id}" gives a bonus to a non-existent stat "${stat}"`);
