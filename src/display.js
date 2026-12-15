@@ -17,6 +17,7 @@ import { game_options,
     favourite_items,
     get_context,
     can_change_wake_destination, get_foreseen_world_events, world_event_state,
+    get_limbo_imprint_choices,
     translate} from "./main.js";
 import { activities } from "./activities.js";
 import { format_time, current_game_time, seasons } from "./game_time.js";
@@ -43,7 +44,8 @@ import interactableRegistry from "./data/interactables.js";
 import { regression_state, get_upgrade_cost, get_upgrade_level, wound_state, get_anchor_cost,
          get_hero_soul_class, get_upgrade_max_level, get_upgrade_unlock_class, get_max_wounds,
          get_active_challenges, get_challenge_soul_multiplier, get_challenge_mastery_count, get_mastery_soul_multiplier, get_enemy_soul_pressure,
-         get_current_omens, get_omen_soul_multiplier, get_omen_reroll_cost, get_anchor_slots, get_all_anchors, get_anchor_to_replace } from "./regression.js";
+         get_current_omens, get_omen_soul_multiplier, get_omen_reroll_cost, get_anchor_slots, get_all_anchors, get_anchor_to_replace,
+         get_imprint_slots } from "./regression.js";
 import { loop_challenges } from "./data/loop_challenges.js";
 import { memories } from "./data/memories.js";
 import { world_events, get_world_minutes, format_world_date } from "./data/world_events.js";
@@ -6040,6 +6042,75 @@ function create_limbo_destinations() {
 }
 
 /**
+ * @returns {HTMLElement} the items of the life that ended that can be imprinted ("Soul imprint"), each with its cost in souls
+ */
+function create_limbo_imprints() {
+    const container = document.createElement("div");
+    container.id = "limbo_imprint_list";
+    const slots = get_imprint_slots();
+    const used = regression_state.limbo_imprints.length;
+    const choices = get_limbo_imprint_choices();
+
+    const title = document.createElement("div");
+    title.id = "limbo_imprint_title";
+    title.textContent = `Imprints (${used}/${slots})`;
+    const intro = document.createElement("div");
+    intro.id = "limbo_imprint_intro";
+    intro.textContent = "Your soul can hold on to some of what your past life wore and carried. An imprinted item is with you when you wake up.";
+    container.append(title, intro);
+
+    const add_note = (text) => {
+        const note = document.createElement("div");
+        note.classList.add("limbo_imprint");
+        note.textContent = text;
+        container.appendChild(note);
+    };
+    if(slots === 0) {
+        add_note("Bind \"Soul imprint\" to imprint items of the life that ended.");
+        return container;
+    }
+    if(!choices) {
+        add_note("The sand has settled: what your past life held is out of reach in this limbo.");
+        return container;
+    }
+    if(choices.length === 0) {
+        add_note("Your past life held nothing your soul could imprint.");
+        return container;
+    }
+
+    choices.forEach(choice => {
+        const row = document.createElement("div");
+        row.classList.add("limbo_imprint");
+        row.dataset.item_key = choice.key;
+        row.classList.toggle("limbo_imprint_done", choice.is_imprinted);
+
+        const name = document.createElement("div");
+        name.classList.add("limbo_imprint_name");
+        name.textContent = choice.name + (choice.slot ? ` (worn: ${choice.slot})` : "");
+
+        const button = document.createElement("div");
+        button.classList.add("limbo_upgrade_buy", "limbo_imprint_button");
+        if(choice.is_imprinted) {
+            button.textContent = "Imprinted";
+            button.classList.add("limbo_button_disabled");
+        } else if(choice.is_present) {
+            button.textContent = "Already yours where you wake up";
+            button.classList.add("limbo_button_disabled");
+        } else {
+            button.textContent = `Imprint (${format_number(choice.cost)} souls)`;
+            if(used >= slots || choice.cost > regression_state.stored_souls) {
+                button.classList.add("limbo_button_disabled");
+            } else {
+                button.addEventListener("click", () => window.imprint_item(choice.key));
+            }
+        }
+        row.append(name, button);
+        container.appendChild(row);
+    });
+    return container;
+}
+
+/**
  * @returns {HTMLElement} the omens drawn for the next life, each with a button to reroll it
  */
 function create_limbo_omens() {
@@ -6513,7 +6584,7 @@ function update_limbo_screen() {
     const destinations = get_all_anchors().length > 0 ? [create_limbo_destinations()] : [];
     const chronicle = create_limbo_chronicle();
     panel.append(title, intro, status, create_limbo_history(), create_limbo_memories(), upgrade_list, attribute_list, create_limbo_omens(), challenge_list, 
-                 ...(chronicle ? [chronicle] : []), ...destinations, wake_button);
+                 create_limbo_imprints(), ...(chronicle ? [chronicle] : []), ...destinations, wake_button);
     limbo_screen.appendChild(panel);
 }
 

@@ -238,6 +238,14 @@ src/
   clearing "Village outskirts" (only there during the raid) sets `is_wolf_raid_repelled`, so it ends "repelled" (reputation, a thank-you
   from the elder, "Village feast" on 09/04 18:00) rather than "ravaged" ("Ravaged village", 09/04 06:00 for three days: the village
   market is closed).
+  Step 12, **soul imprints**: the "Soul imprint" upgrade gives `imprint_slots` (`get_imprint_slots()`, applies right away). In the limbo,
+  `get_limbo_imprint_choices()` reads the save the regression was made from (`read_regression_source()`): the items it wore (keys from
+  `get_saved_item_key()`), then the equippable items it carried, unique ones excluded. `imprint_item(key)` takes
+  `get_imprint_cost(value)` stored souls (`config.imprint_cost_per_value` × the item's base value, at least `config.imprint_min_cost`),
+  adds the key to `regression_state.limbo_imprints` and the item to the inventory. When the destination is changed, `build_regressed_save()`
+  adds the imprinted items again, unless the destination already holds them (`does_save_hold_item()`), and an item the destination already
+  holds can't be imprinted. `leave_limbo()` and `close_loop()` empty the list. Without the source save (it's removed on waking up), nothing
+  can be imprinted.
 - **Monster classes and long-term balance** (`src/data/monster_classes.js`): classes F, E, D, C, B, A, S come from the
   enemy `rank` (F 1–2, E 3–4, D 5–6, C 7, B 8, A 9–10, S 11+), so a new enemy only needs a sensible rank (the verifier
   requires a whole number of at least 1). Each class has a `soul_value` (souls per kill, ×`config.soul_value_rank_multiplier`
@@ -253,7 +261,7 @@ src/
   (`buy_soul_upgrade(id, {max: true})`). The tunables are set with a rough model,
   `src/balance_model.js` (`balance_report(assumptions)` in the dev console, also runs in node with an enemy list): with the
   default assumptions (60 h loops, 40 kills/h at the frontier, two omens of +5% fulfilled per loop (`omen_soul_bonus`), no loop
-  challenges) an S-class soul takes about 3300 h (3700 h without omens) and the first S kill about 600 h; with loop challenges
+  challenges) an S-class soul takes about 3200 h (3600 h without omens) and the first S kill about 550 h; with loop challenges
   (`challenge_soul_bonus`, `challenge_ramp_penalty`, `mastered_challenges`) about 2000–2500 h. The model buys the cheapest upgrade first, so it spreads souls over the attributes. The model doesn't simulate combat: re-run it and check its assumptions after changing souls,
   thresholds, upgrades or challenges.
 - **Properties**: a `SafeLocation` with `property: new LocationProperty({price, sold_at, sale_description})`
