@@ -5329,6 +5329,17 @@ function update_bestiary_entry_killcount(enemy_name) {
     bestiary_entry_divs[enemy_name].children[1].innerText = enemy_killcount[enemy_name];
 }
 
+/**
+ * redraws the name of a bestiary entry, if there's one: its class badge, and the mark of the nemesis
+ * @param {String} enemy_name 
+ */
+function update_bestiary_entry_name(enemy_name) {
+    const name_div = bestiary_entry_divs[enemy_name]?.querySelector(".bestiary_entry_name");
+    if(name_div && enemy_templates[enemy_name]) {
+        set_HTML(name_div, get_enemy_name_html(enemy_templates[enemy_name]));
+    }
+}
+
 function create_bestiary_loot_line(enemy, loot) {
     const loot_line = document.createElement("div");
     const loot_name = document.createElement("div");
@@ -7096,6 +7107,7 @@ function is_element_above_x(element, x) {
 export {
     get_enemy_name_html,
     get_article,
+    update_bestiary_entry_name,
     format_number,
     update_displayed_character_title,
     update_displayed_anchor_button,

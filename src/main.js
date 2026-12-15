@@ -105,6 +105,7 @@ import { end_activity_animation,
          sort_displayed_achievements,
          dialogue_div_to_talkable,
          get_article,
+         update_bestiary_entry_name,
         } from "./display.js";
 import { update_displayed_fighters_stats, update_displayed_health_of_fighter, } from "./ui/combat_display.js";
 import { compare_game_version, crafting_tags_to_skills, get_component_name, is_a_older_than_b, get_item_mapping, random_range, skill_consumable_tags, rtp, write_availability_status, npc_key_mapping } from "./misc.js";
@@ -2410,6 +2411,7 @@ function kill_target({target_index, fighter_index, is_target_an_attacker, do_que
                         + `The hourglass draws ${format_number(vengeance.souls)} souls from it`, "activity_unlocked");
             advance_omen_progress("vengeance", {enemy: target.name}, {update_display: false});
             grant_regression_achievements();
+            update_bestiary_entry_name(target.name);
         }
         update_displayed_souls();
     }
@@ -4248,6 +4250,7 @@ function leave_limbo() {
     }
     check_lingering_souls(); //in case the hero wakes up right where they fell
     if(regression_state.nemesis) {
+        update_bestiary_entry_name(regression_state.nemesis.enemy); //drawn in the limbo, without the mark
         log_message(`You remember the ${regression_state.nemesis.enemy} that killed you in life ${regression_state.nemesis.life}. `
                     + `Your nemesis: you deal +${Math.round(config.nemesis_damage_bonus * 100)}% damage to its kind, and killing one will avenge you`, "activity_unlocked");
     }
