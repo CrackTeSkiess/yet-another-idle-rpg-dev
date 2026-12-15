@@ -385,8 +385,11 @@ class Combat {
             add_xp_to_skill({skill: skills[skill_id], xp_to_add: target.xp_value*target_count_xp_modifier});
         }
 
-        game_stats.total_hits_taken += (!this.is_special_combat && target.tags.main_character);
-        game_stats.total_hits_done += (!this.is_special_combat && fighter.tags.main_character);
+        if(!this.is_special_combat) {
+            //enemies have no main_character tag: adding it as is (undefined) made the counters NaN
+            game_stats.total_hits_taken += target.tags.main_character ? 1 : 0;
+            game_stats.total_hits_done += fighter.tags.main_character ? 1 : 0;
+        }
 
         if(fighter.getFullStats().crit_rate > Math.random()){
             damages_dealt = damages_dealt.map(val => val*fighter.getFullStats().crit_multiplier);

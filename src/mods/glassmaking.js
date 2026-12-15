@@ -1,8 +1,10 @@
 "use strict";
 
-import { locations, LocationActivity } from "../data/locations.js"
+import { locations } from "../data/locations.js"
+import { LocationActivity } from "../models/location.js"
 import { Material, Book, BookData, item_templates, book_stats } from "../items.js"
-import { inventory_templates, TradeItem } from "../traders.js"
+import inventory_templates from "../data/inventory_templates.js"
+import { TradeItem, TradeItemGroup } from "../models/trade_item.js"
 import { recipes, register_recipes, ItemRecipe } from "../crafting_recipes.js"
 
 console.log("Glassmaking mod loaded");
@@ -79,9 +81,10 @@ book_stats["A Glint On The Sand"] = new BookData({
 });
 
 
-inventory_templates["Basic"].push(new TradeItem({item_name: "A Glint On The Sand", count: [1], chance: 0.4}));
-inventory_templates["Basic plus"].push(new TradeItem({item_name: "A Glint On The Sand", count: [1], chance: 0.4}));
-inventory_templates["Intermediate"].push(new TradeItem({item_name: "A Glint On The Sand", count: [1], chance: 0.4}));
+//inventory templates are lists of item groups
+["Basic", "Basic plus", "Intermediate"].forEach(template_id => {
+    inventory_templates[template_id].push(new TradeItemGroup({items: [new TradeItem({item_name: "A Glint On The Sand", count: [1], chance: 0.4})]}));
+});
 
 
 // recipes

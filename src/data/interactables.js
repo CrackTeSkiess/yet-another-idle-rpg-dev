@@ -1,9 +1,5 @@
 "use strict";
 
-
-
-"use strict";
-
 import Interactable from "../models/interactable.js";
 import { availabilities, talkables } from "./component_references.js";
 import { dialogue_owners } from "../components/dialogue_component.js";

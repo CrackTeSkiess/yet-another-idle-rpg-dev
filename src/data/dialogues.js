@@ -1548,7 +1548,7 @@ const dialogues = {};
                 is_unlocked: false,
                 locks_lines: ["fate"],
                 rewards: new Rewards({
-                    achievements: "Twisted fate",
+                    achievements: ["Twisted fate"],
                     textlines: [{dialogue: "temple priest", lines: ["fate 2"]}],
                 }),
             }),
