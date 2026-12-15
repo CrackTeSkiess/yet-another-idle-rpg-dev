@@ -855,6 +855,9 @@ function get_saved_item_key(saved_item) {
     if(saved_item.quality) {
         key.quality = saved_item.quality;
     }
+    if(saved_item.gems?.length) {
+        key.gems = [...saved_item.gems];
+    }
     return JSON.stringify(key);
 }
 

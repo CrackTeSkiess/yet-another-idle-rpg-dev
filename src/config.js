@@ -92,6 +92,12 @@ const config = {
     resonance_cost_share: 0.1,
     resonance_min_cost: 50,
     resonance_achievement_callings: 3, //different callings resonated with for "Resonant soul"
+    //gems (data/gems.js): sockets of an item by its rarity; jewelry (amulet, ring) has gem_jewelry_sockets, artifacts and tools none
+    gem_sockets_by_rarity: {trash: 0, common: 1, uncommon: 1, rare: 2, epic: 2, legendary: 3, mythical: 3},
+    gem_jewelry_sockets: 1,
+    gem_tier_multiplier: 1.45, //bonus of a gem compared to the same gem of the tier below
+    gem_fuse_count: 3, //gems of the same kind fused into one of the next tier
+    gem_drop_chance: 0.01, //chance that a kill by the hero drops a random gem of the enemy's class (see roll_gem_drop() in main.js)
 };
 
 

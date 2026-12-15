@@ -138,6 +138,7 @@ import { Pathfinder, speed_modifiers_from_skills } from "./pathfinding.js";
 import { translationManager } from "./translation.js";
 import { characterCreator } from "./character_creation.js";
 import { config } from "./config.js";
+import { gem_list, get_gem_bonus, get_next_gem_id, get_random_gem_id } from "./data/gems.js";
 import NPCRegistry from "./data/npcs.js";
 import { inventories } from "./components/inventory_component.js";
 import { levels, availabilities } from "./data/component_references.js";
@@ -3361,6 +3362,156 @@ function character_unequip_item(item_slot) {
     }
 }
 
+/**
+ * @param {Object} param0
+ * @param {String} [param0.item_key] inventory key of an item the hero carries
+ * @param {String} [param0.equip_slot] slot of an item the hero wears
+ * @returns {Object|null} the item
+ */
+function get_socket_target({item_key, equip_slot}) {
+    if(equip_slot) {
+        return character.getEquipment()[equip_slot] || null;
+    }
+    return character.getItems()[item_key]?.item || null;
+}
+
+/**
+ * @param {Object} item an equippable
+ * @param {String} gem_id
+ * @returns {String|null} why the gem can't be set into the item, null if it can
+ */
+function get_socket_obstacle(item, gem_id) {
+    if(!item?.tags?.equippable || !item.getSocketCount() || !item_templates[gem_id]?.tags.gem) {
+        return `${item?.getName?.() || "This"} has no socket`;
+    }
+    if(!get_gem_bonus(gem_id, item.getSocketCategory())) {
+        return `${gem_id} can't be set into ${get_socket_category_name(item.getSocketCategory())}`;
+    }
+    return null;
+}
+
+function get_socket_category_name(category) {
+    return {weapon: "a weapon", armor: "armor", shield: "a shield", jewelry: "jewelry"}[category] || category;
+}
+
+/**
+ * sets a gem the hero carries into an item they carry or wear; the gem is used up, and a gem already in that socket is destroyed
+ * @param {Object} param0
+ * @param {String} param0.gem_key inventory key of the gem
+ * @param {String} [param0.item_key] inventory key of the item, if it's carried
+ * @param {String} [param0.equip_slot] slot of the item, if it's worn
+ * @param {Number} [param0.socket_index] socket to fill (index in item.gems); by default the first empty one
+ * @param {Boolean} [param0.skip_confirmation] replaces a gem without asking
+ * @returns {String|null} inventory key of the item with the gem, null if nothing was done
+ */
+function socket_gem({gem_key, item_key, equip_slot, socket_index, skip_confirmation = false}) {
+    const gem = character.getItems()[gem_key]?.item;
+    const item = get_socket_target({item_key, equip_slot});
+    if(!gem?.tags.gem || !item) {
+        return null;
+    }
+    const obstacle = get_socket_obstacle(item, gem.id);
+    if(obstacle) {
+        log_message(obstacle);
+        return null;
+    }
+
+    const socket_count = item.getSocketCount();
+    const gems = item.getActiveGems();
+    if(socket_index === undefined || socket_index === null) {
+        if(gems.length >= socket_count) {
+            log_message(`All the sockets of ${item.getName()} are taken: choose a gem to replace`);
+            return null;
+        }
+        socket_index = gems.length;
+    }
+    if(!Number.isInteger(socket_index) || socket_index < 0 || socket_index >= socket_count) {
+        return null;
+    }
+
+    const replaced = socket_index < gems.length ? gems[socket_index] : null;
+    if(replaced && !skip_confirmation
+        && !window.confirm(`Set ${gem.getName()} into ${item.getName()} in place of ${replaced}?\n\nThe ${replaced} will be destroyed.`)) {
+        return null;
+    }
+
+    const new_gems = [...gems];
+    new_gems[socket_index] = gem.id;
+    const old_key = item.getInventoryKey();
+    const key_data = JSON.parse(old_key);
+    key_data.gems = new_gems;
+    const new_item = getItemFromKey(JSON.stringify(key_data));
+    const new_key = new_item.getInventoryKey();
+
+    if(favourite_items[old_key]) {
+        add_item_to_favourites(new_key);
+    }
+    character.removeFromInventory([{item_key: gem_key, item_count: 1}]);
+    if(equip_slot) {
+        //a new instance: the worn one may also be the item of an inventory stack
+        character.getEquipment()[equip_slot] = new_item;
+        character.addAllEquipmentBonus();
+        character.updateStatsAndDisplay();
+        update_displayed_equipment();
+        if(favourite_items[old_key] && !character.getItems()[old_key]) {
+            remove_item_from_favourites(old_key);
+        }
+        if(current_combat) {
+            current_combat.resetCombatLoops(true);
+            update_displayed_fighters_stats();
+        }
+    } else {
+        character.removeFromInventory([{item_key: old_key, item_count: 1}]);
+        character.addToInventory([{item_key: new_key, count: 1}], true);
+    }
+
+    if(replaced) {
+        log_message(`You set ${gem.getName()} into ${item.getName()}, destroying the ${replaced}`, "crafting");
+    } else {
+        log_message(`You set ${gem.getName()} into ${item.getName()}`, "crafting");
+    }
+    update_displayed_character_inventory();
+    return new_key;
+}
+
+/**
+ * fuses config.gem_fuse_count gems of the same kind into one of the next tier
+ * @param {String} gem_key inventory key of the gems
+ * @param {Number} [times] fusions to do (as many as possible if Infinity)
+ * @returns {Number} fusions done
+ */
+function fuse_gems(gem_key, times = 1) {
+    const entry = character.getItems()[gem_key];
+    const next_gem_id = get_next_gem_id(entry?.item?.id);
+    if(!entry?.item?.tags.gem || !next_gem_id) {
+        return 0;
+    }
+    const fusions = Math.min(times, Math.floor(entry.count / config.gem_fuse_count));
+    if(!(fusions >= 1)) {
+        log_message(`Fusing gems takes ${config.gem_fuse_count} of the same kind`);
+        return 0;
+    }
+    const gem_name = entry.item.getName();
+    character.removeFromInventory([{item_key: gem_key, item_count: fusions * config.gem_fuse_count}]);
+    character.addToInventory([{item_key: item_templates[next_gem_id].getInventoryKey(), count: fusions}]);
+    log_message(`You fuse ${fusions * config.gem_fuse_count} ${gem_name.toLowerCase()}s into ${fusions > 1 ? fusions + " " : ""}${next_gem_id.toLowerCase()}${fusions > 1 ? "s" : ""}`, "crafting");
+    return fusions;
+}
+
+/**
+ * a kill by the hero can drop a gem of the enemy's class
+ * @param {Object} param0
+ * @param {Number} param0.rank enemy rank
+ * @param {Number} [param0.drop_chance_modifier]
+ * @returns {String|null} id of the gem dropped
+ */
+function roll_gem_drop({rank, drop_chance_modifier = 1}) {
+    if(!(Math.random() < config.gem_drop_chance * drop_chance_modifier)) {
+        return null;
+    }
+    return get_random_gem_id(get_monster_class(rank).index);
+}
+
 function use_item(item_key) { 
     const {id} = JSON.parse(item_key);
     const item_effects = item_templates[id].effects;
@@ -5144,7 +5295,7 @@ function load(save_data) {
                         console.warn(`Skipped item: weapon handle component "${components.handle}" couldn't be found!`);
                         any_warnings = true;
                     } else {
-                        const item = getItem({components, quality:quality*quality_mult, equip_slot, item_type: "EQUIPPABLE"});
+                        const item = getItem({components, quality:quality*quality_mult, equip_slot, item_type: "EQUIPPABLE", gems: save_data.character.equipment[key].gems});
                         character._equipItem(item, true);
                     }
                 } else if(key === "off-hand") {
@@ -5166,7 +5317,7 @@ function load(save_data) {
                         console.warn(`Skipped item: shield handle "${components.handle}" couldn't be found!`);
                         any_warnings = true;
                     } else {
-                        const item = getItem({components, quality:quality*quality_mult, equip_slot, item_type: "EQUIPPABLE"});
+                        const item = getItem({components, quality:quality*quality_mult, equip_slot, item_type: "EQUIPPABLE", gems: save_data.character.equipment[key].gems});
                         character._equipItem(item, true);
                     }
                 } else if(save_data.character.equipment[key].equip_slot === "artifact" || save_data.character.equipment[key].tags?.tool) {
@@ -5192,11 +5343,11 @@ function load(save_data) {
                             console.warn(`Skipped item: external armor component "${components.external}" couldn't be found!`);
                             any_warnings = true;
                         } else {
-                            const item = getItem({components, quality:quality*quality_mult, equip_slot, item_type: "EQUIPPABLE"});
+                            const item = getItem({components, quality:quality*quality_mult, equip_slot, item_type: "EQUIPPABLE", gems: save_data.character.equipment[key].gems});
                             character._equipItem(item, true);
                         }
                     } else {
-                        const item = getItem({...item_templates[save_data.character.equipment[key].name], quality:quality*quality_mult});
+                        const item = getItem({...item_templates[save_data.character.equipment[key].name], quality:quality*quality_mult, gems: save_data.character.equipment[key].gems});
                         character._equipItem(item, true);
                     }
 
@@ -5410,7 +5561,7 @@ function load(save_data) {
                     }
 
                     Object.keys(saved_inventory).forEach(key => {
-                        let {id, components, quality} = JSON.parse(key);
+                        let {id, components, quality, gems} = JSON.parse(key);
                         if(id && !quality) { 
                             //id is just a key of item_templates
                             //if it's present, item is "simple" (no components)
@@ -5444,7 +5595,7 @@ function load(save_data) {
                                     any_warnings = true;
                                     return;
                                 } else {
-                                    const item = getItem({components, quality, equip_slot: "weapon", item_type: "EQUIPPABLE"});
+                                    const item = getItem({components, quality, equip_slot: "weapon", item_type: "EQUIPPABLE", gems});
                                     item_list.push({item_key: item.getInventoryKey(), count: saved_inventory[key].count, quality: quality});
                                 }
                             } else if(shield_base){ //shield
@@ -5457,7 +5608,7 @@ function load(save_data) {
                                     any_warnings = true;
                                     return;
                                 } else {
-                                    const item = getItem({components, quality, equip_slot: "off-hand", item_type: "EQUIPPABLE"});
+                                    const item = getItem({components, quality, equip_slot: "off-hand", item_type: "EQUIPPABLE", gems});
                                     item_list.push({item_key: item.getInventoryKey(), count: saved_inventory[key].count, quality: quality});
                                 }
                             } else if(internal) { //armor
@@ -5474,7 +5625,7 @@ function load(save_data) {
                                     if(!equip_slot) {
                                         return;
                                     }
-                                    const item = getItem({components, quality, equip_slot:  getArmorSlot(internal), item_type: "EQUIPPABLE"});
+                                    const item = getItem({components, quality, equip_slot:  getArmorSlot(internal), item_type: "EQUIPPABLE", gems});
                                     item_list.push({item_key: item.getInventoryKey(), count: saved_inventory[key].count, quality: quality});
                                 }
                             } else {
@@ -5483,7 +5634,13 @@ function load(save_data) {
                         } else if(quality) { //no comps but quality (clothing / artifact /)
                             const item_id = get_component_name(id);
                             //const new_item_key = item_templates[item_id].getInventoryKey();
-                            item_list.push({item_id: item_id, count: saved_inventory[key].count, quality: quality});
+                            if(gems?.length && item_templates[item_id]) {
+                                //socketed (capes, clothing): the gems are part of the key
+                                const item = getItem({...item_templates[item_id], quality, gems});
+                                item_list.push({item_key: item.getInventoryKey(), count: saved_inventory[key].count, quality: quality});
+                            } else {
+                                item_list.push({item_id: item_id, count: saved_inventory[key].count, quality: quality});
+                            }
                         } else {
                             console.error(`Intentory key "${key}" from save on version "${save_data["game version"]} is incorrect!`);
                         }
@@ -7206,6 +7363,8 @@ window.change_wake_destination = change_wake_destination;
 window.release_limbo_anchor = release_limbo_anchor;
 window.imprint_item = imprint_item;
 window.resonate_with_past_life = resonate_with_past_life;
+window.socket_gem = socket_gem;
+window.fuse_gems = fuse_gems;
 window.toggle_loop_challenge = toggle_loop_challenge;
 window.reroll_loop_omen = reroll_loop_omen;
 window.can_trade = can_trade;
@@ -7373,6 +7532,16 @@ function enable_dev_console() {
         give: (rewards) => {
             process_rewards({rewards, source_type: "dev console", source_name: "dev console"});
             return Object.keys(rewards);
+        },
+        //gives count gems of each type of a tier (0: Cracked to 6: Aeonic, see data/gems.js)
+        give_gems: (tier_index = 0, count = 3) => {
+            const gem_ids = Object.keys(gem_list).filter(gem_id => gem_list[gem_id].tier_index === tier_index);
+            if(!gem_ids.length) {
+                console.error(`No gems of tier ${tier_index}: tiers go from 0 to ${Math.max(...Object.values(gem_list).map(gem => gem.tier_index))}.`);
+                return;
+            }
+            character.addToInventory(gem_ids.map(gem_id => ({item_key: item_templates[gem_id].getInventoryKey(), count})));
+            return gem_ids;
         },
 
         /*
@@ -7725,7 +7894,8 @@ export {
     finish_combat_round, use_stamina,
     game_stats, 
     kill_target, kill_player,
-    process_current_loot,
+    process_current_loot, roll_gem_drop,
+    socket_gem, fuse_gems, get_socket_obstacle,
     flag_unlock_texts,
     remove_location_from_favourites,
     change_location, change_current_location,

@@ -6,7 +6,7 @@ import { skills, weapon_type_to_skill } from "../data/skills.js";
 import { log_message, update_displayed_health, update_stance_tooltip } from "../display.js";
 import { enemy_tag_to_skill_mapping } from "../enemies.js";
 import { item_templates } from "../items.js";
-import { add_xp_to_character, add_xp_to_skill, change_stance, current_stance, finish_combat_round, game_options, game_stats, kill_target, kill_player, process_current_loot, selected_stance, tickrate, use_stamina } from "../main.js";
+import { add_xp_to_character, add_xp_to_skill, change_stance, current_stance, finish_combat_round, game_options, game_stats, kill_target, kill_player, process_current_loot, roll_gem_drop, selected_stance, tickrate, use_stamina } from "../main.js";
 import { get_hit_chance } from "../misc.js";
 import { do_onhit_animation, do_onstart_animation, do_effect_animation, fill_fighter_divs, remove_onhit_animation, update_attack_bar, update_displayed_health_of_fighter } from "../ui/combat_display.js";
 import { get_nemesis_damage_multiplier } from "../regression.js";
@@ -474,6 +474,11 @@ class Combat {
                     add_xp_to_character(target.xp_value * target_count_xp_modifier, true);
 
                     let loot = target.get_loot({drop_chance_modifier: 1/target_count**0.6667});
+                    //a gem of the enemy's class, now and then (see data/gems.js)
+                    const gem_id = roll_gem_drop({rank: target.rank, drop_chance_modifier: 1/target_count**0.6667});
+                    if(gem_id) {
+                        loot.push({item_id: gem_id, count: 1});
+                    }
                     if(loot.length > 0) {
                         process_current_loot({loot_list: loot, is_combat: true});
                         loot = loot.map(x => {return {item_key: item_templates[x.item_id].getInventoryKey(), count: x.count}});

@@ -59,6 +59,7 @@ class StatHaver {
                 environment: {},
                 achievements: {},
                 soul_upgrades: {},
+                gems: {},
             },
             multiplier: {
                 race: {},
@@ -72,6 +73,7 @@ class StatHaver {
                 environment: {},
                 achievements: {},
                 soul_upgrades: {},
+                gems: {},
             },
         };
     }
