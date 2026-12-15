@@ -1054,6 +1054,7 @@ There's another gate on the wall in front of you, but you have a strange feeling
         },
         repeatable_reward: {
             xp: 4000,
+            activities: [{location: "Motherwood", activity: "woodcutting"}],
         },
         rewards_with_clear_requirement: [
             {
@@ -2415,6 +2416,7 @@ There's another gate on the wall in front of you, but you have a strange feeling
                     {name: "Oneberry", chance: [0.1, 0.5]},
                     {name: "Golmoon leaf", chance: [0.1, 0.7]},
                     {name: "Belmart leaf", chance: [0.1, 0.7]},
+                    {name: "Nettle fiber", ammount: [[1,1], [1,2]], chance: [0.05, 0.4]},
                     {   //bonus roll, golmoon thrives under full moon
                         name: "Golmoon leaf", chance: [0.2, 0.6],
                         conditions: [{moon_phase: {yes: "Full"}, hours: {from: 21, to: 4}}],
@@ -2450,6 +2452,7 @@ There's another gate on the wall in front of you, but you have a strange feeling
                 resources: [
                     {name: "Belmart leaf", ammount: [[1,1], [1,2]], chance: [0.2, 1]},
                     {name: "Golmoon leaf", chance: [0.05, 0.4]},
+                    {name: "Bloodroot", chance: [0.02, 0.25]},
                 ],
                 time_period: [120, 30],
                 skill_required: [10, 25],
@@ -2694,7 +2697,7 @@ There's another gate on the wall in front of you, but you have a strange feeling
             skill_xp_per_tick: 1,
             is_unlocked: false,
             gained_resources: {
-                resources: [{name: "Silver ore", ammount: [[1,1], [1,3]], chance: [0.3, 0.7]}],
+                resources: [{name: "Silver ore", ammount: [[1,1], [1,3]], chance: [0.3, 0.7]}, {name: "Gold ore", chance: [0.03, 0.2]}],
                 time_period: [120, 30],
                 skill_required: [10, 22]
             },
@@ -2791,7 +2794,8 @@ There's another gate on the wall in front of you, but you have a strange feeling
                     {name: "Wild onion", chance: [0.2, 0.65]},
                     {name: "Wild garlic", chance: [0.2, 0.65]},
                     {name: "Wild potato", ammount: [[1,1], [1,2]], chance: [0.3, 0.6]},
-                    {name: "Cooking herbs", ammount: [[1,1], [1,2]], chance: [0.3, 0.6]}
+                    {name: "Cooking herbs", ammount: [[1,1], [1,2]], chance: [0.3, 0.6]},
+                    {name: "Gloomcap", chance: [0.05, 0.3]},
                 ], 
                 time_period: [90, 30],
                 skill_required: [21, 30],
@@ -2812,6 +2816,22 @@ There's another gate on the wall in front of you, but you have a strange feeling
             skill_xp_per_tick: 10,
             is_unlocked: false,
         }),
+        "woodcutting": new LocationGatheringActivity({
+            activity_name: "woodcutting",
+            starting_text: "Fell the ancient trees of the primeval forest",
+            skill_xp_per_tick: 20,
+            is_unlocked: false,
+            gained_resources: {
+                resources: [
+                    {name: "Ironwood log", ammount: [[1,1], [1,1]], chance: [0.2, 1]},
+                    {name: "Ageless heartwood", chance: [0.002, 0.02]},
+                    {name: "Tree sap", ammount: [[1,1], [1,1]], chance: [0.01, 0.1]},
+                ],
+                time_period: [180, 60],
+                skill_required: [30, 45],
+            },
+            unlock_text: "Among the giants of the primeval forest, some trees are so dense that your blade barely scratches their bark",
+        }),
         "animal care": new LocationGatheringActivity({
             activity_name: "animal care",
             starting_text: "Delicately harvest silkworm coccoons",
@@ -2820,6 +2840,7 @@ There's another gate on the wall in front of you, but you have a strange feeling
             gained_resources: {
                 resources: [
                     {name: "Coccoon", ammount: [[1,1], [1,3]], chance: [0.1, 1]},
+                    {name: "Golden coccoon", chance: [0.01, 0.1]},
                 ], 
                 time_period: [120, 40],
                 skill_required: [20, 30]
@@ -2837,7 +2858,13 @@ There's another gate on the wall in front of you, but you have a strange feeling
                     { name: "Belmart leaf", chance: [0.2, 0.7] },
                     {name: "Cooking herbs", chance: [0.2, 0.7]},
                     {name: "Edible mushroom", chance: [0.1, 0.8]},
-                    {name: "Toadstool", chance: [0.3, 0.8]}
+                    {name: "Toadstool", chance: [0.3, 0.8]},
+                    {
+                        name: "Moonpetal", chance: [0.1, 0.5],
+                        conditions: [{moon_phase: {yes: "Full"}, hours: {from: 21, to: 4}}],
+                        conditions_text: "only at night, under a full moon",
+                    },
+                    {name: "Everbloom", chance: [0.002, 0.02]},
                 ], 
                 time_period: [120, 20],
                 skill_required: [10, 25]

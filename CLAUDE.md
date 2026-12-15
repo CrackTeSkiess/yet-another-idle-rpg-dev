@@ -61,6 +61,7 @@ index.html          main page (UI skeleton; inline handlers call functions expos
 style.css           all styling
 help.html           in-game help page
 changelog.html      player-facing changelog (collapsible sections per version)
+docs/               design notes (materials.md: materials by monster class and their sources)
 build.js            esbuild bundling + version string rewrite in index.html
 locales/english.js  all translatable text (dialogues, UI, skills, locations, achievements...)
 resources/          fonts, images, HackTimer (keeps timers running in background tabs)
@@ -306,6 +307,16 @@ src/
   combat.js next to `get_loot()`). In the inventory, gems have [socket] (a menu of the worn and carried items that can hold it,
   `create_gem_socket_menu()` in display.js) and [fuse]; items show their sockets (◆ a gem, ◇ empty) and list them in the tooltip.
   The verifier checks the types, stats, tiers (as many as monster classes) and the gem config.
+- **Materials by class** (`docs/materials.md`): one material tier per monster class (F = 1 … S = 7), the `tier` of the material's
+  entry in `material_properties` (`src/crafting_component_filling.js`). `crafting_component_manager.fill_components()` generates
+  the components of each entry (named from the key, or `name`, unless `custom_names` says otherwise) but never recipes. The new
+  materials (class D to S) are items in `items.js` (raw ones in the lootable and gatherable sections, processed ones after the
+  processed bones) with `material_properties` entries of tier 3 to 7; **no recipe uses them yet**. Generic recipes that take a
+  `material_type` (charcoal from any `raw wood`, sinew from any `raw meat`, a hook from any `metal`) use the cheapest
+  matching item, so they accept the new ones too. Sources: enemy `loot_list`s (direwolves, crabs, bandersnatch, alligator,
+  snapping turtle, catoblepas; the almiraj, which isn't placed in any zone yet) and gathering resources (Forest road, Carya
+  Canyon, Forest lake, Swampland tribe, Motherwood, whose woodcutting is unlocked by clearing the Primeval forest). Meteoric
+  iron ore and most class S materials have no source yet: they need new zones.
 - **Properties**: a `SafeLocation` with `property: new LocationProperty({price, sold_at, sale_description})`
   (`src/models/location.js`) is a home the hero can buy. It starts locked and usually has a `LocationHousing`,
   and it is connected both ways to another location, like the Shack. Unowned properties are listed under

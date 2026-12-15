@@ -1820,6 +1820,67 @@ book_stats["Tragedy of the wise master"] = new BookData({
         effects: [{effect: "Weak antipoison", duration: 30}],
     });
 
+    //higher tier materials (class C to S), see docs/materials.md
+    item_templates["Direwolf hide"] = new Material({
+        name: "Direwolf hide",
+        description: "Thick, scarred hide of a direwolf. Much tougher than the pelt of its smaller kin, it would make for a good armor after some processing",
+        value: 40,
+        material_type: "pelt",
+    });
+    item_templates["Almiraj fur"] = new Material({
+        name: "Almiraj fur",
+        description: "Soft yellow fur of the horned hare. Light and warm, yet the skin beneath it is surprisingly resistant",
+        value: 40,
+        material_type: "pelt",
+    });
+    item_templates["Almiraj horn"] = new Material({
+        name: "Almiraj horn",
+        description: "A single black spiral horn of an almiraj. Said to keep away any beast, it's sought after by alchemists",
+        value: 60,
+        material_type: "miscellaneous",
+    });
+    item_templates["Crab chitin"] = new Material({
+        name: "Crab chitin",
+        description: "A slab of a crab's carapace, hard and surprisingly light. It needs to be cleaned and cut before it's of any use",
+        value: 45,
+        material_type: "bone",
+    });
+    item_templates["Bandersnatch hide"] = new Material({
+        name: "Bandersnatch hide",
+        description: "Long, sinewy hide of a bandersnatch. Stretched over its elongated limbs, it became incredibly resistant to tearing",
+        value: 70,
+        material_type: "pelt",
+    });
+    item_templates["Polished gastrolith"] = new Material({
+        name: "Polished gastrolith",
+        description: "A stone swallowed by a great swamp beast and polished smooth over the years in its stomach. It shimmers with a faint inner light",
+        value: 300,
+        material_type: "miscellaneous",
+    });
+    item_templates["Catoblepas hide"] = new Material({
+        name: "Catoblepas hide",
+        description: "Scaly hide of a catoblepas, steeped in the poisons it feeds on. Few blades can cut it and few beasts would dare to bite it",
+        value: 120,
+        material_type: "pelt",
+    });
+    item_templates["Catoblepas meat"] = new Material({
+        name: "Catoblepas meat",
+        description: "Dark meat of a catoblepas. Its body filters the poisons out of it, mostly. It would take a skilled cook to make it safe",
+        value: 120,
+        material_type: "raw meat",
+    });
+    item_templates["Nightmane pelt"] = new Material({
+        name: "Nightmane pelt",
+        description: "A pelt as black as a moonless night, with a long mane that seems to swallow light. Soft and warm, yet hardly anything can pierce it",
+        value: 120,
+        material_type: "pelt",
+    });
+    item_templates["Ancient bone"] = new Material({
+        name: "Ancient bone",
+        description: "Bone of a creature that died so long ago that time itself has hardened it into something closer to stone",
+        value: 350,
+        material_type: "bone",
+    });
 })();
 
 //gatherable materials
@@ -2005,6 +2066,86 @@ book_stats["Tragedy of the wise master"] = new BookData({
         description: "A bundle of coccoons, each of them woven from fibers that could be made into a fine material",
         value: 25,
         material_type: "raw fabric",
+    });
+
+    //higher tier materials (class D to S), see docs/materials.md
+    item_templates["Nettle fiber"] = new Material({
+        name: "Nettle fiber",
+        description: "Fibers stripped from stinging nettles. Coarse, but stronger than wool once woven",
+        value: 10,
+        material_type: "raw fabric",
+    });
+    item_templates["Bloodroot"] = new Material({
+        name: "Bloodroot",
+        description: "A root that bleeds red sap when cut. Healers use it to stop bleeding and to strengthen the blood",
+        value: 25,
+        material_type: "healing herb",
+    });
+    item_templates["Moonpetal"] = new Material({
+        name: "Moonpetal",
+        description: "A pale flower that only opens under the full moon. Its petals glow faintly and are a potent healing ingredient",
+        value: 50,
+        material_type: "healing herb",
+    });
+    item_templates["Gold ore"] = new Material({
+        name: "Gold ore",
+        description: "Rock veined with gold. Too soft for weapons, but valued by jewelers and enchanters alike",
+        value: 25,
+        material_type: "raw metal",
+    });
+    item_templates["Golden coccoon"] = new Material({
+        name: "Golden coccoon",
+        description: "A rare coccoon spun from shimmering golden thread, much stronger than that of its common kin",
+        value: 120,
+        material_type: "raw fabric",
+    });
+    item_templates["Ironwood log"] = new Material({
+        name: "Ironwood log",
+        description: "A log of wood so dense it sinks in water and dulls axes. It would make for handles as sturdy as metal",
+        value: 120,
+        material_type: "raw wood",
+    });
+    item_templates["Gloomcap"] = new Material({
+        name: "Gloomcap",
+        description: "A dark mushroom that grows in the deepest parts of the swamp. It's highly toxic, but alchemists can use it to brew potent tonics",
+        value: 60,
+        material_type: "miscellaneous",
+    });
+    item_templates["Meteoric iron ore"] = new Material({
+        name: "Meteoric iron ore",
+        description: "Iron that fell from the sky, scorched black on the outside and gleaming within. Stronger than any iron dug from the earth",
+        value: 220,
+        material_type: "raw metal",
+    });
+    item_templates["Ageless heartwood"] = new Material({
+        name: "Ageless heartwood",
+        description: "The heart of a tree older than any kingdom. Its rings are too many to count and its wood seems untouched by the passing of time",
+        value: 300,
+        material_type: "raw wood",
+    });
+    item_templates["Everbloom"] = new Material({
+        name: "Everbloom",
+        description: "A flower that never withers, even long after being picked. Legends claim it can mend any wound",
+        value: 250,
+        material_type: "healing herb",
+    });
+    item_templates["Aeonite ore"] = new Material({
+        name: "Aeonite ore",
+        description: "A pale ore that hums softly when held. It's said to form only where time flows slowest",
+        value: 550,
+        material_type: "raw metal",
+    });
+    item_templates["Aeon silk"] = new Material({
+        name: "Aeon silk",
+        description: "Thread that seems to shift between colors as you watch, light as air and impossibly strong",
+        value: 300,
+        material_type: "raw fabric",
+    });
+    item_templates["Aeon crystal"] = new Material({
+        name: "Aeon crystal",
+        description: "A clear crystal with a grain of sand slowly falling inside, forever, as if in a tiny hourglass",
+        value: 800,
+        material_type: "miscellaneous",
     });
 })();
 
@@ -3727,6 +3868,97 @@ function add_gear() {
     item_templates["Processed monster bone"] = new Material({
         description: "Polished and cleaned bones of a dangerous monster, just waiting to be turned into a piece of equipment",
         value: 90,
+        material_type: "bone",
+    });
+
+    //processed forms of the higher tier materials (class D to S), see docs/materials.md
+    item_templates["Gold ingot"] = new Material({
+        description: "Soft and heavy, useless for weapons, but perfect for jewelry and for anything meant to hold an enchantment",
+        value: 80,
+        material_type: "metal",
+    });
+    item_templates["Meteoric iron ingot"] = new Material({
+        description: "Iron from the sky, folded and purified. Lighter than white iron and stronger than black steel",
+        value: 1000,
+        material_type: "metal",
+    });
+    item_templates["Aeonite ingot"] = new Material({
+        description: "A pale ingot that never tarnishes nor dulls. Blades made of it are said to stay sharp for a thousand years",
+        value: 2500,
+        material_type: "metal",
+    });
+    item_templates["Meteoric iron chainmail"] = new Material({
+        description: "Dozens of tiny meteoric iron rings linked together. Nowhere near a wearable form, turning it into armor will still take a lot of effort and focus",
+        value: 450,
+        material_type: "chainmail",
+    });
+    item_templates["Aeonite chainmail"] = new Material({
+        description: "Dozens of tiny aeonite rings linked together, chiming softly with each move. Nowhere near a wearable form, turning it into armor will still take a lot of effort and focus",
+        value: 1100,
+        material_type: "chainmail",
+    });
+
+    item_templates["Processed almiraj fur"] = new Material({
+        description: "Processed fur of an almiraj. Light, warm and resistant, perfect for clothing",
+        value: 80,
+        material_type: "processed pelt",
+    });
+    item_templates["Piece of direwolf leather"] = new Material({
+        description: "Thick and scarred, too stiff for clothes but great for armor",
+        value: 80,
+        material_type: "piece of leather",
+    });
+    item_templates["Piece of bandersnatch leather"] = new Material({
+        description: "Sinewy and nearly impossible to tear, great for armor",
+        value: 120,
+        material_type: "piece of leather",
+    });
+    item_templates["Processed nightmane pelt"] = new Material({
+        description: "Processed pelt of a nightmane. Soft, warm and dark as the night, it turns blades like armor would",
+        value: 450,
+        material_type: "processed pelt",
+    });
+    item_templates["Piece of catoblepas leather"] = new Material({
+        description: "Scaly leather, cleansed of the worst of its poisons. Few things in this world can cut through it",
+        value: 450,
+        material_type: "piece of leather",
+    });
+
+    item_templates["Nettle cloth"] = new Material({
+        description: "Coarse cloth woven from nettle fibers. Stronger than wool, if not quite as warm",
+        value: 30,
+        material_type: "fabric",
+    });
+    item_templates["Golden silk cloth"] = new Material({
+        description: "Shimmering golden cloth, light as silk and strong enough to stop a blade",
+        value: 250,
+        material_type: "fabric",
+    });
+    item_templates["Aeon silk cloth"] = new Material({
+        description: "Cloth that shifts between colors as it moves. It never wears out, never frays and barely weighs anything",
+        value: 600,
+        material_type: "fabric",
+    });
+
+    item_templates["Processed ironwood"] = new Material({
+        description: "Dense ironwood, cut and dried. It's as heavy and as strong as some metals",
+        value: 90,
+        material_type: "wood",
+    });
+    item_templates["Processed heartwood"] = new Material({
+        description: "Ageless heartwood, carefully shaped. Light, resilient, and seemingly impossible to break",
+        value: 220,
+        material_type: "wood",
+    });
+
+    item_templates["Processed crab chitin"] = new Material({
+        description: "Cleaned and cut plates of crab chitin, hard and light, just waiting to be turned into a piece of equipment",
+        value: 60,
+        material_type: "bone",
+    });
+    item_templates["Processed ancient bone"] = new Material({
+        description: "Polished ancient bone, as hard as stone and lighter than it looks, just waiting to be turned into a piece of equipment",
+        value: 300,
         material_type: "bone",
     });
 
