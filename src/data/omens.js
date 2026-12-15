@@ -12,10 +12,12 @@
         clear ({class_index}): a combat zone cleared, not a story fight
         craft ({amount}), gather ({amount}), level ({level}): the hero's character level after a level up, and on waking up
         lingering: souls of the last death taken back
+        vengeance ({enemy}): the hero's nemesis killed (see regression.js)
         end ({cause, kills}): the life ends, with the kills of the whole loop
     fail_event: an event that makes the omen fail for good (the "Unbroken" omen fails at the first wound)
     target: how much progress fulfils it; prepare(context) can override it and set details that the omen keeps
-            (context: {soul_index, highest_level, known_enemies: [{name, class_index}], lingering: {location_id} or null})
+            (context: {soul_index, highest_level, known_enemies: [{name, class_index}], lingering: {location_id} or null,
+            nemesis: {enemy} or null})
     advance(omen, details): progress after the event
     start(omen, {character_level}): on waking up, before any event
     getParams(omen, {get_location_name}): params of the description (a translation key, like the name)
@@ -26,7 +28,7 @@
 import { config } from "../config.js";
 import { monster_classes } from "./monster_classes.js";
 
-const omen_events = ["kill", "clear", "craft", "gather", "level", "lingering", "end", "wound"];
+const omen_events = ["kill", "clear", "craft", "gather", "level", "lingering", "end", "wound", "vengeance"];
 
 class Omen {
     constructor({id, name, description, event, fail_event = null, target = 1, soul_bonus = 0.05, weight = 1,
@@ -150,6 +152,17 @@ omens["Return"] = new Omen({
     prepare: (context) => ({location_id: context.lingering?.location_id}),
     getParams: (omen, {get_location_name} = {}) => [get_location_name ? get_location_name(omen.location_id) : omen.location_id],
     isAvailable: (context) => !!context.lingering,
+});
+
+omens["Vengeance"] = new Omen({
+    //only while the hero has a nemesis: the monster that killed them, not avenged yet
+    name: "omen vengeance name",
+    description: "omen vengeance desc",
+    event: "vengeance",
+    prepare: (context) => ({enemy: context.nemesis?.enemy}),
+    advance: (omen, {enemy}) => omen.progress + (enemy === omen.enemy ? 1 : 0),
+    getParams: (omen) => [omen.enemy],
+    isAvailable: (context) => !!context.nemesis,
 });
 
 omens["Defiance"] = new Omen({

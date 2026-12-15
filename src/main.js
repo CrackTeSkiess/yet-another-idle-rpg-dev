@@ -104,6 +104,8 @@ import { end_activity_animation,
          add_achievement_to_display,
          sort_displayed_achievements,
          dialogue_div_to_talkable,
+         get_article,
+         update_bestiary_entry_name,
         } from "./display.js";
 import { update_displayed_fighters_stats, update_displayed_health_of_fighter, } from "./ui/combat_display.js";
 import { compare_game_version, crafting_tags_to_skills, get_component_name, is_a_older_than_b, get_item_mapping, random_range, skill_consumable_tags, rtp, write_availability_status, npc_key_mapping } from "./misc.js";
@@ -124,7 +126,7 @@ import { regression_state, get_souls_for_kill, add_loop_souls, buy_upgrade, get_
          get_active_challenges, has_challenge_rule, get_forbidden_slots, get_challenge_soul_multiplier, toggle_challenge, register_challenge_clear,
          get_hero_soul_class, get_earned_regression_achievements, remember, recover_lingering_souls,
          get_current_omens, get_omen_soul_multiplier, draw_omens, reroll_omen, start_omens, advance_omens,
-         learn_world_event_outcome, get_imprint_slots, get_imprint_cost, get_saved_item_key } from "./regression.js";
+         learn_world_event_outcome, get_imprint_slots, get_imprint_cost, get_saved_item_key, avenge_nemesis } from "./regression.js";
 import { loop_challenges } from "./data/loop_challenges.js";
 import { memories } from "./data/memories.js";
 import { omens } from "./data/omens.js";
@@ -221,6 +223,8 @@ const picked_textlines = {};
 const world_event_state = {noticed: {}, witnessed: {}, active: {}, outcomes: {}};
 //set by run(): before it, the save is still being loaded and the world doesn't move
 let has_game_started = false;
+//set once a regression is saved: the page reloads, and nothing more can happen in this loop (another blow can still land before it does)
+let is_regression_under_way = false;
 
 //temperature
 let current_temperature = 20;
@@ -2400,6 +2404,15 @@ function kill_target({target_index, fighter_index, is_target_an_attacker, do_que
     if(fighter.tags.main_character && target.add_to_bestiary && !is_target_an_attacker && !is_special_combat) {
         add_loop_souls(get_souls_for_kill({rank: target.rank, lifetime_kills: enemy_killcount[target.name] || 0}));
         advance_omen_progress("kill", {class_index: get_monster_class(target.rank).index, enemy: target.name, soul_pressure: target.soul_pressure || 0}, {update_display: false});
+        //the kind of monster that killed the hero at their last death: the first one killed since avenges them
+        const vengeance = avenge_nemesis(target.name, get_soul_value(target.rank));
+        if(vengeance) {
+            log_message(`Vengeance! ${get_article(target.name) === "an" ? "An" : "A"} ${target.name}, like the one that killed you in life ${vengeance.nemesis.life}, falls by your hand. `
+                        + `The hourglass draws ${format_number(vengeance.souls)} souls from it`, "activity_unlocked");
+            advance_omen_progress("vengeance", {enemy: target.name}, {update_display: false});
+            grant_regression_achievements();
+            update_bestiary_entry_name(target.name);
+        }
         update_displayed_souls();
     }
 
@@ -2431,7 +2444,15 @@ function kill_target({target_index, fighter_index, is_target_an_attacker, do_que
     }
 }
 
-function kill_player({is_combat = true}) {
+/**
+ * @param {Object} param0 
+ * @param {Boolean} param0.is_combat 
+ * @param {String} [param0.killer] key of the enemy that dealt the blow (enemy_templates), if it was one; if it's death, it becomes the nemesis
+ */
+function kill_player({is_combat = true, killer = null}) {
+    if(is_regression_under_way) {
+        return;
+    }
     add_xp_to_skill({skill: skills["Stubbornness"], xp_to_add: 5, cap_gained_xp: false});
 
     if(is_combat) {
@@ -2441,7 +2462,7 @@ function kill_player({is_combat = true}) {
         }
 
         //in hardcore, and with the "Glass soul" loop challenge, any defeat in combat is death
-        if((game_options.hardcore_regression || has_challenge_rule("glass_soul") || is_next_defeat_deadly()) && die()) {
+        if((game_options.hardcore_regression || has_challenge_rule("glass_soul") || is_next_defeat_deadly()) && die({killer})) {
             return;
         }
 
@@ -3760,13 +3781,15 @@ function turn_hourglass() {
 
 /**
  * losing consciousness with too many wounds: the hourglass takes the hero back, whether they carry it or not
+ * @param {Object} [param0]
+ * @param {String} [param0.killer] key of the enemy that dealt the killing blow, if known: it becomes the nemesis
  * @returns {Boolean} whether the regression started (it doesn't if the game couldn't be saved)
  */
-function die() {
+function die({killer = null} = {}) {
     log_message("%HeroName% has died", "hero_defeat");
     //souls linger where the hero fell; a story fight can't be entered again, so they linger at the place it's in
     const death_place = current_location?.is_challenge ? (current_location.parent_location?.id || null) : (current_location?.id || null);
-    return regress({cause: "death", location_id: death_place});
+    return regress({cause: "death", location_id: death_place, killer: enemy_templates[killer] ? killer : null});
 }
 
 /**
@@ -3926,11 +3949,17 @@ function give_free_anchor() {
 /**
  * @param {Object} param0 
  * @param {String} param0.cause "hourglass" or "death"
+ * @param {String} [param0.location_id] where the hero died
+ * @param {String} [param0.killer] enemy that killed the hero
  */
-function regress({cause = "hourglass", location_id = null} = {}) {
+function regress({cause = "hourglass", location_id = null, killer = null} = {}) {
+    if(is_regression_under_way) {
+        //the page is already reloading for one; another blow landing before it does mustn't end the loop a second time
+        return true;
+    }
     const state_before = structuredClone(regression_state);
     record_character_level(character.getCurrentLvl());
-    close_loop({cause, character_level: character.getCurrentLvl(), playtime: game_stats.total_playtime, kills: game_stats.total_kills, location_id});
+    close_loop({cause, character_level: character.getCurrentLvl(), playtime: game_stats.total_playtime, kills: game_stats.total_kills, location_id, killer});
     draw_omens({known_enemies: get_omen_known_enemies()});
     const save = create_save();
     if(!save) {
@@ -3939,6 +3968,8 @@ function regress({cause = "hourglass", location_id = null} = {}) {
         return false;
     }
     localStorage.setItem(get_regression_key(), save);
+    is_regression_under_way = true;
+    end_combat();
     window.location.reload();
     return true;
 }
@@ -4218,6 +4249,11 @@ function leave_limbo() {
                     + "Reach that place in this life to take them back, before they fade", "activity_unlocked");
     }
     check_lingering_souls(); //in case the hero wakes up right where they fell
+    if(regression_state.nemesis) {
+        update_bestiary_entry_name(regression_state.nemesis.enemy); //drawn in the limbo, without the mark
+        log_message(`You remember the ${regression_state.nemesis.enemy} that killed you in life ${regression_state.nemesis.life}. `
+                    + `Your nemesis: you deal +${Math.round(config.nemesis_damage_bonus * 100)}% damage to its kind, and killing one will avenge you`, "activity_unlocked");
+    }
     const foreseen = get_foreseen_world_events();
     if(foreseen.length) {
         log_message(`You remember what is to come: ${foreseen.map(event => `${translate(event.name)} (${get_location_name(event.location_id)}, ${format_world_date(event.start)})`).join("; ")}`, "activity_unlocked");
@@ -7308,13 +7344,13 @@ function enable_dev_console() {
         add_money: (amount) => { add_money_to_character(amount); return character.money; },
         add_souls: (amount) => { regression_state.loop_souls += amount; update_displayed_souls(); return regression_state.loop_souls; },
         regress: () => regress(),
-        //loses consciousness as if defeated in combat (adds a wound, or dies with too many)
-        knock_out: () => {
+        //loses consciousness as if defeated in combat (adds a wound, or dies with too many), by the given enemy (key) if any
+        knock_out: (killer = null) => {
             if(!current_location?.parent_location) {
                 console.error("Only works in a combat location. Try go_to() one first.");
                 return;
             }
-            kill_player({is_combat: true});
+            kill_player({is_combat: true, killer});
             return wound_state.wounds;
         },
         set_wounds: (amount) => { wound_state.wounds = Math.max(0, Math.min(amount, get_max_wounds())); update_displayed_souls(); return wound_state.wounds; },

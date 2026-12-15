@@ -45,12 +45,12 @@ import { regression_state, get_upgrade_cost, get_upgrade_level, wound_state, get
          get_hero_soul_class, get_upgrade_max_level, get_upgrade_unlock_class, get_max_wounds,
          get_active_challenges, get_challenge_soul_multiplier, get_challenge_mastery_count, get_mastery_soul_multiplier, get_enemy_soul_pressure,
          get_current_omens, get_omen_soul_multiplier, get_omen_reroll_cost, get_anchor_slots, get_all_anchors, get_anchor_to_replace,
-         get_imprint_slots } from "./regression.js";
+         get_imprint_slots, get_soul_gain_multiplier } from "./regression.js";
 import { loop_challenges } from "./data/loop_challenges.js";
 import { memories } from "./data/memories.js";
 import { world_events, get_world_minutes, format_world_date } from "./data/world_events.js";
 import { omens } from "./data/omens.js";
-import { monster_classes, get_monster_class } from "./data/monster_classes.js";
+import { monster_classes, get_monster_class, get_soul_value } from "./data/monster_classes.js";
 import { soul_upgrades } from "./data/soul_upgrades.js";
 let activity_anim; //for the activity and gameAction animation interval
 
@@ -5329,6 +5329,17 @@ function update_bestiary_entry_killcount(enemy_name) {
     bestiary_entry_divs[enemy_name].children[1].innerText = enemy_killcount[enemy_name];
 }
 
+/**
+ * redraws the name of a bestiary entry, if there's one: its class badge, and the mark of the nemesis
+ * @param {String} enemy_name 
+ */
+function update_bestiary_entry_name(enemy_name) {
+    const name_div = bestiary_entry_divs[enemy_name]?.querySelector(".bestiary_entry_name");
+    if(name_div && enemy_templates[enemy_name]) {
+        set_HTML(name_div, get_enemy_name_html(enemy_templates[enemy_name]));
+    }
+}
+
 function create_bestiary_loot_line(enemy, loot) {
     const loot_line = document.createElement("div");
     const loot_name = document.createElement("div");
@@ -5762,8 +5773,9 @@ function update_displayed_souls() {
     const lingering = regression_state.lingering_souls;
     const life_omens = get_current_omens();
     const foreseen = get_foreseen_world_events();
+    const nemesis = regression_state.nemesis;
     const line_count = 1 + (wound_state.wounds > 0 ? 1 : 0) + (anchors.length ? 1 : 0) + (challenges.length ? 1 : 0) + (lingering ? 1 : 0)
-                        + (life_omens.length ? 1 : 0) + (foreseen.length ? 1 : 0);
+                        + (nemesis ? 1 : 0) + (life_omens.length ? 1 : 0) + (foreseen.length ? 1 : 0);
     document.documentElement.style.setProperty("--soul_div_height", is_known ? `${line_count * 20 + 5}px` : "0px");
     if(!is_known) {
         return;
@@ -5796,13 +5808,16 @@ function update_displayed_souls() {
         const lingering_line = document.createElement("div");
         lingering_line.id = "lingering_line";
 
+        const nemesis_line = document.createElement("div");
+        nemesis_line.id = "nemesis_line";
+
         const omen_line = document.createElement("div");
         omen_line.id = "omen_line";
 
         const world_event_line = document.createElement("div");
         world_event_line.id = "world_event_line";
 
-        soul_div.append(soul_value, turn_button, wound_value, anchor_line, challenge_line, lingering_line, omen_line, world_event_line);
+        soul_div.append(soul_value, turn_button, wound_value, anchor_line, challenge_line, lingering_line, nemesis_line, omen_line, world_event_line);
     }
 
     const world_event_line = document.getElementById("world_event_line");
@@ -5827,6 +5842,13 @@ function update_displayed_souls() {
         omen_line.title = (regression_state.is_in_limbo ? "Omens drawn for your next life:\n" : "Omens of this life, drawn by the hourglass:\n")
                         + life_omens.map(omen => `${omen.done ? "✓" : (omen.failed ? "✗" : "•")} ${get_omen_line_text(omen)}`).join("\n")
                         + "\nEach fulfilled omen makes all the souls of this life worth more when it ends";
+    }
+
+    const nemesis_line = document.getElementById("nemesis_line");
+    nemesis_line.style.display = nemesis ? "" : "none";
+    if(nemesis) {
+        nemesis_line.textContent = `Nemesis: ${nemesis.enemy} (+${Math.round(config.nemesis_damage_bonus * 100)}% damage to it)`;
+        nemesis_line.title = get_nemesis_text(nemesis);
     }
 
     const lingering_line = document.getElementById("lingering_line");
@@ -5921,7 +5943,42 @@ function get_enemy_name_html(enemy) {
     const pressure = enemy.soul_pressure || 0;
     const title = `${monster_class.id}-class monster` 
                 + (pressure > 0 ? `, ${pressure} class${pressure > 1 ? "es" : ""} above what your soul withstands: stronger than usual` : "");
-    return `${get_class_badge_html({class_id: monster_class.id, soul_pressure: pressure, title})} ${enemy.name}`;
+    const nemesis = regression_state.nemesis;
+    const nemesis_mark = nemesis?.enemy === enemy.name && !regression_state.is_in_limbo
+                        ? ` <span class="nemesis_mark" title="Your nemesis: one of these killed you in life ${nemesis.life}. `
+                          + `You deal +${Math.round(config.nemesis_damage_bonus * 100)}% damage to it, and killing one avenges you">☠</span>` 
+                        : "";
+    return `${get_class_badge_html({class_id: monster_class.id, soul_pressure: pressure, title})} ${enemy.name}${nemesis_mark}`;
+}
+
+/**
+ * @param {Object} nemesis regression_state.nemesis
+ * @returns {Number} souls that avenging the hero would give now (before the omens of the life)
+ */
+function get_vengeance_souls(nemesis) {
+    const rank = enemy_templates[nemesis.enemy]?.rank || 1;
+    return Math.floor(config.nemesis_soul_multiplier * get_soul_value(rank) * get_soul_gain_multiplier());
+}
+
+/**
+ * @param {String} word 
+ * @returns {String} "an" or "a", as said before the word (by its first letter)
+ */
+function get_article(word) {
+    return /^[aeiou]/i.test(word || "") ? "an" : "a";
+}
+
+/**
+ * @param {Object} nemesis regression_state.nemesis
+ * @returns {String} what the nemesis is and what avenging the hero gives, for tooltips and the limbo
+ */
+function get_nemesis_text(nemesis) {
+    const place = nemesis.location_id ? ` in ${locations[nemesis.location_id]?.name || nemesis.location_id}` : "";
+    return `${get_article(nemesis.enemy) === "an" ? "An" : "A"} ${nemesis.enemy} killed you in life ${nemesis.life}${place}` 
+            + (nemesis.times > 1 ? ` (its kind has killed you ${nemesis.times} times in a row)` : "") + ". "
+            + `Until you kill one, you deal +${Math.round(config.nemesis_damage_bonus * 100)}% damage to them. `
+            + `Killing one avenges you: the hourglass draws about ${format_number(get_vengeance_souls(nemesis))} souls from it. `
+            + "Dying to another kind of monster makes that one your nemesis instead";
 }
 
 /**
@@ -6243,10 +6300,15 @@ function create_limbo_history() {
             lingering_text = ` | Left ${format_number(entry.lingering)} souls in ${locations[entry.lingering_location]?.name || entry.lingering_location} `
                             + `(${entry.lingering_recovered ? "taken back" : (is_waiting ? "still there" : "faded")})`;
         }
+        let killer_text = "";
+        if(entry.killer) {
+            killer_text = ` | Killed by ${get_article(entry.killer)} ${entry.killer}`
+                        + (entry.avenged ? ` (avenged in life ${entry.avenged})` : (regression_state.nemesis?.life === entry.life ? " (not avenged yet)" : ""));
+        }
         details.textContent = `Soul class ${entry.soul_class} | ${entry.wounds} wound${entry.wounds === 1 ? "" : "s"}`
                             + (entry.challenges.length ? ` | Challenges: ${entry.challenges.map(id => translate(loop_challenges[id]?.name || id)).join(", ")}` : "")
                             + (entry.omen_total ? ` | Omens ${entry.omens}/${entry.omen_total}` : "")
-                            + lingering_text;
+                            + killer_text + lingering_text;
 
         row.append(head, details);
         container.appendChild(row);
@@ -6401,6 +6463,22 @@ function create_limbo_chronicle() {
  * (re)draws the limbo: stored souls, the soul upgrades that can be bought with them, the omens and challenges of the next loop,
  * the past lives and the memories
  */
+/**
+ * @returns {String} the limbo's words about the hero's nemesis (with a space before), or nothing without one
+ */
+function get_limbo_nemesis_text() {
+    const nemesis = regression_state.nemesis;
+    if(!nemesis) {
+        return "";
+    }
+    const souls = format_number(get_vengeance_souls(nemesis));
+    if(regression_state.last_end === "death" && nemesis.life === regression_state.loop_count) {
+        return ` You still see the ${nemesis.enemy} that dealt the killing blow: its kind is your nemesis now. In your next life, you will deal `
+                + `+${Math.round(config.nemesis_damage_bonus * 100)}% damage to them, and killing one will avenge you (about ${souls} souls).`;
+    }
+    return ` Your nemesis, the ${nemesis.enemy} that killed you in life ${nemesis.life}, still waits for your vengeance (about ${souls} souls).`;
+}
+
 function update_limbo_screen() {
     let limbo_screen = document.getElementById("limbo_screen");
     if(!limbo_screen) {
@@ -6426,7 +6504,8 @@ function update_limbo_screen() {
                        +"Some of them could be bound to you for good, before the sand settles and you wake up again."
                        +(lingering ? ` ${format_number(lingering.amount)} souls slipped through the crack as you fell, and linger in ${locations[lingering.location_id]?.name || lingering.location_id}. `
                                      +"Reach that place in your next life to take them back, or they will fade." : "")
-                       +(faded ? ` The ${format_number(faded.amount)} souls you left in ${locations[faded.location_id]?.name || faded.location_id} have faded.` : "");
+                       +(faded ? ` The ${format_number(faded.amount)} souls you left in ${locations[faded.location_id]?.name || faded.location_id} have faded.` : "")
+                       +get_limbo_nemesis_text();
 
     const status = document.createElement("div");
     status.id = "limbo_status";
@@ -7027,6 +7106,8 @@ function is_element_above_x(element, x) {
 
 export {
     get_enemy_name_html,
+    get_article,
+    update_bestiary_entry_name,
     format_number,
     update_displayed_character_title,
     update_displayed_anchor_button,
