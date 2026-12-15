@@ -81,6 +81,10 @@ const config = {
     //soul imprints (step 12): in the limbo, an item of the life that ended can be imprinted to wake up with it, for this share of its value in souls
     imprint_cost_per_value: 0.5,
     imprint_min_cost: 50,
+    //nemesis (step 13): the monster that killed the hero; until avenged, the hero deals this much more damage to it (0.25: +25%),
+    //and killing it gives this multiplier of its soul value in souls
+    nemesis_damage_bonus: 0.25,
+    nemesis_soul_multiplier: 25,
 };
 
 

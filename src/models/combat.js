@@ -9,6 +9,7 @@ import { item_templates } from "../items.js";
 import { add_xp_to_character, add_xp_to_skill, change_stance, current_stance, finish_combat_round, game_options, game_stats, kill_target, kill_player, process_current_loot, selected_stance, tickrate, use_stamina } from "../main.js";
 import { get_hit_chance } from "../misc.js";
 import { do_onhit_animation, do_onstart_animation, do_effect_animation, fill_fighter_divs, remove_onhit_animation, update_attack_bar, update_displayed_health_of_fighter } from "../ui/combat_display.js";
+import { get_nemesis_damage_multiplier } from "../regression.js";
 
 let maximum_time_correction = 10;
 
@@ -297,6 +298,8 @@ class Combat {
                         }
                     }
                 });
+                //the kind of monster that killed the hero in a past life, until avenged
+                damage_modifier *= get_nemesis_damage_multiplier(target.name);
             } else if(target.tags.main_character){
                 Object.keys(fighter.tags).forEach(tag => {
                     if(enemy_tag_to_skill_mapping[tag]) {
@@ -451,7 +454,7 @@ class Combat {
 
         if(fainted) {
             if(target.tags.main_character) {
-                kill_player({is_combat: true});
+                kill_player({is_combat: true, killer: this.is_special_combat ? null : fighter.name});
                 return;
             } else {
                 if(fighter.tags.main_character) {

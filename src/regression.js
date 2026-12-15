@@ -29,6 +29,9 @@ import { omens } from "./data/omens.js";
 
     omens (data/omens.js) are goals drawn for the next life when a loop ends; each one fulfilled in that life multiplies
     all its souls a little more when it ends
+
+    the nemesis is the kind of monster that killed the hero at their last death: until the hero kills one again (vengeance),
+    in any later life, they deal more damage to it, and the vengeance gives souls
 */
 
 const regression_state = {
@@ -69,6 +72,10 @@ const regression_state = {
     //soul imprints: inventory keys of the items of the life that ended that the hero imprinted in this limbo, so that they wake up with them;
     //they are added to the save right away, and again if the destination is changed; emptied on waking up and when a loop ends
     limbo_imprints: [],
+    //the kind of monster that dealt the killing blow at the last death, until avenged: {enemy (enemy_templates key), life (the one it ended),
+    //location_id, times (deaths it caused without being avenged in between)}; a death by another monster replaces it
+    nemesis: null,
+    vengeances: 0, //nemeses avenged
 };
 
 //wounds belong to the current loop: saved on their own and reset by a regression
@@ -287,8 +294,9 @@ function get_kept_material(upgrades = regression_state.upgrades) {
  * @param {Number} [param0.playtime] game_stats.total_playtime now (seconds)
  * @param {Number} [param0.kills] game_stats.total_kills now
  * @param {String} [param0.location_id] where the hero died; with a death, config.death_soul_loss of the loop's souls linger there
+ * @param {String} [param0.killer] with a death in combat, the enemy that dealt the killing blow: it becomes the nemesis
  */
-function close_loop({cause = "hourglass", character_level = 0, playtime = 0, kills = 0, location_id = null} = {}) {
+function close_loop({cause = "hourglass", character_level = 0, playtime = 0, kills = 0, location_id = null, killer = null} = {}) {
     regression_state.last_end = cause;
     regression_state.limbo_imprints = [];
     //souls left at the previous death that weren't taken back in this life are gone
@@ -332,6 +340,11 @@ function close_loop({cause = "hourglass", character_level = 0, playtime = 0, kil
         entry.lingering = lingering;
         entry.lingering_location = location_id;
         regression_state.lingering_souls = {amount: lingering, location_id, life: entry.life};
+    }
+    if(cause === "death" && killer) {
+        entry.killer = killer;
+        const previous = regression_state.nemesis;
+        regression_state.nemesis = {enemy: killer, life: entry.life, location_id, times: previous?.enemy === killer ? (previous.times || 1) + 1 : 1};
     }
     regression_state.loop_history.push(entry);
     if(regression_state.loop_history.length > config.loop_history_size) {
@@ -403,6 +416,7 @@ function get_omen_context(context = {}) {
         soul_index: get_hero_soul_class().index,
         highest_level: regression_state.highest_character_level || 0,
         lingering: regression_state.lingering_souls ? {location_id: regression_state.lingering_souls.location_id} : null,
+        nemesis: regression_state.nemesis ? {enemy: regression_state.nemesis.enemy} : null,
         known_enemies: [],
         ...context,
     };
@@ -502,6 +516,7 @@ const regression_achievement_checks = {
     "Ascended soul": () => get_hero_soul_class().index === monster_classes.length - 1,
     "Foretold": () => regression_state.loop_history.some(entry => entry.omen_total >= config.omen_count && entry.omens >= entry.omen_total),
     "Fate-changer": () => (regression_state.changed_fates || 0) >= 1,
+    "Avenger": () => (regression_state.vengeances || 0) >= 1,
 };
 
 /**
@@ -521,6 +536,40 @@ function recover_lingering_souls(location_id) {
         entry.lingering_recovered = true;
     }
     return lingering.amount;
+}
+
+/**
+ * @param {String} enemy_id 
+ * @returns {Number} multiplier of the damage the hero deals to that enemy: more against their nemesis (outside of the limbo)
+ */
+function get_nemesis_damage_multiplier(enemy_id) {
+    const nemesis = regression_state.nemesis;
+    if(!nemesis || regression_state.is_in_limbo || nemesis.enemy !== enemy_id) {
+        return 1;
+    }
+    return 1 + Math.max(0, config.nemesis_damage_bonus || 0);
+}
+
+/**
+ * the hero killed an enemy: if it's their nemesis, they're avenged, and get souls (to the current loop's souls)
+ * @param {String} enemy_id 
+ * @param {Number} soul_value soul value of the enemy (data/monster_classes.js)
+ * @returns {Object|null} {souls, nemesis (as it was)} if it was a vengeance
+ */
+function avenge_nemesis(enemy_id, soul_value) {
+    const nemesis = regression_state.nemesis;
+    if(!nemesis || regression_state.is_in_limbo || nemesis.enemy !== enemy_id) {
+        return null;
+    }
+    const souls = config.nemesis_soul_multiplier * (soul_value || 0) * get_soul_gain_multiplier();
+    regression_state.loop_souls += souls;
+    regression_state.vengeances = (regression_state.vengeances || 0) + 1;
+    regression_state.nemesis = null;
+    const entry = regression_state.loop_history.find(past_life => past_life.life === nemesis.life);
+    if(entry) {
+        entry.avenged = regression_state.loop_count + 1;
+    }
+    return {souls, nemesis};
 }
 
 /**
@@ -569,7 +618,8 @@ function load_regression_state(saved) {
          last_end: null, last_destination: null, has_anchors: true,
          highest_character_level: 0, cleared_zones: {}, active_challenges: [], challenge_records: {},
          loop_history: [], loop_end_counts: {hourglass: 0, death: 0}, best_loop: null, loop_start: null, loop_wounds: 0, memories: {},
-         lingering_souls: null, faded_souls: null, omens: null, event_outcomes: {}, changed_fates: 0, limbo_imprints: []}, 
+         lingering_souls: null, faded_souls: null, omens: null, event_outcomes: {}, changed_fates: 0, limbo_imprints: [],
+         nemesis: null, vengeances: 0}, 
         saved || {});
 }
 
@@ -970,6 +1020,6 @@ export {
     get_mastery_soul_multiplier, toggle_challenge, register_challenge_clear, get_enemy_soul_pressure,
     regression_achievement_checks, get_earned_regression_achievements, remember, recover_lingering_souls,
     get_current_omens, get_omen_soul_multiplier, draw_omens, get_omen_reroll_cost, reroll_omen, start_omens, advance_omens,
-    learn_world_event_outcome,
+    learn_world_event_outcome, get_nemesis_damage_multiplier, avenge_nemesis,
     get_imprint_slots, get_imprint_cost, get_saved_item_key, does_save_hold_item,
 };

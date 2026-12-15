@@ -1130,6 +1130,9 @@ const achievements = {
     "achievement fate-changer name": "Fate-changer",
     "achievement fate-changer desc": "Made an event end otherwise than in a past life",
     "achievement fate-changer title": "the Fate-changer",
+    "achievement avenger name": "Avenger",
+    "achievement avenger desc": "Killed the monster that killed you in a past life",
+    "achievement avenger title": "the Avenger",
 
     "soul upgrade sharpened soul name": "Sharpened soul",
     "soul upgrade sharpened soul desc": "Whatever you learn sinks in a little deeper",
@@ -1203,6 +1206,8 @@ const achievements = {
     "omen return desc": "Take back the souls that linger in {%param(0)%}",
     "omen defiance name": "Omen of defiance",
     "omen defiance desc": "Slay {%param(0)%} monsters that press on your soul",
+    "omen vengeance name": "Omen of vengeance",
+    "omen vengeance desc": "Avenge yourself: kill a {%param(0)%}, your nemesis",
 }
 
 const english = {...dialogues, ...racial, ...ui, ...stats, ...skills, ...bio, ...misc_texts, ...locations, ...location_types, ...achievements};

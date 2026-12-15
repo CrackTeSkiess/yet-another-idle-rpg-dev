@@ -147,7 +147,7 @@ src/
   without its `regression` part. `build_regressed_save()` uses it as the base instead of the fresh game, so a
   regression returns to that moment with the current meta progress. Saves from before anchors (no
   `regression.has_anchors`) get a free anchor at their current state on load (`give_free_anchor()`).
-  The souls block shrinks the inventory list through `--soul_div_height` (one line per shown row: souls, wounds, anchors, challenges, lingering souls, omens, foreseen world event).
+  The souls block shrinks the inventory list through `--soul_div_height` (one line per shown row: souls, wounds, anchors, challenges, lingering souls, nemesis, omens, foreseen world event).
   Step 3 mechanics: more `keeps` (`pocket`: favourite stacks of the carried inventory, unique items excluded;
   `paths`: the unlocked bit of locations that are neither properties nor `ChallengeZone`s; `level_share`: the hero starts
   at that share of `regression_state.highest_character_level`, written to `levels.person[hero].total_xp`, which is what
@@ -173,7 +173,7 @@ src/
   when missing; `loop_wounds` counts healed wounds too), keeps the last `config.loop_history_size`, and updates `loop_end_counts`
   and `best_loop`. The limbo lists the last `config.loop_history_shown` in a collapsible "Past lives". `total_kills` counts the
   kills that count for the bestiary (it was never incremented before). **Regression achievements** ("Revenant", "Twice-born",
-  "Wheel of lives", "Unscathed", "Unbroken glass", "Challenger", "Ascended soul", "Foretold" (step 8), "Fate-changer" (step 11), in `data/achievements.js`, each with a title)
+  "Wheel of lives", "Unscathed", "Unbroken glass", "Challenger", "Ascended soul", "Foretold" (step 8), "Fate-changer" (step 11), "Avenger" (step 13), in `data/achievements.js`, each with a title)
   are earned when their check in `regression_achievement_checks` (`regression.js`) is true: `grant_regression_achievements()`
   runs at startup (so after each regression) and when a challenge is mastered. A new one needs an achievement and a check.
   Step 6, **memories** (`src/data/memories.js`): knowledge kept through regressions, unlike `global_flags`, which belong to
@@ -196,7 +196,8 @@ src/
   lists them, and each can be rerolled for stored souls (`reroll_omen()`, cost from the last life's souls, doubled for each reroll in
   the same limbo). `start_omens()` runs on waking up. main.js reports events with `advance_omen_progress(event, details)`: `kill`
   (`kill_target`), `clear` (`finish_combat_round`, not story fights), `craft` (next to each `total_crafting_successes`), `gather`,
-  `level` (`add_xp_to_character`), `lingering` (`check_lingering_souls`), `wound` (`kill_player`, it makes "Unbroken" fail), and
+  `level` (`add_xp_to_character`), `lingering` (`check_lingering_souls`), `wound` (`kill_player`, it makes "Unbroken" fail), `vengeance`
+  (`kill_target`, step 13), and
   `close_loop()` reports `end`. A new omen needs an `event`, a `target` or `prepare()`, an `advance()` and texts; `isAvailable(context)`
   limits when it's drawn. Each fulfilled omen adds its `soul_bonus` to `get_omen_soul_multiplier()`, which multiplies the loop's souls
   in `close_loop()` (before the death loss). History entries get `omens` / `omen_total`, and fulfilling them all earns "Foretold".
@@ -246,6 +247,17 @@ src/
   adds the imprinted items again, unless the destination already holds them (`does_save_hold_item()`), and an item the destination already
   holds can't be imprinted. `leave_limbo()` and `close_loop()` empty the list. Without the source save (it's removed on waking up), nothing
   can be imprinted.
+  Step 13, **nemesis**: `combat.js` passes the enemy that dealt the blow (`fighter.name`, an `enemy_templates` key; none in special
+  combats) to `kill_player({killer})`, then `die({killer})` and `regress({killer})`. With a death, `close_loop()` writes it in the history entry
+  (`killer`) and makes it `regression_state.nemesis` (`{enemy, life, location_id, times}`; a death by the same kind adds to `times`, another kind
+  replaces it, the hourglass keeps it). Until avenged, the hero deals ×(1 + `config.nemesis_damage_bonus`) damage to that kind
+  (`get_nemesis_damage_multiplier()` in `combat.js`, also in story fights), and enemies of that kind show ☠ (`get_enemy_name_html()`, the bestiary too).
+  The hero's first kill of one (`avenge_nemesis()` in `kill_target`, bestiary kills only) gives `config.nemesis_soul_multiplier` × its soul value
+  (× the soul gain multiplier), counts in `vengeances` (achievement "Avenger"), sets `avenged` (the life) on the entry of the life it ended, and
+  clears the nemesis. The "Vengeance" omen (event `vengeance`) is only drawn while there's a nemesis (`context.nemesis`). The souls block, the limbo
+  intro, the past lives and waking up show it. The dev console's `knock_out(enemy_id)` takes the killer. The balance model doesn't simulate deaths.
+  Once `regress()` has saved, `is_regression_under_way` makes later calls to it (and `kill_player`) do nothing until the page reloads, and the
+  combat is ended: several enemies striking at once could otherwise end the loop twice (a phantom life in the history).
 - **Monster classes and long-term balance** (`src/data/monster_classes.js`): classes F, E, D, C, B, A, S come from the
   enemy `rank` (F 1–2, E 3–4, D 5–6, C 7, B 8, A 9–10, S 11+), so a new enemy only needs a sensible rank (the verifier
   requires a whole number of at least 1). Each class has a `soul_value` (souls per kill, ×`config.soul_value_rank_multiplier`

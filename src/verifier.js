@@ -1013,6 +1013,10 @@ function Verify_Game_Objects() {
         console.error(`config.imprint_cost_per_value should be at least 0 and config.imprint_min_cost at least 1`);
         results[1]++;
     }
+    if(!(config.nemesis_damage_bonus >= 0 && config.nemesis_soul_multiplier >= 0)) {
+        console.error(`config.nemesis_damage_bonus and config.nemesis_soul_multiplier should be at least 0`);
+        results[1]++;
+    }
     if(!(Number.isInteger(config.omen_count) && config.omen_count >= 0 && config.omen_count <= Object.keys(omens).length)) {
         console.error(`config.omen_count should be a whole number from 0 to the number of omens (${Object.keys(omens).length})`);
         results[1]++;

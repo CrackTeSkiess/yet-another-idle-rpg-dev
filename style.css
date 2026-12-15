@@ -2969,12 +2969,12 @@ i {
 	cursor: default;
 }
 
-#wound_value, #anchor_line, #challenge_line, #lingering_line, #omen_line, #world_event_line {
+#wound_value, #anchor_line, #challenge_line, #lingering_line, #nemesis_line, #omen_line, #world_event_line {
 	flex-basis: 100%;
 }
 
 /* one line at most, the tooltip has the details */
-#challenge_line, #lingering_line, #omen_line, #world_event_line {
+#challenge_line, #lingering_line, #nemesis_line, #omen_line, #world_event_line {
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -2982,6 +2982,10 @@ i {
 
 #lingering_line {
 	color: #9fd6c9;
+}
+
+#nemesis_line {
+	color: #f08a7a;
 }
 
 #omen_line {
@@ -3624,4 +3628,8 @@ i {
 	color: #ff5252;
 	font-size: 10px;
 	margin-left: 1px;
+}
+.nemesis_mark {
+	color: #f08a7a;
+	cursor: help;
 }

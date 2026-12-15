@@ -153,6 +153,17 @@ const achievements = {};
             }
         }
     });
+    achievements["Avenger"] = new Achievement({
+        //for killing the monster that killed you in a past life (the nemesis, see regression.js)
+        name: "achievement avenger name",
+        description: "achievement avenger desc",
+        title: "achievement avenger title",
+        bonuses: {
+            xp_multipliers: {
+                Stubbornness: 1.1,
+            }
+        }
+    });
 })();
 
 
