@@ -46,6 +46,7 @@ import { update_bestiary_entry_tooltip } from "./display.js";
 import AvailabilityComponent from "./components/availability_component.js";
 import { availabilities, availability_havers } from "./data/component_references.js";
 import { Rewards } from "./rewards.js";
+import { gem_list, gem_tiers, get_gem_value, get_socket_category, get_socket_count, get_gem_bonus, add_gem_bonus, sort_gems } from "./data/gems.js";
 
 availabilities["item"] = {};
 
@@ -240,6 +241,9 @@ class Item {
         }
         if(this.quality) {
             key.quality = this.quality;
+        }
+        if(this.gems?.length) {
+            key.gems = [...this.gems];
         }
         return JSON.stringify(key);
     }
@@ -477,6 +481,20 @@ class ArmorComponent extends ItemComponent {
     }
 }
 
+class Gem extends OtherItem {
+    /**
+     * set into the sockets of equipment, see data/gems.js
+     * @param {*} item_data also takes gem_type (key of gem_types) and gem_tier (index in gem_tiers)
+     */
+    constructor(item_data) {
+        super(item_data);
+        this.item_type = "GEM";
+        this.gem_type = item_data.gem_type;
+        this.gem_tier = item_data.gem_tier;
+        this.tags["gem"] = true;
+    }
+}
+
 class UsableItem extends Item {
     constructor(item_data) {
         super(item_data);
@@ -498,7 +516,53 @@ class Equippable extends Item {
         this.use_quality = item_data.use_quality ?? true;
         this.quality = Math.round(Number(item_data.quality)) || 100;
 
+        //ids of the gems set into it (see data/gems.js), sorted; only the known ones are kept
+        this.gems = sort_gems(item_data.gems).filter(gem_id => item_templates[gem_id]?.tags.gem);
+
         this.tags["equippable"] = true;
+    }
+
+    /**
+     * @param {Number} [quality] another quality than its own (e.g. for a crafting preview)
+     * @returns {Number} how many gems it can hold (from its rarity, see get_socket_count() in data/gems.js)
+     */
+    getSocketCount(quality) {
+        return get_socket_count(this, quality);
+    }
+
+    /**
+     * @returns {String|null} kind of socket ("weapon", "armor", "shield", "jewelry"), null if it can't hold gems
+     */
+    getSocketCategory() {
+        return get_socket_category(this);
+    }
+
+    /**
+     * @returns {Array} ids of the gems that count: those that fit into its sockets
+     */
+    getActiveGems() {
+        return this.gems.slice(0, this.getSocketCount());
+    }
+
+    /**
+     * bonuses of its gems, kept apart from getStats(): those of all worn items are summed (see Person.addAllEquipmentBonus())
+     * @returns {Object} {stat: {flat, bonus}}, bonus being 0.02 for +2%
+     */
+    getGemStats() {
+        if(!this.gem_stats) {
+            const category = this.getSocketCategory();
+            this.gem_stats = {};
+            this.getActiveGems().forEach(gem_id => add_gem_bonus(this.gem_stats, get_gem_bonus(gem_id, category)));
+        }
+        return this.gem_stats;
+    }
+
+    getGemsValue() {
+        return this.gems.reduce((sum, gem_id) => sum + (item_templates[gem_id]?.getBaseValue() || 0), 0);
+    }
+
+    getBaseValue(args) {
+        return super.getBaseValue(args) + (this.gems?.length ? this.getGemsValue() : 0);
     }
 
     getItemTier() {
@@ -1197,6 +1261,8 @@ function getItem(item_data) {
             else throw new Error(`Item ${item_data.name} has a wrong component type`);
         case "MATERIAL":
             return new Material(item_data);
+        case "GEM":
+            return new Gem(item_data);
         default:
             console.log(item_data);
             throw new Error(`Wrong item type: ${item_data.item_type}`);
@@ -1208,9 +1274,12 @@ function getItem(item_data) {
  * @returns {Item} item of proper type, created based on item_key
  */
 function getItemFromKey(key) {
-    let {id, components, quality} = JSON.parse(key);
+    let {id, components, quality, gems} = JSON.parse(key);
     if(id && !quality) {
         if(item_templates[id]) {
+            if(gems?.length) {
+                return getItem({...item_templates[id], gems});
+            }
             return getItem(item_templates[id]);
         } else {
             throw new Error(`Inventory item "${key}" couldn't be found!`);
@@ -1223,7 +1292,7 @@ function getItemFromKey(key) {
             } else if(!item_templates[handle]) {
                 throw new Error(`Weapon handle component "${handle}" couldn't be found!`);
             } else {
-                return getItem({components, quality, equip_slot: "weapon", item_type: "EQUIPPABLE"});
+                return getItem({components, quality, equip_slot: "weapon", item_type: "EQUIPPABLE", gems});
             }
         } else if(shield_base){ //shield
             if(!item_templates[shield_base]){
@@ -1231,7 +1300,7 @@ function getItemFromKey(key) {
             } else if(!item_templates[handle]) {
                 throw new Error(`Shield handle component "${handle}" couldn't be found!`);
             } else {
-                return getItem({components, quality, equip_slot: "off-hand", item_type: "EQUIPPABLE"});
+                return getItem({components, quality, equip_slot: "off-hand", item_type: "EQUIPPABLE", gems});
             }
         } else if(internal) { //armor
             if(!item_templates[internal]){
@@ -1243,13 +1312,13 @@ function getItemFromKey(key) {
                 if(!equip_slot) {
                     return;
                 }
-                return getItem({components, quality, equip_slot, item_type: "EQUIPPABLE"});
+                return getItem({components, quality, equip_slot, item_type: "EQUIPPABLE", gems});
             }
         } else {
             throw new Error(`Inventory key "${key}" seems to refer to non-existing item type!`);
         }
     } else if(quality) { //no comps but quality (clothing / artifact?)
-        return getItem({...item_templates[id], quality});
+        return getItem({...item_templates[id], quality, gems});
     } else {
         throw new Error(`Inventory key "${key}" is incorrect!`);
     }
@@ -4069,6 +4138,20 @@ function add_gear() {
     });
 })();
 
+//gems, see data/gems.js
+function add_gems() {
+    Object.keys(gem_list).forEach(gem_id => {
+        const {type_id, tier_index} = gem_list[gem_id];
+        item_templates[gem_id] = new Gem({
+            name: gem_id,
+            description: `${gem_tiers[tier_index].description} It can be set into the socket of a piece of equipment.`,
+            value: get_gem_value(tier_index),
+            gem_type: type_id,
+            gem_tier: tier_index,
+        });
+    });
+}
+
 //setup ids
 function setup_ids() {
     Object.keys(item_templates).forEach(id => {
@@ -4088,6 +4171,7 @@ function setup_ids() {
 add_gear_components();
 crafting_component_manager.fill_components();
 add_gear();
+add_gems();
 setup_ids();
 
 availability_havers.push(Item);
@@ -4097,7 +4181,7 @@ export {
     item_log,
     Item, OtherItem, UsableItem,
     Armor, Shield, Weapon, Cape, Artifact, Book,
-    Material, WeaponComponent, ArmorComponent, ShieldComponent, Amulet,
+    Material, WeaponComponent, ArmorComponent, ShieldComponent, Amulet, Gem,
     getItem, getItemFromKey,
     round_item_price, getArmorSlot, getEquipmentValue,
     book_stats, BookData,

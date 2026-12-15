@@ -164,6 +164,17 @@ const achievements = {};
             }
         }
     });
+    achievements["Resonant soul"] = new Achievement({
+        //for resonating with past lives of config.resonance_achievement_callings different callings (see regression.js)
+        name: "achievement resonant soul name",
+        description: "achievement resonant soul desc",
+        title: "achievement resonant soul title",
+        bonuses: {
+            xp_multipliers: {
+                all_skill: 1.03,
+            }
+        }
+    });
 })();
 
 

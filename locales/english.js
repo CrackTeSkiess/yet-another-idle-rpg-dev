@@ -1139,6 +1139,9 @@ const achievements = {
     "achievement avenger name": "Avenger",
     "achievement avenger desc": "Killed the monster that killed you in a past life",
     "achievement avenger title": "the Avenger",
+    "achievement resonant soul name": "Resonant soul",
+    "achievement resonant soul desc": "Resonated with past lives of three different callings",
+    "achievement resonant soul title": "of Many Lives",
 
     "soul upgrade sharpened soul name": "Sharpened soul",
     "soul upgrade sharpened soul desc": "Whatever you learn sinks in a little deeper",

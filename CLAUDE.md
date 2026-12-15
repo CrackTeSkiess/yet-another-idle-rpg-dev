@@ -48,7 +48,7 @@ There are no automated tests. Validation means running the game in a browser and
 - **Dev console**: set `enable_dev_mode: true` in `src/config.js` (keep it `false` in commits). This puts
   helpers on `window`: `give({...rewards})`, `add_active_effect(key, minutes)`, `add_money`, `add_xp`,
   `add_skill_xp`, `go_to(location)`, `set_flag`, `set_speed(n)`, `simulate_combat`, `list_items()`,
-  `add_souls(n)`, `set_total_souls(n)`, `balance_report()`, `regress()`, `knock_out()` (a defeat in the current combat location), `set_wounds(n)`,
+  `add_souls(n)`, `set_total_souls(n)`, `give_gems(tier, count)`, `balance_report()`, `regress()`, `knock_out()` (a defeat in the current combat location), `set_wounds(n)`,
   `list_locations()`, `list_dialogues()`, `list_flags()`, `show_data_viewer()`, etc.
   (see `enable_dev_console()` in `src/main.js`).
 - Headless check: Playwright and Chromium are available in cloud sessions. Serve the repo, load the page
@@ -79,7 +79,7 @@ src/
   data/             content definitions and registries: locations, dialogues, skills, npcs,
                     traders, inventory_templates, interactables, achievements, guilds,
                     storage, character, component_references, soul_upgrades, monster_classes,
-                    loop_challenges, memories
+                    loop_challenges, memories, omens, world_events, gems
   models/           classes: Location types, Person/Hero/NPC, Interactable, Skill, Combat,
                     GameAction/DialogueAction, Achievement, StatHaver, TradeItem, Story
   components/       composable parts: availability, dialogue, inventory, equipment,
@@ -147,7 +147,7 @@ src/
   without its `regression` part. `build_regressed_save()` uses it as the base instead of the fresh game, so a
   regression returns to that moment with the current meta progress. Saves from before anchors (no
   `regression.has_anchors`) get a free anchor at their current state on load (`give_free_anchor()`).
-  The souls block shrinks the inventory list through `--soul_div_height` (one line per shown row: souls, wounds, anchors, challenges, lingering souls, nemesis, omens, foreseen world event).
+  The souls block shrinks the inventory list through `--soul_div_height` (one line per shown row: souls, wounds, anchors, challenges, lingering souls, nemesis, resonance, omens, foreseen world event).
   Step 3 mechanics: more `keeps` (`pocket`: favourite stacks of the carried inventory, unique items excluded;
   `paths`: the unlocked bit of locations that are neither properties nor `ChallengeZone`s; `level_share`: the hero starts
   at that share of `regression_state.highest_character_level`, written to `levels.person[hero].total_xp`, which is what
@@ -173,7 +173,7 @@ src/
   when missing; `loop_wounds` counts healed wounds too), keeps the last `config.loop_history_size`, and updates `loop_end_counts`
   and `best_loop`. The limbo lists the last `config.loop_history_shown` in a collapsible "Past lives". `total_kills` counts the
   kills that count for the bestiary (it was never incremented before). **Regression achievements** ("Revenant", "Twice-born",
-  "Wheel of lives", "Unscathed", "Unbroken glass", "Challenger", "Ascended soul", "Foretold" (step 8), "Fate-changer" (step 11), "Avenger" (step 13), in `data/achievements.js`, each with a title)
+  "Wheel of lives", "Unscathed", "Unbroken glass", "Challenger", "Ascended soul", "Foretold" (step 8), "Fate-changer" (step 11), "Avenger" (step 13), "Resonant soul" (step 14), in `data/achievements.js`, each with a title)
   are earned when their check in `regression_achievement_checks` (`regression.js`) is true: `grant_regression_achievements()`
   runs at startup (so after each regression) and when a challenge is mastered. A new one needs an achievement and a check.
   Step 6, **memories** (`src/data/memories.js`): knowledge kept through regressions, unlike `global_flags`, which belong to
@@ -258,6 +258,17 @@ src/
   intro, the past lives and waking up show it. The dev console's `knock_out(enemy_id)` takes the killer. The balance model doesn't simulate deaths.
   Once `regress()` has saved, `is_regression_under_way` makes later calls to it (and `kill_player`) do nothing until the page reloads, and the
   combat is ended: several enemies striking at once could otherwise end the loop twice (a phantom life in the history).
+  Step 14, **resonance**: `regression_state.loop_start.skill_levels` holds the sum of the hero's skill levels per skill category (parent skills left out) when the
+  life started (`get_skill_levels_by_category()` in main.js; set at startup when missing, then by `close_loop()`). `close_loop()` (given
+  `skill_levels` by `regress()`) writes the levels gained per category in the history entry (`skill_levels`) and its `calling`, the category
+  with the most (`get_calling()`). In the limbo, `resonate_with_life(life)` (`resonate_with_past_life()` in main.js, which asks to confirm)
+  takes `get_resonance_cost()` stored souls (`config.resonance_cost_share` of the souls that life stored, at least `config.resonance_min_cost`)
+  and sets `regression_state.resonance` (`{life, category, bonus}`, bonus = `config.resonance_bonus_per_level` per level gained in the calling,
+  up to `config.resonance_max_bonus`): `get_upgrade_bonuses()` adds a `category_<calling>` xp multiplier while it's set, so for the whole
+  next life. One per limbo, and each past life once (`resonated` on its entry; `get_resonance_obstacle()` says why not). `close_loop()` writes
+  it in the entry (`resonance`) and clears it. `resonated_callings` counts the callings resonated with ("Resonant soul" at
+  `config.resonance_achievement_callings`). The limbo's "Resonance" section lists the lives with a calling; past lives, the souls block and
+  waking up show it. Lives from before resonance have no calling.
 - **Monster classes and long-term balance** (`src/data/monster_classes.js`): classes F, E, D, C, B, A, S come from the
   enemy `rank` (F 1–2, E 3–4, D 5–6, C 7, B 8, A 9–10, S 11+), so a new enemy only needs a sensible rank (the verifier
   requires a whole number of at least 1). Each class has a `soul_value` (souls per kill, ×`config.soul_value_rank_multiplier`
@@ -276,6 +287,25 @@ src/
   challenges) an S-class soul takes about 3200 h (3600 h without omens) and the first S kill about 550 h; with loop challenges
   (`challenge_soul_bonus`, `challenge_ramp_penalty`, `mastered_challenges`) about 2000–2500 h. The model buys the cheapest upgrade first, so it spreads souls over the attributes. The model doesn't simulate combat: re-run it and check its assumptions after changing souls,
   thresholds, upgrades or challenges.
+- **Gems** (`src/data/gems.js`): six types (ruby, emerald, topaz, sapphire, diamond, amethyst) in seven tiers that match the monster
+  classes (Cracked F … Aeonic S); `gem_list` maps each id (`"Cracked ruby"`) to `{type_id, tier_index}`, and `add_gems()` in items.js
+  makes their templates (class `Gem`, item_type `"GEM"`, tag `gem`; value ×`config.gem_fuse_count` per tier). An `Equippable` has
+  `gems` (ids, kept sorted by `sort_gems()` so that the same gems give the same key), `getSocketCount(quality)` (from the rarity,
+  `config.gem_sockets_by_rarity`; amulets and rings `config.gem_jewelry_sockets`; artifacts and tools none) and `getGemStats()`,
+  kept apart from `getStats()` (Artifact, Amulet and Ring override that one). A gem's bonus depends on the kind of socket
+  (`get_socket_category()`: weapon, armor (head, torso, arms, legs, feet, cape), shield, jewelry): `effects[category]` is
+  `{stat: {flat}}` or `{stat: {bonus}}` (0.02: +2%) at the first tier, ×`config.gem_tier_multiplier` per tier; a type without
+  an effect for a category can't go there. `Person.addAllEquipmentBonus()` sums the gems of all worn items, bonuses too, into
+  the `gems` stat source. Gems are part of the item: the inventory key gets `gems` (only when there are some, so other keys
+  don't change), `getItemFromKey()` passes them on, the value includes them, the equipment load and the v0.6 inventory load
+  pass them to `getItem()`, and `get_saved_item_key()` (regression.js) adds them; no migration is needed. `socket_gem({gem_key,
+  item_key | equip_slot, socket_index})` (main.js) builds a new item from the key with the gem (a worn item is replaced by a new
+  instance, as it may be the item of an inventory stack), moves the favourite, uses up the gem and asks before destroying one
+  already in that socket; `fuse_gems(gem_key, times)` turns `config.gem_fuse_count` gems into one of the next tier. Kills by the
+  hero (not special combats) drop a random gem of the enemy's class with `config.gem_drop_chance` (`roll_gem_drop()`, called in
+  combat.js next to `get_loot()`). In the inventory, gems have [socket] (a menu of the worn and carried items that can hold it,
+  `create_gem_socket_menu()` in display.js) and [fuse]; items show their sockets (◆ a gem, ◇ empty) and list them in the tooltip.
+  The verifier checks the types, stats, tiers (as many as monster classes) and the gem config.
 - **Properties**: a `SafeLocation` with `property: new LocationProperty({price, sold_at, sale_description})`
   (`src/models/location.js`) is a home the hero can buy. It starts locked and usually has a `LocationHousing`,
   and it is connected both ways to another location, like the Shack. Unowned properties are listed under

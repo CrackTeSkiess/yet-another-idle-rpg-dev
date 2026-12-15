@@ -28,6 +28,7 @@ import { regression_achievement_checks } from "./regression.js";
 import { memories } from "./data/memories.js";
 import { omens, omen_events } from "./data/omens.js";
 import { world_events, world_event_notice_places } from "./data/world_events.js";
+import { gem_list, gem_tiers, gem_types, socket_categories } from "./data/gems.js";
 
 const trc = 1000000; //time rounding precision
 
@@ -1023,6 +1024,11 @@ function Verify_Game_Objects() {
         console.error(`config.nemesis_damage_bonus and config.nemesis_soul_multiplier should be at least 0`);
         results[1]++;
     }
+    if(!(config.resonance_bonus_per_level >= 0 && config.resonance_max_bonus >= 0 && config.resonance_cost_share >= 0 && config.resonance_min_cost >= 0
+         && Number.isInteger(config.resonance_achievement_callings) && config.resonance_achievement_callings >= 1)) {
+        console.error(`config.resonance_* values should be at least 0, and config.resonance_achievement_callings a whole number of at least 1`);
+        results[1]++;
+    }
     if(!(Number.isInteger(config.omen_count) && config.omen_count >= 0 && config.omen_count <= Object.keys(omens).length)) {
         console.error(`config.omen_count should be a whole number from 0 to the number of omens (${Object.keys(omens).length})`);
         results[1]++;
@@ -1043,6 +1049,77 @@ function Verify_Game_Objects() {
         console.log(`Finished verifying soul upgrades, loop challenges and world events in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound issue in ${soul_upgrade_results[1]} out of ${soul_upgrade_results[0]}`);
     } else {
         console.log(`Finished verifying ${soul_upgrade_results[0]} soul upgrades, loop challenges and world events in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
+    }
+
+    start_time = performance.now();
+    let gem_results = [0,0];
+    console.log("Began verifying gems.");
+    const base_stats = character.getBaseStats();
+    Object.keys(gem_types).forEach(type_id => {
+        const issues = [];
+        const effects = gem_types[type_id].effects || {};
+        if(!Object.keys(effects).length) {
+            issues.push("no effect in any kind of socket");
+        }
+        Object.keys(effects).forEach(category => {
+            if(!socket_categories.includes(category)) {
+                issues.push(`effect for a non-existent kind of socket "${category}" (should be one of ${socket_categories.join(", ")})`);
+                return;
+            }
+            Object.keys(effects[category]).forEach(stat => {
+                if(base_stats[stat] === undefined) {
+                    issues.push(`non-existent stat "${stat}" in a ${category}`);
+                }
+                Object.keys(effects[category][stat]).forEach(stat_type => {
+                    if(stat_type !== "flat" && stat_type !== "bonus") {
+                        issues.push(`non-existent stat type "${stat_type}" for "${stat}" in a ${category} (should be 'flat' or 'bonus')`);
+                    } else if(!(effects[category][stat][stat_type] > 0)) {
+                        issues.push(`"${stat}" in a ${category} should be a positive number`);
+                    }
+                });
+            });
+        });
+        issues.forEach(issue => console.error(`Gem type "${type_id}" has ${issue}`));
+        gem_results[0]++;
+        gem_results[1] += issues.length > 0;
+    });
+    gem_tiers.forEach((tier, tier_index) => {
+        if(tier.class_id !== monster_classes[tier_index]?.id) {
+            console.error(`Gem tier "${tier.id}" should match monster class "${monster_classes[tier_index]?.id}" (gem drops use the class index), not "${tier.class_id}"`);
+            gem_results[1]++;
+        }
+    });
+    if(gem_tiers.length !== monster_classes.length) {
+        console.error(`There should be as many gem tiers (${gem_tiers.length}) as monster classes (${monster_classes.length})`);
+        gem_results[1]++;
+    }
+    Object.keys(gem_list).forEach(gem_id => {
+        if(!item_templates[gem_id]?.tags.gem || item_templates[gem_id].gem_type !== gem_list[gem_id].type_id || item_templates[gem_id].gem_tier !== gem_list[gem_id].tier_index) {
+            console.error(`Gem "${gem_id}" has no matching item template`);
+            gem_results[1]++;
+        }
+    });
+    ["trash", "common", "uncommon", "rare", "epic", "legendary", "mythical"].forEach(rarity => {
+        if(!(Number.isInteger(config.gem_sockets_by_rarity?.[rarity]) && config.gem_sockets_by_rarity[rarity] >= 0)) {
+            console.error(`config.gem_sockets_by_rarity.${rarity} should be a whole number of at least 0`);
+            gem_results[1]++;
+        }
+    });
+    if(!(Number.isInteger(config.gem_jewelry_sockets) && config.gem_jewelry_sockets >= 0)) {
+        console.error(`config.gem_jewelry_sockets should be a whole number of at least 0`);
+        gem_results[1]++;
+    }
+    if(!(config.gem_tier_multiplier >= 1) || !(Number.isInteger(config.gem_fuse_count) && config.gem_fuse_count >= 2) || !(config.gem_drop_chance >= 0 && config.gem_drop_chance <= 1)) {
+        console.error(`config.gem_tier_multiplier should be at least 1, config.gem_fuse_count a whole number of at least 2 and config.gem_drop_chance from 0 to 1`);
+        gem_results[1]++;
+    }
+    results[0] += gem_results[0];
+    results[1] += gem_results[1];
+    end_time = performance.now();
+    if(gem_results[1] > 0) {
+        console.log(`Finished verifying gems in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound ${gem_results[1]} issues`);
+    } else {
+        console.log(`Finished verifying ${gem_results[0]} gem types in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
     }
 
     start_time = performance.now();

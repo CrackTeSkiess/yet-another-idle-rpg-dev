@@ -1177,6 +1177,87 @@ input[type=checkbox], input[type=radio] {
 	color: var(--onclick_button_color);
 }
 
+/* gems (data/gems.js) */
+.gem_socket_button, .gem_fuse_button {
+	cursor: pointer;
+	font-weight: bold;
+	font-size: 13px;
+	margin-left: 4px;
+	display: var(--item_use_button_display);
+}
+
+.gem_socket_button:active, .gem_fuse_button:active, .gem_socket_slot:active {
+	color: var(--onclick_button_color);
+}
+
+.item_sockets {
+	letter-spacing: 1px;
+	white-space: nowrap;
+}
+
+.equipment_slot_div .item_sockets {
+	pointer-events: none;
+}
+
+.gem_mark {
+	font-size: 12px;
+}
+
+.gem_empty {
+	color: #9a9a9a;
+}
+
+.gem_ruby {
+	color: #ff3b5c;
+}
+
+.gem_emerald {
+	color: #2ecc71;
+}
+
+.gem_topaz {
+	color: #ffc21a;
+}
+
+.gem_sapphire {
+	color: #4a8dff;
+}
+
+.gem_diamond {
+	color: #d8f6ff;
+}
+
+.gem_amethyst {
+	color: #c27dff;
+}
+
+.gem_socket_menu {
+	clear: both;
+	margin: 2px 0 4px 16px;
+	padding-left: 6px;
+	border-left: 2px solid #555;
+	font-size: 13px;
+}
+
+.gem_socket_target {
+	padding: 1px 0;
+}
+
+.gem_socket_target_name {
+	margin-right: 4px;
+}
+
+.gem_socket_slot {
+	cursor: pointer;
+	font-weight: bold;
+	margin-right: 4px;
+	white-space: nowrap;
+}
+
+.gem_socket_slot:hover {
+	text-decoration: underline;
+}
+
 .book_finished + .item_use_button {
 	visibility:hidden;
 }
@@ -1279,7 +1360,7 @@ input[type=checkbox], input[type=radio] {
 	display: var(--consumables_display);
 }
 
-.character_item_other, .character_item_loot, .character_item_material, .character_item_component {
+.character_item_other, .character_item_loot, .character_item_material, .character_item_component, .character_item_gem {
 	display: var(--other_display);
 }
 
@@ -1291,7 +1372,7 @@ input[type=checkbox], input[type=radio] {
 	display: var(--faved_consumables_display);
 }
 
-.character_item_other.character_item_faved, .character_item_loot.character_item_faved, .character_item_material.character_item_faved, .character_item_component.character_item_faved {
+.character_item_other.character_item_faved, .character_item_loot.character_item_faved, .character_item_material.character_item_faved, .character_item_component.character_item_faved, .character_item_gem.character_item_faved {
 	display: var(--faved_other_display);
 }
 
@@ -1796,7 +1877,7 @@ i {
 	text-align: right;
 }
 
-.trader_item_other, .trader_item_loot, .trader_item_material, .trader_item_component, .trader_item_book {
+.trader_item_other, .trader_item_loot, .trader_item_material, .trader_item_component, .trader_item_book, .trader_item_gem {
 	display: var(--trader_other_display);
 }
 .trader_item_equippable {
@@ -1806,7 +1887,7 @@ i {
 	display: var(--trader_consumable_display);
 }
 
-.storage_item_other, .storage_item_loot, .storage_item_material, .storage_item_component, .storage_item_book {
+.storage_item_other, .storage_item_loot, .storage_item_material, .storage_item_component, .storage_item_book, .storage_item_gem {
 	display: var(--storage_other_display);
 }
 .storage_item_equippable {
@@ -2969,12 +3050,12 @@ i {
 	cursor: default;
 }
 
-#wound_value, #anchor_line, #challenge_line, #lingering_line, #nemesis_line, #omen_line, #world_event_line {
+#wound_value, #anchor_line, #challenge_line, #lingering_line, #nemesis_line, #resonance_line, #omen_line, #world_event_line {
 	flex-basis: 100%;
 }
 
 /* one line at most, the tooltip has the details */
-#challenge_line, #lingering_line, #nemesis_line, #omen_line, #world_event_line {
+#challenge_line, #lingering_line, #nemesis_line, #resonance_line, #omen_line, #world_event_line {
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -2986,6 +3067,10 @@ i {
 
 #nemesis_line {
 	color: #f08a7a;
+}
+
+#resonance_line {
+	color: #8fd0f0;
 }
 
 #omen_line {
@@ -3267,6 +3352,47 @@ i {
 }
 
 .limbo_imprint .limbo_imprint_button {
+	grid-column: 2;
+	font-size: 14px;
+}
+
+#limbo_resonance_list {
+	margin-top: 12px;
+	border-top: 1px solid #8f7fd6;
+}
+
+#limbo_resonance_title {
+	margin-top: 8px;
+	font-size: 18px;
+	text-align: center;
+	color: #8fd0f0;
+}
+
+#limbo_resonance_intro {
+	margin: 6px 0;
+	font-size: 14px;
+	font-style: italic;
+}
+
+.limbo_resonance {
+	display: grid;
+	grid-template-columns: 1fr auto;
+	column-gap: 8px;
+	align-items: center;
+	padding: 6px 4px;
+	border-top: 1px solid #3a3466;
+}
+
+.limbo_resonance_name {
+	grid-column: 1;
+}
+
+.limbo_resonance_chosen .limbo_resonance_name {
+	font-weight: bold;
+	color: #8fd0f0;
+}
+
+.limbo_resonance .limbo_resonance_button {
 	grid-column: 2;
 	font-size: 14px;
 }

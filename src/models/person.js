@@ -289,6 +289,8 @@ class Person{
         levelable.stats.flat.equipment = {};
         levelable.stats.multiplier.equipment = {};
         levelable.bonus_skill_levels.flat.equipment = {};
+        //gems of all worn items are summed, bonuses too (see data/gems.js)
+        const gem_stats = {};
 
         //iterate over slots
         Object.keys(equipment).forEach(slot => {
@@ -317,6 +319,24 @@ class Person{
                     levelable.bonus_skill_levels.flat.equipment[bonus] = (levelable.bonus_skill_levels.flat.equipment[bonus] || 0) + bonuses[bonus];
                 }
             });
+
+            const item_gem_stats = equipment[slot].getGemStats?.() || {};
+            Object.keys(item_gem_stats).forEach(stat => {
+                gem_stats[stat] ||= {flat: 0, bonus: 0};
+                gem_stats[stat].flat += item_gem_stats[stat].flat || 0;
+                gem_stats[stat].bonus += item_gem_stats[stat].bonus || 0;
+            });
+        });
+
+        levelable.stats.flat.gems = {};
+        levelable.stats.multiplier.gems = {};
+        Object.keys(gem_stats).forEach(stat => {
+            if(gem_stats[stat].flat) {
+                levelable.stats.flat.gems[stat] = gem_stats[stat].flat;
+            }
+            if(gem_stats[stat].bonus) {
+                levelable.stats.multiplier.gems[stat] = 1 + gem_stats[stat].bonus;
+            }
         });
     }
 

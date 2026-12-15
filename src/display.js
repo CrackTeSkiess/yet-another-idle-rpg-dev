@@ -45,13 +45,14 @@ import { regression_state, get_upgrade_cost, get_upgrade_level, wound_state, get
          get_hero_soul_class, get_upgrade_max_level, get_upgrade_unlock_class, get_max_wounds,
          get_active_challenges, get_challenge_soul_multiplier, get_challenge_mastery_count, get_mastery_soul_multiplier, get_enemy_soul_pressure,
          get_current_omens, get_omen_soul_multiplier, get_omen_reroll_cost, get_anchor_slots, get_all_anchors, get_anchor_to_replace,
-         get_imprint_slots, get_soul_gain_multiplier } from "./regression.js";
+         get_imprint_slots, get_soul_gain_multiplier, get_resonance_bonus, get_resonance_cost, get_resonance_obstacle } from "./regression.js";
 import { loop_challenges } from "./data/loop_challenges.js";
 import { memories } from "./data/memories.js";
 import { world_events, get_world_minutes, format_world_date } from "./data/world_events.js";
 import { omens } from "./data/omens.js";
 import { monster_classes, get_monster_class, get_soul_value } from "./data/monster_classes.js";
 import { soul_upgrades } from "./data/soul_upgrades.js";
+import { gem_list, gem_tiers, socket_categories, get_gem_bonus, get_next_gem_id } from "./data/gems.js";
 let activity_anim; //for the activity and gameAction animation interval
 
 let location_choice_divs = {}; //for dropdowns
@@ -74,6 +75,7 @@ let background_animation_particles = [];
 //inventory display
 const inventory_div = document.getElementById("inventory_content_div");
 let item_divs = {};
+let open_gem_socket_menu = null; //inventory key of the gem whose socket menu is open, see create_gem_socket_menu()
 let trader_item_divs = {};
 let storage_item_divs = {};
 let item_buying_divs = {};
@@ -354,6 +356,147 @@ function clear_action_div() {
  * @param {Boolean} options.skip_quality
  * @param {Array} options.quality array with 1 or 2 values (1 - show only it, instead of item's; 2 - show start comparison between the two)
  */
+const socket_category_names = {weapon: "a weapon", armor: "armor (head, torso, arms, legs, feet, cape)", shield: "a shield", jewelry: "jewelry (amulet, ring)"};
+
+/**
+ * @param {Object} bonus {stat: {flat, bonus}} of gems (see data/gems.js)
+ * @returns {String} e.g. "attack power +2%, hp +5"
+ */
+function format_gem_bonus(bonus) {
+    const parts = [];
+    Object.keys(bonus || {}).forEach(stat => {
+        const name = stat_names[stat] ?? stat.replaceAll("_", " ");
+        if(bonus[stat].flat) {
+            parts.push(`${name} +${Math.round(1000 * bonus[stat].flat) / 1000}`);
+        }
+        if(bonus[stat].bonus) {
+            parts.push(`${name} +${Math.round(1000 * bonus[stat].bonus) / 10}%`);
+        }
+    });
+    return parts.join(", ");
+}
+
+function create_gem_mark(gem_id) {
+    if(!gem_id) {
+        return `<span class="gem_mark gem_empty">◇</span>`;
+    }
+    return `<span class="gem_mark gem_${gem_list[gem_id]?.type_id}">◆</span>`;
+}
+
+/**
+ * @param {Object} item 
+ * @returns {String} HTML marks of its sockets (◆ a gem, ◇ empty), empty if it has none
+ */
+function create_socket_marks(item) {
+    const socket_count = item?.getSocketCount?.() || 0;
+    if(!socket_count) {
+        return "";
+    }
+    const gems = item.getActiveGems();
+    let marks = "";
+    for(let i = 0; i < socket_count; i++) {
+        marks += create_gem_mark(gems[i]);
+    }
+    return ` <span class="item_sockets">${marks}</span>`;
+}
+
+/**
+ * the list of the items the hero wears or carries that can hold the gem, with their sockets: clicking one sets the gem there
+ * @param {String} gem_key inventory key of the gem
+ * @returns {HTMLDivElement}
+ */
+function create_gem_socket_menu(gem_key) {
+    const menu = document.createElement("div");
+    menu.classList.add("gem_socket_menu");
+    const gem = character.getItems()[gem_key]?.item;
+    if(!gem) {
+        return menu;
+    }
+
+    const can_hold = (item) => item?.tags?.equippable && item.getSocketCount() > 0 && get_gem_bonus(gem.id, item.getSocketCategory());
+    const targets = [];
+    const equipment = character.getEquipment();
+    Object.keys(equipment).forEach(equip_slot => {
+        if(can_hold(equipment[equip_slot])) {
+            targets.push({item: equipment[equip_slot], equip_slot});
+        }
+    });
+    Object.keys(character.getItems()).forEach(item_key => {
+        if(can_hold(character.getItems()[item_key].item)) {
+            targets.push({item: character.getItems()[item_key].item, item_key});
+        }
+    });
+
+    if(!targets.length) {
+        const empty = document.createElement("div");
+        empty.classList.add("gem_socket_target");
+        empty.textContent = `Nothing you wear or carry can hold ${gem.getName().toLowerCase()}`;
+        menu.appendChild(empty);
+        return menu;
+    }
+
+    targets.forEach(target => {
+        const row = document.createElement("div");
+        row.classList.add("gem_socket_target");
+        const item = target.item;
+        const bonus_text = format_gem_bonus(get_gem_bonus(gem.id, item.getSocketCategory()));
+
+        const name = document.createElement("span");
+        name.classList.add("gem_socket_target_name");
+        let name_html = `${item.getName()}`;
+        if(item.use_quality && item.quality) {
+            name_html += ` [<b class="${rarity_outlines[item.getRarity()]}" style="color: ${rarity_colors[item.getRarity()]}">${item.quality}%</b>]`;
+        }
+        if(target.equip_slot) {
+            name_html += ` (worn)`;
+        }
+        insert_HTML(name, name_html + ":");
+        row.appendChild(name);
+
+        const gems = item.getActiveGems();
+        for(let i = 0; i < item.getSocketCount(); i++) {
+            const socket = document.createElement("span");
+            socket.classList.add("gem_socket_slot", "item_controls");
+            socket.dataset.socket_index = i;
+            if(gems[i]) {
+                insert_HTML(socket, `[${create_gem_mark(gems[i])} ${gems[i]}]`);
+                socket.title = `Set ${gem.getName()} here (${bonus_text}); the ${gems[i]} will be destroyed`;
+                socket.classList.add("gem_socket_taken");
+            } else {
+                insert_HTML(socket, `[${create_gem_mark(null)} set]`);
+                socket.title = `Set ${gem.getName()} here: ${bonus_text}`;
+            }
+            socket.addEventListener("click", () => {
+                window.socket_gem({gem_key, item_key: target.item_key, equip_slot: target.equip_slot, socket_index: i});
+                refresh_gem_socket_menu();
+            });
+            row.appendChild(socket);
+        }
+        menu.appendChild(row);
+    });
+    return menu;
+}
+
+/**
+ * redraws the open socket menu (or removes it if its gem is gone)
+ */
+function refresh_gem_socket_menu() {
+    inventory_div.querySelectorAll(".gem_socket_menu").forEach(menu => menu.remove());
+    if(!open_gem_socket_menu) {
+        return;
+    }
+    if(!character.getItems()[open_gem_socket_menu] || !item_divs[open_gem_socket_menu]) {
+        open_gem_socket_menu = null;
+        return;
+    }
+    item_divs[open_gem_socket_menu].appendChild(create_gem_socket_menu(open_gem_socket_menu));
+}
+
+function toggle_gem_socket_menu(gem_key) {
+    open_gem_socket_menu = open_gem_socket_menu === gem_key ? null : gem_key;
+    refresh_gem_socket_menu();
+}
+
 function create_item_tooltip(item, options = {}, is_trade = false) {
     let item_tooltip = document.createElement("span");
     item_tooltip.classList.add(options?.class_name || "item_tooltip");
@@ -424,12 +567,81 @@ function create_equipment_comparison(item, quality) {
         }
     }
 
+    //gems: only the item's own, a preview at another quality has none
+    const my_gems = (!quality || quality === item.quality) ? (item.getGemStats?.() || {}) : {};
+    const their_gems = worn.getGemStats?.() || {};
+    for(const stat_key of new Set([...Object.keys(my_gems), ...Object.keys(their_gems)])) {
+        const label = `Gems: ${stat_names[stat_key] ?? stat_key.replaceAll("_", " ")}`;
+        if(my_gems[stat_key]?.flat || their_gems[stat_key]?.flat) {
+            flat_line(label, my_gems[stat_key]?.flat, their_gems[stat_key]?.flat);
+        }
+        if(my_gems[stat_key]?.bonus || their_gems[stat_key]?.bonus) {
+            const delta = Math.round(((my_gems[stat_key]?.bonus || 0) - (their_gems[stat_key]?.bonus || 0)) * 1000) / 10;
+            if(delta) {
+                comparison += `<br><span class="${delta > 0 ? "comparison_better" : "comparison_worse"}">${label}: ${delta > 0 ? "+" : ""}${delta}%</span>`;
+            }
+        }
+    }
+
     if(!comparison) {
         return "";
     } else {
         return "<br><br>Compared to equipped:" + comparison;
     }
 
+}
+
+/**
+ * @param {Object} item an equippable
+ * @param {Array} [qualities] [low, high] for a crafting preview
+ * @returns {String} HTML of its sockets and gems, empty if it can't hold any
+ */
+function create_sockets_tooltip(item, qualities) {
+    if(!item.getSocketCount) {
+        return "";
+    }
+    const category = item.getSocketCategory();
+    if(qualities?.length) {
+        //a preview at other qualities: only the number of sockets
+        const low = item.getSocketCount(qualities[0]);
+        const high = item.getSocketCount(qualities[qualities.length - 1]);
+        if(!low && !high) {
+            return "";
+        }
+        return `<br><br>Gem sockets: ${low === high ? low : low + " - " + high}`;
+    }
+    const socket_count = item.getSocketCount();
+    if(!socket_count) {
+        return "";
+    }
+    const gems = item.getActiveGems();
+    let html = `<br><br>Gem sockets: ${gems.length}/${socket_count}`;
+    for(let i = 0; i < socket_count; i++) {
+        if(gems[i]) {
+            html += `<br>${create_gem_mark(gems[i])} ${gems[i]}: ${format_gem_bonus(get_gem_bonus(gems[i], category))}`;
+        } else {
+            html += `<br>${create_gem_mark(null)} empty`;
+        }
+    }
+    return html;
+}
+
+/**
+ * @param {Object} gem 
+ * @returns {String} HTML of what the gem gives in each kind of socket
+ */
+function create_gem_tooltip(gem) {
+    const tier = gem_tiers[gem.gem_tier];
+    let html = `<br><br>Tier: ${tier?.name} (class ${tier?.class_id})<br>Set into:`;
+    socket_categories.forEach(category => {
+        const bonus = get_gem_bonus(gem.id, category);
+        html += `<br>- ${socket_category_names[category]}: ${bonus ? format_gem_bonus(bonus) : "can't be set"}`;
+    });
+    const next_gem_id = get_next_gem_id(gem.id);
+    if(next_gem_id) {
+        html += `<br><br>${config.gem_fuse_count} can be fused into ${get_article(next_gem_id)} ${next_gem_id.toLowerCase()}`;
+    }
+    return html;
 }
 
 /**
@@ -573,6 +785,12 @@ function create_item_tooltip_content({item, options={}, is_trade = false}) {
                 item_tooltip += `<br>${skills[skill_key].getName()} level: +${equip_bonus_skill_levels[skill_key]}`;
             }
         });
+
+        item_tooltip += create_sockets_tooltip(item, show_quality ? options?.quality : null);
+    }
+
+    if(item.tags.gem) {
+        item_tooltip += create_gem_tooltip(item);
     }
 
     if(item.component_stats) {
@@ -1900,6 +2118,10 @@ function create_inventory_item_div({key, item_count, target, is_equipped, trade_
         item_name_div_content += ` [<b class="${rarity_outlines[target_item.getRarity()]}" style="color: ${ rarity_colors[target_item.getRarity()] } ">${target_item.quality}%</b>]`;
     }
 
+    if(target_item.tags?.equippable) {
+        item_name_div_content += create_socket_marks(target_item);
+    }
+
     if(item_count > 1) {
         item_name_div_content += `<span class="item_count"> x${item_count}</span>`;
     } else {
@@ -1963,6 +2185,27 @@ function create_inventory_item_div({key, item_count, target, is_equipped, trade_
 
             item_div.classList.add("item_book");
         }
+        if(typeof trade_index === "undefined" && target_item.tags.gem) {
+            const socket_button = document.createElement("span");
+            socket_button.classList.add("gem_socket_button", "item_controls");
+            socket_button.innerText = "[socket]";
+            socket_button.title = "Set it into something you wear or carry";
+            socket_button.addEventListener("click", () => toggle_gem_socket_menu(key));
+            item_additional.appendChild(socket_button);
+
+            const next_gem_id = get_next_gem_id(target_item.id);
+            if(next_gem_id) {
+                const fuse_button = document.createElement("span");
+                fuse_button.classList.add("gem_fuse_button", "item_controls");
+                fuse_button.innerText = "[fuse]";
+                fuse_button.title = `Fuse ${config.gem_fuse_count} into ${get_article(next_gem_id)} ${next_gem_id.toLowerCase()} (shift+click: as many as you can)`;
+                fuse_button.addEventListener("click", (event) => {
+                    window.fuse_gems(key, event.shiftKey ? Infinity : 1);
+                    refresh_gem_socket_menu();
+                });
+                item_additional.appendChild(fuse_button);
+            }
+        }
         if(typeof trade_index === "undefined" && target_item.tags.equippable) {
             if(!is_equipped) {
                 let item_equip_span = document.createElement("span");
@@ -1992,6 +2235,10 @@ function create_inventory_item_div({key, item_count, target, is_equipped, trade_
     item_additional.appendChild(item_value_span);
     item_control_div.appendChild(item_additional);
 
+    if(target === "character" && typeof trade_index === "undefined" && target_item.tags.gem && open_gem_socket_menu === key) {
+        item_control_div.appendChild(create_gem_socket_menu(key));
+    }
+
     if(typeof trade_index !== "undefined") {
         item_control_div.classList.add('item_to_trade');
     }
@@ -2014,7 +2261,7 @@ function update_displayed_equipment() {
             equipment_slots_divs[key].classList.add("equipment_slot_empty");
             set_HTML(eq_tooltip, `Your ${key.replace("_"," ")} slot`);
         } else {
-            set_HTML(equipment_slots_divs[key], equipment[key].getName());
+            set_HTML(equipment_slots_divs[key], equipment[key].getName() + create_socket_marks(equipment[key]));
             equipment_slots_divs[key].classList.remove("equipment_slot_empty");
             
             eq_tooltip = create_item_tooltip(equipment[key]);
@@ -5774,8 +6021,9 @@ function update_displayed_souls() {
     const life_omens = get_current_omens();
     const foreseen = get_foreseen_world_events();
     const nemesis = regression_state.nemesis;
+    const resonance = regression_state.resonance;
     const line_count = 1 + (wound_state.wounds > 0 ? 1 : 0) + (anchors.length ? 1 : 0) + (challenges.length ? 1 : 0) + (lingering ? 1 : 0)
-                        + (nemesis ? 1 : 0) + (life_omens.length ? 1 : 0) + (foreseen.length ? 1 : 0);
+                        + (nemesis ? 1 : 0) + (resonance ? 1 : 0) + (life_omens.length ? 1 : 0) + (foreseen.length ? 1 : 0);
     document.documentElement.style.setProperty("--soul_div_height", is_known ? `${line_count * 20 + 5}px` : "0px");
     if(!is_known) {
         return;
@@ -5811,13 +6059,16 @@ function update_displayed_souls() {
         const nemesis_line = document.createElement("div");
         nemesis_line.id = "nemesis_line";
 
+        const resonance_line = document.createElement("div");
+        resonance_line.id = "resonance_line";
+
         const omen_line = document.createElement("div");
         omen_line.id = "omen_line";
 
         const world_event_line = document.createElement("div");
         world_event_line.id = "world_event_line";
 
-        soul_div.append(soul_value, turn_button, wound_value, anchor_line, challenge_line, lingering_line, nemesis_line, omen_line, world_event_line);
+        soul_div.append(soul_value, turn_button, wound_value, anchor_line, challenge_line, lingering_line, nemesis_line, resonance_line, omen_line, world_event_line);
     }
 
     const world_event_line = document.getElementById("world_event_line");
@@ -5842,6 +6093,14 @@ function update_displayed_souls() {
         omen_line.title = (regression_state.is_in_limbo ? "Omens drawn for your next life:\n" : "Omens of this life, drawn by the hourglass:\n")
                         + life_omens.map(omen => `${omen.done ? "✓" : (omen.failed ? "✗" : "•")} ${get_omen_line_text(omen)}`).join("\n")
                         + "\nEach fulfilled omen makes all the souls of this life worth more when it ends";
+    }
+
+    const resonance_line = document.getElementById("resonance_line");
+    resonance_line.style.display = resonance ? "" : "none";
+    if(resonance) {
+        resonance_line.textContent = `Resonance: life ${resonance.life}, +${Math.round(resonance.bonus * 100)}% ${resonance.category} skill xp`;
+        resonance_line.title = (regression_state.is_in_limbo ? "Your next life" : "This life") + ` resonates with life ${resonance.life}, `
+                                + `${get_article(resonance.category)} ${resonance.category} life: ${resonance.category} skills gain more xp until it ends`;
     }
 
     const nemesis_line = document.getElementById("nemesis_line");
@@ -6168,6 +6427,80 @@ function create_limbo_imprints() {
 }
 
 /**
+ * @param {Object} skill_levels {category: levels gained}
+ * @returns {String} the levels a life gained, most first ("Gathering +30, Combat +12")
+ */
+function format_skill_levels_gained(skill_levels) {
+    return Object.keys(skill_levels || {}).sort((a, b) => skill_levels[b] - skill_levels[a])
+                .map(category => `${category} +${skill_levels[category]}`).join(", ");
+}
+
+/**
+ * @returns {HTMLElement} the past lives the next one can resonate with (see resonate_with_life() in regression.js)
+ */
+function create_limbo_resonance() {
+    const container = document.createElement("div");
+    container.id = "limbo_resonance_list";
+    const resonance = regression_state.resonance;
+
+    const title = document.createElement("div");
+    title.id = "limbo_resonance_title";
+    title.textContent = "Resonance";
+    const intro = document.createElement("div");
+    intro.id = "limbo_resonance_intro";
+    intro.textContent = "Each life had a calling: what it trained the most. One past life can resonate with your next one, which then learns "
+                        + `its calling faster (+${Math.round(config.resonance_bonus_per_level * 100)}% skill xp for each level it gained there, `
+                        + `up to +${Math.round(config.resonance_max_bonus * 100)}%). Each past life can only resonate once.`;
+    container.append(title, intro);
+
+    const lives = regression_state.loop_history.filter(entry => entry.calling && entry.skill_levels?.[entry.calling])
+                                               .slice(-config.loop_history_shown).reverse();
+    if(lives.length === 0) {
+        const note = document.createElement("div");
+        note.classList.add("limbo_resonance");
+        note.textContent = "None of your past lives had a calling yet: a life has one once its skills gain levels.";
+        container.appendChild(note);
+        return container;
+    }
+
+    lives.forEach(entry => {
+        const levels = entry.skill_levels[entry.calling];
+        const row = document.createElement("div");
+        row.classList.add("limbo_resonance");
+        row.dataset.life = entry.life;
+        const is_chosen = resonance?.life === entry.life;
+        row.classList.toggle("limbo_resonance_chosen", is_chosen);
+        row.title = `Levels gained in life ${entry.life}: ${format_skill_levels_gained(entry.skill_levels)}`;
+
+        const name = document.createElement("div");
+        name.classList.add("limbo_resonance_name");
+        name.textContent = `Life ${entry.life}: ${get_article(entry.calling)} ${entry.calling} life (+${levels} levels), `
+                            + `+${Math.round(get_resonance_bonus(levels) * 100)}% ${entry.calling} skill xp`;
+
+        const button = document.createElement("div");
+        button.classList.add("limbo_upgrade_buy", "limbo_resonance_button");
+        const obstacle = get_resonance_obstacle(entry);
+        if(is_chosen) {
+            button.textContent = "Resonating";
+            button.classList.add("limbo_button_disabled");
+        } else if(obstacle === "resonated") {
+            button.textContent = `Resonated in life ${entry.resonated}`;
+            button.classList.add("limbo_button_disabled");
+        } else {
+            button.textContent = `Resonate (${format_number(get_resonance_cost(entry))} souls)`;
+            if(obstacle !== null) {
+                button.classList.add("limbo_button_disabled");
+            } else {
+                button.addEventListener("click", () => window.resonate_with_past_life(entry.life));
+            }
+        }
+        row.append(name, button);
+        container.appendChild(row);
+    });
+    return container;
+}
+
+/**
  * @returns {HTMLElement} the omens drawn for the next life, each with a button to reroll it
  */
 function create_limbo_omens() {
@@ -6306,6 +6639,8 @@ function create_limbo_history() {
                         + (entry.avenged ? ` (avenged in life ${entry.avenged})` : (regression_state.nemesis?.life === entry.life ? " (not avenged yet)" : ""));
         }
         details.textContent = `Soul class ${entry.soul_class} | ${entry.wounds} wound${entry.wounds === 1 ? "" : "s"}`
+                            + (entry.calling ? ` | Calling: ${entry.calling} (+${entry.skill_levels[entry.calling]} levels)` : "")
+                            + (entry.resonance ? ` | Resonated with life ${entry.resonance.life} (${entry.resonance.category})` : "")
                             + (entry.challenges.length ? ` | Challenges: ${entry.challenges.map(id => translate(loop_challenges[id]?.name || id)).join(", ")}` : "")
                             + (entry.omen_total ? ` | Omens ${entry.omens}/${entry.omen_total}` : "")
                             + killer_text + lingering_text;
@@ -6663,7 +6998,7 @@ function update_limbo_screen() {
     const destinations = get_all_anchors().length > 0 ? [create_limbo_destinations()] : [];
     const chronicle = create_limbo_chronicle();
     panel.append(title, intro, status, create_limbo_history(), create_limbo_memories(), upgrade_list, attribute_list, create_limbo_omens(), challenge_list, 
-                 create_limbo_imprints(), ...(chronicle ? [chronicle] : []), ...destinations, wake_button);
+                 create_limbo_imprints(), create_limbo_resonance(), ...(chronicle ? [chronicle] : []), ...destinations, wake_button);
     limbo_screen.appendChild(panel);
 }
 
