@@ -465,6 +465,10 @@ const dialogues = {
                               +"to give a definite explanation.",
     "temple priest fate 2": "Is there anyone in the temple I could ask for a proper fate reading?",
     "temple priest fate 2 answ": "No, not currently.",
+    //ALTARS (interactables, work in progress)
+    "altar1 description": "One of the altars along the temple's curved wall",
+    "altar 1 look": "Take a closer look at the altar",
+    "altar 1 look answ": "It's a simple block of pale stone, worn smooth by countless hands. A few modest offerings rest on top: some flowers, a handful of copper coins, a small loaf of bread.",
     //SWAMPCHIEF
     "swampchief description 1": "Looking around the encampment, you see a large hut framed by banners and lit torches. You approach the hut, calling out in greeting, but getting no response. "
                             +"As you step closer, you see a large man in thick scaly armor wielding a great trident emerge. He points the trident at you as he takes a firm stance.",
@@ -1065,6 +1069,8 @@ const achievements = {
     "achievement not dead yet name": "Not dead yet",
     "achievement not dead yet desc": "Lost consciousness 10 times, and got back up every single time",
     "achievement not dead yet title": "the Undeterred",
+    "achievement fate name": "Twisted fate",
+    "achievement fate desc": "Learned that your fate broke and remade itself on the day you should have died",
     "memory elder request name": "The elder's request",
     "memory elder request desc": "The village elder wants the fields cleared of wolf rats before letting you go. You can tell him so before he asks.",
     "memory falling star name": "The falling star",

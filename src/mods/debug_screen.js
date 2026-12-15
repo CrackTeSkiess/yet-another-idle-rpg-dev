@@ -5,7 +5,6 @@ import { activities } from "../activities.js";
 import { locations, location_types } from "../data/locations.js"
 import { enemy_killcount, enemy_templates } from "../enemies.js"
 import { Material, Book, BookData, item_templates, book_stats, item_log } from "../items.js"
-//import { inventory_templates, TradeItem } from "../traders.js"
 import { recipes, ItemRecipe } from "../crafting_recipes.js"
 import { material_properties } from "../crafting_component_filling.js";
 import { draw_map } from "./map.js";
