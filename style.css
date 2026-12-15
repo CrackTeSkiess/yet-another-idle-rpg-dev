@@ -2969,12 +2969,12 @@ i {
 	cursor: default;
 }
 
-#wound_value, #anchor_line, #challenge_line, #lingering_line, #nemesis_line, #omen_line, #world_event_line {
+#wound_value, #anchor_line, #challenge_line, #lingering_line, #nemesis_line, #resonance_line, #omen_line, #world_event_line {
 	flex-basis: 100%;
 }
 
 /* one line at most, the tooltip has the details */
-#challenge_line, #lingering_line, #nemesis_line, #omen_line, #world_event_line {
+#challenge_line, #lingering_line, #nemesis_line, #resonance_line, #omen_line, #world_event_line {
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -2986,6 +2986,10 @@ i {
 
 #nemesis_line {
 	color: #f08a7a;
+}
+
+#resonance_line {
+	color: #8fd0f0;
 }
 
 #omen_line {
@@ -3267,6 +3271,47 @@ i {
 }
 
 .limbo_imprint .limbo_imprint_button {
+	grid-column: 2;
+	font-size: 14px;
+}
+
+#limbo_resonance_list {
+	margin-top: 12px;
+	border-top: 1px solid #8f7fd6;
+}
+
+#limbo_resonance_title {
+	margin-top: 8px;
+	font-size: 18px;
+	text-align: center;
+	color: #8fd0f0;
+}
+
+#limbo_resonance_intro {
+	margin: 6px 0;
+	font-size: 14px;
+	font-style: italic;
+}
+
+.limbo_resonance {
+	display: grid;
+	grid-template-columns: 1fr auto;
+	column-gap: 8px;
+	align-items: center;
+	padding: 6px 4px;
+	border-top: 1px solid #3a3466;
+}
+
+.limbo_resonance_name {
+	grid-column: 1;
+}
+
+.limbo_resonance_chosen .limbo_resonance_name {
+	font-weight: bold;
+	color: #8fd0f0;
+}
+
+.limbo_resonance .limbo_resonance_button {
 	grid-column: 2;
 	font-size: 14px;
 }

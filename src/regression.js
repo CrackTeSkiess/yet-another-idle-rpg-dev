@@ -32,6 +32,9 @@ import { omens } from "./data/omens.js";
 
     the nemesis is the kind of monster that killed the hero at their last death: until the hero kills one again (vengeance),
     in any later life, they deal more damage to it, and the vengeance gives souls
+
+    each life has a calling: the skill category it gained the most levels in; in the limbo, the hero can resonate with one
+    past life (once per life), for souls: the next life gains more xp in that life's calling
 */
 
 const regression_state = {
@@ -52,11 +55,13 @@ const regression_state = {
     active_challenges: [], //ids of the loop challenges of the current loop, chosen in the limbo; emptied when the loop ends
     challenge_records: {}, //challenge_id: index of the highest soul class the challenge was mastered at
     //past lives: one entry per loop that ended, oldest first, at most config.loop_history_size
-    //{life, end, souls, level, kills, playtime (seconds), wounds, challenges, soul_class}
+    //{life, end, souls, level, kills, playtime (seconds), wounds, challenges, soul_class, skill_levels ({category: levels gained}),
+    // calling (category with the most levels gained, if any), resonance ({life, category} it resonated with), resonated (life that resonated with it)}
     loop_history: [],
     loop_end_counts: {hourglass: 0, death: 0},
     best_loop: null,  //{life, souls} of the loop that stored the most souls
-    loop_start: null, //{playtime, kills} (game_stats) when the current loop started; set at startup if missing
+    loop_start: null, //{playtime, kills (game_stats), skill_levels ({category: sum of skill levels})} when the current loop started;
+                      //set at startup if missing
     loop_wounds: 0,   //wounds taken in the current loop, healed ones included
     memories: {},     //memory_id: life in which it was first remembered (see data/memories.js); never forgotten
     //souls that slipped from the hourglass at a death: {amount, location_id, life (the one that ended)}; they can be taken back
@@ -76,6 +81,9 @@ const regression_state = {
     //location_id, times (deaths it caused without being avenged in between)}; a death by another monster replaces it
     nemesis: null,
     vengeances: 0, //nemeses avenged
+    //the past life the next one resonates with, chosen in the limbo, until the life ends: {life, category, bonus (to that category's skill xp)}
+    resonance: null,
+    resonated_callings: {}, //category: times a past life with that calling was resonated with
 };
 
 //wounds belong to the current loop: saved on their own and reset by a regression
@@ -253,12 +261,18 @@ function buy_upgrade(upgrade_id) {
  * @returns {Array} bonuses of all bought upgrades, each {stats, xp_multipliers}, ready to be added to the hero
  */
 function get_upgrade_bonuses() {
-    return Object.keys(regression_state.upgrades)
+    const bonuses = Object.keys(regression_state.upgrades)
         .filter(upgrade_id => soul_upgrades[upgrade_id])
         .map(upgrade_id => {
             const {stats, xp_multipliers} = soul_upgrades[upgrade_id].getBonus(get_upgrade_level(upgrade_id));
             return {stats, xp_multipliers};
         });
+    //the past life this one resonates with (it's chosen in the limbo, where no xp is gained)
+    const resonance = regression_state.resonance;
+    if(resonance?.category && resonance.bonus > 0) {
+        bonuses.push({stats: {}, xp_multipliers: {["category_" + resonance.category]: 1 + resonance.bonus}});
+    }
+    return bonuses;
 }
 
 /**
@@ -295,8 +309,9 @@ function get_kept_material(upgrades = regression_state.upgrades) {
  * @param {Number} [param0.kills] game_stats.total_kills now
  * @param {String} [param0.location_id] where the hero died; with a death, config.death_soul_loss of the loop's souls linger there
  * @param {String} [param0.killer] with a death in combat, the enemy that dealt the killing blow: it becomes the nemesis
+ * @param {Object} [param0.skill_levels] {category: sum of the hero's skill levels} now, for the levels gained in this life and its calling
  */
-function close_loop({cause = "hourglass", character_level = 0, playtime = 0, kills = 0, location_id = null, killer = null} = {}) {
+function close_loop({cause = "hourglass", character_level = 0, playtime = 0, kills = 0, location_id = null, killer = null, skill_levels = null} = {}) {
     regression_state.last_end = cause;
     regression_state.limbo_imprints = [];
     //souls left at the previous death that weren't taken back in this life are gone
@@ -341,6 +356,16 @@ function close_loop({cause = "hourglass", character_level = 0, playtime = 0, kil
         entry.lingering_location = location_id;
         regression_state.lingering_souls = {amount: lingering, location_id, life: entry.life};
     }
+    if(skill_levels) {
+        const gained = get_skill_levels_gained(start.skill_levels, skill_levels);
+        if(Object.keys(gained).length) {
+            entry.skill_levels = gained;
+            entry.calling = get_calling(gained);
+        }
+    }
+    if(regression_state.resonance) {
+        entry.resonance = {life: regression_state.resonance.life, category: regression_state.resonance.category};
+    }
     if(cause === "death" && killer) {
         entry.killer = killer;
         const previous = regression_state.nemesis;
@@ -354,8 +379,9 @@ function close_loop({cause = "hourglass", character_level = 0, playtime = 0, kil
     if(!regression_state.best_loop || souls > regression_state.best_loop.souls) {
         regression_state.best_loop = {life: entry.life, souls};
     }
-    regression_state.loop_start = {playtime, kills};
+    regression_state.loop_start = {playtime, kills, skill_levels: skill_levels ? {...skill_levels} : null};
     regression_state.loop_wounds = 0;
+    regression_state.resonance = null;
 
     regression_state.loop_count += 1;
     regression_state.is_in_limbo = true;
@@ -517,6 +543,7 @@ const regression_achievement_checks = {
     "Foretold": () => regression_state.loop_history.some(entry => entry.omen_total >= config.omen_count && entry.omens >= entry.omen_total),
     "Fate-changer": () => (regression_state.changed_fates || 0) >= 1,
     "Avenger": () => (regression_state.vengeances || 0) >= 1,
+    "Resonant soul": () => Object.keys(regression_state.resonated_callings || {}).length >= config.resonance_achievement_callings,
 };
 
 /**
@@ -573,6 +600,96 @@ function avenge_nemesis(enemy_id, soul_value) {
 }
 
 /**
+ * @param {Object} start {category: sum of skill levels} when the life started (missing for saves from before resonance)
+ * @param {Object} now {category: sum of skill levels} now
+ * @returns {Object} {category: levels gained}, only the categories that gained some
+ */
+function get_skill_levels_gained(start, now) {
+    if(!start) {
+        return {};
+    }
+    const gained = {};
+    Object.keys(now || {}).forEach(category => {
+        const levels = (now[category] || 0) - (start[category] || 0);
+        if(levels > 0) {
+            gained[category] = levels;
+        }
+    });
+    return gained;
+}
+
+/**
+ * @param {Object} skill_levels {category: levels gained}
+ * @returns {String|null} the category with the most levels gained (the first one listed, on a tie)
+ */
+function get_calling(skill_levels) {
+    let calling = null;
+    Object.keys(skill_levels || {}).forEach(category => {
+        if(!calling || skill_levels[category] > skill_levels[calling]) {
+            calling = category;
+        }
+    });
+    return calling;
+}
+
+/**
+ * @param {Number} levels levels gained in the calling
+ * @returns {Number} bonus to the calling's skill xp that resonating with that life gives (0.3: +30%)
+ */
+function get_resonance_bonus(levels) {
+    return Math.min(config.resonance_max_bonus, Math.max(0, levels || 0) * config.resonance_bonus_per_level);
+}
+
+/**
+ * @param {Object} entry a past life (loop_history entry)
+ * @returns {Number} stored souls that resonating with it costs: a share of the souls that life stored
+ */
+function get_resonance_cost(entry) {
+    return Math.max(config.resonance_min_cost, Math.round((entry?.souls || 0) * config.resonance_cost_share));
+}
+
+/**
+ * @param {Object} entry a past life (loop_history entry)
+ * @returns {String|null} why the hero can't resonate with it now, null if they can
+ */
+function get_resonance_obstacle(entry) {
+    if(!regression_state.is_in_limbo) {
+        return "not_in_limbo";
+    }
+    if(!entry?.calling || !entry.skill_levels?.[entry.calling]) {
+        return "no_calling";
+    }
+    if(entry.resonated) {
+        return "resonated";
+    }
+    if(regression_state.resonance) {
+        return "already_chosen";
+    }
+    if(get_resonance_cost(entry) > regression_state.stored_souls) {
+        return "souls";
+    }
+    return null;
+}
+
+/**
+ * in the limbo, the next life resonates with a past one: more xp in its calling, for a share of the souls it stored;
+ * one per limbo, and each past life only once
+ * @param {Number} life 
+ * @returns {Boolean} whether it worked
+ */
+function resonate_with_life(life) {
+    const entry = regression_state.loop_history.find(past_life => past_life.life === life);
+    if(get_resonance_obstacle(entry) !== null) {
+        return false;
+    }
+    regression_state.stored_souls -= get_resonance_cost(entry);
+    regression_state.resonance = {life, category: entry.calling, bonus: get_resonance_bonus(entry.skill_levels[entry.calling])};
+    entry.resonated = regression_state.loop_count + 1;
+    regression_state.resonated_callings[entry.calling] = (regression_state.resonated_callings[entry.calling] || 0) + 1;
+    return true;
+}
+
+/**
  * makes the hero remember something for good (see data/memories.js)
  * @param {String} memory_id 
  * @returns {Boolean} true if it wasn't remembered before
@@ -619,7 +736,7 @@ function load_regression_state(saved) {
          highest_character_level: 0, cleared_zones: {}, active_challenges: [], challenge_records: {},
          loop_history: [], loop_end_counts: {hourglass: 0, death: 0}, best_loop: null, loop_start: null, loop_wounds: 0, memories: {},
          lingering_souls: null, faded_souls: null, omens: null, event_outcomes: {}, changed_fates: 0, limbo_imprints: [],
-         nemesis: null, vengeances: 0}, 
+         nemesis: null, vengeances: 0, resonance: null, resonated_callings: {}}, 
         saved || {});
 }
 
@@ -1021,5 +1138,6 @@ export {
     regression_achievement_checks, get_earned_regression_achievements, remember, recover_lingering_souls,
     get_current_omens, get_omen_soul_multiplier, draw_omens, get_omen_reroll_cost, reroll_omen, start_omens, advance_omens,
     learn_world_event_outcome, get_nemesis_damage_multiplier, avenge_nemesis,
+    get_calling, get_resonance_bonus, get_resonance_cost, get_resonance_obstacle, resonate_with_life,
     get_imprint_slots, get_imprint_cost, get_saved_item_key, does_save_hold_item,
 };

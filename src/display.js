@@ -45,7 +45,7 @@ import { regression_state, get_upgrade_cost, get_upgrade_level, wound_state, get
          get_hero_soul_class, get_upgrade_max_level, get_upgrade_unlock_class, get_max_wounds,
          get_active_challenges, get_challenge_soul_multiplier, get_challenge_mastery_count, get_mastery_soul_multiplier, get_enemy_soul_pressure,
          get_current_omens, get_omen_soul_multiplier, get_omen_reroll_cost, get_anchor_slots, get_all_anchors, get_anchor_to_replace,
-         get_imprint_slots, get_soul_gain_multiplier } from "./regression.js";
+         get_imprint_slots, get_soul_gain_multiplier, get_resonance_bonus, get_resonance_cost, get_resonance_obstacle } from "./regression.js";
 import { loop_challenges } from "./data/loop_challenges.js";
 import { memories } from "./data/memories.js";
 import { world_events, get_world_minutes, format_world_date } from "./data/world_events.js";
@@ -5774,8 +5774,9 @@ function update_displayed_souls() {
     const life_omens = get_current_omens();
     const foreseen = get_foreseen_world_events();
     const nemesis = regression_state.nemesis;
+    const resonance = regression_state.resonance;
     const line_count = 1 + (wound_state.wounds > 0 ? 1 : 0) + (anchors.length ? 1 : 0) + (challenges.length ? 1 : 0) + (lingering ? 1 : 0)
-                        + (nemesis ? 1 : 0) + (life_omens.length ? 1 : 0) + (foreseen.length ? 1 : 0);
+                        + (nemesis ? 1 : 0) + (resonance ? 1 : 0) + (life_omens.length ? 1 : 0) + (foreseen.length ? 1 : 0);
     document.documentElement.style.setProperty("--soul_div_height", is_known ? `${line_count * 20 + 5}px` : "0px");
     if(!is_known) {
         return;
@@ -5811,13 +5812,16 @@ function update_displayed_souls() {
         const nemesis_line = document.createElement("div");
         nemesis_line.id = "nemesis_line";
 
+        const resonance_line = document.createElement("div");
+        resonance_line.id = "resonance_line";
+
         const omen_line = document.createElement("div");
         omen_line.id = "omen_line";
 
         const world_event_line = document.createElement("div");
         world_event_line.id = "world_event_line";
 
-        soul_div.append(soul_value, turn_button, wound_value, anchor_line, challenge_line, lingering_line, nemesis_line, omen_line, world_event_line);
+        soul_div.append(soul_value, turn_button, wound_value, anchor_line, challenge_line, lingering_line, nemesis_line, resonance_line, omen_line, world_event_line);
     }
 
     const world_event_line = document.getElementById("world_event_line");
@@ -5842,6 +5846,14 @@ function update_displayed_souls() {
         omen_line.title = (regression_state.is_in_limbo ? "Omens drawn for your next life:\n" : "Omens of this life, drawn by the hourglass:\n")
                         + life_omens.map(omen => `${omen.done ? "✓" : (omen.failed ? "✗" : "•")} ${get_omen_line_text(omen)}`).join("\n")
                         + "\nEach fulfilled omen makes all the souls of this life worth more when it ends";
+    }
+
+    const resonance_line = document.getElementById("resonance_line");
+    resonance_line.style.display = resonance ? "" : "none";
+    if(resonance) {
+        resonance_line.textContent = `Resonance: life ${resonance.life}, +${Math.round(resonance.bonus * 100)}% ${resonance.category} skill xp`;
+        resonance_line.title = (regression_state.is_in_limbo ? "Your next life" : "This life") + ` resonates with life ${resonance.life}, `
+                                + `${get_article(resonance.category)} ${resonance.category} life: ${resonance.category} skills gain more xp until it ends`;
     }
 
     const nemesis_line = document.getElementById("nemesis_line");
@@ -6168,6 +6180,80 @@ function create_limbo_imprints() {
 }
 
 /**
+ * @param {Object} skill_levels {category: levels gained}
+ * @returns {String} the levels a life gained, most first ("Gathering +30, Combat +12")
+ */
+function format_skill_levels_gained(skill_levels) {
+    return Object.keys(skill_levels || {}).sort((a, b) => skill_levels[b] - skill_levels[a])
+                .map(category => `${category} +${skill_levels[category]}`).join(", ");
+}
+
+/**
+ * @returns {HTMLElement} the past lives the next one can resonate with (see resonate_with_life() in regression.js)
+ */
+function create_limbo_resonance() {
+    const container = document.createElement("div");
+    container.id = "limbo_resonance_list";
+    const resonance = regression_state.resonance;
+
+    const title = document.createElement("div");
+    title.id = "limbo_resonance_title";
+    title.textContent = "Resonance";
+    const intro = document.createElement("div");
+    intro.id = "limbo_resonance_intro";
+    intro.textContent = "Each life had a calling: what it trained the most. One past life can resonate with your next one, which then learns "
+                        + `its calling faster (+${Math.round(config.resonance_bonus_per_level * 100)}% skill xp for each level it gained there, `
+                        + `up to +${Math.round(config.resonance_max_bonus * 100)}%). Each past life can only resonate once.`;
+    container.append(title, intro);
+
+    const lives = regression_state.loop_history.filter(entry => entry.calling && entry.skill_levels?.[entry.calling])
+                                               .slice(-config.loop_history_shown).reverse();
+    if(lives.length === 0) {
+        const note = document.createElement("div");
+        note.classList.add("limbo_resonance");
+        note.textContent = "None of your past lives had a calling yet: a life has one once its skills gain levels.";
+        container.appendChild(note);
+        return container;
+    }
+
+    lives.forEach(entry => {
+        const levels = entry.skill_levels[entry.calling];
+        const row = document.createElement("div");
+        row.classList.add("limbo_resonance");
+        row.dataset.life = entry.life;
+        const is_chosen = resonance?.life === entry.life;
+        row.classList.toggle("limbo_resonance_chosen", is_chosen);
+        row.title = `Levels gained in life ${entry.life}: ${format_skill_levels_gained(entry.skill_levels)}`;
+
+        const name = document.createElement("div");
+        name.classList.add("limbo_resonance_name");
+        name.textContent = `Life ${entry.life}: ${get_article(entry.calling)} ${entry.calling} life (+${levels} levels), `
+                            + `+${Math.round(get_resonance_bonus(levels) * 100)}% ${entry.calling} skill xp`;
+
+        const button = document.createElement("div");
+        button.classList.add("limbo_upgrade_buy", "limbo_resonance_button");
+        const obstacle = get_resonance_obstacle(entry);
+        if(is_chosen) {
+            button.textContent = "Resonating";
+            button.classList.add("limbo_button_disabled");
+        } else if(obstacle === "resonated") {
+            button.textContent = `Resonated in life ${entry.resonated}`;
+            button.classList.add("limbo_button_disabled");
+        } else {
+            button.textContent = `Resonate (${format_number(get_resonance_cost(entry))} souls)`;
+            if(obstacle !== null) {
+                button.classList.add("limbo_button_disabled");
+            } else {
+                button.addEventListener("click", () => window.resonate_with_past_life(entry.life));
+            }
+        }
+        row.append(name, button);
+        container.appendChild(row);
+    });
+    return container;
+}
+
+/**
  * @returns {HTMLElement} the omens drawn for the next life, each with a button to reroll it
  */
 function create_limbo_omens() {
@@ -6306,6 +6392,8 @@ function create_limbo_history() {
                         + (entry.avenged ? ` (avenged in life ${entry.avenged})` : (regression_state.nemesis?.life === entry.life ? " (not avenged yet)" : ""));
         }
         details.textContent = `Soul class ${entry.soul_class} | ${entry.wounds} wound${entry.wounds === 1 ? "" : "s"}`
+                            + (entry.calling ? ` | Calling: ${entry.calling} (+${entry.skill_levels[entry.calling]} levels)` : "")
+                            + (entry.resonance ? ` | Resonated with life ${entry.resonance.life} (${entry.resonance.category})` : "")
                             + (entry.challenges.length ? ` | Challenges: ${entry.challenges.map(id => translate(loop_challenges[id]?.name || id)).join(", ")}` : "")
                             + (entry.omen_total ? ` | Omens ${entry.omens}/${entry.omen_total}` : "")
                             + killer_text + lingering_text;
@@ -6663,7 +6751,7 @@ function update_limbo_screen() {
     const destinations = get_all_anchors().length > 0 ? [create_limbo_destinations()] : [];
     const chronicle = create_limbo_chronicle();
     panel.append(title, intro, status, create_limbo_history(), create_limbo_memories(), upgrade_list, attribute_list, create_limbo_omens(), challenge_list, 
-                 create_limbo_imprints(), ...(chronicle ? [chronicle] : []), ...destinations, wake_button);
+                 create_limbo_imprints(), create_limbo_resonance(), ...(chronicle ? [chronicle] : []), ...destinations, wake_button);
     limbo_screen.appendChild(panel);
 }
 

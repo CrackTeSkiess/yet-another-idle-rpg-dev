@@ -126,7 +126,8 @@ import { regression_state, get_souls_for_kill, add_loop_souls, buy_upgrade, get_
          get_active_challenges, has_challenge_rule, get_forbidden_slots, get_challenge_soul_multiplier, toggle_challenge, register_challenge_clear,
          get_hero_soul_class, get_earned_regression_achievements, remember, recover_lingering_souls,
          get_current_omens, get_omen_soul_multiplier, draw_omens, reroll_omen, start_omens, advance_omens,
-         learn_world_event_outcome, get_imprint_slots, get_imprint_cost, get_saved_item_key, avenge_nemesis } from "./regression.js";
+         learn_world_event_outcome, get_imprint_slots, get_imprint_cost, get_saved_item_key, avenge_nemesis,
+         get_resonance_cost, get_resonance_bonus, get_resonance_obstacle, resonate_with_life } from "./regression.js";
 import { loop_challenges } from "./data/loop_challenges.js";
 import { memories } from "./data/memories.js";
 import { omens } from "./data/omens.js";
@@ -3959,7 +3960,8 @@ function regress({cause = "hourglass", location_id = null, killer = null} = {}) 
     }
     const state_before = structuredClone(regression_state);
     record_character_level(character.getCurrentLvl());
-    close_loop({cause, character_level: character.getCurrentLvl(), playtime: game_stats.total_playtime, kills: game_stats.total_kills, location_id, killer});
+    close_loop({cause, character_level: character.getCurrentLvl(), playtime: game_stats.total_playtime, kills: game_stats.total_kills, location_id, killer,
+                skill_levels: get_skill_levels_by_category()});
     draw_omens({known_enemies: get_omen_known_enemies()});
     const save = create_save();
     if(!save) {
@@ -4175,6 +4177,52 @@ function imprint_item(item_key) {
 }
 
 /**
+ * @returns {Object} {category: sum of the levels of the hero's skills in it}, for the calling of a life (see regression.js);
+ * parent skills are left out, as their levels follow their children's and would count them twice
+ */
+function get_skill_levels_by_category() {
+    const levels = {};
+    Object.values(skills).forEach(skill => {
+        const level = skill.getCurrentLvl() || 0;
+        if(level > 0 && !skill.is_parent) {
+            levels[skill.category] = (levels[skill.category] || 0) + level;
+        }
+    });
+    return levels;
+}
+
+/**
+ * in the limbo, the next life resonates with a past one (see resonate_with_life() in regression.js)
+ * @param {Number} life 
+ */
+function resonate_with_past_life(life) {
+    const entry = regression_state.loop_history.find(past_life => past_life.life === life);
+    const obstacle = get_resonance_obstacle(entry);
+    if(obstacle === "souls") {
+        log_message(`Resonating with life ${life} takes ${format_number(get_resonance_cost(entry))} souls`);
+        return;
+    }
+    if(obstacle !== null) {
+        return;
+    }
+    const cost = get_resonance_cost(entry);
+    const bonus = Math.round(get_resonance_bonus(entry.skill_levels[entry.calling]) * 100);
+    if(!window.confirm(`Resonate with life ${life} for ${format_number(cost)} souls?\n\nIt was ${get_article(entry.calling)} ${entry.calling} life `
+                        + `(+${entry.skill_levels[entry.calling]} levels): your next life gains +${bonus}% ${entry.calling} skill xp. `
+                        + "Only one past life can resonate with the next one, and each past life only once. The souls are not returned.")) {
+        return;
+    }
+    if(!resonate_with_life(life)) {
+        return;
+    }
+    character.setSoulUpgradeBonuses(get_upgrade_bonuses());
+    character.updateStatsAndDisplay();
+    grant_regression_achievements();
+    update_limbo_screen();
+    update_displayed_souls();
+}
+
+/**
  * remembers the memories given by textlines the hero already picked, in any loop (picked_textlines is kept by regression),
  * so that memories added to content a save already went past still reach it; silent
  */
@@ -4249,6 +4297,10 @@ function leave_limbo() {
                     + "Reach that place in this life to take them back, before they fade", "activity_unlocked");
     }
     check_lingering_souls(); //in case the hero wakes up right where they fell
+    const resonance = regression_state.resonance;
+    if(resonance) {
+        log_message(`Your past life ${resonance.life} resonates with this one: +${Math.round(resonance.bonus * 100)}% ${resonance.category} skill xp`, "activity_unlocked");
+    }
     if(regression_state.nemesis) {
         update_bestiary_entry_name(regression_state.nemesis.enemy); //drawn in the limbo, without the mark
         log_message(`You remember the ${regression_state.nemesis.enemy} that killed you in life ${regression_state.nemesis.life}. `
@@ -7127,6 +7179,10 @@ function run() {
         //a new game, or a save from before the loop history: the current loop is counted from now on
         regression_state.loop_start = {playtime: game_stats.total_playtime, kills: game_stats.total_kills};
     }
+    if(!regression_state.loop_start.skill_levels) {
+        //and the same for the skill levels, which saves from before resonance don't have
+        regression_state.loop_start.skill_levels = get_skill_levels_by_category();
+    }
     catch_up_memories();
     grant_regression_achievements();
     if(regression_state.is_in_limbo) {
@@ -7149,6 +7205,7 @@ window.leave_limbo = leave_limbo;
 window.change_wake_destination = change_wake_destination;
 window.release_limbo_anchor = release_limbo_anchor;
 window.imprint_item = imprint_item;
+window.resonate_with_past_life = resonate_with_past_life;
 window.toggle_loop_challenge = toggle_loop_challenge;
 window.reroll_loop_omen = reroll_loop_omen;
 window.can_trade = can_trade;

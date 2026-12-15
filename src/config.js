@@ -85,6 +85,13 @@ const config = {
     //and killing it gives this multiplier of its soul value in souls
     nemesis_damage_bonus: 0.25,
     nemesis_soul_multiplier: 25,
+    //resonance (step 14): a past life gives this much more xp per level it gained in its calling (0.01: +1%), up to the max, to the
+    //skills of that category in the next life; it costs this share of the souls that life stored (at least the min)
+    resonance_bonus_per_level: 0.01,
+    resonance_max_bonus: 0.5,
+    resonance_cost_share: 0.1,
+    resonance_min_cost: 50,
+    resonance_achievement_callings: 3, //different callings resonated with for "Resonant soul"
 };
 
 
