@@ -1481,7 +1481,7 @@ function process_rewards({rewards = {}, source_type, source_name, is_first_clear
             if(any_unlocked && inform_textline && inform_overall && !rewards.textlines[i].skip_message && source_name !== rewards.textlines[i].dialogue) {
                 if(dialogue_owners["npc"][dialogue.name]) {
                     log_message(`You should talk to ${NPCRegistry.get(dialogue_owners["npc"][dialogue.name]).getName({is_mofu_mofu_enabled: global_flags.is_mofu_mofu_enabled})}`, "dialogue_unlocked");
-                } else if(dialogue_owners["interactables"][dialogue.name]) {
+                } else if(dialogue_owners["interactable"]?.[dialogue.name]) {
                     log_message(`You should check ${interactableRegistry.get(dialogue_owners["interactable"][dialogue.name]).getName({is_mofu_mofu_enabled: global_flags.is_mofu_mofu_enabled})}`, "dialogue_unlocked");
                 }
             }

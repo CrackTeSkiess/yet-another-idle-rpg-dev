@@ -330,20 +330,18 @@ src/
   GitHub Pages it returns a 404 and the game never starts. This happened before with `npcs.js` and
   `interactables.js`, and it is fixed now. After adding or renaming a file, load the game on a
   case-sensitive server.
-- `Verify_Game_Objects()` throws (`reading 'tags'`) if it runs before the game has started
-  (before the hero is created or Play is clicked), because `current_location` is still undefined.
+- `Verify_Game_Objects()` needs a hero. Before one is created (on a new game's creation screen), it only
+  prints an error, because dialogue texts can depend on the hero's race. With a hero, it reports no
+  issue on the current content.
 - **`prepareGame()` (inline in `index.html`, called by `<body onload>`) can run before `main.js` has
   finished.** `main.js` has a top-level `await` (it loads the translations), and the `load` event does
   not wait for it. Inside `prepareGame()`, don't assume that game-generated DOM (inventory items,
   tooltips, skill bars...) exists yet: look it up lazily when an event fires. An exception thrown
   there skips every listener registered after it (tooltips, trade, storage, message filters, stance
   list). This happened before with `.item_tooltip`, and it is fixed now.
-- The verifier currently reports missing translations for textline `"closer look"` of dialogue
-  `"altar 1"` (the interactables work in progress), and for the name and description of the
-  `"Twisted fate"` achievement.
-- The temple priest's `"fate"` textline (`src/data/dialogues.js`) gives `achievements: "Twisted fate"` as a
-  string instead of an array. `process_rewards` then iterates its characters and throws on
-  `achievements["T"]`, so picking that line crashes reward processing.
+- Reward fields that take a list (`achievements`, `textlines`, `recipes`...) need an array, even for a
+  single entry. A string is iterated character by character, and `process_rewards` throws. This happened
+  with the temple priest's `"fate"` textline, and it is fixed now.
 - **Recipe availabilities are keyed `"category/subcategory/id"`**, because recipe ids are not unique
   (`"Short hilt"` exists in crafting, forging and woodworking). `register_recipes()` at the end of
   `crafting_recipes.js` assigns ids and registers them. Code that adds recipes later (mods) must call it
@@ -351,9 +349,12 @@ src/
   (the constructor registered them before ids existed), so their recipe unlocks were lost. `load()` skips
   that key and recovers what it can: recipes from finished actions and from the swampland cook's two
   textlines. Recipes given with `give()` in such a save cannot be recovered.
-- `src/data/interactables.js` has a duplicated `"use strict";` header.
-- `src/mods/debug_screen.js` has a commented-out import of the nonexistent `../traders.js`. `glassmaking.js`
-  imports it as well, which is why it isn't loaded.
+- Dialogue owners are registered under `dialogue_owners["npc"]` and `dialogue_owners["interactable"]`
+  (singular). The interactables (`src/data/interactables.js`, the temple's `"altar1"`) are a work in
+  progress: none is placed in a location yet.
+- `src/mods/glassmaking.js` is a proof-of-concept content mod that nothing imports. It loads, and the
+  verifier passes with it. Inventory templates are lists of `TradeItemGroup`s, so a mod wraps the trade
+  items it adds in a group.
 - The local clone may be shallow (`git rev-parse --is-shallow-repository`). Run `git fetch --unshallow`
   for the full history.
 

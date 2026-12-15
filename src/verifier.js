@@ -18,6 +18,7 @@ import inventory_templates from "./data/inventory_templates.js";
 import interactableRegistry from "./data/interactables.js";
 import { item_count_rewards } from "./data/item_count_rewards.js";
 import { achievements } from "./data/achievements.js";
+import { playable_races } from "./races.js";
 import { soul_upgrades } from "./data/soul_upgrades.js";
 import { monster_classes, get_class_by_id } from "./data/monster_classes.js";
 import { loop_challenges, challenge_rules } from "./data/loop_challenges.js";
@@ -125,6 +126,11 @@ function verify_time_conditions(conditions) {
 }
 
 function Verify_Game_Objects() {
+    if(!playable_races[character.getBio()?.race]) {
+        //dialogue texts can depend on the hero (race...), and some checks read the current location
+        console.error("Verify_Game_Objects() needs a hero: create one (or load a save) and click Play first");
+        return;
+    }
     let results = [0,0];
     let overall_start_time = performance.now();
     let start_time = performance.now();
