@@ -4,8 +4,7 @@ One material tier per monster class: F = 1, E = 2, D = 3, C = 4, B = 5, A = 6, S
 material's entry in `material_properties` (`src/crafting_component_filling.js`); it sets the stats and the value of the
 components generated from it, and the quality of crafted components (`station tier - component tier`).
 
-This file lists the materials only. **No recipe uses the new ones yet**: the processed forms (ingots, leathers, cloths...)
-and the generated components exist as items but can't be crafted. Recipes are the next step.
+This file lists the materials. What they are crafted into, and how the recipes are unlocked, is in `docs/crafting.md`.
 
 ✓ existed before, ★ new.
 
@@ -90,7 +89,8 @@ Only the Miasma meadow (Catoblepas) is a class S zone today, so most S materials
 
 ## Not done
 
-- Recipes for the new materials (smelting, tanning, weaving, woodworking, butchering) and for their components.
-- Re-tiering the older materials to match the class of the monsters they come from (bear leather 4 → 5; alligator and
-  snakeskin 5 → 6; turtleshell and gryphonfeather 4 → 6). It would make gear already crafted from them stronger and lower the
-  quality rolled at stations of a lower tier, so it is left for a separate decision.
+- Sources for meteoric iron ore, aeonite ore, aeon crystals, nightmane pelts, aeon silk and ancient bones (new zones).
+- Placing the almiraj in a zone.
+
+The recipes and the re-tiering of the older materials (bear leather 4 → 5; alligator and snakeskin 5 → 6; turtleshell and
+gryphonfeather 4 → 6) are done, see `docs/crafting.md`.

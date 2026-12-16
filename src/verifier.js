@@ -219,6 +219,12 @@ function Verify_Game_Objects() {
                                     has_issue = true;
                                 }
                             });
+                            (milestone.unlocks.recipes || []).forEach(({category, subcategory, recipe_id}) => {
+                                if(!recipes[category]?.[subcategory]?.[recipe_id]) {
+                                    console.error(`Skill "${key}" has a milestone unlocking a non-existent recipe "${category}/${subcategory}/${recipe_id}"`);
+                                    has_issue = true;
+                                }
+                            });
                         } else if(milestone_reward_type_key === "stats"){
                             Object.keys(milestone[milestone_reward_type_key]).forEach(stat_key => {
                                 if(character.getBaseStats()[stat_key] === undefined) {
@@ -593,15 +599,44 @@ function Verify_Game_Objects() {
                 }
                 
             } else if(value.recipe_type === "componentless" || value.recipe_type === "component") {
+                const used_materials = {};
+                const result_types = {};
                 for(let i = 0; i < value.materials.length; i++) {
                     if(value.materials[i].material_id && !item_templates[value.materials[i].material_id]) {
                         has_issue = true;
                         console.error(`Recipe "${recipe_category}" -> "${recipe_subcategory}" -> "${key}" uses nonexistent material "${value.materials[i].material_id}"`);
                     }
-                    if(!item_templates[value.materials[i].result_id]) {
+                    //a row is picked by its material, so each material can only be used once
+                    if(used_materials[value.materials[i].material_id]) {
+                        has_issue = true;
+                        console.error(`Recipe "${recipe_category}" -> "${recipe_subcategory}" -> "${key}" uses material "${value.materials[i].material_id}" in more than one row`);
+                    }
+                    used_materials[value.materials[i].material_id] = true;
+
+                    const result = item_templates[value.materials[i].result_id];
+                    if(!result) {
                         has_issue = true;
                         console.error(`Recipe "${recipe_category}" -> "${recipe_subcategory}" -> "${key}" creates nonexistent item "${value.materials[i].result_id}"`);
+                        continue;
                     }
+                    //what getResult() of the recipe can build
+                    const buildable = value.recipe_type === "componentless" ? result.tags.cape
+                        : (result.tags.clothing || result.tags["armor component"] || result.tags["weapon component"] || result.tags["shield component"] || result.tags.amulet || result.tags.ring);
+                    if(!buildable) {
+                        has_issue = true;
+                        console.error(`Recipe "${recipe_category}" -> "${recipe_subcategory}" -> "${key}" creates "${result.id}", which it can't build`);
+                    }
+                    if(value.component_type && result.component_type && value.component_type.toLowerCase() !== result.component_type.toLowerCase()) {
+                        has_issue = true;
+                        console.error(`Recipe "${recipe_category}" -> "${recipe_subcategory}" -> "${key}" makes "${value.component_type}" but "${result.id}" is a "${result.component_type}"`);
+                    }
+                    if(result.component_type) {
+                        result_types[result.component_type] = true;
+                    }
+                }
+                if(Object.keys(result_types).length > 1) {
+                    has_issue = true;
+                    console.error(`Recipe "${recipe_category}" -> "${recipe_subcategory}" -> "${key}" creates several kinds of components: ${Object.keys(result_types).join(", ")}`);
                 }
             }
 

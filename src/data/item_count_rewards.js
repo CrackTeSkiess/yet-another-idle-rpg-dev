@@ -26,6 +26,80 @@ const claimed_item_count_rewards = {};
             recipes: [{category: "cooking", subcategory: "items", recipe_id: "Animal fat"}],
         },
     };
+
+    //higher tier materials (see docs/crafting.md)
+    item_count_rewards["nettle fiber bundle"] = {
+        item_id: "Nettle fiber",
+        count: 20,
+        message: "Running the nettle fibers between your fingers, you realize they could be spun and woven into a coarse but sturdy cloth",
+        rewards: {
+            recipes: [{category: "crafting", subcategory: "items", recipe_id: "Nettle cloth"}],
+        },
+    };
+    item_count_rewards["gold ore hoard"] = {
+        item_id: "Gold ore",
+        count: 10,
+        message: "With this much gold ore, you could smelt it into ingots, and turn those into rings",
+        rewards: {
+            recipes: [{category: "smelting", subcategory: "items", recipe_id: "Gold ingot"}, {category: "crafting", subcategory: "equipment", recipe_id: "Ring"}],
+        },
+    };
+    item_count_rewards["golden coccoons"] = {
+        item_id: "Golden coccoon",
+        count: 5,
+        message: "The golden coccoons glimmer in your hands. Unraveled like ordinary silk, they would make a precious cloth",
+        rewards: {
+            recipes: [{category: "crafting", subcategory: "items", recipe_id: "Golden silk cloth"}],
+        },
+    };
+    item_count_rewards["polished gastrolith"] = {
+        item_id: "Polished gastrolith",
+        count: 1,
+        message: "The gastrolith is perfectly smooth. Set in gold, it would make a fine pendant",
+        rewards: {
+            recipes: [{category: "crafting", subcategory: "items", recipe_id: "Gastrolith pendant"}],
+        },
+    };
+    item_count_rewards["bloodroot bundle"] = {
+        item_id: "Bloodroot",
+        count: 10,
+        message: "The bloodroot stains your fingers red. Mixed with silver thistle, it should make a much stronger healing potion",
+        rewards: {
+            recipes: [{category: "alchemy", subcategory: "items", recipe_id: "Potent healing potion"}],
+        },
+    };
+    item_count_rewards["moonpetal bundle"] = {
+        item_id: "Moonpetal",
+        count: 5,
+        message: "The moonpetals still glow faintly. Worked into a healing balm, they might keep it working much longer",
+        rewards: {
+            recipes: [{category: "alchemy", subcategory: "items", recipe_id: "Moonlight balm"}],
+        },
+    };
+    item_count_rewards["gloomcap bundle"] = {
+        item_id: "Gloomcap",
+        count: 10,
+        message: "Gloomcaps are said to absorb poisons. With the right binder, they could make a proper antidote",
+        rewards: {
+            recipes: [{category: "alchemy", subcategory: "items", recipe_id: "Antidote"}],
+        },
+    };
+    item_count_rewards["everbloom"] = {
+        item_id: "Everbloom",
+        count: 1,
+        message: "The everbloom doesn't wilt, even torn from the ground. Its essence could mend more than flesh",
+        rewards: {
+            recipes: [{category: "alchemy", subcategory: "items", recipe_id: "Everbloom elixir"}],
+        },
+    };
+    item_count_rewards["catoblepas meat"] = {
+        item_id: "Catoblepas meat",
+        count: 5,
+        message: "The catoblepas meat is dark and dense. Cooked right, with its liver, it could make a truly fortifying meal",
+        rewards: {
+            recipes: [{category: "cooking", subcategory: "items", recipe_id: "Catoblepas steak"}],
+        },
+    };
 })();
 
 export { item_count_rewards, claimed_item_count_rewards };

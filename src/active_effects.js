@@ -219,6 +219,27 @@ class ActiveEffect {
         //not tagged as poison/debuff since its supposed to be from a utility item (quick way to reduce stamina)
     });
 
+    effect_templates["Moonlight balm"] = new ActiveEffect({
+        name: "Moonlight balm",
+        effects: {
+            stats: {
+                health_regeneration_flat: {flat: 25},
+                health_regeneration_percent: {flat: 2},
+            }
+        },
+        tags: {"buff": true, "medicine": true},
+    });
+    effect_templates["Everbloom vigor"] = new ActiveEffect({
+        name: "Everbloom vigor",
+        effects: {
+            stats: {
+                health_regeneration_flat: {flat: 20},
+                health_regeneration_percent: {flat: 3},
+                stamina_regeneration_flat: {flat: 3},
+            }
+        },
+        tags: {"buff": true, "medicine": true},
+    });
     effect_templates["Weak antipoison"] = new ActiveEffect({
         name: "Weak antipoison",
         effects: {
@@ -233,7 +254,7 @@ class ActiveEffect {
         name: "Antipoison",
         effects: {
             bonus_skill_levels: {
-                "Poison resistance": 5,
+                "Poison resistance": 10,
             }
         },
         tags: { "buff": true, "medicine": true },
@@ -276,6 +297,17 @@ class ActiveEffect {
             stats: {
                 stamina_regeneration_flat: {flat: 3},
                 health_regeneration_flat: {flat: 3},
+            }
+        },
+        tags: {"buff": true, "food": true},
+    });
+    effect_templates["Hearty monster meal"] = new ActiveEffect({
+        name: "Hearty monster meal",
+        effects: {
+            stats: {
+                stamina_regeneration_flat: {flat: 4},
+                health_regeneration_flat: {flat: 4},
+                max_health: {multiplier: 1.05},
             }
         },
         tags: {"buff": true, "food": true},

@@ -501,6 +501,7 @@ class UsableItem extends Item {
         this.item_type = "USABLE";
         this.effects = item_data.effects || {};
         this.recovery_chances = item_data.recovery_chances || {};
+        this.heals_wounds = item_data.heals_wounds || 0; //wounds it closes when used (see regression.js)
         this.saturates_market = false;
 
         this.tags["usable"] = true;
@@ -1132,6 +1133,7 @@ class Ring extends Equippable {
         super(item_data);
         this.equip_slot = "ring";
         this.stats = item_data.stats;
+        this.item_tier = item_data.item_tier;
         
         this.use_quality = item_data.use_quality ?? false;
 
@@ -2642,7 +2644,7 @@ function add_gear_components() {
             name: "Bear hide cape",
             description: "A thick, heavy, and warm furry cape, made from a bear hide",
             value: 1000,
-            item_tier: 4,
+            item_tier: 5,
             base_defense: 7,
             base_stats: {
                 attack_speed: {
@@ -2678,7 +2680,7 @@ function add_gear_components() {
             name: "Gryphonfeather cape", 
             description: "A dazzling cape of gryphon feathers, light and aerodynamic",
             value: 1500,
-            item_tier: 5,
+            item_tier: 6,
             base_defense: 6,
             base_stats: {
                 agility: {
@@ -2686,6 +2688,41 @@ function add_gear_components() {
                 },
                 cold_tolerance: {
                     flat: 6,
+                }
+            }
+        });
+
+        item_templates["Almiraj fur cape"] = new Cape({
+            name: "Almiraj fur cape",
+            description: "A soft, snow-white cape of almiraj fur. Warm, light, and it doesn't get in the way of your movements",
+            value: 1200,
+            item_tier: 4,
+            base_defense: 5,
+            base_stats: {
+                agility: {
+                    multiplier: 1.03,
+                },
+                cold_tolerance: {
+                    flat: 6,
+                }
+            }
+        });
+
+        item_templates["Nightmane cape"] = new Cape({
+            name: "Nightmane cape",
+            description: "A cape of dark, smoky pelt that seems to swallow the light. Wrapped in it, you are as warm as you are hard to see",
+            value: 6000,
+            item_tier: 7,
+            base_defense: 14,
+            base_stats: {
+                agility: {
+                    multiplier: 1.05,
+                },
+                evasion_points: {
+                    multiplier: 1.05,
+                },
+                cold_tolerance: {
+                    flat: 10,
                 }
             }
         });
@@ -3395,6 +3432,86 @@ function add_gear() {
                 }
             }
         });
+        item_templates["Golden silk scarf"] = new Amulet({
+            value: 2500,
+            item_tier: 6,
+            use_quality: true,
+            description: "A long scarf of golden silk, shimmering with every gust of wind",
+            stats: {
+                crit_rate: {
+                    flat: 0.02,
+                },
+                attack_points: {
+                    multiplier: 1.12,
+                },
+                cold_tolerance: {
+                    flat: 3,
+                }
+            }
+        });
+        item_templates["Aeon silk scarf"] = new Amulet({
+            value: 6000,
+            item_tier: 7,
+            use_quality: true,
+            description: "A scarf woven from threads that never fray. It moves a heartbeat before the wind does",
+            stats: {
+                crit_rate: {
+                    flat: 0.03,
+                },
+                attack_points: {
+                    multiplier: 1.15,
+                },
+                evasion_points: {
+                    multiplier: 1.05,
+                },
+                cold_tolerance: {
+                    flat: 4,
+                }
+            }
+        });
+        item_templates["Almiraj horn charm"] = new Amulet({
+            value: 600,
+            item_tier: 4,
+            use_quality: true,
+            description: "A spiral horn of an almiraj on a cord. Said to warn its wearer of danger, and to bring luck to the quick",
+            stats: {
+                intuition: {
+                    flat: 3,
+                },
+                evasion_points: {
+                    multiplier: 1.05,
+                },
+            }
+        });
+        item_templates["Gastrolith pendant"] = new Amulet({
+            value: 3500,
+            item_tier: 6,
+            description: "A stone polished smooth in the stomach of a great reptile, set in gold. It feels heavy and reassuring",
+            stats: {
+                defense: {
+                    multiplier: 1.12,
+                },
+                max_health: {
+                    multiplier: 1.05,
+                },
+            }
+        });
+        item_templates["Aeon pendant"] = new Amulet({
+            value: 9000,
+            item_tier: 7,
+            description: "A crystal set in gold, in which time seems to flow a little slower",
+            stats: {
+                attack_power: {
+                    multiplier: 1.08,
+                },
+                defense: {
+                    multiplier: 1.08,
+                },
+                max_health: {
+                    multiplier: 1.08,
+                },
+            }
+        });
         item_templates["Warrior's necklace"] = new Amulet({
             value: 1000,
             tags: {unique: true, unsellable: true},
@@ -3424,6 +3541,20 @@ function add_gear() {
 
     //rings:
     (function(){
+        item_templates["Gold ring"] = new Ring({
+            value: 400,
+            item_tier: 3,
+            use_quality: true,
+            description: "A simple band of gold. Its real worth is the setting, ready for a gem",
+            stats: {
+                attack_points: {
+                    multiplier: 1.04,
+                },
+                evasion_points: {
+                    multiplier: 1.04,
+                },
+            },
+        });
         item_templates["Snake fang ring"] = new Ring({
             value: 2000,
             tags: {unique: true, unsellable: true},
@@ -3548,6 +3679,126 @@ function add_gear() {
             equip_slot: "shovel",
             base_bonus_skill_levels: {
                 "Digging": 5,
+            }
+        });
+
+        item_templates["Black steel pickaxe"] = new Tool({
+            name: "Black steel pickaxe",
+            description: "A light pickaxe of black steel that bites into the hardest rock without tiring your arms",
+            value: 8000,
+            equip_slot: "pickaxe",
+            base_bonus_skill_levels: {
+                "Mining": 7,
+            }
+        });
+
+        item_templates["Black steel chopping axe"] = new Tool({
+            name: "Black steel chopping axe",
+            description: "A black steel axe, light and wickedly sharp, for trees that laugh at ordinary steel",
+            value: 8000,
+            equip_slot: "axe",
+            base_bonus_skill_levels: {
+                "Woodcutting": 7,
+            }
+        });
+
+        item_templates["Black steel sickle"] = new Tool({
+            name: "Black steel sickle",
+            description: "A black steel sickle, light enough to swing all day and sharp enough to cut through anything that grows",
+            value: 8000,
+            equip_slot: "sickle",
+            base_bonus_skill_levels: {
+                "Herbalism": 7,
+            }
+        });
+
+        item_templates["Black steel shovel"] = new Tool({
+            name: "Black steel shovel",
+            description: "A black steel shovel that slides into the ground as if it were sand",
+            value: 8000,
+            equip_slot: "shovel",
+            base_bonus_skill_levels: {
+                "Digging": 7,
+            }
+        });
+
+        item_templates["Meteoric iron pickaxe"] = new Tool({
+            name: "Meteoric iron pickaxe",
+            description: "A pickaxe of iron that fell from the sky. Rock seems to part before it",
+            value: 20000,
+            equip_slot: "pickaxe",
+            base_bonus_skill_levels: {
+                "Mining": 9,
+            }
+        });
+
+        item_templates["Meteoric iron chopping axe"] = new Tool({
+            name: "Meteoric iron chopping axe",
+            description: "An axe of meteoric iron, able to fell even an ironwood tree",
+            value: 20000,
+            equip_slot: "axe",
+            base_bonus_skill_levels: {
+                "Woodcutting": 9,
+            }
+        });
+
+        item_templates["Meteoric iron sickle"] = new Tool({
+            name: "Meteoric iron sickle",
+            description: "A sickle of meteoric iron. Its edge never seems to dull, whatever it cuts",
+            value: 20000,
+            equip_slot: "sickle",
+            base_bonus_skill_levels: {
+                "Herbalism": 9,
+            }
+        });
+
+        item_templates["Meteoric iron shovel"] = new Tool({
+            name: "Meteoric iron shovel",
+            description: "A shovel of meteoric iron, unstoppable by roots and stones alike",
+            value: 20000,
+            equip_slot: "shovel",
+            base_bonus_skill_levels: {
+                "Digging": 9,
+            }
+        });
+
+        item_templates["Aeonite pickaxe"] = new Tool({
+            name: "Aeonite pickaxe",
+            description: "A pale aeonite pickaxe. Each strike finds the weakest point in the stone",
+            value: 50000,
+            equip_slot: "pickaxe",
+            base_bonus_skill_levels: {
+                "Mining": 12,
+            }
+        });
+
+        item_templates["Aeonite chopping axe"] = new Tool({
+            name: "Aeonite chopping axe",
+            description: "A pale aeonite axe, said to be able to cut through even the oldest of trees",
+            value: 50000,
+            equip_slot: "axe",
+            base_bonus_skill_levels: {
+                "Woodcutting": 12,
+            }
+        });
+
+        item_templates["Aeonite sickle"] = new Tool({
+            name: "Aeonite sickle",
+            description: "A pale aeonite sickle that cuts so cleanly that plants keep growing as if nothing happened",
+            value: 50000,
+            equip_slot: "sickle",
+            base_bonus_skill_levels: {
+                "Herbalism": 12,
+            }
+        });
+
+        item_templates["Aeonite shovel"] = new Tool({
+            name: "Aeonite shovel",
+            description: "A pale aeonite shovel. Digging with it feels less like work and more like a stroll",
+            value: 50000,
+            equip_slot: "shovel",
+            base_bonus_skill_levels: {
+                "Digging": 12,
             }
         });
 
@@ -3810,23 +4061,23 @@ function add_gear() {
 
     item_templates["White iron chainmail"] = new Material({
         description: "Dozens of tiny white iron rings linked together, very heavy. Nowhere near a wearable form, turning it into armor will still take a lot of effort and focus",
-        value: 105,
+        value: 240,
         material_type: "chainmail",
     });
     item_templates["Black iron chainmail"] = new Material({
         description: "Dozens of tiny black iron rings linked together. Nowhere near a wearable form, turning it into armor will still take a lot of effort and focus",
-        value: 105,
+        value: 240,
         material_type: "chainmail",
     });
 
     item_templates["White steel chainmail"] = new Material({
         description: "Dozens of tiny white steel rings linked together, very heavy. Nowhere near a wearable form, turning it into armor will still take a lot of effort and focus",
-        value: 180,
+        value: 600,
         material_type: "chainmail",
     });
     item_templates["Black steel chainmail"] = new Material({
         description: "Dozens of tiny black steel rings linked together. Nowhere near a wearable form, turning it into armor will still take a lot of effort and focus",
-        value: 180,
+        value: 600,
         material_type: "chainmail",
     });
 	
@@ -3889,12 +4140,12 @@ function add_gear() {
     });
     item_templates["Meteoric iron chainmail"] = new Material({
         description: "Dozens of tiny meteoric iron rings linked together. Nowhere near a wearable form, turning it into armor will still take a lot of effort and focus",
-        value: 450,
+        value: 1500,
         material_type: "chainmail",
     });
     item_templates["Aeonite chainmail"] = new Material({
         description: "Dozens of tiny aeonite rings linked together, chiming softly with each move. Nowhere near a wearable form, turning it into armor will still take a lot of effort and focus",
-        value: 1100,
+        value: 3750,
         material_type: "chainmail",
     });
 
@@ -4149,6 +4400,39 @@ function add_gear() {
         tags: {"medicine": true},
     });
 
+    item_templates["Potent healing potion"] = new UsableItem({
+        name: "Potent healing potion",
+        description: "Bloodroot gives it a deep red color and an iron taste. Closes cuts almost as fast as they open",
+        value: 500,
+        effects: [{effect: "Potent healing potion", duration: 10}],
+        recovery_chances: {"Glass phial": 0.75},
+        tags: {"medicine": true},
+    });
+    item_templates["Moonlight balm"] = new UsableItem({
+        name: "Moonlight balm",
+        description: "A pale, faintly glowing balm. Wounds covered with it heal through the whole fight",
+        value: 600,
+        effects: [{effect: "Moonlight balm", duration: 120}],
+        tags: {"medicine": true},
+    });
+    item_templates["Antidote"] = new UsableItem({
+        name: "Antidote",
+        description: "A bitter draught made from a catoblepas liver. If it can neutralize that beast's breath, it can neutralize anything",
+        value: 400,
+        effects: [{effect: "Antipoison", duration: 120}],
+        recovery_chances: {"Glass phial": 0.75},
+        tags: {"medicine": true},
+    });
+    item_templates["Everbloom elixir"] = new UsableItem({
+        name: "Everbloom elixir",
+        description: "The essence of a flower that never wilts. It mends the body like a full night of rest would, and closes one of your wounds",
+        value: 3000,
+        effects: [{effect: "Everbloom vigor", duration: 60}],
+        heals_wounds: 1,
+        recovery_chances: {"Glass bottle": 0.6},
+        tags: {"medicine": true},
+    });
+
     item_templates["Serum"] = new UsableItem({
         name: "Serum",
         description: "A conconction made from a monster's poison, used to reverse its effects",
@@ -4263,6 +4547,14 @@ function add_gear() {
                   { effect: "Hot meal", duration: 60 }],
         tags: {"food": true},
     });
+    item_templates["Catoblepas steak"] = new UsableItem({
+        name: "Catoblepas steak",
+        description: "A thick steak of a creature whose gaze can kill. Cooked with its liver and herbs, it fills you with strength for hours",
+        value: 400,
+        effects: [{effect: "Hearty monster meal", duration: 240}],
+        tags: {"food": true},
+    });
+
     item_templates["Basin gumbo"] = new UsableItem({
         name: "Basin gumbo",
         description: "An incredibly complex meal that's difficult to make, but it's got an indescribable taste",
@@ -4413,7 +4705,7 @@ export {
     item_log,
     Item, OtherItem, UsableItem,
     Armor, Shield, Weapon, Cape, Artifact, Book,
-    Material, WeaponComponent, ArmorComponent, ShieldComponent, Amulet, Gem,
+    Material, WeaponComponent, ArmorComponent, ShieldComponent, Amulet, Ring, Gem,
     getItem, getItemFromKey,
     round_item_price, getArmorSlot, getEquipmentValue,
     book_stats, BookData,

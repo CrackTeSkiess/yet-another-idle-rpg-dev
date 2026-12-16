@@ -283,7 +283,7 @@ const material_properties = {
         ]
     },
     "turtleshell": {
-        tier: 4,
+        tier: 6,
         weight: 80,
         strength: 80,
         group: "bone",
@@ -297,7 +297,7 @@ const material_properties = {
         }
     },
     "turtleshell plate": {
-        tier: 4,
+        tier: 6,
         weight: 80,
         strength: 80,
         types: [
@@ -307,7 +307,7 @@ const material_properties = {
         name: "turtleshell"
     },
     "turtle shellplate": {
-        tier: 4,
+        tier: 6,
         weight: 100,
         strength: 140,
         warmth: 100,
@@ -317,7 +317,7 @@ const material_properties = {
         ]
     },
     "gryphonfeather": {
-        tier: 4,
+        tier: 6,
         weight: 80,
         strength: 100,
         warmth: 100,
@@ -411,7 +411,7 @@ const material_properties = {
         value: 1280,
     },
     "bear leather": {
-        tier: 4,
+        tier: 5,
         weight: 60,
         strength: 60,
         warmth: 100,
@@ -525,7 +525,7 @@ const material_properties = {
         value: 2560
     },
     "alligator": {
-        tier: 5,
+        tier: 6,
         weight: 60,
         strength: 60,
         warmth: 90,
@@ -535,7 +535,7 @@ const material_properties = {
         ]
     },
     "snakeskin": {
-        tier: 5,
+        tier: 6,
         weight: 60, //a bit heavier than usual but with separate atk spd bonus
         strength: 100,
         warmth: 90,
