@@ -784,6 +784,20 @@ function add_wound() {
     return wound_state.wounds;
 }
 
+/**
+ * closes some wounds (e.g. an Everbloom elixir, see heals_wounds of usable items)
+ * @param {Number} count wounds to close
+ * @returns {Number} wounds actually closed
+ */
+function heal_wounds(count = 1) {
+    const healed = Math.max(0, Math.min(count, wound_state.wounds));
+    wound_state.wounds -= healed;
+    if(wound_state.wounds === 0) {
+        wound_state.sleep_streak = 0;
+    }
+    return healed;
+}
+
 function is_next_defeat_deadly() {
     return wound_state.wounds >= get_max_wounds();
 }
@@ -1134,7 +1148,7 @@ export {
     get_upgrade_level, get_upgrade_cost, buy_upgrade, get_upgrade_bonuses, get_kept_material,
     get_hero_soul_class, get_upgrade_max_level, get_upgrade_unlock_class,
     close_loop, load_regression_state, build_regressed_save, record_character_level, register_zone_clear, get_max_wounds,
-    wound_state, add_wound, is_next_defeat_deadly, add_sleep_time, reset_sleep_streak,
+    wound_state, add_wound, heal_wounds, is_next_defeat_deadly, add_sleep_time, reset_sleep_streak,
     get_anchor_cost, set_anchor, release_anchor, get_anchor_slots, get_all_anchors, get_anchor_to_replace, release_spare_anchor, choose_destination,
     get_active_challenges, has_challenge_rule, get_forbidden_slots, get_challenge_soul_multiplier, get_challenge_mastery_count,
     get_mastery_soul_multiplier, toggle_challenge, register_challenge_clear, get_enemy_soul_pressure,

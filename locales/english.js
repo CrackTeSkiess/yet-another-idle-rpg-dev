@@ -1014,6 +1014,9 @@ const locations = {
     "craft cook": "Cook something on a campfire",
     "craft kitchen": "Cook something in the kitchen",
     "craft tribe": "Use the tribe's workhuts to craft something",
+    "craft artisans": "Rent a workbench in one of the guild workshops",
+    "craft workshop": "Work in your own workshop",
+    "craft overgrown": "Work at the ancient anvils and benches",
 }
 
 const location_types = {

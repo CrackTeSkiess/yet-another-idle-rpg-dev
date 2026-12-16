@@ -840,6 +840,10 @@ function create_item_tooltip_content({item, options={}, is_trade = false}) {
         }
     }
 
+    if(item.heals_wounds) {
+        item_tooltip += `<br><br>Closes ${item.heals_wounds > 1 ? item.heals_wounds + " wounds" : "one wound"}`;
+    }
+
     if (item.item_type === "BOOK") {
         if(!item.isFinished()) {
             item_tooltip += `<br><br>Time to read: ${item.getRemainingTime()} minutes`;
@@ -3809,7 +3813,15 @@ function update_item_recipe_visibility() {
                 if(!recipes[recipe_category][recipe_subcategory][recipe].isUnlocked()) {
                     return;
                 }
-                const recipe_div = crafting_pages[recipe_category][recipe_subcategory].querySelector(`[data-recipe_id="${recipe}"`);
+                let recipe_div = crafting_pages[recipe_category][recipe_subcategory].querySelector(`[data-recipe_id="${recipe}"]`);
+                if(!recipe_div) {
+                    //unlocked since the recipes were last displayed (e.g. by a skill milestone reached while crafting)
+                    add_crafting_recipe_to_display({category: recipe_category, subcategory: recipe_subcategory, recipe_id: recipe});
+                    recipe_div = crafting_pages[recipe_category][recipe_subcategory].querySelector(`[data-recipe_id="${recipe}"]`);
+                    if(!recipe_div) {
+                        return;
+                    }
+                }
                 if(!recipes[recipe_category][recipe_subcategory][recipe].get_availability().available_ammount) {
                     recipe_div.classList.add("recipe_unavailable");
                 } else {

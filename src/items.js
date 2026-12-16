@@ -501,6 +501,7 @@ class UsableItem extends Item {
         this.item_type = "USABLE";
         this.effects = item_data.effects || {};
         this.recovery_chances = item_data.recovery_chances || {};
+        this.heals_wounds = item_data.heals_wounds || 0; //wounds it closes when used (see regression.js)
         this.saturates_market = false;
 
         this.tags["usable"] = true;
@@ -1132,6 +1133,7 @@ class Ring extends Equippable {
         super(item_data);
         this.equip_slot = "ring";
         this.stats = item_data.stats;
+        this.item_tier = item_data.item_tier;
         
         this.use_quality = item_data.use_quality ?? false;
 
@@ -1820,6 +1822,67 @@ book_stats["Tragedy of the wise master"] = new BookData({
         effects: [{effect: "Weak antipoison", duration: 30}],
     });
 
+    //higher tier materials (class C to S), see docs/materials.md
+    item_templates["Direwolf hide"] = new Material({
+        name: "Direwolf hide",
+        description: "Thick, scarred hide of a direwolf. Much tougher than the pelt of its smaller kin, it would make for a good armor after some processing",
+        value: 40,
+        material_type: "pelt",
+    });
+    item_templates["Almiraj fur"] = new Material({
+        name: "Almiraj fur",
+        description: "Soft yellow fur of the horned hare. Light and warm, yet the skin beneath it is surprisingly resistant",
+        value: 40,
+        material_type: "pelt",
+    });
+    item_templates["Almiraj horn"] = new Material({
+        name: "Almiraj horn",
+        description: "A single black spiral horn of an almiraj. Said to keep away any beast, it's sought after by alchemists",
+        value: 60,
+        material_type: "miscellaneous",
+    });
+    item_templates["Crab chitin"] = new Material({
+        name: "Crab chitin",
+        description: "A slab of a crab's carapace, hard and surprisingly light. It needs to be cleaned and cut before it's of any use",
+        value: 45,
+        material_type: "bone",
+    });
+    item_templates["Bandersnatch hide"] = new Material({
+        name: "Bandersnatch hide",
+        description: "Long, sinewy hide of a bandersnatch. Stretched over its elongated limbs, it became incredibly resistant to tearing",
+        value: 70,
+        material_type: "pelt",
+    });
+    item_templates["Polished gastrolith"] = new Material({
+        name: "Polished gastrolith",
+        description: "A stone swallowed by a great swamp beast and polished smooth over the years in its stomach. It shimmers with a faint inner light",
+        value: 300,
+        material_type: "miscellaneous",
+    });
+    item_templates["Catoblepas hide"] = new Material({
+        name: "Catoblepas hide",
+        description: "Scaly hide of a catoblepas, steeped in the poisons it feeds on. Few blades can cut it and few beasts would dare to bite it",
+        value: 120,
+        material_type: "pelt",
+    });
+    item_templates["Catoblepas meat"] = new Material({
+        name: "Catoblepas meat",
+        description: "Dark meat of a catoblepas. Its body filters the poisons out of it, mostly. It would take a skilled cook to make it safe",
+        value: 120,
+        material_type: "raw meat",
+    });
+    item_templates["Nightmane pelt"] = new Material({
+        name: "Nightmane pelt",
+        description: "A pelt as black as a moonless night, with a long mane that seems to swallow light. Soft and warm, yet hardly anything can pierce it",
+        value: 120,
+        material_type: "pelt",
+    });
+    item_templates["Ancient bone"] = new Material({
+        name: "Ancient bone",
+        description: "Bone of a creature that died so long ago that time itself has hardened it into something closer to stone",
+        value: 350,
+        material_type: "bone",
+    });
 })();
 
 //gatherable materials
@@ -2005,6 +2068,86 @@ book_stats["Tragedy of the wise master"] = new BookData({
         description: "A bundle of coccoons, each of them woven from fibers that could be made into a fine material",
         value: 25,
         material_type: "raw fabric",
+    });
+
+    //higher tier materials (class D to S), see docs/materials.md
+    item_templates["Nettle fiber"] = new Material({
+        name: "Nettle fiber",
+        description: "Fibers stripped from stinging nettles. Coarse, but stronger than wool once woven",
+        value: 10,
+        material_type: "raw fabric",
+    });
+    item_templates["Bloodroot"] = new Material({
+        name: "Bloodroot",
+        description: "A root that bleeds red sap when cut. Healers use it to stop bleeding and to strengthen the blood",
+        value: 25,
+        material_type: "healing herb",
+    });
+    item_templates["Moonpetal"] = new Material({
+        name: "Moonpetal",
+        description: "A pale flower that only opens under the full moon. Its petals glow faintly and are a potent healing ingredient",
+        value: 50,
+        material_type: "healing herb",
+    });
+    item_templates["Gold ore"] = new Material({
+        name: "Gold ore",
+        description: "Rock veined with gold. Too soft for weapons, but valued by jewelers and enchanters alike",
+        value: 25,
+        material_type: "raw metal",
+    });
+    item_templates["Golden coccoon"] = new Material({
+        name: "Golden coccoon",
+        description: "A rare coccoon spun from shimmering golden thread, much stronger than that of its common kin",
+        value: 120,
+        material_type: "raw fabric",
+    });
+    item_templates["Ironwood log"] = new Material({
+        name: "Ironwood log",
+        description: "A log of wood so dense it sinks in water and dulls axes. It would make for handles as sturdy as metal",
+        value: 120,
+        material_type: "raw wood",
+    });
+    item_templates["Gloomcap"] = new Material({
+        name: "Gloomcap",
+        description: "A dark mushroom that grows in the deepest parts of the swamp. It's highly toxic, but alchemists can use it to brew potent tonics",
+        value: 60,
+        material_type: "miscellaneous",
+    });
+    item_templates["Meteoric iron ore"] = new Material({
+        name: "Meteoric iron ore",
+        description: "Iron that fell from the sky, scorched black on the outside and gleaming within. Stronger than any iron dug from the earth",
+        value: 220,
+        material_type: "raw metal",
+    });
+    item_templates["Ageless heartwood"] = new Material({
+        name: "Ageless heartwood",
+        description: "The heart of a tree older than any kingdom. Its rings are too many to count and its wood seems untouched by the passing of time",
+        value: 300,
+        material_type: "raw wood",
+    });
+    item_templates["Everbloom"] = new Material({
+        name: "Everbloom",
+        description: "A flower that never withers, even long after being picked. Legends claim it can mend any wound",
+        value: 250,
+        material_type: "healing herb",
+    });
+    item_templates["Aeonite ore"] = new Material({
+        name: "Aeonite ore",
+        description: "A pale ore that hums softly when held. It's said to form only where time flows slowest",
+        value: 550,
+        material_type: "raw metal",
+    });
+    item_templates["Aeon silk"] = new Material({
+        name: "Aeon silk",
+        description: "Thread that seems to shift between colors as you watch, light as air and impossibly strong",
+        value: 300,
+        material_type: "raw fabric",
+    });
+    item_templates["Aeon crystal"] = new Material({
+        name: "Aeon crystal",
+        description: "A clear crystal with a grain of sand slowly falling inside, forever, as if in a tiny hourglass",
+        value: 800,
+        material_type: "miscellaneous",
     });
 })();
 
@@ -2501,7 +2644,7 @@ function add_gear_components() {
             name: "Bear hide cape",
             description: "A thick, heavy, and warm furry cape, made from a bear hide",
             value: 1000,
-            item_tier: 4,
+            item_tier: 5,
             base_defense: 7,
             base_stats: {
                 attack_speed: {
@@ -2537,7 +2680,7 @@ function add_gear_components() {
             name: "Gryphonfeather cape", 
             description: "A dazzling cape of gryphon feathers, light and aerodynamic",
             value: 1500,
-            item_tier: 5,
+            item_tier: 6,
             base_defense: 6,
             base_stats: {
                 agility: {
@@ -2545,6 +2688,41 @@ function add_gear_components() {
                 },
                 cold_tolerance: {
                     flat: 6,
+                }
+            }
+        });
+
+        item_templates["Almiraj fur cape"] = new Cape({
+            name: "Almiraj fur cape",
+            description: "A soft, snow-white cape of almiraj fur. Warm, light, and it doesn't get in the way of your movements",
+            value: 1200,
+            item_tier: 4,
+            base_defense: 5,
+            base_stats: {
+                agility: {
+                    multiplier: 1.03,
+                },
+                cold_tolerance: {
+                    flat: 6,
+                }
+            }
+        });
+
+        item_templates["Nightmane cape"] = new Cape({
+            name: "Nightmane cape",
+            description: "A cape of dark, smoky pelt that seems to swallow the light. Wrapped in it, you are as warm as you are hard to see",
+            value: 6000,
+            item_tier: 7,
+            base_defense: 14,
+            base_stats: {
+                agility: {
+                    multiplier: 1.05,
+                },
+                evasion_points: {
+                    multiplier: 1.05,
+                },
+                cold_tolerance: {
+                    flat: 10,
                 }
             }
         });
@@ -3254,6 +3432,86 @@ function add_gear() {
                 }
             }
         });
+        item_templates["Golden silk scarf"] = new Amulet({
+            value: 2500,
+            item_tier: 6,
+            use_quality: true,
+            description: "A long scarf of golden silk, shimmering with every gust of wind",
+            stats: {
+                crit_rate: {
+                    flat: 0.02,
+                },
+                attack_points: {
+                    multiplier: 1.12,
+                },
+                cold_tolerance: {
+                    flat: 3,
+                }
+            }
+        });
+        item_templates["Aeon silk scarf"] = new Amulet({
+            value: 6000,
+            item_tier: 7,
+            use_quality: true,
+            description: "A scarf woven from threads that never fray. It moves a heartbeat before the wind does",
+            stats: {
+                crit_rate: {
+                    flat: 0.03,
+                },
+                attack_points: {
+                    multiplier: 1.15,
+                },
+                evasion_points: {
+                    multiplier: 1.05,
+                },
+                cold_tolerance: {
+                    flat: 4,
+                }
+            }
+        });
+        item_templates["Almiraj horn charm"] = new Amulet({
+            value: 600,
+            item_tier: 4,
+            use_quality: true,
+            description: "A spiral horn of an almiraj on a cord. Said to warn its wearer of danger, and to bring luck to the quick",
+            stats: {
+                intuition: {
+                    flat: 3,
+                },
+                evasion_points: {
+                    multiplier: 1.05,
+                },
+            }
+        });
+        item_templates["Gastrolith pendant"] = new Amulet({
+            value: 3500,
+            item_tier: 6,
+            description: "A stone polished smooth in the stomach of a great reptile, set in gold. It feels heavy and reassuring",
+            stats: {
+                defense: {
+                    multiplier: 1.12,
+                },
+                max_health: {
+                    multiplier: 1.05,
+                },
+            }
+        });
+        item_templates["Aeon pendant"] = new Amulet({
+            value: 9000,
+            item_tier: 7,
+            description: "A crystal set in gold, in which time seems to flow a little slower",
+            stats: {
+                attack_power: {
+                    multiplier: 1.08,
+                },
+                defense: {
+                    multiplier: 1.08,
+                },
+                max_health: {
+                    multiplier: 1.08,
+                },
+            }
+        });
         item_templates["Warrior's necklace"] = new Amulet({
             value: 1000,
             tags: {unique: true, unsellable: true},
@@ -3283,6 +3541,20 @@ function add_gear() {
 
     //rings:
     (function(){
+        item_templates["Gold ring"] = new Ring({
+            value: 400,
+            item_tier: 3,
+            use_quality: true,
+            description: "A simple band of gold. Its real worth is the setting, ready for a gem",
+            stats: {
+                attack_points: {
+                    multiplier: 1.04,
+                },
+                evasion_points: {
+                    multiplier: 1.04,
+                },
+            },
+        });
         item_templates["Snake fang ring"] = new Ring({
             value: 2000,
             tags: {unique: true, unsellable: true},
@@ -3407,6 +3679,126 @@ function add_gear() {
             equip_slot: "shovel",
             base_bonus_skill_levels: {
                 "Digging": 5,
+            }
+        });
+
+        item_templates["Black steel pickaxe"] = new Tool({
+            name: "Black steel pickaxe",
+            description: "A light pickaxe of black steel that bites into the hardest rock without tiring your arms",
+            value: 8000,
+            equip_slot: "pickaxe",
+            base_bonus_skill_levels: {
+                "Mining": 7,
+            }
+        });
+
+        item_templates["Black steel chopping axe"] = new Tool({
+            name: "Black steel chopping axe",
+            description: "A black steel axe, light and wickedly sharp, for trees that laugh at ordinary steel",
+            value: 8000,
+            equip_slot: "axe",
+            base_bonus_skill_levels: {
+                "Woodcutting": 7,
+            }
+        });
+
+        item_templates["Black steel sickle"] = new Tool({
+            name: "Black steel sickle",
+            description: "A black steel sickle, light enough to swing all day and sharp enough to cut through anything that grows",
+            value: 8000,
+            equip_slot: "sickle",
+            base_bonus_skill_levels: {
+                "Herbalism": 7,
+            }
+        });
+
+        item_templates["Black steel shovel"] = new Tool({
+            name: "Black steel shovel",
+            description: "A black steel shovel that slides into the ground as if it were sand",
+            value: 8000,
+            equip_slot: "shovel",
+            base_bonus_skill_levels: {
+                "Digging": 7,
+            }
+        });
+
+        item_templates["Meteoric iron pickaxe"] = new Tool({
+            name: "Meteoric iron pickaxe",
+            description: "A pickaxe of iron that fell from the sky. Rock seems to part before it",
+            value: 20000,
+            equip_slot: "pickaxe",
+            base_bonus_skill_levels: {
+                "Mining": 9,
+            }
+        });
+
+        item_templates["Meteoric iron chopping axe"] = new Tool({
+            name: "Meteoric iron chopping axe",
+            description: "An axe of meteoric iron, able to fell even an ironwood tree",
+            value: 20000,
+            equip_slot: "axe",
+            base_bonus_skill_levels: {
+                "Woodcutting": 9,
+            }
+        });
+
+        item_templates["Meteoric iron sickle"] = new Tool({
+            name: "Meteoric iron sickle",
+            description: "A sickle of meteoric iron. Its edge never seems to dull, whatever it cuts",
+            value: 20000,
+            equip_slot: "sickle",
+            base_bonus_skill_levels: {
+                "Herbalism": 9,
+            }
+        });
+
+        item_templates["Meteoric iron shovel"] = new Tool({
+            name: "Meteoric iron shovel",
+            description: "A shovel of meteoric iron, unstoppable by roots and stones alike",
+            value: 20000,
+            equip_slot: "shovel",
+            base_bonus_skill_levels: {
+                "Digging": 9,
+            }
+        });
+
+        item_templates["Aeonite pickaxe"] = new Tool({
+            name: "Aeonite pickaxe",
+            description: "A pale aeonite pickaxe. Each strike finds the weakest point in the stone",
+            value: 50000,
+            equip_slot: "pickaxe",
+            base_bonus_skill_levels: {
+                "Mining": 12,
+            }
+        });
+
+        item_templates["Aeonite chopping axe"] = new Tool({
+            name: "Aeonite chopping axe",
+            description: "A pale aeonite axe, said to be able to cut through even the oldest of trees",
+            value: 50000,
+            equip_slot: "axe",
+            base_bonus_skill_levels: {
+                "Woodcutting": 12,
+            }
+        });
+
+        item_templates["Aeonite sickle"] = new Tool({
+            name: "Aeonite sickle",
+            description: "A pale aeonite sickle that cuts so cleanly that plants keep growing as if nothing happened",
+            value: 50000,
+            equip_slot: "sickle",
+            base_bonus_skill_levels: {
+                "Herbalism": 12,
+            }
+        });
+
+        item_templates["Aeonite shovel"] = new Tool({
+            name: "Aeonite shovel",
+            description: "A pale aeonite shovel. Digging with it feels less like work and more like a stroll",
+            value: 50000,
+            equip_slot: "shovel",
+            base_bonus_skill_levels: {
+                "Digging": 12,
             }
         });
 
@@ -3669,23 +4061,23 @@ function add_gear() {
 
     item_templates["White iron chainmail"] = new Material({
         description: "Dozens of tiny white iron rings linked together, very heavy. Nowhere near a wearable form, turning it into armor will still take a lot of effort and focus",
-        value: 105,
+        value: 240,
         material_type: "chainmail",
     });
     item_templates["Black iron chainmail"] = new Material({
         description: "Dozens of tiny black iron rings linked together. Nowhere near a wearable form, turning it into armor will still take a lot of effort and focus",
-        value: 105,
+        value: 240,
         material_type: "chainmail",
     });
 
     item_templates["White steel chainmail"] = new Material({
         description: "Dozens of tiny white steel rings linked together, very heavy. Nowhere near a wearable form, turning it into armor will still take a lot of effort and focus",
-        value: 180,
+        value: 600,
         material_type: "chainmail",
     });
     item_templates["Black steel chainmail"] = new Material({
         description: "Dozens of tiny black steel rings linked together. Nowhere near a wearable form, turning it into armor will still take a lot of effort and focus",
-        value: 180,
+        value: 600,
         material_type: "chainmail",
     });
 	
@@ -3727,6 +4119,97 @@ function add_gear() {
     item_templates["Processed monster bone"] = new Material({
         description: "Polished and cleaned bones of a dangerous monster, just waiting to be turned into a piece of equipment",
         value: 90,
+        material_type: "bone",
+    });
+
+    //processed forms of the higher tier materials (class D to S), see docs/materials.md
+    item_templates["Gold ingot"] = new Material({
+        description: "Soft and heavy, useless for weapons, but perfect for jewelry and for anything meant to hold an enchantment",
+        value: 80,
+        material_type: "metal",
+    });
+    item_templates["Meteoric iron ingot"] = new Material({
+        description: "Iron from the sky, folded and purified. Lighter than white iron and stronger than black steel",
+        value: 1000,
+        material_type: "metal",
+    });
+    item_templates["Aeonite ingot"] = new Material({
+        description: "A pale ingot that never tarnishes nor dulls. Blades made of it are said to stay sharp for a thousand years",
+        value: 2500,
+        material_type: "metal",
+    });
+    item_templates["Meteoric iron chainmail"] = new Material({
+        description: "Dozens of tiny meteoric iron rings linked together. Nowhere near a wearable form, turning it into armor will still take a lot of effort and focus",
+        value: 1500,
+        material_type: "chainmail",
+    });
+    item_templates["Aeonite chainmail"] = new Material({
+        description: "Dozens of tiny aeonite rings linked together, chiming softly with each move. Nowhere near a wearable form, turning it into armor will still take a lot of effort and focus",
+        value: 3750,
+        material_type: "chainmail",
+    });
+
+    item_templates["Processed almiraj fur"] = new Material({
+        description: "Processed fur of an almiraj. Light, warm and resistant, perfect for clothing",
+        value: 80,
+        material_type: "processed pelt",
+    });
+    item_templates["Piece of direwolf leather"] = new Material({
+        description: "Thick and scarred, too stiff for clothes but great for armor",
+        value: 80,
+        material_type: "piece of leather",
+    });
+    item_templates["Piece of bandersnatch leather"] = new Material({
+        description: "Sinewy and nearly impossible to tear, great for armor",
+        value: 120,
+        material_type: "piece of leather",
+    });
+    item_templates["Processed nightmane pelt"] = new Material({
+        description: "Processed pelt of a nightmane. Soft, warm and dark as the night, it turns blades like armor would",
+        value: 450,
+        material_type: "processed pelt",
+    });
+    item_templates["Piece of catoblepas leather"] = new Material({
+        description: "Scaly leather, cleansed of the worst of its poisons. Few things in this world can cut through it",
+        value: 450,
+        material_type: "piece of leather",
+    });
+
+    item_templates["Nettle cloth"] = new Material({
+        description: "Coarse cloth woven from nettle fibers. Stronger than wool, if not quite as warm",
+        value: 30,
+        material_type: "fabric",
+    });
+    item_templates["Golden silk cloth"] = new Material({
+        description: "Shimmering golden cloth, light as silk and strong enough to stop a blade",
+        value: 250,
+        material_type: "fabric",
+    });
+    item_templates["Aeon silk cloth"] = new Material({
+        description: "Cloth that shifts between colors as it moves. It never wears out, never frays and barely weighs anything",
+        value: 600,
+        material_type: "fabric",
+    });
+
+    item_templates["Processed ironwood"] = new Material({
+        description: "Dense ironwood, cut and dried. It's as heavy and as strong as some metals",
+        value: 90,
+        material_type: "wood",
+    });
+    item_templates["Processed heartwood"] = new Material({
+        description: "Ageless heartwood, carefully shaped. Light, resilient, and seemingly impossible to break",
+        value: 220,
+        material_type: "wood",
+    });
+
+    item_templates["Processed crab chitin"] = new Material({
+        description: "Cleaned and cut plates of crab chitin, hard and light, just waiting to be turned into a piece of equipment",
+        value: 60,
+        material_type: "bone",
+    });
+    item_templates["Processed ancient bone"] = new Material({
+        description: "Polished ancient bone, as hard as stone and lighter than it looks, just waiting to be turned into a piece of equipment",
+        value: 300,
         material_type: "bone",
     });
 
@@ -3917,6 +4400,39 @@ function add_gear() {
         tags: {"medicine": true},
     });
 
+    item_templates["Potent healing potion"] = new UsableItem({
+        name: "Potent healing potion",
+        description: "Bloodroot gives it a deep red color and an iron taste. Closes cuts almost as fast as they open",
+        value: 500,
+        effects: [{effect: "Potent healing potion", duration: 10}],
+        recovery_chances: {"Glass phial": 0.75},
+        tags: {"medicine": true},
+    });
+    item_templates["Moonlight balm"] = new UsableItem({
+        name: "Moonlight balm",
+        description: "A pale, faintly glowing balm. Wounds covered with it heal through the whole fight",
+        value: 600,
+        effects: [{effect: "Moonlight balm", duration: 120}],
+        tags: {"medicine": true},
+    });
+    item_templates["Antidote"] = new UsableItem({
+        name: "Antidote",
+        description: "A bitter draught made from a catoblepas liver. If it can neutralize that beast's breath, it can neutralize anything",
+        value: 400,
+        effects: [{effect: "Antipoison", duration: 120}],
+        recovery_chances: {"Glass phial": 0.75},
+        tags: {"medicine": true},
+    });
+    item_templates["Everbloom elixir"] = new UsableItem({
+        name: "Everbloom elixir",
+        description: "The essence of a flower that never wilts. It mends the body like a full night of rest would, and closes one of your wounds",
+        value: 3000,
+        effects: [{effect: "Everbloom vigor", duration: 60}],
+        heals_wounds: 1,
+        recovery_chances: {"Glass bottle": 0.6},
+        tags: {"medicine": true},
+    });
+
     item_templates["Serum"] = new UsableItem({
         name: "Serum",
         description: "A conconction made from a monster's poison, used to reverse its effects",
@@ -4031,6 +4547,14 @@ function add_gear() {
                   { effect: "Hot meal", duration: 60 }],
         tags: {"food": true},
     });
+    item_templates["Catoblepas steak"] = new UsableItem({
+        name: "Catoblepas steak",
+        description: "A thick steak of a creature whose gaze can kill. Cooked with its liver and herbs, it fills you with strength for hours",
+        value: 400,
+        effects: [{effect: "Hearty monster meal", duration: 240}],
+        tags: {"food": true},
+    });
+
     item_templates["Basin gumbo"] = new UsableItem({
         name: "Basin gumbo",
         description: "An incredibly complex meal that's difficult to make, but it's got an indescribable taste",
@@ -4181,7 +4705,7 @@ export {
     item_log,
     Item, OtherItem, UsableItem,
     Armor, Shield, Weapon, Cape, Artifact, Book,
-    Material, WeaponComponent, ArmorComponent, ShieldComponent, Amulet, Gem,
+    Material, WeaponComponent, ArmorComponent, ShieldComponent, Amulet, Ring, Gem,
     getItem, getItemFromKey,
     round_item_price, getArmorSlot, getEquipmentValue,
     book_stats, BookData,

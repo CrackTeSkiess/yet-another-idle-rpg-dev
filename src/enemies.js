@@ -498,7 +498,8 @@ const enemy_abilites = {
             {item_name: "Wolf fang", chance: 0.08},
             {item_name: "Wolf pelt", chance: 0.04},
             {item_name: "High quality wolf fang", chance: 0.001},
-            {item_name: "Weak monster bone", chance: 0.02}
+            {item_name: "Weak monster bone", chance: 0.02},
+            {item_name: "Direwolf hide", chance: 0.02}
         ],
         size: enemy_sizes.MEDIUM,
     });
@@ -514,7 +515,8 @@ const enemy_abilites = {
             {item_name: "Wolf fang", chance: 0.12},
             {item_name: "Wolf pelt", chance: 0.06},
             {item_name: "Weak monster bone", chance: 0.02},
-            {item_name: "High quality wolf fang", chance: 0.0015}
+            {item_name: "High quality wolf fang", chance: 0.0015},
+            {item_name: "Direwolf hide", chance: 0.03}
         ],
         size: enemy_sizes.MEDIUM,
     });
@@ -717,6 +719,7 @@ const enemy_abilites = {
         stats: {health: 2000, attack: 75, agility: 120, dexterity: 90, intuition: 50, magic: 0, attack_speed: 1.3, attack_count: 2, defense: 145},
         loot_list: [
             {item_name: "Crab meat", chance: 0.02},
+            {item_name: "Crab chitin", chance: 0.03},
         ]
     });
 
@@ -732,6 +735,7 @@ const enemy_abilites = {
             {item_name: "Crab meat", chance: 0.05},
             {item_name: "Crab claw", chance: 0.01},
             {item_name: "Giant crab claw", chance: 0.005},
+            {item_name: "Crab chitin", chance: 0.05},
         ]
     });
 
@@ -746,6 +750,7 @@ const enemy_abilites = {
         loot_list: [
             {item_name: "Alligator meat", chance: 0.02},
             {item_name: "Alligator skin", chance: 0.01},
+            {item_name: "Polished gastrolith", chance: 0.002},
         ]
     });
 
@@ -760,6 +765,7 @@ const enemy_abilites = {
         loot_list: [
             {item_name: "Turtle meat", chance: 0.02},
             {item_name: "Turtle shell", chance: 0.005},
+            {item_name: "Polished gastrolith", chance: 0.004},
         ]
     });
 
@@ -820,7 +826,8 @@ const enemy_abilites = {
             {item_name: "Bandersnatch claw", chance: 0.12},
             {item_name: "Wolf pelt", chance: 0.12},
             {item_name: "Monster bone", chance: 0.02},
-            {item_name: "Frumious claw", chance: 0.0015}
+            {item_name: "Frumious claw", chance: 0.0015},
+            {item_name: "Bandersnatch hide", chance: 0.05}
         ],
         size: enemy_sizes.MEDIUM,
     });
@@ -873,7 +880,9 @@ const enemy_abilites = {
             {item_name: "Monster bone", chance: 0.03},
             {item_name: "Alligator skin", chance: 0.03},
             {item_name: "Catoblepas liver", chance: 0.03},
-            {item_name: "Evil eye", chance: 0.003}
+            {item_name: "Evil eye", chance: 0.003},
+            {item_name: "Catoblepas hide", chance: 0.02},
+            {item_name: "Catoblepas meat", chance: 0.05}
         ],
         on_hit: (character) => {
             const roll = Math.random();
@@ -915,7 +924,9 @@ const enemy_abilites = {
             {item_name: "Wolf fang", chance: 0.12},
             {item_name: "Wolf pelt", chance: 0.06},
             {item_name: "Weak monster bone", chance: 0.02},
-            {item_name: "High quality wolf fang", chance: 0.0015}
+            {item_name: "High quality wolf fang", chance: 0.0015},
+            {item_name: "Almiraj fur", chance: 0.04},
+            {item_name: "Almiraj horn", chance: 0.02}
         ],
         size: enemy_sizes.MEDIUM,
     });

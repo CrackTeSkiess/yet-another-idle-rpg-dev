@@ -120,7 +120,7 @@ import { item_count_rewards, claimed_item_count_rewards } from "./data/item_coun
 import { get_soul_class, get_soul_value, get_monster_class, monster_classes } from "./data/monster_classes.js";
 import { simulate_progression, format_progression_report } from "./balance_model.js";
 import { regression_state, get_souls_for_kill, add_loop_souls, buy_upgrade, get_upgrade_bonuses, get_kept_material, close_loop, load_regression_state, build_regressed_save,
-         wound_state, add_wound, is_next_defeat_deadly, add_sleep_time, reset_sleep_streak, get_anchor_cost, set_anchor, release_anchor,
+         wound_state, add_wound, heal_wounds, is_next_defeat_deadly, add_sleep_time, reset_sleep_streak, get_anchor_cost, set_anchor, release_anchor,
          get_anchor_slots, get_all_anchors, get_anchor_to_replace, release_spare_anchor, choose_destination,
          record_character_level, register_zone_clear, get_max_wounds,
          get_active_challenges, has_challenge_rule, get_forbidden_slots, get_challenge_soul_multiplier, toggle_challenge, register_challenge_clear,
@@ -3526,6 +3526,14 @@ function use_item(item_key) {
             used = true;
         }
         */
+    }
+
+    //some medicine also closes wounds (e.g. Everbloom elixir); it's used up even if its effect is already active
+    if(item_templates[id].heals_wounds && wound_state.wounds > 0) {
+        const healed = heal_wounds(item_templates[id].heals_wounds);
+        log_message(`${item_templates[id].getName()} closed ${healed > 1 ? healed + " of your wounds" : "one of your wounds"}`, "activity_unlocked");
+        update_displayed_souls();
+        used = true;
     }
     
     if(used) {

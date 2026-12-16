@@ -2169,6 +2169,16 @@ Multiplies AP with daggers by ${Math.round((character.getTotalSkillCoefficient({
         get_effect_description: () => {
             return `Quality cap: ${get_crafting_quality_caps("Crafting").components}% for comps, ${get_crafting_quality_caps("Crafting").equipment}% for eq`;
         },
+        milestones: {
+            44: {
+                unlocks: {
+                    recipes: [
+                        {category: "crafting", subcategory: "items", recipe_id: "Aeon silk cloth"},
+                        {category: "crafting", subcategory: "items", recipe_id: "Aeon pendant"},
+                    ]
+                }
+            },
+        }
     });
     skills["Smelting"] = new Skill({
         names: {0: "Smelting"}, 
@@ -2177,6 +2187,38 @@ Multiplies AP with daggers by ${Math.round((character.getTotalSkillCoefficient({
         base_xp_cost: 40,
         xp_scaling: 1.5,
         max_level: 60,
+        milestones: {
+            20: {
+                unlocks: {
+                    recipes: [
+                        {category: "smelting", subcategory: "items", recipe_id: "White iron ingot"},
+                        {category: "smelting", subcategory: "items", recipe_id: "Black iron ingot"},
+                    ]
+                }
+            },
+            28: {
+                unlocks: {
+                    recipes: [
+                        {category: "smelting", subcategory: "items", recipe_id: "White steel ingot"},
+                        {category: "smelting", subcategory: "items", recipe_id: "Black steel ingot"},
+                    ]
+                }
+            },
+            36: {
+                unlocks: {
+                    recipes: [
+                        {category: "smelting", subcategory: "items", recipe_id: "Meteoric iron ingot"},
+                    ]
+                }
+            },
+            44: {
+                unlocks: {
+                    recipes: [
+                        {category: "smelting", subcategory: "items", recipe_id: "Aeonite ingot"},
+                    ]
+                }
+            },
+        }
     });
     skills["Forging"] = new Skill({
         names: {0: "Forging"}, 
@@ -2195,7 +2237,49 @@ Multiplies AP with daggers by ${Math.round((character.getTotalSkillCoefficient({
                         {category: "smelting", subcategory: "items", recipe_id: "Steel ingot (inefficient)"},
                     ]
                 }
-            }
+            },
+            20: {
+                unlocks: {
+                    recipes: [
+                        {category: "forging", subcategory: "items", recipe_id: "White iron chainmail"},
+                        {category: "forging", subcategory: "items", recipe_id: "Black iron chainmail"},
+                    ]
+                }
+            },
+            28: {
+                unlocks: {
+                    recipes: [
+                        {category: "forging", subcategory: "items", recipe_id: "White steel chainmail"},
+                        {category: "forging", subcategory: "items", recipe_id: "Black steel chainmail"},
+                        {category: "forging", subcategory: "items", recipe_id: "Black steel pickaxe"},
+                        {category: "forging", subcategory: "items", recipe_id: "Black steel chopping axe"},
+                        {category: "forging", subcategory: "items", recipe_id: "Black steel sickle"},
+                        {category: "forging", subcategory: "items", recipe_id: "Black steel shovel"},
+                    ]
+                }
+            },
+            36: {
+                unlocks: {
+                    recipes: [
+                        {category: "forging", subcategory: "items", recipe_id: "Meteoric iron chainmail"},
+                        {category: "forging", subcategory: "items", recipe_id: "Meteoric iron pickaxe"},
+                        {category: "forging", subcategory: "items", recipe_id: "Meteoric iron chopping axe"},
+                        {category: "forging", subcategory: "items", recipe_id: "Meteoric iron sickle"},
+                        {category: "forging", subcategory: "items", recipe_id: "Meteoric iron shovel"},
+                    ]
+                }
+            },
+            44: {
+                unlocks: {
+                    recipes: [
+                        {category: "forging", subcategory: "items", recipe_id: "Aeonite chainmail"},
+                        {category: "forging", subcategory: "items", recipe_id: "Aeonite pickaxe"},
+                        {category: "forging", subcategory: "items", recipe_id: "Aeonite chopping axe"},
+                        {category: "forging", subcategory: "items", recipe_id: "Aeonite sickle"},
+                        {category: "forging", subcategory: "items", recipe_id: "Aeonite shovel"},
+                    ]
+                }
+            },
         }
     });
     skills["Cooking"] = new Skill({
@@ -2238,7 +2322,32 @@ Multiplies AP with daggers by ${Math.round((character.getTotalSkillCoefficient({
                         {category: "alchemy", subcategory: "items", recipe_id: "Frog trophy"},
                     ]
                 }
-            }
+            },
+            20: {
+                unlocks: {
+                    recipes: [
+                        {category: "butchering", subcategory: "items", recipe_id: "Piece of direwolf leather"},
+                        {category: "butchering", subcategory: "items", recipe_id: "Processed almiraj fur"},
+                        {category: "butchering", subcategory: "items", recipe_id: "Processed crab chitin"},
+                    ]
+                }
+            },
+            28: {
+                unlocks: {
+                    recipes: [
+                        {category: "butchering", subcategory: "items", recipe_id: "Piece of bandersnatch leather"},
+                    ]
+                }
+            },
+            44: {
+                unlocks: {
+                    recipes: [
+                        {category: "butchering", subcategory: "items", recipe_id: "Processed nightmane pelt"},
+                        {category: "butchering", subcategory: "items", recipe_id: "Piece of catoblepas leather"},
+                        {category: "butchering", subcategory: "items", recipe_id: "Processed ancient bone"},
+                    ]
+                }
+            },
         }
     });
     skills["Woodworking"] = new Skill({
@@ -2250,6 +2359,15 @@ Multiplies AP with daggers by ${Math.round((character.getTotalSkillCoefficient({
         base_xp_cost: 40,
         xp_scaling: 1.5,
         max_level: 60,
+        milestones: {
+            44: {
+                unlocks: {
+                    recipes: [
+                        {category: "woodworking", subcategory: "items", recipe_id: "Processed heartwood"},
+                    ]
+                }
+            },
+        }
     });
 })();
 

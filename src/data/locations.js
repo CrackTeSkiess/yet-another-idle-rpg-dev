@@ -1039,6 +1039,30 @@ There's another gate on the wall in front of you, but you have a strange feeling
     });
     locations["Forest lake"].connected_locations.push({ location: locations["Motherwood"], custom_text: "Follow where the river leads", travel_time: 30, azimuth: -95 });
 
+    locations["Overgrown workshop"] = new SafeLocation({
+        connected_locations: [{location: locations["Motherwood"], custom_text: "Go back to the [Motherwood]", travel_time: 20}],
+        description: "The moss-covered ruins of a workshop built by some forgotten people. Roots crawl over anvils that never rusted, and the old furnace still draws air like it was built yesterday",
+        name: "Overgrown workshop",
+        is_unlocked: false,
+        getBackgroundNoises: () => ["*Water drips somewhere in the ruins*", "*Roots creak as the trees above sway*", "*Something small scurries over the old anvil*"],
+        crafting: new LocationCrafting({
+            is_unlocked: true,
+            use_text: "craft overgrown",
+            tiers: {
+                crafting: 5,
+                forging: 5,
+                smelting: 5,
+                woodworking: 6,
+                butchering: 5,
+                alchemy: 5,
+                cooking: 3,
+            }
+        }),
+        temperature_range_modifier: 0.6,
+        is_under_roof: true,
+    });
+    locations["Motherwood"].connected_locations.push({location: locations["Overgrown workshop"], custom_text: "Go to the [Overgrown workshop]", travel_time: 20});
+
     locations["Primeval forest"] = new CombatZone({
         description: "Dangerous beasts roam here",
         enemies_list: ["Grizzly bear", "Bandersnatch", "Grizzly squirrel", "Grand old boar", "Boar matriarch"],
@@ -1054,6 +1078,9 @@ There's another gate on the wall in front of you, but you have a strange feeling
         },
         repeatable_reward: {
             xp: 4000,
+            activities: [{location: "Motherwood", activity: "woodcutting"}],
+            recipes: [{category: "woodworking", subcategory: "items", recipe_id: "Processed ironwood"}],
+            actions: [{location: "Motherwood", action: "search ruins"}],
         },
         rewards_with_clear_requirement: [
             {
@@ -1568,7 +1595,19 @@ There's another gate on the wall in front of you, but you have a strange feeling
             "weaponTrader",
             "armorTrader",
             'townAlchemist',
-        ]
+        ],
+        //workshops of the lesser guilds, better than anything in the village (see docs/crafting.md)
+        crafting: new LocationCrafting({
+            is_unlocked: true,
+            use_text: "craft artisans",
+            tiers: {
+                crafting: 3,
+                forging: 3,
+                smelting: 3,
+                woodworking: 3,
+                butchering: 3,
+            }
+        }),
     });
     locations["Town square"].connected_locations.push(
         {location: locations["Artisans' quarter"], travel_time: 30},
@@ -1644,6 +1683,36 @@ There's another gate on the wall in front of you, but you have a strange feeling
         is_under_roof: true,
     });
     locations["Artisans' quarter"].connected_locations.push({location: locations["Townhouse"], custom_text: "Go to your [Townhouse]", travel_time: 10});
+
+    locations["Townhouse workshop"] = new SafeLocation({
+        connected_locations: [{location: locations["Townhouse"], custom_text: "Go back inside your [Townhouse]", travel_time: 2}],
+        description: "The cooper's old workshop behind your townhouse, now yours: a forge with a proper bellows, a furnace, a heavy workbench and racks for every tool you could need",
+        name: "Townhouse workshop",
+        is_unlocked: false,
+        property: new LocationProperty({
+            price: 100000,
+            sold_at: "Townhouse",
+            sale_description: "The old cooper next door is retiring and willing to sell his workshop: a forge, a furnace and a heavy workbench, all within a few steps of your bed",
+        }),
+        crafting: new LocationCrafting({
+            is_unlocked: true,
+            use_text: "craft workshop",
+            tiers: {
+                crafting: 4,
+                forging: 4,
+                smelting: 4,
+                woodworking: 4,
+                butchering: 4,
+                alchemy: 3,
+            }
+        }),
+        getBackgroundNoises: function() {
+            return ["*The embers in the forge crackle softly*", "*A tool slides off its rack and clatters on the floor*", "*Muffled voices come from the street*"];
+        },
+        temperature_range_modifier: 0.3,
+        is_under_roof: true,
+    });
+    locations["Townhouse"].connected_locations.push({location: locations["Townhouse workshop"], custom_text: "Go to your [Townhouse workshop]", travel_time: 2});
 
     locations["Mountain path"] = new SafeLocation({
         connected_locations: [{location: locations["Nearby cave"], custom_text: "Climb down to [Nearby Cave]", travel_time: 20, travel_time_skills: ["Climbing"]}],
@@ -2415,6 +2484,7 @@ There's another gate on the wall in front of you, but you have a strange feeling
                     {name: "Oneberry", chance: [0.1, 0.5]},
                     {name: "Golmoon leaf", chance: [0.1, 0.7]},
                     {name: "Belmart leaf", chance: [0.1, 0.7]},
+                    {name: "Nettle fiber", ammount: [[1,1], [1,2]], chance: [0.05, 0.4]},
                     {   //bonus roll, golmoon thrives under full moon
                         name: "Golmoon leaf", chance: [0.2, 0.6],
                         conditions: [{moon_phase: {yes: "Full"}, hours: {from: 21, to: 4}}],
@@ -2450,6 +2520,7 @@ There's another gate on the wall in front of you, but you have a strange feeling
                 resources: [
                     {name: "Belmart leaf", ammount: [[1,1], [1,2]], chance: [0.2, 1]},
                     {name: "Golmoon leaf", chance: [0.05, 0.4]},
+                    {name: "Bloodroot", chance: [0.02, 0.25]},
                 ],
                 time_period: [120, 30],
                 skill_required: [10, 25],
@@ -2694,7 +2765,7 @@ There's another gate on the wall in front of you, but you have a strange feeling
             skill_xp_per_tick: 1,
             is_unlocked: false,
             gained_resources: {
-                resources: [{name: "Silver ore", ammount: [[1,1], [1,3]], chance: [0.3, 0.7]}],
+                resources: [{name: "Silver ore", ammount: [[1,1], [1,3]], chance: [0.3, 0.7]}, {name: "Gold ore", chance: [0.03, 0.2]}],
                 time_period: [120, 30],
                 skill_required: [10, 22]
             },
@@ -2791,7 +2862,8 @@ There's another gate on the wall in front of you, but you have a strange feeling
                     {name: "Wild onion", chance: [0.2, 0.65]},
                     {name: "Wild garlic", chance: [0.2, 0.65]},
                     {name: "Wild potato", ammount: [[1,1], [1,2]], chance: [0.3, 0.6]},
-                    {name: "Cooking herbs", ammount: [[1,1], [1,2]], chance: [0.3, 0.6]}
+                    {name: "Cooking herbs", ammount: [[1,1], [1,2]], chance: [0.3, 0.6]},
+                    {name: "Gloomcap", chance: [0.05, 0.3]},
                 ], 
                 time_period: [90, 30],
                 skill_required: [21, 30],
@@ -2812,6 +2884,22 @@ There's another gate on the wall in front of you, but you have a strange feeling
             skill_xp_per_tick: 10,
             is_unlocked: false,
         }),
+        "woodcutting": new LocationGatheringActivity({
+            activity_name: "woodcutting",
+            starting_text: "Fell the ancient trees of the primeval forest",
+            skill_xp_per_tick: 20,
+            is_unlocked: false,
+            gained_resources: {
+                resources: [
+                    {name: "Ironwood log", ammount: [[1,1], [1,1]], chance: [0.2, 1]},
+                    {name: "Ageless heartwood", chance: [0.002, 0.02]},
+                    {name: "Tree sap", ammount: [[1,1], [1,1]], chance: [0.01, 0.1]},
+                ],
+                time_period: [180, 60],
+                skill_required: [30, 45],
+            },
+            unlock_text: "Among the giants of the primeval forest, some trees are so dense that your blade barely scratches their bark",
+        }),
         "animal care": new LocationGatheringActivity({
             activity_name: "animal care",
             starting_text: "Delicately harvest silkworm coccoons",
@@ -2820,6 +2908,7 @@ There's another gate on the wall in front of you, but you have a strange feeling
             gained_resources: {
                 resources: [
                     {name: "Coccoon", ammount: [[1,1], [1,3]], chance: [0.1, 1]},
+                    {name: "Golden coccoon", chance: [0.01, 0.1]},
                 ], 
                 time_period: [120, 40],
                 skill_required: [20, 30]
@@ -2837,7 +2926,13 @@ There's another gate on the wall in front of you, but you have a strange feeling
                     { name: "Belmart leaf", chance: [0.2, 0.7] },
                     {name: "Cooking herbs", chance: [0.2, 0.7]},
                     {name: "Edible mushroom", chance: [0.1, 0.8]},
-                    {name: "Toadstool", chance: [0.3, 0.8]}
+                    {name: "Toadstool", chance: [0.3, 0.8]},
+                    {
+                        name: "Moonpetal", chance: [0.1, 0.5],
+                        conditions: [{moon_phase: {yes: "Full"}, hours: {from: 21, to: 4}}],
+                        conditions_text: "only at night, under a full moon",
+                    },
+                    {name: "Everbloom", chance: [0.002, 0.02]},
                 ], 
                 time_period: [120, 20],
                 skill_required: [10, 25]
@@ -4034,6 +4129,39 @@ You almost muster the courage to venture in, but hesitate at the last moment`],
             rewards: {
                 skill_xp: {"Climbing": 10000},
                 activities: [{location:"Motherwood", activity:"balancing"}],
+            },
+        }),
+        "search ruins": new GameAction({
+            action_id: "search ruins",
+            starting_text: "Look for the stone ruins you glimpsed in the deep forest",
+            description: "With the beasts of the primeval forest thinned out, you could try to find your way to the ruins you saw between the trees",
+            action_text: "Searching through the undergrowth",
+            success_text: "Behind a curtain of roots, you find the ruins of an old workshop. The anvils, the benches and the furnace are still there, and still usable, as if waiting for someone who knows how to use them",
+            failure_texts: {
+                conditional_loss: ["You find the ruins, but can't make sense of what they were. Perhaps if you knew more about crafting..."],
+                random_loss: [
+                    "You lose your way in the undergrowth",
+                    "The ruins you saw turn out to be just a few mossy rocks",
+                    "A wall of thorns blocks the way",
+                ],
+            },
+            success_conditions: [
+                {
+                    skills: {
+                        "Woodworking": 25,
+                    },
+                },
+                {
+                    skills: {
+                        "Woodworking": 40,
+                    },
+                },
+            ],
+            is_unlocked: false,
+            attempt_duration: 120,
+            success_chances: [0.1, 1],
+            rewards: {
+                locations: [{location: "Overgrown workshop"}],
             },
         }),
     };

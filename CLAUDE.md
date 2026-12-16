@@ -61,6 +61,7 @@ index.html          main page (UI skeleton; inline handlers call functions expos
 style.css           all styling
 help.html           in-game help page
 changelog.html      player-facing changelog (collapsible sections per version)
+docs/               design notes (materials.md: materials by monster class and their sources; crafting.md: their recipes and stations)
 build.js            esbuild bundling + version string rewrite in index.html
 locales/english.js  all translatable text (dialogues, UI, skills, locations, achievements...)
 resources/          fonts, images, HackTimer (keeps timers running in background tabs)
@@ -306,6 +307,29 @@ src/
   combat.js next to `get_loot()`). In the inventory, gems have [socket] (a menu of the worn and carried items that can hold it,
   `create_gem_socket_menu()` in display.js) and [fuse]; items show their sockets (◆ a gem, ◇ empty) and list them in the tooltip.
   The verifier checks the types, stats, tiers (as many as monster classes) and the gem config.
+- **Materials by class** (`docs/materials.md`): one material tier per monster class (F = 1 … S = 7), the `tier` of the material's
+  entry in `material_properties` (`src/crafting_component_filling.js`). `crafting_component_manager.fill_components()` generates
+  the components of each entry (named from the key, or `name`, unless `custom_names` says otherwise) but never recipes. The new
+  materials (class D to S) are items in `items.js` (raw ones in the lootable and gatherable sections, processed ones after the
+  processed bones) with `material_properties` entries of tier 3 to 7 (recipes: see "Crafting by class"). Generic recipes that take a
+  `material_type` (charcoal from any `raw wood`, sinew from any `raw meat`, a hook from any `metal`) use the cheapest
+  matching item, so they accept the new ones too. Sources: enemy `loot_list`s (direwolves, crabs, bandersnatch, alligator,
+  snapping turtle, catoblepas; the almiraj, which isn't placed in any zone yet) and gathering resources (Forest road, Carya
+  Canyon, Forest lake, Swampland tribe, Motherwood, whose woodcutting is unlocked by clearing the Primeval forest). Meteoric
+  iron ore and most class S materials have no source yet: they need new zones.
+- **Crafting by class** (`docs/crafting.md`): processing recipes of the class C to S materials share a level range per class
+  (C 20–30, B 28–38, A 36–46, S 44–56), start locked and are unlocked by skill milestones (`milestones` in `skills.js`, replayed
+  on every load), item count rewards (e.g. holding 10 Gold ore) or a location reward (Processed ironwood, Primeval forest). Component
+  rows are inline in the existing component recipes (component recipes are unlocked, the material is the gate); plates are forged
+  straight from ingots (3 × the chainmail count). The verifier checks that each row's material is unique in its recipe, that the
+  result can be built by `getResult()`, and that all results are one kind of component matching the recipe's `component_type`.
+  `crafting_recipes.equipment["Ring"]` makes rings (`ComponentRecipe.getResult()` builds a `Ring`, which keeps an `item_tier`).
+  A `UsableItem` with `heals_wounds` closes wounds when used (`heal_wounds()` in regression.js, called by `use_item()`), even if its
+  effect is still active (Everbloom elixir). Stations: Artisans' quarter (tier 3, open), "Townhouse workshop" (tier 4, a property
+  sold at the Townhouse), "Overgrown workshop" in the Motherwood (tier 5–6, "search ruins" action, unlocked by clearing the Primeval
+  forest). Older materials were re-tiered to their monster class (bear leather 5, alligator, snakeskin, turtleshell and gryphonfeather
+  6), and chainmails are worth 0.75 × their two ingots. `update_item_recipe_visibility()` adds recipes unlocked since the last
+  display (e.g. by a milestone reached while crafting) instead of throwing.
 - **Properties**: a `SafeLocation` with `property: new LocationProperty({price, sold_at, sale_description})`
   (`src/models/location.js`) is a home the hero can buy. It starts locked and usually has a `LocationHousing`,
   and it is connected both ways to another location, like the Shack. Unowned properties are listed under

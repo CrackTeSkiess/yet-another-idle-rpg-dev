@@ -283,7 +283,7 @@ const material_properties = {
         ]
     },
     "turtleshell": {
-        tier: 4,
+        tier: 6,
         weight: 80,
         strength: 80,
         group: "bone",
@@ -297,7 +297,7 @@ const material_properties = {
         }
     },
     "turtleshell plate": {
-        tier: 4,
+        tier: 6,
         weight: 80,
         strength: 80,
         types: [
@@ -307,7 +307,7 @@ const material_properties = {
         name: "turtleshell"
     },
     "turtle shellplate": {
-        tier: 4,
+        tier: 6,
         weight: 100,
         strength: 140,
         warmth: 100,
@@ -317,7 +317,7 @@ const material_properties = {
         ]
     },
     "gryphonfeather": {
-        tier: 4,
+        tier: 6,
         weight: 80,
         strength: 100,
         warmth: 100,
@@ -411,7 +411,7 @@ const material_properties = {
         value: 1280,
     },
     "bear leather": {
-        tier: 4,
+        tier: 5,
         weight: 60,
         strength: 60,
         warmth: 100,
@@ -525,7 +525,7 @@ const material_properties = {
         value: 2560
     },
     "alligator": {
-        tier: 5,
+        tier: 6,
         weight: 60,
         strength: 60,
         warmth: 90,
@@ -535,7 +535,7 @@ const material_properties = {
         ]
     },
     "snakeskin": {
-        tier: 5,
+        tier: 6,
         weight: 60, //a bit heavier than usual but with separate atk spd bonus
         strength: 100,
         warmth: 90,
@@ -559,6 +559,202 @@ const material_properties = {
             ...ALL_WEAPON_HANDLES,
         ]
     },
+
+    //higher tier materials: one tier per monster class (D = 3, C = 4, B = 5, A = 6, S = 7), see docs/materials.md
+    //no recipes use them yet
+    "nettle": {
+        tier: 3,
+        weight: 50,
+        strength: 60,
+        warmth: 100,
+        handling: 50,
+        group: "cloth",
+        types: [
+            ...ALL_INTERIORS,
+        ],
+    },
+    "almiraj fur": {
+        tier: 4,
+        weight: 50,
+        strength: 80,
+        warmth: 120,
+        handling: 40,
+        group: "leather",
+        types: [
+            ...ALL_INTERIORS,
+        ],
+    },
+    "direwolf leather": {
+        tier: 4,
+        weight: 60,
+        strength: 70,
+        warmth: 100,
+        group: "hard leather",
+        types: [
+            ...ALL_EXTERIORS,
+        ],
+    },
+    "chitin": {
+        tier: 4,
+        weight: 70,
+        strength: 90,
+        group: "bone",
+        types: [
+            ...ALL_WEAPON_HANDLES,
+        ],
+    },
+    "bandersnatch leather": {
+        tier: 5,
+        weight: 55,
+        strength: 75,
+        warmth: 100,
+        group: "hard leather",
+        types: [
+            ...ALL_EXTERIORS,
+        ],
+    },
+    "ironwood": {
+        tier: 6,
+        weight: 70,
+        strength: 70,
+        group: "wood",
+        types: [
+            ...ALL_WEAPON_HANDLES,
+            ...ALL_SHIELD_COMPS,
+        ],
+    },
+    "golden silk": {
+        tier: 6,
+        weight: 40,
+        strength: 50,
+        warmth: 110,
+        handling: 110,
+        group: "cloth",
+        types: [
+            ...ALL_INTERIORS,
+        ],
+    },
+    "meteoric iron": {
+        tier: 6,
+        weight: 100,
+        strength: 140,
+        warmth: 80,
+        group: "metal",
+        types: [
+            ...ALL_WEAPON_HEADS,
+            ...ALL_WEAPON_HANDLES,
+            component_types.SHIELD_BASE,
+        ],
+        value: 3200,
+    },
+    "meteoric iron chainmail": {
+        tier: 6,
+        weight: 100,
+        strength: 140,
+        warmth: 80,
+        group: "mail",
+        types: [
+            ...ALL_EXTERIORS,
+        ],
+        value: 4800,
+    },
+    "meteoric iron plate": {
+        tier: 6,
+        weight: 170,
+        strength: 260,
+        warmth: 80,
+        group: "plate",
+        types: [
+            ...ALL_EXTERIORS,
+        ],
+        value: 6400,
+    },
+    "aeonite": {
+        tier: 7,
+        weight: 90,
+        strength: 160,
+        warmth: 80,
+        group: "metal",
+        types: [
+            ...ALL_WEAPON_HEADS,
+            ...ALL_WEAPON_HANDLES,
+            component_types.SHIELD_BASE,
+        ],
+        value: 8000,
+    },
+    "aeonite chainmail": {
+        tier: 7,
+        weight: 90,
+        strength: 160,
+        warmth: 80,
+        group: "mail",
+        types: [
+            ...ALL_EXTERIORS,
+        ],
+        value: 12000,
+    },
+    "aeonite plate": {
+        tier: 7,
+        weight: 150,
+        strength: 300,
+        warmth: 80,
+        group: "plate",
+        types: [
+            ...ALL_EXTERIORS,
+        ],
+        value: 16000,
+    },
+    "heartwood": {
+        tier: 7,
+        weight: 60,
+        strength: 75,
+        group: "wood",
+        types: [
+            ...ALL_WEAPON_HANDLES,
+            ...ALL_SHIELD_COMPS,
+        ],
+    },
+    "nightmane": {
+        tier: 7,
+        weight: 45,
+        strength: 100,
+        warmth: 120,
+        handling: 100,
+        group: "leather",
+        types: [
+            ...ALL_INTERIORS,
+        ],
+    },
+    "catoblepas leather": {
+        tier: 7,
+        weight: 70,
+        strength: 90,
+        warmth: 90,
+        group: "hard leather",
+        types: [
+            ...ALL_EXTERIORS,
+        ],
+    },
+    "aeon silk": {
+        tier: 7,
+        weight: 35,
+        strength: 60,
+        warmth: 115,
+        handling: 120,
+        group: "cloth",
+        types: [
+            ...ALL_INTERIORS,
+        ],
+    },
+    "ancient bone": {
+        tier: 7,
+        weight: 80,
+        strength: 100,
+        group: "bone",
+        types: [
+            ...ALL_WEAPON_HANDLES,
+        ],
+    },
 };
 
 
@@ -574,10 +770,15 @@ custom_names["snakeskin"][component_types.LEG_ARMOR_INTERIOR] = "Snakeskin leggi
 custom_names["snakeskin"][component_types.SHOE_INTERIOR] = "Snakeskin boots";
 custom_names["a monster bodypart"][component_types.SHORT_BLADE] = "Frumious blade";
 custom_names["a monster bodypart"][component_types.HAMMER_HEAD] = "Beak hammer head";
+custom_names["golden silk"][component_types.HELMET_INTERIOR] = "Golden silk bandanna";
+custom_names["golden silk"][component_types.CHESTPLATE_INTERIOR] = "Golden silk shirt";
+custom_names["aeon silk"][component_types.HELMET_INTERIOR] = "Aeon silk bandanna";
+custom_names["aeon silk"][component_types.CHESTPLATE_INTERIOR] = "Aeon silk shirt";
 
 const rename_chestpiece_to_vest = [
-    "iron chainmail", "steel chainmail", "white iron chainmail", "black iron chainmail", "white chainmail", "black chainmail", 
+    "iron chainmail", "steel chainmail", "white iron chainmail", "black iron chainmail", "white chainmail", "black chainmail",
     "steel plate", "white iron plate", "black iron plate", "white plate", "black plate",
+    "meteoric iron chainmail", "meteoric iron plate", "aeonite chainmail", "aeonite plate",
 ];
 for(let i = 0; i < rename_chestpiece_to_vest.length; i++) {
     custom_names[rename_chestpiece_to_vest[i]][component_types.CHESTPLATE_EXTERIOR] = capitalize_first_letter(rename_chestpiece_to_vest[i]) + " vest";
