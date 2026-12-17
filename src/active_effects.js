@@ -223,8 +223,8 @@ class ActiveEffect {
         name: "Moonlight balm",
         effects: {
             stats: {
-                health_regeneration_flat: {flat: 25},
-                health_regeneration_percent: {flat: 2},
+                health_regeneration_flat: {flat: 18},
+                health_regeneration_percent: {flat: 1.5},
             }
         },
         tags: {"buff": true, "medicine": true},
@@ -258,7 +258,7 @@ class ActiveEffect {
             }
         },
         tags: { "buff": true, "medicine": true },
-        group_tags: {antipoison: 2},
+        group_tags: {antipoison: 3}, //stronger than the serum's "Weak antipoison", which can't replace it
     });
 
 
@@ -305,8 +305,8 @@ class ActiveEffect {
         name: "Hearty monster meal",
         effects: {
             stats: {
-                stamina_regeneration_flat: {flat: 4},
-                health_regeneration_flat: {flat: 4},
+                stamina_regeneration_flat: {flat: 5},
+                health_regeneration_flat: {flat: 5},
                 max_health: {multiplier: 1.05},
             }
         },

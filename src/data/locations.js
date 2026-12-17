@@ -1839,7 +1839,7 @@ There's another gate on the wall in front of you, but you have a strange feeling
         name: "Townhouse workshop",
         is_unlocked: false,
         property: new LocationProperty({
-            price: 100000,
+            price: 50000,
             sold_at: "Townhouse",
             sale_description: "The old cooper next door is retiring and willing to sell his workshop: a forge, a furnace and a heavy workbench, all within a few steps of your bed",
         }),

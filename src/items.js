@@ -3484,31 +3484,31 @@ function add_gear() {
             }
         });
         item_templates["Gastrolith pendant"] = new Amulet({
-            value: 3500,
+            value: 1200,
             item_tier: 6,
             description: "A stone polished smooth in the stomach of a great reptile, set in gold. It feels heavy and reassuring",
             stats: {
                 defense: {
-                    multiplier: 1.12,
+                    multiplier: 1.15,
                 },
                 max_health: {
-                    multiplier: 1.05,
+                    multiplier: 1.08,
                 },
             }
         });
         item_templates["Aeon pendant"] = new Amulet({
-            value: 9000,
+            value: 3000,
             item_tier: 7,
             description: "A crystal set in gold, in which time seems to flow a little slower",
             stats: {
                 attack_power: {
-                    multiplier: 1.08,
+                    multiplier: 1.1,
                 },
                 defense: {
-                    multiplier: 1.08,
+                    multiplier: 1.1,
                 },
                 max_health: {
-                    multiplier: 1.08,
+                    multiplier: 1.1,
                 },
             }
         });
@@ -4403,7 +4403,7 @@ function add_gear() {
     item_templates["Potent healing potion"] = new UsableItem({
         name: "Potent healing potion",
         description: "Bloodroot gives it a deep red color and an iron taste. Closes cuts almost as fast as they open",
-        value: 500,
+        value: 300,
         effects: [{effect: "Potent healing potion", duration: 10}],
         recovery_chances: {"Glass phial": 0.75},
         tags: {"medicine": true},
@@ -4411,14 +4411,14 @@ function add_gear() {
     item_templates["Moonlight balm"] = new UsableItem({
         name: "Moonlight balm",
         description: "A pale, faintly glowing balm. Wounds covered with it heal through the whole fight",
-        value: 600,
+        value: 400,
         effects: [{effect: "Moonlight balm", duration: 120}],
         tags: {"medicine": true},
     });
     item_templates["Antidote"] = new UsableItem({
         name: "Antidote",
         description: "A bitter draught made from a catoblepas liver. If it can neutralize that beast's breath, it can neutralize anything",
-        value: 400,
+        value: 350,
         effects: [{effect: "Antipoison", duration: 120}],
         recovery_chances: {"Glass phial": 0.75},
         tags: {"medicine": true},
@@ -4426,7 +4426,7 @@ function add_gear() {
     item_templates["Everbloom elixir"] = new UsableItem({
         name: "Everbloom elixir",
         description: "The essence of a flower that never wilts. It mends the body like a full night of rest would, and closes one of your wounds",
-        value: 3000,
+        value: 1200,
         effects: [{effect: "Everbloom vigor", duration: 60}],
         heals_wounds: 1,
         recovery_chances: {"Glass bottle": 0.6},
@@ -4550,7 +4550,7 @@ function add_gear() {
     item_templates["Catoblepas steak"] = new UsableItem({
         name: "Catoblepas steak",
         description: "A thick steak of a creature whose gaze can kill. Cooked with its liver and herbs, it fills you with strength for hours",
-        value: 400,
+        value: 550,
         effects: [{effect: "Hearty monster meal", duration: 240}],
         tags: {"food": true},
     });
