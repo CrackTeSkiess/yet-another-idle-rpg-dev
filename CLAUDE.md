@@ -62,7 +62,8 @@ style.css           all styling
 help.html           in-game help page
 changelog.html      player-facing changelog (collapsible sections per version)
 docs/               design notes (materials.md: materials by monster class and their sources; crafting.md: their recipes and stations;
-                    zones.md: the class C to S zones added for the last sources)
+                    zones.md: the class C to S zones added for the last sources; gameplay.md: the plan of the next
+                    gameplay improvements)
 build.js            esbuild bundling + version string rewrite in index.html
 locales/english.js  all translatable text (dialogues, UI, skills, locations, achievements...)
 resources/          fonts, images, HackTimer (keeps timers running in background tabs)
