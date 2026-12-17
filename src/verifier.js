@@ -17,6 +17,7 @@ import { traders } from "./data/traders.js";
 import inventory_templates from "./data/inventory_templates.js";
 import interactableRegistry from "./data/interactables.js";
 import { item_count_rewards } from "./data/item_count_rewards.js";
+import { reputation_tiers, reputation_tier_thresholds, reputation_tier_names } from "./data/reputation_tiers.js";
 import { achievements } from "./data/achievements.js";
 import { playable_races } from "./races.js";
 import { soul_upgrades } from "./data/soul_upgrades.js";
@@ -743,6 +744,67 @@ function Verify_Game_Objects() {
         console.log(`Finished verifying item count rewards in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound issue in ${item_count_results[1]} out of ${item_count_results[0]}`);
     } else {
         console.log(`Finished verifying ${item_count_results[0]} item count rewards in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
+    }
+
+    start_time = performance.now();
+    let reputation_tier_results = [0,0];
+    console.log("Began verifying reputation tiers.");
+    if(reputation_tier_names.length !== reputation_tier_thresholds.length + 1) {
+        console.error(`There should be one reputation tier name more than thresholds (${reputation_tier_names.length} names, ${reputation_tier_thresholds.length} thresholds)`);
+        results[1]++;
+    }
+    Object.keys(reputation_tiers).forEach(region => {
+        let has_issue = false;
+        if(!(region in character.reputation)) {
+            console.error(`Reputation tiers are defined for "${region}", which is not a reputation region of the hero`);
+            has_issue = true;
+        }
+        if(reputation_tiers[region].length > reputation_tier_thresholds.length) {
+            console.error(`Region "${region}" has ${reputation_tiers[region].length} reputation tiers, but there are only ${reputation_tier_thresholds.length} thresholds`);
+            has_issue = true;
+        }
+        let previous_discount = 0;
+        reputation_tiers[region].forEach((tier, index) => {
+            const where = `Reputation tier ${index} of "${region}"`;
+            if(tier.property_discount !== undefined) {
+                if(!(tier.property_discount >= 0 && tier.property_discount < 1)) {
+                    console.error(`${where} has an invalid property discount "${tier.property_discount}" (should be from 0 to less than 1)`);
+                    has_issue = true;
+                } else if(tier.property_discount < previous_discount) {
+                    console.error(`${where} has a lower property discount than the tier before it`);
+                    has_issue = true;
+                }
+                previous_discount = tier.property_discount;
+            }
+            (tier.rewards?.items || []).forEach(entry => {
+                const item_id = typeof entry === "string" ? entry : entry.item;
+                if(!item_templates[item_id]) {
+                    console.error(`${where} gives a non-existent item "${item_id}"`);
+                    has_issue = true;
+                }
+            });
+            (tier.rewards?.achievements || []).forEach(achievement_id => {
+                if(!achievements[achievement_id]) {
+                    console.error(`${where} gives a non-existent achievement "${achievement_id}"`);
+                    has_issue = true;
+                }
+            });
+            if(tier.rewards?.reputation) {
+                console.error(`${where} gives reputation, which could reach the next tier in a loop`);
+                has_issue = true;
+            }
+        });
+
+        reputation_tier_results[0]++;
+        reputation_tier_results[1]+=has_issue;
+        results[0]++;
+        results[1]+=has_issue;
+    });
+    end_time = performance.now();
+    if(reputation_tier_results[1] > 0) {
+        console.log(`Finished verifying reputation tiers in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound issue in ${reputation_tier_results[1]} out of ${reputation_tier_results[0]} regions`);
+    } else {
+        console.log(`Finished verifying the reputation tiers of ${reputation_tier_results[0]} regions in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
     }
 
     start_time = performance.now();

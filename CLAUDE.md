@@ -89,7 +89,7 @@ src/
                     levelable, trader, bio, notification, guild_member
   ui/               combat_display.js
   mods/             debug_screen.js (DataViewer, imported by main.js), map.js,
-                    glassmaking.js (proof-of-concept content mod, not imported)
+                    glassmaking.js (proof-of-concept content mod, not imported; its content is in the core now)
 ```
 
 ## Architecture notes
@@ -123,9 +123,19 @@ src/
 - **Item count rewards** (`src/data/item_count_rewards.js`): a one-time reward given the first time the
   hero holds N of an item. It is checked every tick. The ids of claimed rewards are saved, and their
   unlocks are re-applied on load.
-- **Habit skills**: `Stubbornness`, `Greed` and `Curiosity` gain XP from behaviour, not from training.
-  The hooks are in `kill_player`, `add_money_to_character` and `start_textline`. Curiosity counts each
-  textline once (`picked_textlines`, saved).
+- **Habit skills**: `Stubbornness`, `Greed`, `Curiosity`, `Patience` and `Wanderlust` gain XP from behaviour, not from
+  training. The hooks are in `kill_player`, `add_money_to_character`, `start_textline`, the gathering tick (1 xp per minute of a
+  `GATHERING` activity) and `change_location` (1 xp per minute of travel). Curiosity counts each textline once
+  (`picked_textlines`, saved). Patience's coefficient (0.9 at max) multiplies the gathering time in `getActivityEfficiency()`;
+  Wanderlust's multiplies every travel time (`global_travel_skills` in `pathfinding.js`). `fill_connections()` recalculates
+  the travel skills' cached modifiers, so a level-up applies without a reload. (Gluttony, which grows by eating, is older.)
+- **Reputation tiers** (`src/data/reputation_tiers.js`): `character.reputation` has the regions Village, Slums, Town and Swamp.
+  Reputation isn't saved: `load()` rebuilds it by replaying quests, quest tasks and clear rewards, so a new source of reputation
+  that isn't replayed must be added back on load. Textlines record theirs in `textline_reputation` (saved), and the outcomes of
+  world events are read from `world_event_state.outcomes`. At 100, 300, 600 and 1000, `check_reputation_tiers()` (every tick)
+  processes a region's tier rewards once and saves its id in `claimed_reputation_tiers`; `load()` replays their unlocks without
+  achievements. Both keys are reset by a regression. A tier can have a `property_discount`: `get_property_price()` (locations.js)
+  takes it off the price of properties sold in that region (`get_location_region()`). The verifier checks the tiers.
 - **Titles**: an achievement can have a `title` translation key. `character.selected_title` stores an
   achievement id and is saved. The selector next to the hero's name is filled by
   `update_displayed_character_title()`.
@@ -184,6 +194,9 @@ src/
   remembered in), and the condition `regression: {memories: {all, any, none}}` checks them (`get_context()` lists the ids).
   That's how content lets the hero use in a later loop what they learned in an earlier one: the village elder's `"deja vu"`
   textline (shown with the memory "Elder's request", given by `"need to"`) skips his introduction and gives the same rewards.
+  The same goes for the old craftsman (`"lessons"`, "Craftsman's lessons"), the village guard (`"drills"`, "Guard's drills"),
+  the farm supervisor (`"boars"`, "The boar problem", no strength test) and the swampland chief (`"swampchief remember"`,
+  "Tribe customs").
   When a memory is added to a textline, also lock the shortcut from the normal line (`locks_lines`), so it can't be used in
   the same loop. `catch_up_memories()` (startup) remembers what textlines in `picked_textlines` give, for saves that went
   past them before the memory existed. The limbo lists the memories; the verifier checks ids in rewards and conditions.
@@ -380,6 +393,11 @@ src/
 
 ## Known issues / gotchas
 
+- **A textline is finished once it's locked.** Locks (`locks_lines`, `rewards.locks.textlines`) set textlines locked, not
+  finished, so `Textline.isFinished()` returns true for either. Before that, every check of a textline's `isFinished()` failed:
+  the guard's third stance was never offered, and NPC descriptions never changed. `catch_up_finished_textlines()` (startup)
+  gives the third stance to saves that missed it.
+
 - **Import paths must match file names exactly, including case.** Upstream development happens on a
   case-insensitive filesystem, where `../models/NPC.js` happily resolves to `npc.js`. On Linux and on
   GitHub Pages it returns a 404 and the game never starts. This happened before with `npcs.js` and
@@ -412,7 +430,8 @@ src/
   progress: none is placed in a location yet.
 - `src/mods/glassmaking.js` is a proof-of-concept content mod that nothing imports. It loads, and the
   verifier passes with it. Inventory templates are lists of `TradeItemGroup`s, so a mod wraps the trade
-  items it adds in a group.
+  items it adds in a group. Its content (sand, potash, raw glass, phials, the book) is in the core now, in a newer form,
+  so importing it would overwrite the core definitions with older ones: it's only an example of a mod.
 - The local clone may be shallow (`git rev-parse --is-shallow-repository`). Run `git fetch --unshallow`
   for the full history.
 

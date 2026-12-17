@@ -500,6 +500,20 @@ const dialogues = {};
                 },
                 locks_lines: ["hello"],
             }),
+            "lessons": new Textline({
+                //for a hero who remembers the craftsman's lessons from a past loop: skips the introduction and the lesson
+                name: "craftsman lessons",
+                text: "craftsman lessons answ",
+                display_conditions: {
+                    regression: {memories: {all: ["Craftsman's lessons"]}},
+                },
+                rewards: {
+                    textlines: [{dialogue: "old craftsman", lines: ["remind1", "remind2", "remind3", "remind4", "about guard"]}],
+                    items: ["Old pickaxe" ,"Old axe", "Old sickle", "Old shovel"],
+                    flags: ["is_gathering_unlocked", "is_crafting_unlocked"],
+                },
+                locks_lines: ["hello", "learn", "leave", "lessons"],
+            }),
             "learn": new Textline({
                 name: "craftsman learn",
                 text: "craftsman learn answ",
@@ -507,8 +521,9 @@ const dialogues = {};
                     textlines: [{dialogue: "old craftsman", lines: ["remind1", "remind2", "remind3", "remind4"]}],
                     items: ["Old pickaxe" ,"Old axe", "Old sickle", "Old shovel"],
                     flags: ["is_gathering_unlocked", "is_crafting_unlocked"],
+                    memories: ["Craftsman's lessons"],
                 },
-                locks_lines: ["learn","leave"],
+                locks_lines: ["learn","leave", "lessons"],
                 is_unlocked: false,
             }),
             "leave": new Textline({
@@ -570,6 +585,20 @@ const dialogues = {};
                 },
                 locks_lines: ["hello"],
             }),
+            "drills": new Textline({
+                //for a hero who remembers the guard's drills from a past loop: goes straight to the sparring
+                name: "guard drills",
+                text: "guard drills answ",
+                display_conditions: {
+                    regression: {memories: {all: ["Guard's drills"]}},
+                },
+                rewards: {
+                    textlines: [{dialogue: "village guard", lines: ["tips", "job", "hi"]}],
+                    flags: ["is_guard_met"],
+                    locations: [{location: "Sparring with the village guard (quick)"}, {location: "Sparring with the village guard (heavy)"}],
+                },
+                locks_lines: ["hello", "teach", "drills"],
+            }),
             "job": new Textline({
                 name: "guard job",
                 is_unlocked: false,
@@ -605,8 +634,9 @@ const dialogues = {};
                 text: "guard teach answ",
                 rewards: {
                     locations: [{location: "Sparring with the village guard (quick)"}, {location: "Sparring with the village guard (heavy)"}],
+                    memories: ["Guard's drills"],
                 },
-                locks_lines: ["teach"],
+                locks_lines: ["teach", "drills"],
             }),
             "quick": new Textline({
                 name: "guard quick",
@@ -1138,7 +1168,7 @@ const dialogues = {};
                 name: "sup hello",
                 text: "sup hello answ",
                 rewards: {
-                    textlines: [{dialogue: "farm supervisor", lines: ["things", "work", "animals", "fight", "fight0", "anything"]}],
+                    textlines: [{dialogue: "farm supervisor", lines: ["things", "work", "animals", "fight", "fight0", "boars", "anything"]}],
                 },
                 locks_lines: ["hello"],
             }),
@@ -1202,15 +1232,32 @@ const dialogues = {};
                     //locations: [{location: "Forest clearing"}],
                     quests: ["Ploughs to swords"],
                     quest_progress: [{quest_id: "Ploughs to swords", task_index: 0}],
+                    memories: ["The boar problem"],
                 },
-                locks_lines: ["fight"],
+                locks_lines: ["fight", "boars"],
+            }),
+            "boars": new Textline({
+                //for a hero who remembers the boars from a past loop: offers to deal with them without having to prove their strength first
+                name: "sup boars",
+                is_unlocked: false,
+                text: "sup boars answ",
+                required_flags: {no: ["is_strength_proved"]},
+                display_conditions: {
+                    regression: {memories: {all: ["The boar problem"]}},
+                },
+                rewards: {
+                    actions: [{location: "Forest road", action: "search for boars"}],
+                    quests: ["Ploughs to swords"],
+                    quest_progress: [{quest_id: "Ploughs to swords", task_index: 0}],
+                },
+                locks_lines: ["fight", "fight0", "boars"],
             }),
             "things": new Textline({
                 is_unlocked: false,
                 name: "sup things",
                 text: "sup things answ",
                 rewards: {
-                    textlines: [{dialogue: "farm supervisor", lines: ["animals", "fight", "fight0", "anything"]}],
+                    textlines: [{dialogue: "farm supervisor", lines: ["animals", "fight", "fight0", "boars", "anything"]}],
                 }
             }), 
             "defeated boars": new Textline({
@@ -1735,6 +1782,20 @@ const dialogues = {};
                 },
                 locks_lines: ["swampchief meet"],
             }),
+            "swampchief remember": new Textline({
+                //for a hero who remembers the tribe's customs from a past loop: skips the hostile welcome
+                name: "swampchief remember",
+                text: "swampchief remember answ",
+                display_conditions: {
+                    regression: {memories: {all: ["Tribe customs"]}},
+                },
+                rewards: {
+                    textlines: [{dialogue: "swampland chief", lines: ["swampchief mid help"]}],
+                    dialogues: ["swampland cook"],
+                    quest_progress: [{quest_id: "In Times of Need", task_index: 0}],
+                },
+                locks_lines: ["swampchief meet", "swampchief explain", "swampchief help", "swampchief remember"],
+            }),
             "swampchief explain": new Textline({
                 name: "swampchief explain",
                 text: "swampchief explain answ",
@@ -1752,8 +1813,9 @@ const dialogues = {};
                     textlines: [{dialogue: "swampland chief", lines: ["swampchief mid help"]}],
                     dialogues: ["swampland cook"],
                     quest_progress: [{quest_id: "In Times of Need", task_index: 0}],
+                    memories: ["Tribe customs"],
                 },
-                locks_lines: ["swampchief help"],
+                locks_lines: ["swampchief help", "swampchief remember"],
             }),
             "swampchief mid help": new Textline({
                 name: "swampchief mid help",
@@ -1807,7 +1869,7 @@ const dialogues = {};
         getDescription: ()=>{
             if(dialogues["swampland chief"].textlines["swampchief confirm"].isFinished()) {
                 return "swampchief description 3";
-            } else if (dialogues["swampland chief"].textlines["swampchief help"].isFinished()) {
+            } else if (dialogues["swampland chief"].textlines["swampchief help"].isFinished() || dialogues["swampland chief"].textlines["swampchief remember"].isFinished()) {
                 return "swampchief description 2";
             } else {
                 return "swampchief description 1";

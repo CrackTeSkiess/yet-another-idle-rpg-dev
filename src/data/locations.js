@@ -7,6 +7,7 @@ import { GameAction } from "../models/game_action.js";
 import { fill_market_regions } from "../market_saturation.js";
 import { global_flags } from "../main.js";
 import { availabilities } from "./component_references.js";
+import { get_property_discount } from "./reputation_tiers.js";
 import { LocationType, SafeLocation, CombatZone, ChallengeZone, LocationCrafting, 
     LocationHousing, LocationProperty, LocationActivity, LocationGatheringActivity } from "../models/location.js";
 const locations = {}; //contains all the created locations
@@ -2193,7 +2194,20 @@ There's another gate on the wall in front of you, but you have a strange feeling
             {
                 required_clear_count: 3,
                 locations: [{location: "Swampland tribe"}]
-            }
+            },
+            //the tribe hears about who keeps their hunting grounds safe
+            {
+                required_clear_count: 5,
+                reputation: {Swamp: 20},
+            },
+            {
+                required_clear_count: 10,
+                reputation: {Swamp: 30},
+            },
+            {
+                required_clear_count: 20,
+                reputation: {Swamp: 50},
+            },
         ]
     });
     locations["Swampland fields"].connected_locations.push({location: locations["The swamplands"], custom_text: "Wander randomly in the swamplands", travel_time: 45});
@@ -4677,4 +4691,28 @@ function get_properties_for_sale(location_id) {
     return Object.values(locations).filter(location => location.property?.sold_at === location_id && !location.isUnlocked());
 }
 
-export { locations, location_types, favourite_locations, get_properties_for_sale };
+/**
+ * @param {Object} location a property
+ * @returns {Number} its price, lowered by the reputation tier reached in the region it's sold in (data/reputation_tiers.js)
+ */
+function get_property_price(location) {
+    const region = get_location_region(locations[location.property.sold_at]);
+    return Math.round(location.property.price * (1 - get_property_discount(region)));
+}
+
+/**
+ * @param {Object} location
+ * @returns {String|undefined} its market (and reputation) region: its own, or that of the place a property is sold at
+ * (the Townhouse workshop is sold at the Townhouse, which is sold in the Artisans' quarter), or that of its parent location
+ */
+function get_location_region(location) {
+    for(let depth = 0; location && depth < 5; depth++) {
+        if(location.market_region) {
+            return location.market_region;
+        }
+        location = locations[location.property?.sold_at] || location.parent_location;
+    }
+    return undefined;
+}
+
+export { locations, location_types, favourite_locations, get_properties_for_sale, get_property_price, get_location_region };

@@ -122,6 +122,34 @@ Bugs found while reading:
 
 **Save and regression.** The claimed tiers are saved with the reputation (`reputation_tiers`) and reset with it.
 
+### Done (phase A)
+
+- `src/data/reputation_tiers.js`: thresholds 100, 300, 600 and 1000 ("Known", "Respected", "Honoured", "Hero"; below them,
+  "Stranger"). `check_reputation_tiers()` runs every tick after the item count rewards: a new tier logs its message and
+  processes its rewards once. The claimed ids (`"Village:0"`...) are saved as `claimed_reputation_tiers`, and their unlocks
+  are replayed on load, achievements left out (they are restored with the other availabilities, bonuses included). A regression
+  resets them with the reputation, so tiers are reached again in each loop; their achievements stay.
+- Rewards in this phase:
+
+  | Region | Known | Respected | Honoured | Hero |
+  |---|---|---|---|---|
+  | Village | 5 healing balms | 3 thick healing balms | "Pride of the village" (Haggling xp ×1.1) | "Hero of the village" (all skills xp ×1.02) |
+  | Town | properties −5% | −10% | −15% | −20% |
+  | Slums | properties −10% | −20% | −25% | −30% |
+  | Swamp | 3 serums | "Friend of the tribe" (Swimming xp ×1.1) | message | message |
+
+  The discount is the region of the place where the property is sold (`get_location_region()`: `market_region`, else the
+  `sold_at` of a property, else the parent location), applied by `get_property_price()` to the offer and to `buy_property()`.
+- The `Swamp` region: 300 from the tasks of "In Times of Need" and 100 from the clears of the swamplands (5, 10 and 20).
+- Reputation isn't saved: `load()` rebuilds it by replaying quests, quest tasks and clear rewards. Textlines can give it now:
+  `start_textline()` records it per textline in `textline_reputation` (saved, reset by a regression), and `load()` adds it
+  back. `load()` also adds back the reputation of world event outcomes, which was lost on reload before (the "repelled" wolf
+  raid's +50 Village).
+- The verifier checks the tiers (regions, counts, discounts, rewards).
+- Left for later: the rewards that need another feature or more content (the elder's and craftsman's lines, free training,
+  the gate at night, the suspicious trader's stock, a calmer slums, the guild's best contracts (B), the swamp commissions (B),
+  the chief's trial, the garden plot (E)).
+
 ## 3. The temple altar
 
 ### What exists
@@ -170,6 +198,9 @@ This is already in the game. The book "A Glint On The Sand" teaches:
 
 Plan: remove the mod, or keep it as the example of a mod with a note that its content is in the core, and fix the line in
 `CLAUDE.md`. Nothing else to do.
+
+Done (phase A): the mod is kept as an example. Its header says where its content is in the core and that importing it would
+overwrite the core definitions with older ones; `CLAUDE.md` says the same.
 
 ## 5. Weather that matters
 
@@ -264,6 +295,24 @@ Each needs:
 - the lock on the normal line;
 - an entry in `catch_up_memories()`;
 - a test that the shortcut gives the same rewards.
+
+### Done (phase A)
+
+| NPC | Memory, given by | Shortcut textline (shown with the memory) | Locks |
+|---|---|---|---|
+| Old craftsman | "Craftsman's lessons", "learn" | "lessons": the tools, gathering and crafting, the reminders | hello, learn, leave |
+| Village guard | "Guard's drills", "teach" | "drills": what "hello" gives, and both sparrings | hello, teach |
+| Farm supervisor | "The boar problem", "fight" | "boars" (unlocked with "fight", while the strength isn't proved): the boar hunt and the quest's first task | fight, fight0 |
+| Swampland chief | "Tribe customs", "swampchief help" | "swampchief remember": what "help" gives (the cook, the quest's first task) | meet, explain, help |
+
+- Each normal line locks its shortcut too, so it can't be used in the same loop. `catch_up_memories()` already reads every
+  textline's `rewards.memories`, so it needed no entry.
+- The suspicious man is left out: his lines are tied to the "Lost memory" quest and to the gate, and skipping them would skip
+  story. The temple priest comes with the altar (phase C).
+- Found while testing: `Textline.isFinished()` was never true. Locks used to set textlines finished and now set them locked,
+  so the checks of `isFinished()` never passed: the guard never offered his third stance ("wide") after both sparrings, and the
+  swamp NPCs' descriptions never changed. A locked textline counts as finished again, and `catch_up_finished_textlines()`
+  (startup) gives the third stance to saves that missed it.
 
 ## 8. Zone guardians
 
@@ -469,6 +518,19 @@ Stubbornness (knock-outs), Greed (money earned) and Curiosity (textlines), categ
 The hooks go in the gathering tick, `use_item` (food tag), `change_location` and the offering actions. The skills are kept by
 regression like the others.
 
+### Done (phase A)
+
+- Gluttony was already in the game (it grows by eating and strengthens food effects, `skill_consumable_tags`), so it was left
+  as it is.
+- Patience: 1 xp per minute of gathering (`GATHERING` activities); `max_level_coefficient` 0.9 multiplies the gathering time
+  in `getActivityEfficiency()`. Milestones: Persistence, then the gathering skills' xp.
+- Wanderlust: 1 xp per minute of travel in `change_location()` (first visits aren't counted: that would need new saved
+  state); its coefficient multiplies every travel time (`global_travel_skills` in `pathfinding.js`). Milestones: Running,
+  stamina, then Swimming and Climbing.
+- Both: 20 levels, `base_xp_cost` 50, `xp_scaling` 1.6 (level 10 after about 9 000 xp).
+- Found on the way: the travel skills' modifiers were cached once and never updated, so a Running level-up shortened travel
+  only after a reload. `fill_connections()` now recalculates them.
+
 ## 18. More books
 
 ### What exists
@@ -499,7 +561,7 @@ Each phase is one pull request with its tests, docs and changelog.
 
 | Phase | Content | Why this order |
 |---|---|---|
-| A | 4 (mod), 2 (reputation tiers, Swamp region), 7 (memories), 17 (Patience, Gluttony, Wanderlust) | small, no new engine |
+| A (done) | 4 (mod), 2 (reputation tiers, Swamp region), 7 (memories), 17 (Patience, Wanderlust; Gluttony existed) | small, no new engine |
 | B | the contract engine, 1 (guild, ranks, exams), 12 (commissions), `report_game_event` | the biggest engine, used by two features |
 | C | 3 (altar, Piety), 5 (weather condition and content), 6 (three events) | content on existing systems |
 | D | 9 (weapon stances), 8 (guardians) | combat; the guardians need guild rank A |

@@ -25,6 +25,7 @@ class Hero extends Person {
                 Village: 0,
                 Slums: 0,
                 Town: 0,
+                Swamp: 0, //the Swampland tribe; reputation is rebuilt on load, so older saves need nothing
         };
         this.money = 0;
 

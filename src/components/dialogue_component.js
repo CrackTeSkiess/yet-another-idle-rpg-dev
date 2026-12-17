@@ -62,7 +62,7 @@ class Textline {
                         flags: [],
                         items: [],
                         locks: {},
-                        //reputation reward from textlines is currently not supported
+                        //reputation from textlines is saved per loop (textline_reputation in main.js) and added back on load
                         },
                 delayed_rewards = [],
                 branches_into = [],
@@ -113,6 +113,16 @@ class Textline {
     
     getAvailabilityComponent() {
         return this.#availability;
+    }
+
+    /**
+     * a textline is done with once it's locked (by its own locks_lines or another line's): locks used to set textlines finished,
+     * and the checks of isFinished() (guard's third stance, NPC descriptions, save compatibility) still rely on that
+     * @returns {Boolean}
+     */
+    isFinished() {
+        const status = this.#availability.getStatus();
+        return status.is_finished || status.is_locked;
     }
 }
 

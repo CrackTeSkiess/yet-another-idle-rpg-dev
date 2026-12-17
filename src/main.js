@@ -3,7 +3,8 @@
 import { current_game_time, is_night } from "./game_time.js";
 import { item_templates, item_log, getItem, book_stats, rarity_multipliers, getArmorSlot, getItemFromKey, getItemRarity} from "./items.js";
 import { loot_sold_count, market_region_mapping, recover_item_prices, trickle_market_saturations, set_loot_sold_count, capped_at } from "./market_saturation.js";
-import { locations, favourite_locations, location_types } from "./data/locations.js";
+import { locations, favourite_locations, location_types, get_property_price } from "./data/locations.js";
+import { claimed_reputation_tiers, get_reached_reputation_tier_ids, get_reputation_tier_entry, reputation_tier_names } from "./data/reputation_tiers.js";
 import { skills } from "./data/skills.js";
 import { which_skills_affect_skill } from "./models/skill.js";
 import { enemy_killcount, enemy_templates, tags_for_droprate_modifier_skills } from "./enemies.js";
@@ -219,6 +220,9 @@ let last_rewarded_export = 0;
 
 //textlines ("dialogue name:textline key") the hero has picked at least once; used for Curiosity skill xp
 const picked_textlines = {};
+//reputation given by textlines picked in this loop ("dialogue:textline": {region: amount}); textline rewards aren't replayed on load,
+//unlike those of quests and location clears, so this is saved and added back (reset by a regression, like reputation)
+const textline_reputation = {};
 
 //world events of this loop (data/world_events.js): noticed and witnessed ones, and the outcomes of those that ended (event_id: outcome_id),
 //are saved, and reset by a regression with the rest of the world; active ones are only kept to see when one starts or ends
@@ -778,7 +782,12 @@ function change_location({location_id, event, skip_travel_time = false, do_quest
     }
 
     if(previous_location && !skip_travel_time) {
-        progress_time({value: travel_times[previous_location.id][current_location.id], source: "travel"});
+        const travel_time = travel_times[previous_location.id][current_location.id];
+        progress_time({value: travel_time, source: "travel"});
+        if(travel_time > 0 && Number.isFinite(travel_time)) {
+            //habit skill: each minute of travel
+            add_xp_to_skill({skill: skills["Wanderlust"], xp_to_add: travel_time});
+        }
     }
 
     update_displayed_temperature();
@@ -2006,6 +2015,12 @@ function start_textline(textline_key){
 
     //curiosity only grows from asking new things, so it can't be farmed by repeating the same line
     const picked_textline_key = dialogue.name + ":" + textline_key;
+    if(textline.rewards?.reputation) {
+        const record = textline_reputation[picked_textline_key] ||= {};
+        Object.keys(textline.rewards.reputation).forEach(region => {
+            record[region] = (record[region] || 0) + textline.rewards.reputation[region];
+        });
+    }
     if(!picked_textlines[picked_textline_key]) {
         picked_textlines[picked_textline_key] = true;
         add_xp_to_skill({skill: skills["Curiosity"], xp_to_add: 3});
@@ -2639,7 +2654,8 @@ function add_xp_to_skill({skill, xp_to_add = 1, should_info = true, use_bonus = 
 
                 if(current_location?.connected_locations && !current_activity) {
                     Object.keys(current_location.activities).forEach(activity_key => {
-                        if(activities[current_location.activities[activity_key].activity_name].base_skills_names.includes(skill.skill_id)) {
+                        if(activities[current_location.activities[activity_key].activity_name].base_skills_names.includes(skill.skill_id)
+                            || (skill.skill_id === "Patience" && activities[current_location.activities[activity_key].activity_name].type === "GATHERING")) {
                             update_gathering_tooltip(current_location.activities[activity_key]);
                         }
                     });
@@ -3769,6 +3785,38 @@ function add_active_effect_to_enemy(target, effect_key, duration = 1, skip_xp){
 
 
 /**
+ * gives the rewards of each reputation tier (see data/reputation_tiers.js) the first time the hero reaches it
+ */
+function check_reputation_tiers() {
+    Object.keys(character.reputation).forEach(region => {
+        get_reached_reputation_tier_ids(region).forEach(tier_id => {
+            if(claimed_reputation_tiers[tier_id]) {
+                return;
+            }
+            claimed_reputation_tiers[tier_id] = true;
+            const tier = get_reputation_tier_entry(tier_id);
+            const index = Number(tier_id.split(":")[1]);
+            log_message(`${region} reputation: ${reputation_tier_names[index + 1]}. ${tier.message || ""}`, "activity_unlocked");
+            if(tier.rewards) {
+                process_rewards({rewards: tier.rewards, source_type: "reputation", source_name: tier_id});
+            }
+        });
+    });
+}
+
+/**
+ * adds reputation without processing any other reward (for reputation that is rebuilt on load)
+ * @param {Object} reputation {region: amount}
+ */
+function add_reputation_from(reputation) {
+    Object.keys(reputation || {}).forEach(region => {
+        if(region in character.reputation) {
+            ReputationManager.add_reputation({region, reputation: reputation[region]});
+        }
+    });
+}
+
+/**
  * gives each item count reward (see data/item_count_rewards.js) the first time hero holds enough of the item
  */
 function check_item_count_rewards() {
@@ -4397,6 +4445,17 @@ function catch_up_memories() {
 }
 
 /**
+ * locked textlines didn't count as finished for a while (Textline.isFinished()), so what was unlocked by checking it never was:
+ * the guard's third stance after both sparrings; called on startup
+ */
+function catch_up_finished_textlines() {
+    const guard_lines = dialogues["village guard"].textlines;
+    if(guard_lines["quick"].isFinished() && guard_lines["heavy"].isFinished() && !guard_lines["wide"].isUnlocked()) {
+        guard_lines["wide"].setUnlocked();
+    }
+}
+
+/**
  * gives the regression achievements (data/achievements.js) whose condition is met and that aren't finished yet;
  * called on startup (so also right after a regression, as it reloads) and when a loop challenge is mastered
  */
@@ -4493,7 +4552,7 @@ function buy_property(location_id) {
         return;
     }
 
-    const price = location.property.price;
+    const price = get_property_price(location);
     if(character.money < price) {
         log_message(`You can't afford the ${location.name} yet, it costs ${format_money(price)}`);
         return;
@@ -4615,6 +4674,8 @@ function create_save() {
         save_data.gathered_materials = game_stats.gathered_materials;
         save_data.global_flags = global_flags;
         save_data.claimed_item_count_rewards = Object.keys(claimed_item_count_rewards);
+        save_data.claimed_reputation_tiers = Object.keys(claimed_reputation_tiers);
+        save_data.textline_reputation = textline_reputation;
         save_data.picked_textlines = Object.keys(picked_textlines);
         save_data.world_events = {
             noticed: Object.keys(world_event_state.noticed), 
@@ -4982,6 +5043,27 @@ function load(save_data) {
         is_free_anchor_pending = !save_data.regression?.has_anchors;
         load_regression_state(save_data.regression);
         wound_state.wounds = Math.min(save_data.wounds || 0, get_max_wounds());
+
+        //reputation is rebuilt by replaying the rewards that gave it (quests, location clears); textlines and world event
+        //outcomes aren't replayed, so the reputation they gave in this loop is added back here
+        Object.keys(save_data.textline_reputation || {}).forEach(textline_id => {
+            textline_reputation[textline_id] = save_data.textline_reputation[textline_id];
+            add_reputation_from(textline_reputation[textline_id]);
+        });
+        Object.keys(world_event_state.outcomes).forEach(event_id => {
+            add_reputation_from(world_events[event_id].getOutcome(world_event_state.outcomes[event_id])?.rewards?.reputation);
+        });
+        //tiers reached before: their unlocks are given again, without their messages and items (same as item count rewards)
+        (save_data.claimed_reputation_tiers || []).forEach(tier_id => {
+            const tier = get_reputation_tier_entry(tier_id);
+            if(tier) {
+                claimed_reputation_tiers[tier_id] = true;
+                if(tier.rewards) {
+                    //achievements are restored with the other availabilities (and their bonuses by add_all_achievement_bonuses)
+                    process_rewards({rewards: {...tier.rewards, achievements: undefined}, only_unlocks: true, inform_overall: false, is_from_loading: true});
+                }
+            }
+        });
 
         (save_data.claimed_item_count_rewards || []).forEach(reward_id => {
             //saves from before this mechanic simply have none claimed
@@ -6930,6 +7012,7 @@ function update() {
         check_world_events();
 
         check_item_count_rewards();
+        check_reputation_tiers();
 
         if(start_date - last_rewarded_export > config.time_between_export_rewards) {
             document.getElementById("save_to_file_button").classList.add("export_button_with_reward");
@@ -7147,6 +7230,11 @@ function update() {
                 //ticks are varied for gathering activities, 1 second for most other activities
                 current_activity.gathering_time += 1;
 
+                if(activities[current_activity.activity_name].type === "GATHERING") {
+                    //habit skill: each minute spent gathering
+                    add_xp_to_skill({skill: skills["Patience"], xp_to_add: 1});
+                }
+
                 if(!current_activity.xp_given_per_working_period) {
                     add_xp_to_activity_skills();
                 }
@@ -7349,6 +7437,7 @@ function run() {
         regression_state.loop_start.skill_levels = get_skill_levels_by_category();
     }
     catch_up_memories();
+    catch_up_finished_textlines();
     grant_regression_achievements();
     if(regression_state.is_in_limbo) {
         open_limbo();

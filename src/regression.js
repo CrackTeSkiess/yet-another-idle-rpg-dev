@@ -1004,6 +1004,8 @@ const kept_save_keys = [
     "last_rewarded_export",
     "regression",
 ];
+//reset with the world, like the reputation they go with: "claimed_reputation_tiers" (tiers are reached again, achievements stay),
+//"textline_reputation" (reputation given by textlines in this loop)
 //availability categories that survive a regression: known recipes, finished achievements and learned stances
 //locations are not kept, so bought properties (which are just unlocked locations) are lost along with the rest of the world,
 //unless "Soulbound deeds" is bound

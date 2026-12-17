@@ -540,15 +540,15 @@ const questManager = {
         quest_tasks: [
             new QuestTask({is_hidden: true}), //Gained on entry
             new QuestTask({task_description: "Ask around and see how you can help"}), //From talking to chief
-            new QuestTask({task_description: "Bring the cook 60 pieces of fresh crab meat"}), //From talking to cook
+            new QuestTask({task_description: "Bring the cook 60 pieces of fresh crab meat", task_rewards: {reputation: {Swamp: 40}}}), //From talking to cook
             new QuestTask({is_hidden: true}), //filler after bringing meat, before being told to talk to tailor
             new QuestTask({task_description: "Speak to the tailor and see how you can help"}), //flax delivery part 1
-            new QuestTask({task_description: "Bring the tailor 200 bundles of fresh flax"}), //flax delivery part 2
+            new QuestTask({task_description: "Bring the tailor 200 bundles of fresh flax", task_rewards: {reputation: {Swamp: 40}}}), //flax delivery part 2
             new QuestTask({task_description: "Speak to the tanner and see how you can help"}), //tanner delivery part 1
-            new QuestTask({task_description: "Bring the tanner 60 pieces of alligator skin"}), //tanner delivery part 2
+            new QuestTask({task_description: "Bring the tanner 60 pieces of alligator skin", task_rewards: {reputation: {Swamp: 60}}}), //tanner delivery part 2
             new QuestTask({is_hidden: true}), //filler after bringing alligator skin, before being told to bring snake skin
-            new QuestTask({task_description: "Bring the tanner 60 pieces of giant snake skin"}), //tanner delivery part 3
-            new QuestTask({task_description: "Report to the chief"}), //properly finishes the quest, rewards come in dialogue
+            new QuestTask({task_description: "Bring the tanner 60 pieces of giant snake skin", task_rewards: {reputation: {Swamp: 60}}}), //tanner delivery part 3
+            new QuestTask({task_description: "Report to the chief", task_rewards: {reputation: {Swamp: 100}}}), //properly finishes the quest, rewards come in dialogue (Swamp reputation here, as quest rewards are replayed on load)
         ]
     });
 })();

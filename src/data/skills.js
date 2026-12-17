@@ -3226,6 +3226,75 @@ Multiplies AP with daggers by ${Math.round((character.getTotalSkillCoefficient({
             },
         }
     });
+
+    skills["Patience"] = new Skill({
+        names: {0: "Patience"},
+        description: "Good things come to those who wait. Gains experience for each minute spent gathering",
+        flavour_text: "The fish will bite. Eventually",
+        base_xp_cost: 50,
+        xp_scaling: 1.6,
+        category: "Character",
+        max_level: 20,
+        max_level_coefficient: 0.9, //gathering time ×0.9 at max level
+        get_effect_description: ()=> {
+            const value = character.getTotalSkillCoefficient({skill_id: "Patience", scaling_type: "multiplicative"});
+            return `Multiplies time needed for gathering by ${Math.round(value*1000)/1000}`;
+        },
+        milestones: {
+            3: {
+                xp_multipliers: {
+                    Persistence: 1.05,
+                },
+            },
+            6: {
+                xp_multipliers: {
+                    Fishing: 1.05,
+                    Herbalism: 1.05,
+                },
+            },
+            10: {
+                xp_multipliers: {
+                    Woodcutting: 1.05,
+                    Mining: 1.05,
+                    Digging: 1.05,
+                },
+            },
+        }
+    });
+
+    skills["Wanderlust"] = new Skill({
+        names: {0: "Wanderlust"},
+        description: "There's always another road. Gains experience for each minute spent travelling",
+        flavour_text: "Not all those who wander are lost",
+        base_xp_cost: 50,
+        xp_scaling: 1.6,
+        category: "Character",
+        max_level: 20,
+        max_level_coefficient: 0.9, //travel time ×0.9 at max level (see pathfinding.js)
+        get_effect_description: ()=> {
+            const value = character.getTotalSkillCoefficient({skill_id: "Wanderlust", scaling_type: "multiplicative"});
+            return `Multiplies travel time by ${Math.round(value*1000)/1000}`;
+        },
+        milestones: {
+            3: {
+                xp_multipliers: {
+                    Running: 1.05,
+                },
+            },
+            6: {
+                stats: {
+                    max_stamina: {flat: 10},
+                },
+            },
+            10: {
+                xp_multipliers: {
+                    Running: 1.05,
+                    Swimming: 1.05,
+                    Climbing: 1.05,
+                },
+            },
+        }
+    });
 })();
 
 Object.keys(skills).forEach(id => {

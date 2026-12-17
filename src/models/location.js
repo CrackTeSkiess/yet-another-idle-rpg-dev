@@ -541,7 +541,8 @@ class LocationActivity {
             }
             skill_modifier = (skill_level_sum/(activities[this.activity_name].base_skills_names?.length || 1));
         }
-        gathering_time_needed = Math.floor(slerp(this.gained_resources.time_period, skill_modifier));
+        //Patience (a habit skill) shortens all gathering, by up to 10% at max level
+        gathering_time_needed = Math.floor(slerp(this.gained_resources.time_period, skill_modifier) * character.getTotalSkillCoefficient({skill_id: "Patience", scaling_type: "multiplicative"}));
 
         for (let resource of this.gained_resources.resources) {
             const chance = slerp(resource.chance, skill_modifier);

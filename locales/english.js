@@ -126,6 +126,9 @@ const dialogues = {
     "craftsman hello answ": "Ahh, good to see you, traveler. I just thought of a little something that could be of help for someone like you. See, young people these days "+
             "don't care about the good old art of crafting and prefer to buy everything from the store, but I have a feeling that you just might be different. "+
             "Would you like a quick lesson?",
+    "craftsman lessons": "No need for the lesson, I already know the basics. Tools, materials and a lot of patience, right?",
+    "craftsman lessons answ": "...Right you are. Did someone already tell you about my little lessons? Well, it saves an old man's breath. "
+            +"You do sound like you've done this before. Here, take these, they'll be more useful in your hands than gathering dust in mine.",
     "craftsman learn": "Sure, I'm in no hurry.",
     "craftsman learn answ": "Ahh, that's great. Well then... \n*[Old man spends some time explaining all the important basics of crafting and providing you with tips]*\n"+
             "Ahh, and before I forget, here, take these. They will be helpful for gathering necessary materials.",
@@ -164,6 +167,9 @@ const dialogues = {
     "guard tips answ": "First and foremost, don't rush. It's fine to spend some more time here, to better prepare yourself. "
             +"There's a lot of dangerous animals out there, much stronger than those annoying rats, and in worst case you might even run into some bandits. "
             +"If you see something that is too dangerous to fight, try to run away. There's no shame in staying alive to fight on another day, when chances of survival become better, and it would be a pity if someone with your looks were to die~",
+    "guard drills": "I know the basics already. Can we go straight to the three standard techniques?",
+    "guard drills answ": "Huh. You stand like someone I've already trained, and I'd remember a face like yours~ "
+            +"Never mind the lecture, then. Let's spar and see if your body remembers what your head seems to know.",
     "guard teach": "Could you maybe teach me something that would be of use?",
     "guard teach answ":  "Lemme take a look... Yes, it looks like you know some basics. Do you know any proper techniques? No? I thought so. I could teach you the most standard three. "
             +`They might be more tiring than fighting the "normal" way, but if used in a proper situation, they will be a lot more effective. Two can be easily presented through `
@@ -343,6 +349,9 @@ const dialogues = {
                         "For example our sheep need shearing, if you're interested in some free wool. There's also a lot of work with harvesting apples at the orchards during the season.",
     "sup fight0": "Do you have any task that requires some good old violence?",
     "sup fight0 answ": "I kinda do, but you don't seem strong enough for that. I'm sorry.",
+    "sup boars": "Are those boars still ruining your fields? I can deal with them.",
+    "sup boars answ": "How do you even know about the boars? ...Well, you sound like you've faced them before, and I'm in no position to refuse. "
+            +"They come from somewhere along the forest road. Make sure they stop bothering us and I'll pay you well.",
     "sup fight": "Do you have any task that requires some good old violence?",
     "sup fight answ": "Actually yes. There's that annoying group of boars that keep destroying our fields. "
         + "They don't do enough damage to cause any serious problems, but I would certainly be calmer if someone took care of them. "
@@ -481,6 +490,9 @@ const dialogues = {
 	
     "swampchief meet": "Hel-",
     "swampchief meet answ": "Intruder! How bold of you to walk so brashly through our grounds! Bold and foolish! To so bluntly insult the honor of the chief of the Snake Fang Tribe! Raise your blade! There is no sport in killing an unarmed foe!",
+    "swampchief remember": "*[You raise your empty hands and bow your head to the chief of the Snake Fang Tribe, as is their custom]* I come to offer my help to your people.",
+    "swampchief remember answ": "*[The chief's trident stops halfway, and he looks at you for a long moment]*\n\n"
+            +"A stranger from beyond the bog who knows how to greet a chief. Feh! Knowing our ways won't fill our bellies. If you wish to pay fealty to our strength, we'll take your tribute. Now begone from my sight.",
     "swampchief explain": "Wait! I'm not your enemy! I was passing through the swamp and saw the fortifications!",
     "swampchief explain answ": "*[The chief holds for a moment, before relaxing his stance and raising his trident away]*\n\n"
         +"A fool in shoddy garb. You aren't even worth bloodying my spear for. Begone from my sight. We have nothing to offer you, no quarter to give, and no supply to barter. Leave us, and do not return.",
@@ -1077,6 +1089,14 @@ const achievements = {
     "achievement fate desc": "Learned that your fate broke and remade itself on the day you should have died",
     "memory elder request name": "The elder's request",
     "memory elder request desc": "The village elder wants the fields cleared of wolf rats before letting you go. You can tell him so before he asks.",
+    "memory craftsman lessons name": "The craftsman's lessons",
+    "memory craftsman lessons desc": "The old craftsman of the village taught you the basics of gathering and crafting, and gave you his old tools. You can tell him so and skip the lesson.",
+    "memory guard drills name": "The guard's drills",
+    "memory guard drills desc": "The village guard teaches three standard techniques to those who know the basics. You can ask him for the sparring right away.",
+    "memory boar problem name": "The boar problem",
+    "memory boar problem desc": "A group of boars from the forest road keeps ruining the town's fields. You can offer the farm supervisor to deal with them before he thinks you strong enough.",
+    "memory tribe customs name": "Tribe customs",
+    "memory tribe customs desc": "The Snake Fang Tribe greets strangers with a trident. You know how to greet their chief without being taken for an intruder.",
     "memory falling star name": "The falling star",
     "memory falling star desc": "On the night of the third day, a star falls just outside the village.",
     "memory merchant caravan name": "The merchant caravan",
@@ -1146,6 +1166,15 @@ const achievements = {
     "achievement resonant soul name": "Resonant soul",
     "achievement resonant soul desc": "Resonated with past lives of three different callings",
     "achievement resonant soul title": "of Many Lives",
+    "achievement pride of the village name": "Pride of the village",
+    "achievement pride of the village desc": "Became honoured in the village",
+    "achievement pride of the village title": "Pride of the Village",
+    "achievement hero of the village name": "Hero of the village",
+    "achievement hero of the village desc": "Became the hero of the village",
+    "achievement hero of the village title": "Hero of the Village",
+    "achievement friend of the tribe name": "Friend of the tribe",
+    "achievement friend of the tribe desc": "Earned the respect of the Swampland tribe",
+    "achievement friend of the tribe title": "Friend of the Tribe",
 
     "soul upgrade sharpened soul name": "Sharpened soul",
     "soul upgrade sharpened soul desc": "Whatever you learn sinks in a little deeper",

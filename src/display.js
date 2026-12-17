@@ -22,7 +22,8 @@ import { game_options,
 import { activities } from "./activities.js";
 import { format_time, current_game_time, seasons } from "./game_time.js";
 import { book_stats, item_templates, Weapon, Armor, Shield, rarity_multipliers, getItemRarity, getItemFromKey, item_log } from "./items.js";
-import { favourite_locations, location_types, locations, get_properties_for_sale } from "./data/locations.js";
+import { favourite_locations, location_types, locations, get_properties_for_sale, get_property_price } from "./data/locations.js";
+import { get_reputation_tier } from "./data/reputation_tiers.js";
 import { get_location_type_penalty } from "./models/location.js";
 import { enemy_killcount, enemy_templates } from "./enemies.js";
 import { expo, format_reading_time, stat_names, round_item_price, format_working_time, task_type_names, celsius_to_fahrenheit, is_a_older_than_b, select_outline_class } from "./misc.js"
@@ -2626,10 +2627,11 @@ function create_location_choices({location, category, is_combat = false}) {
     } else if (category === "property") {
         get_properties_for_sale(location.id).forEach(property_location => {
             const property_div = document.createElement("div");
-            const price = property_location.property.price;
+            const price = get_property_price(property_location);
             const affordability_class = character.money >= price ? "" : " property_unaffordable";
+            const discount_text = price < property_location.property.price ? ` <span class="property_discount">(reputation: -${Math.round(100*(1 - price/property_location.property.price))}%)</span>` : "";
 
-            insert_HTML(property_div, `<i class="material-icons location_choice_icon">check_box_outline_blank</i> Buy the [${property_location.name}] for <span class="property_price${affordability_class}">${format_money(price)}</span>`);
+            insert_HTML(property_div, `<i class="material-icons location_choice_icon">check_box_outline_blank</i> Buy the [${property_location.name}] for <span class="property_price${affordability_class}">${format_money(price)}</span>${discount_text}`);
             property_div.classList.add("start_property", "location_choice");
             property_div.setAttribute("data-property", property_location.id);
             property_div.setAttribute("onclick", "buy_property(this.getAttribute('data-property'));");
@@ -4407,13 +4409,14 @@ function update_displayed_stamina_efficiency() {
 }
 
 /**
- * updates displayed reputation, only showing regions where value is > 0
+ * updates displayed reputation, only showing regions where value is > 0, with the tier reached there (data/reputation_tiers.js)
  */
 function update_displayed_reputation() {
     clear_HTML_content(data_entry_divs.reputation);
 
     Object.keys(character.reputation).forEach(reputation_region => {
         if(character.reputation[reputation_region] > 0) {
+            const tier = get_reputation_tier(reputation_region);
             const rep_div = document.createElement("div");
             const rep_name_span = document.createElement("span");
             const rep_value_span = document.createElement("span");
@@ -4425,7 +4428,7 @@ function update_displayed_reputation() {
             clear_HTML_content(rep_value_span);
 
             insert_HTML(rep_name_span, capitalize_first_letter(reputation_region) + " reputation");
-            insert_HTML(rep_value_span, character.reputation[reputation_region]);
+            insert_HTML(rep_value_span, `${character.reputation[reputation_region]} (${tier.name}${tier.next !== null ? `, next at ${tier.next}` : ""})`);
 
             rep_div.appendChild(rep_name_span);
             rep_div.appendChild(rep_value_span);
