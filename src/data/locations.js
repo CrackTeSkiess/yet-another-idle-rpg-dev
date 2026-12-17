@@ -1116,6 +1116,11 @@ There's another gate on the wall in front of you, but you have a strange feeling
         },
         rewards_with_clear_requirement: [
             {
+                required_clear_count: 2,
+                messages: ["From the edge of the brambles, you glimpse a wide clearing where the trees lie flattened in a circle, all pointing away from its center"],
+                locations: [{location: "Starfall crater"}]
+            },
+            {
                 required_clear_count: 4,
                 messages: ["You reach a beautiful meadow. A herd of cow-like creatures is grazing here"],
                 locations: [{location:"Miasma meadow"}]
@@ -1139,8 +1144,152 @@ There's another gate on the wall in front of you, but you have a strange feeling
         repeatable_reward: {
             xp: 6000,
         },
+        rewards_with_clear_requirement: [
+            {
+                required_clear_count: 3,
+                messages: ["At the far end of the meadow, the ground drops into a vast hollow. The air down there is still, and strangely silent"],
+                locations: [{location: "Hollow of ages"}]
+            }
+        ],
     });
     locations["Motherwood"].connected_locations.push({location: locations["Miasma meadow"], travel_time: 90});
+
+    locations["Starfall crater"] = new SafeLocation({
+        connected_locations: [{location: locations["Motherwood"], custom_text: "Go back to the [Motherwood]", travel_time: 90}],
+        description: "Long ago, a star fell here. The trees around the crater still lie where the blast threw them, turned to stone, and the glassy ground at its bottom glitters with veins of a dark, heavy metal",
+        name: "Starfall crater",
+        is_unlocked: false,
+        getBackgroundNoises: () => ["*Something clicks and grinds deep in the crater*", "*The petrified trees creak in the wind*", "*Glassy shards crunch under your feet*"],
+        temperature_range_modifier: 0.9,
+        is_under_roof: false,
+    });
+    locations["Motherwood"].connected_locations.push({location: locations["Starfall crater"], travel_time: 90});
+
+    locations["Crater floor"] = new CombatZone({
+        description: "The bottom of the crater, where the star metal lies close to the surface. Scarabs swarm over the veins, and larger beasts come down to feed on the scarabs",
+        enemy_groups_list: [
+            {enemies: ["Starmetal scarab", "Starmetal scarab", "Starmetal scarab"]},
+            {enemies: ["Starmetal scarab", "Starmetal scarab"]},
+            {enemies: ["Owlbear"]},
+            {enemies: ["Grizzly bear", "Starmetal scarab"]},
+        ],
+        enemy_count: 50,
+        is_unlocked: true,
+        enemy_stat_variation: 0.2,
+        name: "Crater floor",
+        types: [{type: "open", stage: 2, xp_gain: 7}, {type: "perilous", stage: 1, xp_gain: 4}],
+        parent_location: locations["Starfall crater"],
+        first_reward: {
+            xp: 16000,
+        },
+        repeatable_reward: {
+            xp: 5000,
+            activities: [{location: "Starfall crater", activity: "mining"}],
+        },
+    });
+    locations["Starfall crater"].connected_locations.push({location: locations["Crater floor"], travel_time: 30});
+
+    locations["Hollow of ages"] = new SafeLocation({
+        connected_locations: [{location: locations["Motherwood"], custom_text: "Climb back up to the [Motherwood]", travel_time: 180}],
+        description: "A vast hollow under the roots of the Motherwood, where time itself seems to have stopped. Nothing here rots or rusts, the bones of ancient giants lie where they fell, and pale crystals in the walls glow like the sand of an hourglass",
+        name: "Hollow of ages",
+        is_unlocked: false,
+        getBackgroundNoises: () => ["*The silence is so deep you can hear your own heartbeat*", "*A crystal in the wall hums softly*", "*Something large moves in the dark*", "*Dust hangs in the air without ever settling*"],
+        temperature_range_modifier: 0.2,
+        is_under_roof: true,
+    });
+    locations["Motherwood"].connected_locations.push({location: locations["Hollow of ages"], custom_text: "Climb down into the [Hollow of ages]", travel_time: 180});
+
+    locations["Giants' boneyard"] = new CombatZone({
+        description: "A field of bones so large that you walk between ribs like between trees. Something has been gnawing on them for a very long time",
+        enemies_list: ["Bone gnawer"],
+        enemy_count: 50,
+        enemy_group_size: [1,2],
+        is_unlocked: true,
+        enemy_stat_variation: 0.2,
+        name: "Giants' boneyard",
+        types: [{type: "dark", stage: 1, xp_gain: 3}, {type: "open", stage: 1, xp_gain: 2}],
+        parent_location: locations["Hollow of ages"],
+        first_reward: {
+            xp: 25000,
+        },
+        repeatable_reward: {
+            xp: 7000,
+            activities: [{location: "Hollow of ages", activity: "bones"}],
+        },
+        rewards_with_clear_requirement: [
+            {
+                required_clear_count: 2,
+                messages: ["Past the boneyard, the hollow splits into a pitch-dark pasture and narrow galleries covered in silk"],
+                locations: [{location: "Nightmane pasture"}, {location: "Silken galleries"}]
+            }
+        ],
+    });
+    locations["Hollow of ages"].connected_locations.push({location: locations["Giants' boneyard"], travel_time: 60});
+
+    locations["Nightmane pasture"] = new CombatZone({
+        description: "A wide cavern where no light ever reaches. Pale grass grows here somehow, and the nightmanes that graze on it hunt anything else that comes in",
+        enemies_list: ["Nightmane"],
+        enemy_count: 50,
+        enemy_group_size: [1,2],
+        is_unlocked: false,
+        enemy_stat_variation: 0.2,
+        name: "Nightmane pasture",
+        types: [{type: "dark", stage: 2, xp_gain: 7}, {type: "open", stage: 1, xp_gain: 2}],
+        parent_location: locations["Hollow of ages"],
+        first_reward: {
+            xp: 30000,
+        },
+        repeatable_reward: {
+            xp: 8000,
+        },
+    });
+    locations["Hollow of ages"].connected_locations.push({location: locations["Nightmane pasture"], travel_time: 90});
+
+    locations["Silken galleries"] = new CombatZone({
+        description: "Narrow tunnels lined with webs that look as fresh as if they were spun yesterday, though the husks caught in them are older than any kingdom",
+        enemies_list: ["Aeon weaver"],
+        enemy_count: 50,
+        enemy_group_size: [1,2],
+        is_unlocked: false,
+        enemy_stat_variation: 0.2,
+        name: "Silken galleries",
+        types: [{type: "narrow", stage: 2, xp_gain: 7}, {type: "dark", stage: 2, xp_gain: 7}],
+        parent_location: locations["Hollow of ages"],
+        first_reward: {
+            xp: 30000,
+        },
+        repeatable_reward: {
+            xp: 8000,
+            activities: [{location: "Hollow of ages", activity: "mining"}],
+            actions: [{location: "Hollow of ages", action: "search the hollow"}],
+        },
+    });
+    locations["Hollow of ages"].connected_locations.push({location: locations["Silken galleries"], travel_time: 90});
+
+    locations["Timeless forge"] = new SafeLocation({
+        connected_locations: [{location: locations["Hollow of ages"], custom_text: "Go back to the [Hollow of ages]", travel_time: 30}],
+        description: "A forge carved into the bedrock at the very bottom of the hollow. Its fire burns without fuel, and nothing made here ever seems to age",
+        name: "Timeless forge",
+        is_unlocked: false,
+        getBackgroundNoises: () => ["*The fire burns without a sound*", "*An anvil rings, though nobody is striking it*", "*The air shimmers above the forge*"],
+        crafting: new LocationCrafting({
+            is_unlocked: true,
+            use_text: "craft timeless",
+            tiers: {
+                crafting: 7,
+                forging: 7,
+                smelting: 7,
+                woodworking: 7,
+                butchering: 7,
+                alchemy: 6,
+                cooking: 4,
+            }
+        }),
+        temperature_range_modifier: 0.2,
+        is_under_roof: true,
+    });
+    locations["Hollow of ages"].connected_locations.push({location: locations["Timeless forge"], custom_text: "Go to the [Timeless forge]", travel_time: 30});
 
 
     locations["Forest ant nest"] = new CombatZone({ 
@@ -1786,9 +1935,36 @@ There's another gate on the wall in front of you, but you have a strange feeling
         repeatable_reward: {
             xp: 500,
         },
+        rewards_with_clear_requirement: [
+            {
+                required_clear_count: 2,
+                messages: ["Higher up, past the goats' clearing, you spot a meadow full of golden fur... and horns"],
+                locations: [{location: "Alpine meadow"}],
+            }
+        ],
         temperature_modifier: -2,
     });
     locations["Mountain camp"].connected_locations.push({location: locations["Gentle mountain slope"], travel_time: 120});
+
+    locations["Alpine meadow"] = new CombatZone({
+        description: "A high meadow of short grass and wildflowers, riddled with burrows. The almiraj that live here don't take kindly to visitors",
+        enemies_list: ["Almiraj"],
+        enemy_count: 50,
+        enemy_group_size: [2,3],
+        is_unlocked: false,
+        enemy_stat_variation: 0.2,
+        name: "Alpine meadow",
+        types: [{type: "open", stage: 1, xp_gain: 5}, {type: "thin air", stage: 1, xp_gain: 5}],
+        parent_location: locations["Mountain camp"],
+        first_reward: {
+            xp: 3000,
+        },
+        repeatable_reward: {
+            xp: 1200,
+        },
+        temperature_modifier: -3,
+    });
+    locations["Mountain camp"].connected_locations.push({location: locations["Alpine meadow"], travel_time: 150});
 	
     locations["Downstream from the village"] = new SafeLocation({       //start of the new content
         connected_locations: [{location: locations["Village"], custom_text: "Make the long hike back to the [Village]", travel_time: 2160}], 
@@ -2940,6 +3116,61 @@ There's another gate on the wall in front of you, but you have a strange feeling
             require_tool: true,
         }),
     }
+
+    locations["Starfall crater"].activities = {
+        "mining": new LocationGatheringActivity({
+            activity_name: "mining",
+            starting_text: "Mine the star metal at the bottom of the crater",
+            skill_xp_per_tick: 20,
+            is_unlocked: false,
+            gained_resources: {
+                resources: [
+                    {name: "Meteoric iron ore", ammount: [[1,1], [1,2]], chance: [0.1, 1]},
+                    {name: "Gold ore", chance: [0.05, 0.3]},
+                ],
+                time_period: [180, 60],
+                skill_required: [32, 48],
+            },
+            require_tool: true,
+            unlock_text: "With the scarabs thinned out, the veins of star metal are free for the taking",
+        }),
+    };
+
+    locations["Hollow of ages"].activities = {
+        "bones": new LocationGatheringActivity({
+            activity_id: "bones",
+            activity_name: "digging",
+            starting_text: "Dig out the bones of the ancient giants",
+            skill_xp_per_tick: 20,
+            is_unlocked: false,
+            gained_resources: {
+                resources: [
+                    {name: "Ancient bone", chance: [0.1, 0.8]},
+                    {name: "Monster bone", chance: [0.2, 0.6]},
+                ],
+                time_period: [180, 60],
+                skill_required: [35, 50],
+            },
+            require_tool: true,
+            unlock_text: "Without the gnawers around, you can dig out the bones they were guarding",
+        }),
+        "mining": new LocationGatheringActivity({
+            activity_name: "mining",
+            starting_text: "Mine the glowing crystal veins",
+            skill_xp_per_tick: 25,
+            is_unlocked: false,
+            gained_resources: {
+                resources: [
+                    {name: "Aeonite ore", ammount: [[1,1], [1,3]], chance: [0.1, 1]},
+                    {name: "Aeon crystal", chance: [0.01, 0.05]},
+                ],
+                time_period: [240, 60],
+                skill_required: [40, 55],
+            },
+            require_tool: true,
+            unlock_text: "Behind the webs of the galleries, the walls are veined with a pale, glowing ore",
+        }),
+    };
 })();
 
 //add actions
@@ -4162,6 +4393,42 @@ You almost muster the courage to venture in, but hesitate at the last moment`],
             success_chances: [0.1, 1],
             rewards: {
                 locations: [{location: "Overgrown workshop"}],
+            },
+        }),
+    };
+
+    locations["Hollow of ages"].actions = {
+        "search the hollow": new GameAction({
+            action_id: "search the hollow",
+            starting_text: "Follow the warm draft deeper into the hollow",
+            description: "Past the silken galleries, a faint warmth rises from below, as if a fire had been burning down there for ages",
+            action_text: "Following the draft",
+            success_text: "At the very bottom of the hollow, you find a forge carved into the rock. Its fire burns without fuel, and the metal on its anvil hasn't cooled in who knows how long",
+            failure_texts: {
+                conditional_loss: ["You reach the forge, but its fire flares up and drives you back. Perhaps if you knew more about forging..."],
+                random_loss: [
+                    "The draft fades, and you lose its trail",
+                    "The tunnel you followed ends in a wall of webs",
+                    "You walk in circles in the dark",
+                ],
+            },
+            success_conditions: [
+                {
+                    skills: {
+                        "Forging": 40,
+                    },
+                },
+                {
+                    skills: {
+                        "Forging": 55,
+                    },
+                },
+            ],
+            is_unlocked: false,
+            attempt_duration: 120,
+            success_chances: [0.1, 1],
+            rewards: {
+                locations: [{location: "Timeless forge"}],
             },
         }),
     };

@@ -912,10 +912,9 @@ const enemy_abilites = {
         ],
     });
 
-    //TODO
     enemy_templates["Almiraj"] = new Enemy({
         name: "Almiraj",
-        description: "",
+        description: "A large, golden-furred hare with a single spiraling horn. Alone, it flees from anything bigger than itself, but a whole warren will charge at whatever comes too close",
         xp_value: 30,
         rank: 7,
         tags: ["living", "beast"],
@@ -929,6 +928,67 @@ const enemy_abilites = {
             {item_name: "Almiraj horn", chance: 0.02}
         ],
         size: enemy_sizes.MEDIUM,
+    });
+
+    enemy_templates["Starmetal scarab"] = new Enemy({
+        name: "Starmetal scarab",
+        description: "A beetle the size of a boar, drawn to the metal of fallen stars. It grinds the ore with its mandibles, and its shell took on the color, and the hardness, of what it eats",
+        xp_value: 140,
+        rank: 9,
+        size: enemy_sizes.MEDIUM,
+        tags: ["living", "insect"],
+        stats: {health: 9000, attack: 650, agility: 150, dexterity: 280, intuition: 200, magic: 0, attack_speed: 1, defense: 1100},
+        loot_list: [
+            {item_name: "Meteoric iron ore", chance: 0.03},
+        ],
+    });
+
+    enemy_templates["Bone gnawer"] = new Enemy({
+        name: "Bone gnawer",
+        description: "A hulking scavenger with jaws like millstones. It has fed for ages on the bones of the giants that came to the hollow to die, and sees anyone walking among them as a rival",
+        xp_value: 320,
+        rank: 11,
+        size: enemy_sizes.LARGE,
+        tags: ["living", "beast"],
+        stats: {health: 24000, attack: 950, agility: 280, dexterity: 380, intuition: 250, magic: 0, attack_speed: 1.1, defense: 700},
+        loot_list: [
+            {item_name: "Monster bone", chance: 0.1},
+            {item_name: "Ancient bone", chance: 0.02},
+        ],
+    });
+
+    enemy_templates["Nightmane"] = new Enemy({
+        name: "Nightmane",
+        description: "A gaunt black horse with a mane of living shadow. It hunts in the darkest parts of the hollow, and the darkness seems to follow it wherever it runs",
+        xp_value: 400,
+        rank: 12,
+        size: enemy_sizes.LARGE,
+        tags: ["living", "beast"],
+        stats: {health: 26000, attack: 1100, agility: 450, dexterity: 450, intuition: 380, magic: 0, attack_speed: 1.4, defense: 650},
+        loot_list: [
+            {item_name: "Monster bone", chance: 0.03},
+            {item_name: "Nightmane pelt", chance: 0.03},
+        ],
+    });
+
+    enemy_templates["Aeon weaver"] = new Enemy({
+        name: "Aeon weaver",
+        description: "A spider as large as a cart, spinning webs that neither age nor rot. Its bite numbs the limbs of its prey until they can barely move",
+        xp_value: 400,
+        rank: 12,
+        size: enemy_sizes.LARGE,
+        tags: ["living", "insect"],
+        stats: {health: 22000, attack: 1000, agility: 380, dexterity: 560, intuition: 420, magic: 0, attack_speed: 1.8, defense: 750},
+        loot_list: [
+            {item_name: "Aeon silk", chance: 0.03},
+            {item_name: "Aeon crystal", chance: 0.002},
+        ],
+        on_hit: () => {
+            if(Math.random() < 0.15) {
+                add_active_effect("Paralysing poison", 20);
+                return "The aeon weaver's bite numbs your limbs!";
+            }
+        },
     });
 })();
 
