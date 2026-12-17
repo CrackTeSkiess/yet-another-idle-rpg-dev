@@ -159,10 +159,10 @@ component crafted at a tier 1 station loses 90 quality points.
 | Artisans' quarter (guild workshops) | crafting, forging, smelting, woodworking, butchering 3 | open |
 | Townhouse workshop | crafting, forging, smelting, woodworking, butchering 4; alchemy 3 | property, 100,000, sold at the Townhouse (so after buying it) |
 | Overgrown workshop (Motherwood) | crafting, forging, smelting, butchering, alchemy 5; woodworking 6; cooking 3 | "Search the ruins" action in the Motherwood (Woodworking 25–40), unlocked by clearing the Primeval forest |
-| Tier 7 | | left for the future class S zones |
+| Timeless forge (Hollow of ages) | crafting, forging, smelting, woodworking, butchering 7; alchemy 6; cooking 4 | "Search the hollow" action (Forging 40–55), unlocked by clearing the Silken galleries (see `docs/zones.md`) |
 
 The Townhouse workshop is a property without a bed, so a regression takes it away unless "Soulbound deeds" is bound. The
-Overgrown workshop is a normal location, so "Remembered paths" keeps it.
+Overgrown workshop and the Timeless forge are normal locations, so "Remembered paths" keeps them.
 
 ## Re-tiering and values
 
@@ -199,8 +199,6 @@ already happen with the Forging 10 milestone. The recipe is now added to the dis
 
 ## Not done
 
-- Tier 7 stations (they wait for the class S zones).
-- Sources for meteoric iron ore, aeonite ore, aeon crystals, nightmane pelts, aeon silk and ancient bones (see
-  `docs/materials.md`): their recipes exist, but the materials can't be obtained yet.
-- Placing the almiraj in a zone (its fur and horn have no source).
 - Balance passes on the new consumables and on the station prices.
+
+The tier 7 station and the sources of the class A and S materials were added afterwards (`docs/zones.md`).

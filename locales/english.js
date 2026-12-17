@@ -1017,6 +1017,7 @@ const locations = {
     "craft artisans": "Rent a workbench in one of the guild workshops",
     "craft workshop": "Work in your own workshop",
     "craft overgrown": "Work at the ancient anvils and benches",
+    "craft timeless": "Work at the timeless forge",
 }
 
 const location_types = {

@@ -61,7 +61,8 @@ index.html          main page (UI skeleton; inline handlers call functions expos
 style.css           all styling
 help.html           in-game help page
 changelog.html      player-facing changelog (collapsible sections per version)
-docs/               design notes (materials.md: materials by monster class and their sources; crafting.md: their recipes and stations)
+docs/               design notes (materials.md: materials by monster class and their sources; crafting.md: their recipes and stations;
+                    zones.md: the class C to S zones added for the last sources)
 build.js            esbuild bundling + version string rewrite in index.html
 locales/english.js  all translatable text (dialogues, UI, skills, locations, achievements...)
 resources/          fonts, images, HackTimer (keeps timers running in background tabs)
@@ -286,8 +287,9 @@ src/
   `src/balance_model.js` (`balance_report(assumptions)` in the dev console, also runs in node with an enemy list): with the
   default assumptions (60 h loops, 40 kills/h at the frontier, two omens of +5% fulfilled per loop (`omen_soul_bonus`), no loop
   challenges) an S-class soul takes about 3200 h (3600 h without omens) and the first S kill about 550 h; with loop challenges
-  (`challenge_soul_bonus`, `challenge_ramp_penalty`, `mastered_challenges`) about 2000–2500 h. The model buys the cheapest upgrade first, so it spreads souls over the attributes. The model doesn't simulate combat: re-run it and check its assumptions after changing souls,
-  thresholds, upgrades or challenges.
+  (`challenge_soul_bonus`, `challenge_ramp_penalty`, `mastered_challenges`) about 1900–2400 h. The model buys the cheapest upgrade first, so it spreads souls over the attributes. The model doesn't simulate combat: re-run it and check its assumptions after changing souls,
+  thresholds, upgrades or challenges. Soul decay is counted per monster kind, so new monsters of a class make that class faster:
+  re-run the model after adding monsters too (the S threshold went from 15M to 18M when the Hollow of ages added three S monsters).
 - **Gems** (`src/data/gems.js`): six types (ruby, emerald, topaz, sapphire, diamond, amethyst) in seven tiers that match the monster
   classes (Cracked F … Aeonic S); `gem_list` maps each id (`"Cracked ruby"`) to `{type_id, tier_index}`, and `add_gems()` in items.js
   makes their templates (class `Gem`, item_type `"GEM"`, tag `gem`; value ×`config.gem_fuse_count` per tier). An `Equippable` has
@@ -314,9 +316,15 @@ src/
   processed bones) with `material_properties` entries of tier 3 to 7 (recipes: see "Crafting by class"). Generic recipes that take a
   `material_type` (charcoal from any `raw wood`, sinew from any `raw meat`, a hook from any `metal`) use the cheapest
   matching item, so they accept the new ones too. Sources: enemy `loot_list`s (direwolves, crabs, bandersnatch, alligator,
-  snapping turtle, catoblepas; the almiraj, which isn't placed in any zone yet) and gathering resources (Forest road, Carya
-  Canyon, Forest lake, Swampland tribe, Motherwood, whose woodcutting is unlocked by clearing the Primeval forest). Meteoric
-  iron ore and most class S materials have no source yet: they need new zones.
+  snapping turtle, catoblepas, almiraj, and the monsters of the zones below) and gathering resources (Forest road, Carya
+  Canyon, Forest lake, Swampland tribe, Motherwood, whose woodcutting is unlocked by clearing the Primeval forest).
+- **Zones of class C to S** (`docs/zones.md`): "Alpine meadow" (almiraj, C, Mountain camp, after 2 clears of the Gentle mountain
+  slope); "Starfall crater" (a hub off the Motherwood, after 2 clears of the Bramble path) with "Crater floor" (Starmetal scarab,
+  A), whose clear unlocks mining of meteoric iron ore; "Hollow of ages" (a hub off the Motherwood, after 3 clears of the Miasma
+  meadow) with "Giants' boneyard" (Bone gnawer, S; its clear unlocks digging ancient bones, 2 clears unlock the next two),
+  "Nightmane pasture" (Nightmane, S, rank 12) and "Silken galleries" (Aeon weaver, S, rank 12; its clear unlocks mining aeonite
+  ore and aeon crystals, and the "search the hollow" action, Forging 40–55, which finds the "Timeless forge", the tier 7 station).
+  Unlocks go through `rewards_with_clear_requirement` (replayed on load) and `repeatable_reward`, so older saves get them.
 - **Crafting by class** (`docs/crafting.md`): processing recipes of the class C to S materials share a level range per class
   (C 20–30, B 28–38, A 36–46, S 44–56), start locked and are unlocked by skill milestones (`milestones` in `skills.js`, replayed
   on every load), item count rewards (e.g. holding 10 Gold ore) or a location reward (Processed ironwood, Primeval forest). Component
@@ -327,7 +335,7 @@ src/
   A `UsableItem` with `heals_wounds` closes wounds when used (`heal_wounds()` in regression.js, called by `use_item()`), even if its
   effect is still active (Everbloom elixir). Stations: Artisans' quarter (tier 3, open), "Townhouse workshop" (tier 4, a property
   sold at the Townhouse), "Overgrown workshop" in the Motherwood (tier 5–6, "search ruins" action, unlocked by clearing the Primeval
-  forest). Older materials were re-tiered to their monster class (bear leather 5, alligator, snakeskin, turtleshell and gryphonfeather
+  forest), "Timeless forge" in the Hollow of ages (tier 7, see "Zones of class C to S"). Older materials were re-tiered to their monster class (bear leather 5, alligator, snakeskin, turtleshell and gryphonfeather
   6), and chainmails are worth 0.75 × their two ingots. `update_item_recipe_visibility()` adds recipes unlocked since the last
   display (e.g. by a milestone reached while crafting) instead of throwing.
 - **Properties**: a `SafeLocation` with `property: new LocationProperty({price, sold_at, sale_description})`
@@ -392,6 +400,9 @@ src/
   (the constructor registered them before ids existed), so their recipe unlocks were lost. `load()` skips
   that key and recovers what it can: recipes from finished actions and from the swampland cook's two
   textlines. Recipes given with `give()` in such a save cannot be recovered.
+- **Combat effect popups**: `do_effect_animation()` (`src/ui/combat_display.js`) shows the message of an enemy's `on_hit` (or a
+  fighter's `on_damaged`) in the `.combat_effect_popup` of the target's fighter div, so every fighter div needs one. The hero's had
+  none, so every `on_hit` message on the hero (frogs, dragonflies, basilisk) threw and cut the attack short. This is fixed now.
 - Dialogue owners are registered under `dialogue_owners["npc"]` and `dialogue_owners["interactable"]`
   (singular). The interactables (`src/data/interactables.js`, the temple's `"altar1"`) are a work in
   progress: none is placed in a location yet.

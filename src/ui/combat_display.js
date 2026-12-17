@@ -135,6 +135,11 @@ function create_attacker_div(i) {
     attacker_attack_bar.dataset.attack_bar = true;
 
     attacker_div.appendChild(attacker_attack_bar);
+
+    //for messages of effects applied to the hero, like the ones of enemies' on_hit
+    const effect_popup = document.createElement("div");
+    effect_popup.classList.add("combat_effect_popup");
+    attacker_div.appendChild(effect_popup);
     
     return attacker_div;
 }
@@ -446,7 +451,10 @@ function do_onstart_animation({fighter_index, is_attacker}) {
 function do_effect_animation({ fighter_index, is_attacker, message }) {
     if (!message) { return; }
 
-    const fighter_div = (is_attacker ? current_combat.attackers_ui_slot : current_combat.defenders_ui_slot).children[fighter_index].querySelector(".combat_effect_popup");
+    const fighter_div = (is_attacker ? current_combat.attackers_ui_slot : current_combat.defenders_ui_slot).children[fighter_index]?.querySelector(".combat_effect_popup");
+    if(!fighter_div) {
+        return;
+    }
     set_HTML(fighter_div, message);
     fighter_div.animate(onstartAnimation, onstartAnimationTiming);
 }

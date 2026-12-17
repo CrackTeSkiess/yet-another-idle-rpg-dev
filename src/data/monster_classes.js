@@ -26,7 +26,7 @@ const monster_classes = [
     {id: "C", min_rank: 7,  soul_value: 50,  soul_threshold: 25000},
     {id: "B", min_rank: 8,  soul_value: 120, soul_threshold: 250000},
     {id: "A", min_rank: 9,  soul_value: 300, soul_threshold: 2000000},
-    {id: "S", min_rank: 11, soul_value: 800, soul_threshold: 15000000},
+    {id: "S", min_rank: 11, soul_value: 800, soul_threshold: 18000000},
 ];
 
 monster_classes.forEach((monster_class, index) => {

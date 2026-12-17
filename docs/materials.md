@@ -4,7 +4,8 @@ One material tier per monster class: F = 1, E = 2, D = 3, C = 4, B = 5, A = 6, S
 material's entry in `material_properties` (`src/crafting_component_filling.js`); it sets the stats and the value of the
 components generated from it, and the quality of crafted components (`station tier - component tier`).
 
-This file lists the materials. What they are crafted into, and how the recipes are unlocked, is in `docs/crafting.md`.
+This file lists the materials. What they are crafted into, and how the recipes are unlocked, is in `docs/crafting.md`; the
+zones added for the last sources are in `docs/zones.md`.
 
 ✓ existed before, ★ new.
 
@@ -68,7 +69,7 @@ exteriors; bones make handles.
 | Bloodroot | Carya Canyon, herbalism |
 | Direwolf hide | Direwolf (2%), Direwolf hunter (3%) |
 | Crab chitin | River crab (3%), Stone crab (5%) |
-| Almiraj fur, Almiraj horn | Almiraj (4%, 2%); **the almiraj isn't placed in any zone yet** |
+| Almiraj fur, Almiraj horn | Almiraj (4%, 2%), in the Alpine meadow (Mountain camp, after 2 clears of the Gentle mountain slope) |
 | Bandersnatch hide | Bandersnatch (5%) |
 | Moonpetal | Motherwood, herbalism, at night under a full moon |
 | Gold ore | Forest lake, mining (with the silver) |
@@ -79,18 +80,13 @@ exteriors; bones make handles.
 | Gloomcap | Swampland tribe, herbalism |
 | Polished gastrolith | Alligator (0.2%), Snapping turtle (0.4%) |
 | Catoblepas hide, Catoblepas meat | Catoblepas (2%, 5%) |
-| Meteoric iron ore | **none yet**: needs a new class A zone (a crater) |
-| Aeonite ore, Aeon crystal | **none yet**: need a class S mine |
-| Nightmane pelt | **none yet**: needs the nightmane, a new class S beast |
-| Aeon silk | **none yet**: needs a new class S creature or place |
-| Ancient bone | **none yet**: needs a new class S zone |
+| Meteoric iron ore | Starfall crater, mining (unlocked by clearing the Crater floor); Starmetal scarab (3%) |
+| Aeonite ore, Aeon crystal | Hollow of ages, mining (unlocked by clearing the Silken galleries); Aeon weaver (crystal, 0.2%) |
+| Nightmane pelt | Nightmane (3%), in the Nightmane pasture |
+| Aeon silk | Aeon weaver (3%), in the Silken galleries |
+| Ancient bone | Hollow of ages, digging (unlocked by clearing the Giants' boneyard); Bone gnawer (2%) |
 
-Only the Miasma meadow (Catoblepas) is a class S zone today, so most S materials wait for new zones.
-
-## Not done
-
-- Sources for meteoric iron ore, aeonite ore, aeon crystals, nightmane pelts, aeon silk and ancient bones (new zones).
-- Placing the almiraj in a zone.
+Every material has a source now. The Starfall crater, the Hollow of ages and their zones are described in `docs/zones.md`.
 
 The recipes and the re-tiering of the older materials (bear leather 4 → 5; alligator and snakeskin 5 → 6; turtleshell and
 gryphonfeather 4 → 6) are done, see `docs/crafting.md`.
