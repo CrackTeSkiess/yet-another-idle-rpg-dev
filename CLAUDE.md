@@ -337,7 +337,10 @@ src/
   sold at the Townhouse), "Overgrown workshop" in the Motherwood (tier 5–6, "search ruins" action, unlocked by clearing the Primeval
   forest), "Timeless forge" in the Hollow of ages (tier 7, see "Zones of class C to S"). Older materials were re-tiered to their monster class (bear leather 5, alligator, snakeskin, turtleshell and gryphonfeather
   6), and chainmails are worth 0.75 × their two ingots. `update_item_recipe_visibility()` adds recipes unlocked since the last
-  display (e.g. by a milestone reached while crafting) instead of throwing.
+  display (e.g. by a milestone reached while crafting) instead of throwing. Values: crafted items are worth about 1.2–1.5 × their
+  ingredients (up to 3 × for the rarest: wound-closing elixir, pendants without quality), and the third healing tier gives 1.5 to 1.8 × the
+  second; an effect meant to win over a weaker one of the same kind needs a strictly higher `group_tags` value (an equal one
+  replaces it). See "Balance" in `docs/crafting.md`.
 - **Properties**: a `SafeLocation` with `property: new LocationProperty({price, sold_at, sale_description})`
   (`src/models/location.js`) is a home the hero can buy. It starts locked and usually has a `LocationHousing`,
   and it is connected both ways to another location, like the Shack. Unowned properties are listed under
@@ -348,8 +351,8 @@ src/
   property can be cut off until the way to it is unlocked again, so fast travel only lists targets with a
   finite travel time (`is_fast_travel_target()` in `display.js`). Its bed is a fast travel target, and its chest
   is the global `player_storage` (saved as `inventories.storage.player`). The verifier checks `sold_at`, the price, the connections, and that the
-  property has a bed or a crafting station. Current ones are "Slum hovel" (Slums, 8S) and "Townhouse"
-  (Artisans' quarter, 40S, with a kitchen).
+  property has a bed or a crafting station. Current ones are "Slum hovel" (Slums, 8S), "Townhouse"
+  (Artisans' quarter, 40S, with a kitchen) and "Townhouse workshop" (Townhouse, 50S, a tier 4 crafting station, no bed).
 - **Inline HTML handlers**: `index.html` and the generated HTML call functions through `window.*`
   assignments at the bottom of `main.js`. A function used from markup must be exported there.
 - **Save / load** (`create_save` / `load` in `main.js`): JSON in localStorage. The keys are

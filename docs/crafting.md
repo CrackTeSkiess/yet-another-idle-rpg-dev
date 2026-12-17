@@ -101,8 +101,8 @@ The verifier checks every row:
 | Golden silk scarf | Crafting / Amulet | 5 Golden silk cloth | tier 6 |
 | Aeon silk scarf | Crafting / Amulet | 5 Aeon silk cloth | tier 7 |
 | Gold ring | Crafting / **Ring** (new) | 2 Gold ingot | tier 3, with quality, one gem socket |
-| Gastrolith pendant | Crafting / items | 1 Polished gastrolith + 2 Gold ingot (levels 36–46) | defense ×1.12, max health ×1.05; unlocked by holding a gastrolith |
-| Aeon pendant | Crafting / items | 1 Aeon crystal + 3 Gold ingot (levels 44–56) | attack power, defense and max health ×1.08; Crafting 44 |
+| Gastrolith pendant | Crafting / items | 1 Polished gastrolith + 2 Gold ingot (levels 36–46) | defense ×1.15, max health ×1.08; unlocked by holding a gastrolith |
+| Aeon pendant | Crafting / items | 1 Aeon crystal + 3 Gold ingot (levels 44–56) | attack power, defense and max health ×1.1; Crafting 44 |
 
 How the Ring recipe is built:
 
@@ -135,10 +135,10 @@ Steel tools give +5. Each tool takes the same parts as its steel version:
 | Item | Skill | Materials | Levels | Effect | Unlocked by |
 |---|---|---|---|---|---|
 | Potent healing potion | Alchemy | 4 Bloodroot + 4 Silver thistle + Glass phial | 20–30 | "Potent healing potion" (existing effect, was unused), 10 min | holding 10 Bloodroot |
-| Moonlight balm | Alchemy | 3 Moonpetal + 1 Healing balm | 28–38 | "Moonlight balm" (new): +25 hp regen, +2% hp regen, 120 min | holding 5 Moonpetal |
-| Antidote | Alchemy | 1 Catoblepas liver + 2 Gloomcap + Glass phial | 36–46 | "Antipoison" (existing, was unused, raised to +10 Poison resistance), 120 min | holding 10 Gloomcap |
+| Moonlight balm | Alchemy | 3 Moonpetal + 1 Healing balm | 28–38 | "Moonlight balm" (new): +18 hp regen, +1.5% hp regen, 120 min | holding 5 Moonpetal |
+| Antidote | Alchemy | 1 Catoblepas liver + 2 Gloomcap + Glass phial | 36–46 | "Antipoison" (existing, was unused, raised to +10 Poison resistance, stronger group than the serum's), 120 min | holding 10 Gloomcap |
 | Everbloom elixir | Alchemy | 1 Everbloom + 2 Moonpetal + Glass bottle | 44–56 | "Everbloom vigor" (new), 60 min, and **closes one wound** | holding an Everbloom |
-| Catoblepas steak | Cooking | 2 Catoblepas meat + 1 Catoblepas liver + 2 Cooking herbs | 44–56 | "Hearty monster meal" (new): +4 stamina and hp regen, max health ×1.05, 240 min | holding 5 Catoblepas meat |
+| Catoblepas steak | Cooking | 2 Catoblepas meat + 1 Catoblepas liver + 2 Cooking herbs | 44–56 | "Hearty monster meal" (new): +5 stamina and hp regen, max health ×1.05, 240 min | holding 5 Catoblepas meat |
 
 How the Everbloom elixir closes a wound:
 
@@ -157,7 +157,7 @@ component crafted at a tier 1 station loses 90 quality points.
 | Village | all 1 | from the start |
 | Swampland tribe | crafting, cooking, alchemy, butchering, woodworking 2; forging, smelting 1 | existing |
 | Artisans' quarter (guild workshops) | crafting, forging, smelting, woodworking, butchering 3 | open |
-| Townhouse workshop | crafting, forging, smelting, woodworking, butchering 4; alchemy 3 | property, 100,000, sold at the Townhouse (so after buying it) |
+| Townhouse workshop | crafting, forging, smelting, woodworking, butchering 4; alchemy 3 | property, 50,000, sold at the Townhouse (so after buying it) |
 | Overgrown workshop (Motherwood) | crafting, forging, smelting, butchering, alchemy 5; woodworking 6; cooking 3 | "Search the ruins" action in the Motherwood (Woodworking 25–40), unlocked by clearing the Primeval forest |
 | Timeless forge (Hollow of ages) | crafting, forging, smelting, woodworking, butchering 7; alchemy 6; cooking 4 | "Search the hollow" action (Forging 40–55), unlocked by clearing the Silken galleries (see `docs/zones.md`) |
 
@@ -197,8 +197,52 @@ Chainmails are worth 0.75 × the two ingots they take (like iron and steel chain
 already. A recipe unlocked by a skill milestone during that craft had no display yet, so the function threw. This could
 already happen with the Forging 10 milestone. The recipe is now added to the display on the fly.
 
-## Not done
+## Balance
 
-- Balance passes on the new consumables and on the station prices.
+The tier 7 station and the sources of the class A and S materials were added afterwards (`docs/zones.md`). A balance pass
+then set the values of the new consumables and jewelry, and the price of the workshop.
 
-The tier 7 station and the sources of the class A and S materials were added afterwards (`docs/zones.md`).
+### Values
+
+Crafted items of the existing game are worth about 1.2 × their ingredients (median; from 0.5 to 3.5). The new tools are
+worth 1.4 to 3 ×, which is kept: they also give skill levels. The new consumables and pendants were far above that, so
+crafting them was a money maker. They are now about 1.5 × their ingredients, a little more for the rarest ones:
+
+| Item | Ingredients | Value before | Value now | Ratio now |
+|---|---|---|---|---|
+| Potent healing potion | 190 | 500 | 300 | 1.6 |
+| Moonlight balm | 270 | 600 | 400 | 1.5 |
+| Antidote | 230 | 400 | 350 | 1.5 |
+| Everbloom elixir | 370 | 3000 | 1200 | 3.2 |
+| Catoblepas steak | 360 | 400 | 550 | 1.5 |
+| Gastrolith pendant | 460 | 3500 | 1200 | 2.6 |
+| Aeon pendant | 1040 | 9000 | 3000 | 2.9 |
+
+The Everbloom elixir closes a wound, which saves a whole night in bed, and the pendants have no quality roll, so they keep a
+higher ratio. The Catoblepas steak was worth less than a 1.5 ratio and goes up.
+
+### Effects
+
+The new third tier gives 1.5 to 1.8 × the second (the first two tiers already existed):
+
+| Kind | Tier 1 | Tier 2 | Tier 3 |
+|---|---|---|---|
+| Potion, 10 min | Oneberry juice: 8 + 1%/min | Healing potion: 20 + 2% | Potent healing potion: 36 + 3% |
+| Balm | Healing balm: 5 + 0.5%/min, 90 min | Thick healing balm: 12 + 1%, 90 min | Moonlight balm: 18 + 1.5%, 120 min |
+
+The Moonlight balm gave 25 + 2% per minute for 120 minutes (240% of the max health over its duration), more than twice the
+thick balm. The Hearty monster meal goes from +4 to +5 stamina and health regeneration, so the best food (tier 7) is clearly
+above the frog legs (+3 / +3). The "Antipoison" effect of the Antidote was in the same group, with the same value, as the
+serum's "Weak antipoison": using a serum replaced it. Its group value is now 3, so a serum can't replace it.
+
+The pendants were below the Old ram's horn (attack power ×1.1, defense ×1.15, value 1000), a tier 5 trophy. They now have:
+
+- Gastrolith pendant (tier 6): defense ×1.15, max health ×1.08;
+- Aeon pendant (tier 7): attack power, defense and max health ×1.1.
+
+### Workshop price
+
+At class C to B, a hero earns about 450 to 1800 per hour of fighting (loot worth 3 to 20 per kill, about 40 kills per hour,
+and gems). At 100,000, the Townhouse workshop took 55 to 220 hours of fighting, on top of the 40,000 of the Townhouse. At
+50,000 it takes 30 to 110 hours, and it only gives tier 4 (one more than the open workshops of the artisans' quarter).
+
