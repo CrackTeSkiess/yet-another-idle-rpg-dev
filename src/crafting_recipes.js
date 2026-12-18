@@ -2836,6 +2836,16 @@ function get_recipe_xp_value({category, subcategory, recipe_id, material_count, 
         recipe_level: [28,38],
         recipe_skill: "Alchemy",
     });
+    alchemy_recipes.items["Sunpetal draught"] = new ItemRecipe({
+        name: "Sunpetal draught",
+        is_unlocked: false,
+        recipe_type: "usable",
+        materials: [{material_id: "Sunpetal", count: 2}, {material_id: "Glass phial", count: 1}],
+        result: {result_id: "Sunpetal draught", count: 1},
+        success_chance: [0.1,1],
+        recipe_level: [12,22],
+        recipe_skill: "Alchemy",
+    });
     alchemy_recipes.items["Antidote"] = new ItemRecipe({
         name: "Antidote",
         is_unlocked: false,

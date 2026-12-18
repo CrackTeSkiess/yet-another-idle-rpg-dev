@@ -73,13 +73,14 @@ NPCRegistry.add("caravanMerchant", new NPC({name: "caravan merchant", trader: tr
 
 //slums
 NPCRegistry.add("suspiciousMan", new NPC({name: "suspicious man", dialogue: dialogues["suspicious man"]}));
-NPCRegistry.add("oldWomanOfTheSlums", new NPC({name: "old woman of the slums", dialogue: dialogues["old woman of the slums"]}));
+NPCRegistry.add("oldWomanOfTheSlums", new NPC({name: "old woman of the slums", dialogue: dialogues["old woman of the slums"], trader: traders["old woman's remedies"]}));
 NPCRegistry.add("suspiciousTrader", new NPC({name: "suspicious trader", trader: traders["suspicious trader"]}));
 
 //town
 NPCRegistry.add("gateGuard", new NPC({name: "gate guard", dialogue: dialogues["gate guard"]}));
 NPCRegistry.add("gallowsGuard", new NPC({name: "gallows guard", dialogue: dialogues["gallows guard"]}));
 NPCRegistry.add("farmSupervisor", new NPC({name: "farm supervisor", dialogue: dialogues["farm supervisor"]}));
+NPCRegistry.add("fairMerchant", new NPC({name: "fair merchant", trader: traders["fair trader"]}));
 NPCRegistry.add("nekomimiProprietress", new NPC({name: "nekomimi proprietress", dialogue: dialogues["nekomimi proprietress"], trader: traders["nekomimi trader"]}));
 NPCRegistry.add("catCafeOwner", new NPC({name: "cat cafe owner", dialogue: dialogues["cat cafe owner"], trader: traders["cat cafe trader"]}));
 NPCRegistry.add("templePriest", new NPC({name: "temple priest", dialogue: dialogues["temple priest"]}));

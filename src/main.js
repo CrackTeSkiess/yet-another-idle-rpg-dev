@@ -115,7 +115,7 @@ import { compare_game_version, crafting_tags_to_skills, get_component_name, is_a
 import { stances } from "./combat_stances.js";
 import { recipes, get_recipe_xp_value, get_component_stats } from "./crafting_recipes.js";
 import { game_version, get_game_version } from "./game_version.js";
-import { ActiveEffect, effect_templates } from "./active_effects.js";
+import { ActiveEffect, effect_templates, blessing_effects } from "./active_effects.js";
 import { open_storage, close_storage, move_item_to_storage, remove_item_from_storage, player_storage, is_storage_open } from "./data/storage.js";
 import { Verify_Game_Objects } from "./verifier.js";
 import { process_conditions } from "./conditions.js";
@@ -140,7 +140,7 @@ import { contract_state, load_contract_state, get_contract_slots, refresh_boards
 import { omens } from "./data/omens.js";
 import { world_events, get_world_minutes, format_world_date } from "./data/world_events.js";
 import { quests, questManager, active_quests } from "./quests.js";
-import { get_current_temperature_smoothed, is_raining } from "./weather.js";
+import { get_current_temperature_smoothed, is_raining, has_rained_recently } from "./weather.js";
 import { Pathfinder, speed_modifiers_from_skills } from "./pathfinding.js";
 import { translationManager } from "./translation.js";
 import { characterCreator } from "./character_creation.js";
@@ -188,6 +188,8 @@ const global_flags = {
     does_know_about_ritual: false,
     is_memory_restored: false, //no use yet
     is_wolf_raid_repelled: false, //"Village outskirts" cleared during the "Wolf raid" world event, which decides how it ends
+    is_slums_fever_contained: false, //remedies brought to the old woman during the "Fever in the slums" world event
+    is_riverbank_reinforced: false, //the millers' riverbank reinforced before the "River flood" world event
 };
 const flag_unlock_texts = {
     is_gathering_unlocked: "You have gained the ability to gather new materials! Remember to equip your tools first <br>[Note: equipped tools do not appear in inventory as you will be swapping them very rarely]",
@@ -218,6 +220,7 @@ const game_stats = {
     total_hits_taken: 0,
     strongest_hit: 0,
     gathered_materials: {},
+    altar_offerings: 0, //offerings at the temple altar, in all lives (kept by a regression, like the other statistics)
 }
 
 
@@ -925,6 +928,10 @@ function start_game_action(action_key, event) {
         add_to_content_stack({content_type:"action", data: {npc_id: current_dialogue_source.id, action_key: action_key}});
     } else if(current_dialogue_source.type === "interactable") {
         add_to_content_stack({content_type:"action", data: {interactable_id: current_dialogue_source.id, action_key: action_key}});
+    } else {
+        //a location's action: without this, its display (progress bar, result, "Finish") was never drawn, and every tick of an action
+        //with a duration threw (e.g. the Village's "search for delivery", in the quest "It won't mill itself")
+        add_to_content_stack({content_type:"action", data: {action_key: action_key}});
     }
 
     //start_game_action_display(selected_action);
@@ -1002,7 +1009,8 @@ function finish_game_action({action_key, conditions_status, dialogue_source}){
 
     let action;
     let dialogue_id;
-    let dialogue = dialogue_source ? get_current_dialogue(dialogue_source) : null;
+    //a location's action has no dialogue source (an empty one), which get_current_dialogue would refuse
+    let dialogue = dialogue_source?.id ? get_current_dialogue(dialogue_source) : null;
     if(dialogue) {
         action = dialogue.actions[action_key];
         dialogue_id = dialogue.id;
@@ -1054,7 +1062,9 @@ function finish_game_action({action_key, conditions_status, dialogue_source}){
         }
 
         const success_conditions = action.getAvailabilityComponent().success_conditions;
-        const start_conditions = action.getAvailabilityComponent().start_conditions;
+        //the availability keeps the start conditions as [conditions] (for process_conditions); reading the keys of the array itself
+        //meant that remove_on_success removed nothing (deliveries of bonemeal, crab meat, wood logs and the like kept the items)
+        const start_conditions = action.getAvailabilityComponent().start_conditions[0] || {};
 
         if(success_conditions[0]?.money?.remove) {
             character.money -= success_conditions[0].money.number;
@@ -1070,6 +1080,20 @@ function finish_game_action({action_key, conditions_status, dialogue_source}){
             //again no need to check
             if(start_conditions.items_by_id[item_id].remove_on_success && is_won || start_conditions.items_by_id[item_id].remove_on_fail && !is_won) {
                 character.removeFromInventory([{item_key: item_templates[item_id].getInventoryKey(), item_count: start_conditions.items_by_id[item_id].count}]);
+                update_displayed_character_inventory();
+            }
+        });
+        //items asked by tag or material type: the cheapest matching ones go
+        Object.keys(start_conditions.items_by_tag || {}).forEach(tag => {
+            const condition = start_conditions.items_by_tag[tag];
+            if(condition.remove_on_success && is_won || condition.remove_on_fail && !is_won) {
+                remove_matching_items(item => item.tags?.[tag], condition.count);
+            }
+        });
+        Object.keys(start_conditions.items_by_material_type || {}).forEach(material_type => {
+            const condition = start_conditions.items_by_material_type[material_type];
+            if(condition.remove_on_success && is_won || condition.remove_on_fail && !is_won) {
+                remove_matching_items(item => item.material_type === material_type, condition.count);
             }
         });
     }
@@ -1084,6 +1108,30 @@ function finish_game_action({action_key, conditions_status, dialogue_source}){
         if(action.attempt_duration == 0) { //if action is instant, just jump back to dialogue without bothering with display of results, leave that stuff to dialogue answer
             remove_from_content_stack(content_stack_removal_options.TOP);
         }
+    }
+}
+
+/**
+ * removes items that match, the cheapest first (for conditions by tag or material type, see conditions.js)
+ * @param {Function} matches (item) => Boolean
+ * @param {Number} count how many to remove
+ */
+function remove_matching_items(matches, count) {
+    const stacks = Object.keys(character.getItems()).filter(item_key => matches(character.getItems()[item_key].item))
+                                                    .sort((a, b) => character.getItems()[a].item.getValue({}) - character.getItems()[b].item.getValue({}));
+    let left = count;
+    const removals = [];
+    for(const item_key of stacks) {
+        if(left <= 0) {
+            break;
+        }
+        const taken = Math.min(left, character.getItems()[item_key].count);
+        removals.push({item_key, item_count: taken});
+        left -= taken;
+    }
+    if(removals.length) {
+        character.removeFromInventory(removals);
+        update_displayed_character_inventory();
     }
 }
 
@@ -1732,6 +1780,10 @@ function process_rewards({rewards = {}, source_type, source_name, is_first_clear
         });
     }
 
+    if(rewards.blessing && !only_unlocks && !is_from_loading) {
+        grant_blessing({tier: rewards.blessing.tier});
+    }
+
     if(rewards.locks) {
         if(rewards.locks.textlines) {
             Object.keys(rewards.locks.textlines).forEach(dialogue_key => {
@@ -1914,6 +1966,12 @@ function tick_delayed_rewards(time_in_minutes = 1) {
  * @returns if current time is within working hours
  */
 function can_work(selected_activity) {
+    //closed by its display conditions (e.g. during a world event); the ongoing activity is a copy, so its original is looked up
+    const original_activity = selected_activity.getAvailabilityComponent ? selected_activity : current_location?.activities?.[selected_activity.id];
+    if(original_activity?.getAvailabilityComponent && !original_activity.canBeDisplayed(get_context())) {
+        return false;
+    }
+
     //if can start at all
     if(!selected_activity.infinite) {
         if(selected_activity.availability_time){
@@ -2116,6 +2174,14 @@ function get_context() {
     Object.keys(guilds).forEach(guild_id => {
         context.guild_exams[guild_id] = get_guild_exam_rank(guild_id);
     });
+    //for the condition weather: the temperature is the one shown (updated every minute of game time)
+    context.weather = {
+        raining: is_raining(),
+        rained_recently: has_rained_recently(),
+        temperature: current_temperature,
+    };
+    //group tags of the active effects, for the condition effect_groups (e.g. no offering while a blessing is active)
+    context.active_effect_groups = [...new Set(Object.keys(active_effects).flatMap(effect_key => Object.keys(effect_templates[effect_key]?.group_tags || {})))];
     context.world_events = {
         active: get_active_world_event_ids(context),
         witnessed: Object.keys(world_event_state.witnessed),
@@ -2253,6 +2319,11 @@ function check_world_events() {
 
     if(was_anything_new) {
         update_displayed_souls();
+    }
+
+    //locations that open or close with an event (start_conditions, e.g. the Slums during the "Quarantine") change the travel times
+    if(changed_ids.length > 0 && pathfinder) {
+        update_pathing();
     }
 
     //a combat zone that is only there during an event (e.g. "Village outskirts") sends the hero back when it ends
@@ -3897,6 +3968,29 @@ function add_guild_xp(guild_id, xp, {inform = true} = {}) {
 }
 
 /**
+ * an offering at the temple altar: the blessing of the current moon phase (active_effects.js), for config.blessing_duration × Piety,
+ * Piety xp, and the count of offerings (kept through regressions) for "Devout"
+ * @param {Number} tier 1 a lesser blessing, 2 a greater one
+ */
+function grant_blessing({tier = 1} = {}) {
+    const phase = current_game_time.getMoonPhaseName(current_game_time.getMoonPhase());
+    const effect_id = blessing_effects[phase]?.[Math.min(Math.max(tier, 1), 2) - 1];
+    if(!effect_id) {
+        console.error(`No blessing for the moon phase "${phase}"`);
+        return;
+    }
+    const piety = character.getTotalSkillCoefficient({skill_id: "Piety", scaling_type: "multiplicative"});
+    const duration = Math.round(config.blessing_duration * piety);
+    add_active_effect(effect_id, duration, true);
+    log_message(`The altar's stone feels warm under your hand: ${effect_id} (${Math.round(duration/6)/10} hours)`, "activity_unlocked");
+    add_xp_to_skill({skill: skills["Piety"], xp_to_add: config.piety_xp_per_offering * tier});
+    game_stats.altar_offerings++;
+    if(game_stats.altar_offerings >= config.devout_offerings) {
+        process_rewards({rewards: {achievements: ["Devout"]}, source_type: "action", source_name: "altar1"});
+    }
+}
+
+/**
  * @param {String} guild_id
  * @returns {Number|undefined} the rank whose exam the hero can take now: the one above theirs, once they have its guild xp, or
  *                             right away if they remember the exams ("Guild exams") and reached that rank in a past life
@@ -4971,6 +5065,7 @@ function create_save() {
         save_data.total_hits_taken = game_stats.total_hits_taken;
         save_data.strongest_hit = game_stats.strongest_hit;
         save_data.gathered_materials = game_stats.gathered_materials;
+        save_data.altar_offerings = game_stats.altar_offerings;
         save_data.global_flags = global_flags;
         save_data.claimed_item_count_rewards = Object.keys(claimed_item_count_rewards);
         save_data.claimed_reputation_tiers = Object.keys(claimed_reputation_tiers);
@@ -5322,6 +5417,7 @@ function load(save_data) {
         game_stats.total_hits_taken = save_data.total_hits_taken || 0;
         game_stats.strongest_hit = save_data.strongest_hit || 0;
         game_stats.gathered_materials = save_data.gathered_materials || {};
+        game_stats.altar_offerings = save_data.altar_offerings || 0;
 
         (save_data.picked_textlines || []).forEach(key => {
             picked_textlines[key] = true;

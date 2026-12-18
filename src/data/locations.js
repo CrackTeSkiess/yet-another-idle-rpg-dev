@@ -1337,6 +1337,7 @@ There's another gate on the wall in front of you, but you have a strange feeling
         },
         name: "Slums",
         is_unlocked: true,
+        start_conditions: {world_events: {inactive: "Quarantine"}}, //the guards close the slums after the fever spread (data/world_events.js)
         npcs: ["suspiciousMan", "oldWomanOfTheSlums", "suspiciousTrader", "rat1"],
         market_region: "Slums",
         entrance_rewards: {
@@ -1512,7 +1513,8 @@ There's another gate on the wall in front of you, but you have a strange feeling
                     +"around, and there are a few larger roads that lead away from it. The less busy one seems to go towards a temple district, while "
                     +"the other, filled with people, clearly leads to artisans' quarter.",
         name: "Town square",
-        npcs: ["rat4"],
+        npcs: ["rat4", "fairMerchant"],
+        market_region: "Town", //for the fair merchant ("Summer fair" world event)
         is_unlocked: false,
         getBackgroundNoises: function() {
             let noises = [
@@ -1744,6 +1746,7 @@ There's another gate on the wall in front of you, but you have a strange feeling
                     +`next to it patiently.`,
         name: "Temple",
         npcs: ["templePriest"],
+        interactables: ["altar1"],
         is_unlocked: true,
         getBackgroundNoises: function() {
             let noises = [
@@ -2491,6 +2494,7 @@ There's another gate on the wall in front of you, but you have a strange feeling
                 return 15 + Math.round(25 * character.getTotalSkillLevel("Farming")/skills["Farming"].max_level);
             },
             is_unlocked: false,
+            display_conditions: {world_events: {inactive: "Ruined mill"}}, //the fields are under water after the flood (data/world_events.js)
             working_period: 60*2,
             availability_time: {start: 6, end: 20},
             availability_seasons: ["Spring","Summer","Autumn"],
@@ -2575,7 +2579,11 @@ There's another gate on the wall in front of you, but you have a strange feeling
                     {name: "Ratfish", chance: [0.3, 0.5]},
                     {name: "Minnow", chance: [0.1, 0.5]},
                     {name: "Trout", chance: [0.01, 0.20]},
-                    {name: "Mackerel shark", chance: [0.001, 0.05]}
+                    {name: "Mackerel shark", chance: [0.001, 0.05]},
+                    {   //bonus roll, fish bite more in the rain
+                        name: "Trout", chance: [0.05, 0.25],
+                        conditions: [{weather: {raining: true}}], conditions_text: "more bites in the rain",
+                    },
                 ],
                 roll_quality: true,
                 time_period: [80, 20],
@@ -2595,6 +2603,7 @@ There's another gate on the wall in front of you, but you have a strange feeling
         "weightlifting": new LocationActivity({
             activity_name: "weightlifting",
             starting_text: "Manually grind flour",
+            display_conditions: {world_events: {inactive: "Ruined mill"}}, //nothing left to grind with after the flood (data/world_events.js)
             skill_xp_per_tick: 15,
             is_unlocked: false,
             gained_resources: {
@@ -2752,6 +2761,10 @@ There's another gate on the wall in front of you, but you have a strange feeling
                     {name: "Belmart leaf", ammount: [[1,1], [1,2]], chance: [0.2, 1]},
                     {name: "Golmoon leaf", chance: [0.05, 0.4]},
                     {name: "Bloodroot", chance: [0.02, 0.25]},
+                    {   //opens in the heat of summer afternoons
+                        name: "Sunpetal", chance: [0.15, 0.6],
+                        conditions: [{weather: {temperature: {min: 25}}}], conditions_text: "only on hot days, 25 °C and up",
+                    },
                 ],
                 time_period: [120, 30],
                 skill_required: [10, 25],
@@ -2769,6 +2782,10 @@ There's another gate on the wall in front of you, but you have a strange feeling
             gained_resources: {
                 resources: [
                     {name: "Cooking herbs", ammount: [[1,1], [2,4]], chance: [0.1, 1]},
+                    {   //opens in the heat of summer afternoons
+                        name: "Sunpetal", chance: [0.1, 0.5],
+                        conditions: [{weather: {temperature: {min: 25}}}], conditions_text: "only on hot days, 25 °C and up",
+                    },
                 ], 
                 time_period: [120, 20],
                 skill_required: [5, 20]
@@ -2883,6 +2900,14 @@ There's another gate on the wall in front of you, but you have a strange feeling
                     { name: "Mackerel shark", chance: [0.02, 0.05] },
                     { name: "Salmon", chance: [0.1, 0.2] },
                     { name: "Pike", chance: [0.1, 0.2] },
+                    {   //bonus roll, fish bite more in the rain
+                        name: "Trout", chance: [0.1, 0.25],
+                        conditions: [{weather: {raining: true}}], conditions_text: "more bites in the rain",
+                    },
+                    {   //only rises when rain hammers the water
+                        name: "Stormfin", chance: [0.02, 0.1],
+                        conditions: [{weather: {raining: true}}], conditions_text: "only in the rain",
+                    },
                 ], 
                 time_period: [120, 30],
                 skill_required: [5, 25],
@@ -2945,7 +2970,15 @@ There's another gate on the wall in front of you, but you have a strange feeling
                     { name: "Salmon", chance: [0.2, 0.4] },
                     { name: "Catfish", chance: [0.015, 0.3] },
                     { name: "Pike", chance: [0.1, 0.3] },
-                    { name: "Eel", chance: [0.01, 0.2] }
+                    { name: "Eel", chance: [0.01, 0.2] },
+                    {   //bonus roll, fish bite more in the rain
+                        name: "Carp", chance: [0.1, 0.3],
+                        conditions: [{weather: {raining: true}}], conditions_text: "more bites in the rain",
+                    },
+                    {   //only rises when rain hammers the water
+                        name: "Stormfin", chance: [0.03, 0.12],
+                        conditions: [{weather: {raining: true}}], conditions_text: "only in the rain",
+                    },
                 ],
                 time_period: [120, 30],
                 skill_required: [15, 27],
@@ -3012,7 +3045,11 @@ There's another gate on the wall in front of you, but you have a strange feeling
                     { name: "Ratfish", chance: [0.2, 0.8] },
                     { name: "Carp", chance: [0.1, 0.5] },
                     { name: "Salmon", chance: [0.1, 0.3] },
-                    { name: "Catfish", chance: [0.01, 0.1] }
+                    { name: "Catfish", chance: [0.01, 0.1] },
+                    {   //bonus roll, fish bite more in the rain
+                        name: "Carp", chance: [0.1, 0.3],
+                        conditions: [{weather: {raining: true}}], conditions_text: "more bites in the rain",
+                    },
                 ],
                 time_period: [120, 30],
                 skill_required: [10, 22],
@@ -3051,7 +3088,15 @@ There's another gate on the wall in front of you, but you have a strange feeling
                     { name: "Catfish", chance: [0.015, 0.3] },
                     { name: "Pike", chance: [0.1, 0.3] },
                     { name: "Eel", chance: [0.01, 0.2] },
-                    { name: "Coelacanth", chance: [0.01, 0.1] }
+                    { name: "Coelacanth", chance: [0.01, 0.1] },
+                    {   //bonus roll, fish bite more in the rain
+                        name: "Salmon", chance: [0.1, 0.25],
+                        conditions: [{weather: {raining: true}}], conditions_text: "more bites in the rain",
+                    },
+                    {   //only rises when rain hammers the water
+                        name: "Stormfin", chance: [0.03, 0.12],
+                        conditions: [{weather: {raining: true}}], conditions_text: "only in the rain",
+                    },
                 ],
                 time_period: [120, 30],
                 skill_required: [15, 30],
@@ -3095,6 +3140,10 @@ There's another gate on the wall in front of you, but you have a strange feeling
                     {name: "Wild potato", ammount: [[1,1], [1,2]], chance: [0.3, 0.6]},
                     {name: "Cooking herbs", ammount: [[1,1], [1,2]], chance: [0.3, 0.6]},
                     {name: "Gloomcap", chance: [0.05, 0.3]},
+                    {   //bonus roll, mushrooms spring up after rain
+                        name: "Gloomcap", chance: [0.1, 0.35],
+                        conditions: [{weather: {rained_recently: true}}], conditions_text: "after rain: while it rains and the day after",
+                    },
                 ], 
                 time_period: [90, 30],
                 skill_required: [21, 30],
@@ -4705,6 +4754,54 @@ You almost muster the courage to venture in, but hesitate at the last moment`],
                     "Tipsy": 120,
                 }, 
             },
+        }),
+    };
+
+    //contests of the summer fair ("Summer fair" world event, data/world_events.js): only while it lasts; the first win of each gives
+    //money and a gem, after which the contest is closed for this loop (not repeatable)
+    const fair_contest = ({action_id, starting_text, description, action_text, success_text, random_loss, conditional_loss, success_conditions, rewards}) => new GameAction({
+        action_id, starting_text, description, action_text, success_text,
+        failure_texts: {random_loss, conditional_loss},
+        is_unlocked: true,
+        display_conditions: {world_events: {active: "Summer fair"}},
+        success_conditions,
+        attempt_duration: 10,
+        success_chances: [0.3, 0.9],
+        rewards,
+    });
+    locations["Town square"].actions = {
+        "fair arm wrestling": fair_contest({
+            action_id: "fair arm wrestling",
+            starting_text: "Enter the arm wrestling contest",
+            description: "A burly smith has beaten everyone so far. The prize is a silver coin and a ruby",
+            action_text: "Gripping the smith's hand",
+            success_text: "The smith's arm slowly gives way, then slams onto the barrel. The crowd roars as you take the prize",
+            random_loss: ["The smith grins as your arm hits the barrel. Maybe next time"],
+            conditional_loss: ["The smith's arm doesn't even move. You are nowhere near strong enough"],
+            success_conditions: [{stats: {strength: 30}}, {stats: {strength: 80}}],
+            rewards: {money: 1000, items: ["Cloudy ruby"]},
+        }),
+        "fair race": fair_contest({
+            action_id: "fair race",
+            starting_text: "Join the race around the town walls",
+            description: "Runners line up by the fountain. The prize is a silver coin and a topaz",
+            action_text: "Running along the walls",
+            success_text: "You cross the line first, out of breath, and the judges hand you the prize",
+            random_loss: ["Someone slips past you right before the finish line"],
+            conditional_loss: ["The others leave you far behind before the first tower"],
+            success_conditions: [{stats: {agility: 30}, skills: {Running: 5}}, {stats: {agility: 80}, skills: {Running: 20}}],
+            rewards: {money: 1000, items: ["Cloudy topaz"]},
+        }),
+        "fair riddles": fair_contest({
+            action_id: "fair riddles",
+            starting_text: "Try the riddle contest",
+            description: "An old scholar asks riddles from a little stage. The prize is a silver coin and a sapphire",
+            action_text: "Thinking hard",
+            success_text: "You answer the last riddle before anyone else. The scholar bows and hands you the prize",
+            random_loss: ["The answer comes to you a moment too late"],
+            conditional_loss: ["You don't understand the riddles, let alone their answers"],
+            success_conditions: [{stats: {intuition: 20}}, {stats: {intuition: 60}}],
+            rewards: {money: 1000, items: ["Cloudy sapphire"]},
         }),
     };
 

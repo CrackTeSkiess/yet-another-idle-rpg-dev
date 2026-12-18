@@ -12,6 +12,7 @@ import { availability_havers } from "../data/component_references.js";
 import { get_soul_pressure_multipliers } from "../data/monster_classes.js";
 import { get_enemy_soul_pressure } from "../regression.js";
 import { Rewards } from "../rewards.js";
+import { is_hero_in_rain } from "../weather.js";
 
 
 availabilities["location"] = {};
@@ -213,6 +214,7 @@ class SafeLocation extends BaseLocation {
                 temperature_modifier = 0,
                 is_under_roof = false,
                 entrance_rewards, //rewards gained on entering it, because why not
+                start_conditions = {}, //e.g. closed while a world event lasts (the Slums during the "Quarantine"); a hero inside can still leave
             }) {
         // always a safe zone
 
@@ -220,7 +222,7 @@ class SafeLocation extends BaseLocation {
             name, id, description, getDescription,
             types, light_level, tags, 
             is_temperature_static, static_temperature, reverse_day_night_temperatures, temperature_range_modifier, temperature_modifier, is_under_roof,
-            entrance_rewards, is_unlocked
+            entrance_rewards, is_unlocked, start_conditions
         });
 
         this.background_noises = background_noises;
@@ -463,6 +465,7 @@ class LocationActivity {
                  gained_resources,
                  require_tool = false,
                  applied_effects = [],
+                 display_conditions = {}, //e.g. closed while a world event lasts; an ongoing activity stops when they fail (can_work in main.js)
                 })
     {
         this.activity_name = activity_name; //name of activity from activities.js
@@ -485,7 +488,7 @@ class LocationActivity {
             this.infinite = false;
         }
 
-        this.#availability = new AvailabilityComponent({is_unlocked: is_unlocked ?? true});
+        this.#availability = new AvailabilityComponent({is_unlocked: is_unlocked ?? true, display_conditions});
         
         //unrelated to component
         this.availability_time = availability_time; //if not infinite -> hours between which it's available; used only for work and for training
@@ -542,7 +545,9 @@ class LocationActivity {
             skill_modifier = (skill_level_sum/(activities[this.activity_name].base_skills_names?.length || 1));
         }
         //Patience (a habit skill) shortens all gathering, by up to 10% at max level
-        gathering_time_needed = Math.floor(slerp(this.gained_resources.time_period, skill_modifier) * character.getTotalSkillCoefficient({skill_id: "Patience", scaling_type: "multiplicative"}));
+        //rain slows some gathering outside (woodcutting and mining, rain_time_multiplier in activities.js)
+        const rain_multiplier = is_hero_in_rain() ? (activities[this.activity_name]?.rain_time_multiplier || 1) : 1;
+        gathering_time_needed = Math.floor(slerp(this.gained_resources.time_period, skill_modifier) * character.getTotalSkillCoefficient({skill_id: "Patience", scaling_type: "multiplicative"}) * rain_multiplier);
 
         for (let resource of this.gained_resources.resources) {
             const chance = slerp(resource.chance, skill_modifier);
@@ -559,9 +564,9 @@ class LocationActivity {
                 clamp(Math.round(quality - 15), 10, quality_cap),
                 clamp(Math.round(quality + 10), 10, quality_cap),
             ];
-            return { gathering_time_needed, gained_resources, quality_range }
+            return { gathering_time_needed, gained_resources, quality_range, is_slowed_by_rain: rain_multiplier > 1 }
         } else {
-            return { gathering_time_needed, gained_resources };
+            return { gathering_time_needed, gained_resources, is_slowed_by_rain: rain_multiplier > 1 };
         }
     }
 }

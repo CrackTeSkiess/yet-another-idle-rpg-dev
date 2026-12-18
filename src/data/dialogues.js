@@ -877,6 +877,42 @@ const dialogues = {};
                 required_flags: {yes: ["is_guard_met"]},
                 locks_lines: ["about guard"],
             }),
+            "river": new Textline({
+                //once the mill works again, they worry about the river; reinforcing the bank decides how the "River flood" ends (world_events.js)
+                name: "millers river",
+                text: "millers river answ",
+                display_conditions: {quests_completed: ["It won't mill itself"]},
+                locks_lines: ["river"],
+            }),
+        },
+        actions: {
+            "reinforce bank": new DialogueAction({
+                action_id: "millers reinforce bank",
+                is_unlocked: true,
+                starting_text: "millers reinforce bank",
+                description: "",
+                action_text: "",
+                success_text: "millers reinforce bank answ",
+                failure_texts: {
+                    unable_to_begin: ["millers reinforce bank not"],
+                    conditional_loss: ["millers reinforce bank weak"],
+                    random_loss: ["millers reinforce bank slip"],
+                },
+                display_conditions: {quests_completed: ["It won't mill itself"]}, //not repeatable: gone once done
+                start_conditions: {
+                    items_by_id: {
+                        "Stone brick": {count: 10, remove_on_success: true},
+                        "Wood log": {count: 10, remove_on_success: true},
+                    },
+                },
+                success_conditions: [{stats: {strength: 15}}, {stats: {strength: 40}}],
+                attempt_duration: 30,
+                success_chances: [0.6, 1],
+                rewards: {
+                    flags: ["is_riverbank_reinforced"],
+                    xp: 150,
+                },
+            }),
         },
         description: "millers description",
     });
@@ -1151,6 +1187,34 @@ const dialogues = {};
                 rewards: {
                     activities: [{location: "Town outskirts", activity: "herbalism"}],
                 }
+            }),
+            "fever": new Textline({
+                //while the "Fever in the slums" lasts (world_events.js); bringing her remedies contains it
+                name: "old fever",
+                text: "old fever answ",
+                display_conditions: {world_events: {active: "Fever in the slums"}},
+                required_flags: {no: ["is_slums_fever_contained"]},
+            }),
+        },
+        actions: {
+            "fever remedies": new DialogueAction({
+                action_id: "old woman fever remedies",
+                is_unlocked: true,
+                starting_text: "old fever remedies",
+                description: "",
+                action_text: "",
+                success_text: "old fever remedies answ",
+                failure_texts: {
+                    unable_to_begin: ["old fever remedies not"],
+                },
+                display_conditions: {world_events: {active: "Fever in the slums"}},
+                start_conditions: {items_by_tag: {medicine: {count: 10, remove_on_success: true}}},
+                attempt_duration: 0,
+                success_chances: [1],
+                rewards: {
+                    flags: ["is_slums_fever_contained"],
+                    xp: 300,
+                },
             }),
         },
         getDescription: ()=>{
@@ -1534,8 +1598,28 @@ const dialogues = {};
                 is_unlocked: false,
                 rewards: {
                     flags: ["are_temple_blessings_unlocked"], //better this way than direct unlock of a bunch of actions, since they are likely to be expanded
+                    textlines: [{dialogue: "temple priest", lines: ["altar"]}],
                 },
-                locks_lines: ["services"],
+                locks_lines: ["services", "recognise"],
+            }),
+            "recognise": new Textline({
+                //in a later life, with the memory of an offering: the priestess recognises the hero's soul and skips the explanation
+                name: "temple priest recognise",
+                text: "temple priest recognise answ",
+                is_unlocked: true,
+                display_conditions: {
+                    regression: {memories: {all: ["Altar offering"]}},
+                },
+                rewards: {
+                    flags: ["are_temple_blessings_unlocked"],
+                    textlines: [{dialogue: "temple priest", lines: ["altar"]}],
+                },
+                locks_lines: ["recognise", "services"],
+            }),
+            "altar": new Textline({
+                name: "temple priest altar",
+                text: "temple priest altar answ",
+                is_unlocked: false,
             }),
             "memory": new Textline({
                 name: "temple priest memory",
@@ -2817,6 +2901,31 @@ const dialogues = {};
 
 //Dialogues for interactables
 (function(){
+    //offerings, once the priestess explained them (flag are_temple_blessings_unlocked), and not while a blessing is active: each gives
+    //the blessing of the current moon phase (rewards.blessing, see grant_blessing in main.js), Piety xp and the memory of the altar
+    const offering_display = {flags: ["are_temple_blessings_unlocked"], effect_groups: {inactive: "blessing"}};
+    const offering = (id, tier, start_conditions, success_conditions) => new DialogueAction({
+        action_id: `altar offer ${id}`,
+        is_unlocked: true,
+        repeatable: true,
+        starting_text: `altar 1 ${id}`,
+        description: "",
+        action_text: "",
+        success_text: `altar 1 ${id} answ`,
+        failure_texts: {
+            unable_to_begin: [`altar 1 ${id} not`],
+        },
+        display_conditions: offering_display,
+        start_conditions,
+        success_conditions,
+        attempt_duration: 0,
+        success_chances: [1],
+        rewards: {
+            blessing: {tier},
+            memories: ["Altar offering"],
+        },
+    });
+
     dialogues["altar 1"] = new DialogueComponent({
         name: "altar 1",
         textlines: {
@@ -2824,9 +2933,18 @@ const dialogues = {};
                 name: "altar 1 look",
                 text: "altar 1 look answ",
             }),
+            "wait": new Textline({
+                //while blessed, the offerings are hidden
+                name: "altar 1 wait",
+                text: "altar 1 wait answ",
+                display_conditions: {flags: ["are_temple_blessings_unlocked"], effect_groups: {active: "blessing"}},
+            }),
         },
         actions: {
-
+            "coins": offering("coins", 1, {money: {number: config.altar_coin_offering}}, [{money: {number: config.altar_coin_offering, remove: true}}]),
+            "herbs": offering("herbs", 1, {items_by_material_type: {"healing herb": {count: config.altar_herb_offering, remove_on_success: true}}}),
+            "gem": offering("gem", 2, {items_by_tag: {gem: {count: 1, remove_on_success: true}}}),
+            "trophy": offering("trophy", 2, {items_by_tag: {trophy: {count: 1, remove_on_success: true}}}),
         },
         description: "altar1 description",
     });

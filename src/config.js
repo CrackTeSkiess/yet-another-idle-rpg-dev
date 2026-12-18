@@ -108,6 +108,11 @@ const config = {
     commission_refused_days: 7, //or after one is refused or given up
     commission_gift_every: 10, //commissions to one artisan between two gifts
     contract_achievement_count: 50, //contracts and commissions handed in within one life for "Seasoned contractor"
+    altar_coin_offering: 1000, //1 silver for a blessing at the temple altar
+    altar_herb_offering: 5, //healing herbs for a blessing
+    blessing_duration: 24*60, //in-game minutes of a blessing of the temple altar (before Piety)
+    piety_xp_per_offering: 25, //per offering, ×2 for a greater one (a gem or a trophy)
+    devout_offerings: 30, //offerings in all lives for the achievement "Devout"
 };
 
 

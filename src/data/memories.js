@@ -51,6 +51,13 @@ memories["Tribe customs"] = new Memory({
     description: "memory tribe customs desc",
 });
 
+memories["Altar offering"] = new Memory({
+    //from the first offering at the temple altar; in a later life the priestess recognises the hero's soul ("recognise" textline) and
+    //the offerings are open right away
+    name: "memory altar offering name",
+    description: "memory altar offering desc",
+});
+
 memories["Guild exams"] = new Memory({
     //from the first guild exam passed; the receptionist registers the hero for free, and the exams up to the highest rank reached
     //in any loop (regression_state.highest_guild_ranks) can be taken without the guild xp
@@ -82,6 +89,36 @@ memories["Ravaged village"] = new Memory({
 memories["Village feast"] = new Memory({
     name: "memory village feast name",
     description: "memory village feast desc",
+});
+
+memories["Fever in the slums"] = new Memory({
+    name: "memory slums fever name",
+    description: "memory slums fever desc",
+});
+
+memories["Grateful slums"] = new Memory({
+    name: "memory grateful slums name",
+    description: "memory grateful slums desc",
+});
+
+memories["Quarantine"] = new Memory({
+    name: "memory quarantine name",
+    description: "memory quarantine desc",
+});
+
+memories["Summer fair"] = new Memory({
+    name: "memory summer fair name",
+    description: "memory summer fair desc",
+});
+
+memories["River flood"] = new Memory({
+    name: "memory river flood name",
+    description: "memory river flood desc",
+});
+
+memories["Ruined mill"] = new Memory({
+    name: "memory ruined mill name",
+    description: "memory ruined mill desc",
 });
 
 Object.keys(memories).forEach(memory_id => {

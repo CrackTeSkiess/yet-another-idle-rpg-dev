@@ -233,6 +233,17 @@ const achievements = {};
             }
         }
     });
+    achievements["Devout"] = new Achievement({
+        //for config.devout_offerings offerings at the temple altar, in all lives (game_stats.altar_offerings)
+        name: "achievement devout name",
+        description: "achievement devout desc",
+        title: "achievement devout title",
+        bonuses: {
+            xp_multipliers: {
+                Piety: 1.1,
+            }
+        }
+    });
     achievements["Rank A"] = new Achievement({
         //for passing the exam to rank A
         name: "achievement rank a name",

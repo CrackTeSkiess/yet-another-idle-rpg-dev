@@ -2107,6 +2107,12 @@ book_stats["Tragedy of the wise master"] = new BookData({
         value: 120,
         material_type: "raw wood",
     });
+    item_templates["Sunpetal"] = new Material({
+        name: "Sunpetal",
+        description: "A golden flower that only opens in the heat of summer afternoons. Its petals stay warm long after being picked",
+        value: 30,
+        material_type: "miscellaneous",
+    });
     item_templates["Gloomcap"] = new Material({
         name: "Gloomcap",
         description: "A dark mushroom that grows in the deepest parts of the swamp. It's highly toxic, but alchemists can use it to brew potent tonics",
@@ -2224,6 +2230,14 @@ book_stats["Tragedy of the wise master"] = new BookData({
         base_size: 150,
         value: 300,
         material_type: "large fish",
+    });
+    item_templates["Stormfin"] = new Material({
+        name: "Stormfin",
+        description: "A silver fish with fins like ragged clouds. It only rises to the surface when rain hammers the water",
+        use_quality: true,
+        base_size: 70,
+        value: 200,
+        material_type: "medium fish",
     });
     item_templates["Coelacanth"] = new Material({
         name: "Coelacanth",
@@ -3400,7 +3414,12 @@ function add_gear() {
                 "Strength of mind": 2
             }
         });
-        
+
+        //hunting trophies: the temple altar takes one as an offering for a greater blessing (condition items_by_tag)
+        ["Wolf trophy", "Boar trophy", "Mountain goat trophy", "Bear trophy", "Crab trophy", "Frog trophy", "Bandersnatch trophy",
+         "Gryphon trophy", "Little kings trophy"].forEach(item_id => {
+            item_templates[item_id].tags["trophy"] = true;
+        });
     })();
 
     //amulets:
@@ -4413,6 +4432,14 @@ function add_gear() {
         description: "A pale, faintly glowing balm. Wounds covered with it heal through the whole fight",
         value: 400,
         effects: [{effect: "Moonlight balm", duration: 120}],
+        tags: {"medicine": true},
+    });
+    item_templates["Sunpetal draught"] = new UsableItem({
+        name: "Sunpetal draught",
+        description: "A golden draught that holds the warmth of a summer afternoon. It keeps the cold at bay for hours",
+        value: 100,
+        effects: [{effect: "Stored sunlight", duration: 240}],
+        recovery_chances: {"Glass phial": 0.75},
         tags: {"medicine": true},
     });
     item_templates["Antidote"] = new UsableItem({

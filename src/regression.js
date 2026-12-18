@@ -1007,7 +1007,7 @@ function choose_destination(index) {
 const kept_save_keys = [
     //statistics
     "total_playtime", "total_deaths", "total_crafting_attempts", "total_crafting_successes", "total_kills", "total_crits_done",
-    "total_crits_taken", "total_hits_done", "total_hits_taken", "strongest_hit", "gathered_materials",
+    "total_crits_taken", "total_hits_done", "total_hits_taken", "strongest_hit", "gathered_materials", "altar_offerings",
     //knowledge
     "books", "enemy_killcount", "item_log", "picked_textlines", "claimed_item_count_rewards",
     //preferences

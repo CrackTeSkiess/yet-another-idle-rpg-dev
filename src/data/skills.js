@@ -3262,6 +3262,33 @@ Multiplies AP with daggers by ${Math.round((character.getTotalSkillCoefficient({
         }
     });
 
+    skills["Piety"] = new Skill({
+        names: {0: "Piety"},
+        description: "Gods remember those who remember them. Gains experience for each offering at the temple's altar",
+        flavour_text: "A coin a day keeps the misfortune away",
+        base_xp_cost: 20,
+        xp_scaling: 1.5,
+        category: "Character",
+        max_level: 15,
+        max_level_coefficient: 1.5, //blessings last ×1.5 at max level
+        get_effect_description: ()=> {
+            const value = character.getTotalSkillCoefficient({skill_id: "Piety", scaling_type: "multiplicative"});
+            return `Multiplies the duration of blessings by ${Math.round(value*1000)/1000}`;
+        },
+        milestones: {
+            5: {
+                xp_multipliers: {
+                    Persistence: 1.05,
+                },
+            },
+            10: {
+                xp_multipliers: {
+                    all: 1.02,
+                },
+            },
+        }
+    });
+
     skills["Wanderlust"] = new Skill({
         names: {0: "Wanderlust"},
         description: "There's always another road. Gains experience for each minute spent travelling",
