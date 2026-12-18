@@ -79,6 +79,54 @@ Bugs found while reading:
 
 **Verifier.** Contract targets exist, ranks are within the guild's ranks, quality is between 0 and 300, and boards are known.
 
+### Done (phase B)
+
+- **Fixes first.** `increaseGuildRank()` only raises the rank now and says whether it did; `getGuildRank()` returns -1 outside
+  the guild, so `guild_ranks: {Adventurer: 0}` fails for a non-member (it used to compare `undefined` and pass or fail by
+  accident). The component is saved as `guild: {guilds, xp, ranks}` (`getSaveData()` / `loadSaveData()`); older saves have no
+  `guild` and load as non-members. A bug found on the way: `finish_game_action()` passed `dialogue_source` to
+  `get_game_action_result()`, which read `dialogue_key`, so every dialogue action that met its conditions threw (paying the gate
+  guard's fee to enter the town did nothing). It now gets the action itself.
+- **`report_game_event(event, details)`** (main.js) replaces the direct calls to `advance_omen_progress`: it advances the omens,
+  then the contracts, and redraws the contracts once. The details: `kill` `{enemy}`, `gather` `{item_id, amount}`, `craft`
+  `{item_id, amount, items}` (`amount` counts crafts, as the omens did; `items` counts the items made), `clear` `{zone_id}`, and
+  the rest as before.
+- **The engine** (`src/contracts.js`, data in `src/data/contracts.js`):
+  - a `ContractBoard` is `{id, name, location_id, guild_id | npc_id, region, refresh: "weekly" | "commission", offer_count,
+    offers_per_rank, conditions, gifts}`; a `ContractTemplate` is `{id, board, kind, target: {enemies} | {item}, count: [min, max],
+    min_quality, rank, conditions, per_unit: {money, guild_xp}, value_multiplier, reputation, rewards, weight}`;
+  - `contract_state = {boards: {id: {offers, week, next_offer_day, handed_in, gifts}}, active, completed, total_completed,
+    reputation, next_uid}`, saved as `contracts`. `load_contract_state()` drops contracts and offers whose template or board is
+    gone;
+  - boards refresh when the location is shown (`refresh_contract_boards()`): a weekly board draws new offers when the week index
+    (`Math.floor((day_count - 1) / 7)`, day 1 is a Monday) changes; a commission board offers one when `next_offer_day` is reached;
+  - an offer's count, rewards and quality are fixed when it's drawn, so the tooltip shows what the hero will get;
+  - `kill` counts the hero's kills of the listed enemies (bestiary kills only), `gather` and `craft` the items gathered or made
+    while the contract is held, `deliver` what is in the inventory at hand-in: the lowest qualities that fit go first;
+  - reputation from contracts is kept in `contract_state.reputation`, because reputation isn't saved: `load()` adds it back.
+- **The guild.** The "guild receptionist" (Adventurers' guild) explains ranks and contracts. The "guild register" dialogue action
+  needs hero level `config.guild_registration_level` (5) and takes `config.guild_registration_fee` (5 silver). The board offers
+  `config.guild_board_offers` (4) + 1 per rank, of the ranks from two below the hero's to the hero's, refreshed each Monday; the
+  hero holds `config.guild_contract_slots` (3) + 1 at C and A. About 44 templates from F to X (kills, gathering, deliveries, one
+  craft) give money, guild xp and Town reputation (2 at F, 8 at A and X).
+- **Ranks.** The exam to rank r needs `100 × 4^(r-1)` guild xp (100 for E, 25 600 for X); the receptionist then offers it
+  (condition `guild_exam: {Adventurer: r}`) and unlocks a `ChallengeZone` "Guild exam (E)" ... "(X)" against a guild examiner
+  (ranks 3, 5, 7, 8, 9, 11, not in the bestiary). Winning it raises the rank (`guild_rank` reward). Unlocks: E opens the guild
+  trader's rank 1 group (registration opens the `is_registered_adventurer` one), C and A a contract slot, B a bunk in the guild
+  hall (`LocationHousing`), A the achievement "Rank A" (a title, Combat xp ×1.05; the guardians come with phase D), X the title
+  of "Rank X". Achievements "Registered" and "Seasoned contractor" (50 contracts, a title). Omen "Contractor": hand in 3
+  contracts, drawn once the hero has reached level 5.
+- **Regression.** `guild` and `contracts` are reset; `regression_state.highest_guild_ranks` is kept (`record_guild_rank()`).
+  The first exam won gives the memory "Guild exams": the receptionist then registers the hero for free ("remember" textline),
+  and the exams up to the highest rank reached don't need the guild xp. The exams themselves stay.
+- The journal's "Guild" tab (empty before) shows the rank, the guild xp toward the next exam, the contracts handed in and the
+  contracts held, wherever they were taken.
+- New rewards: `guilds: [id]`, `guild_rank: {guild: rank}`, `guild_xp: {guild: amount}`. The verifier checks them, the boards
+  (location, guild or NPC at the location, region, refresh, gifts, name) and the templates (board, kind, enemies in the
+  bestiary, items, counts, quality from 0 to 300 on items that have one, ranks within the guild's, rewards, regions).
+- Found but not fixed: `inventory_templates.js` gates the swampland groups with `quests_finished` / `quests_not_finished`,
+  which `conditions.js` doesn't know (it reads `quests_completed` / `quests_not_completed`), so they aren't gated at all.
+
 ## 2. Reputation tiers
 
 ### What exists
@@ -437,6 +485,23 @@ The stance skills scale the penalties like the others.
 
 **Save and regression.** In `contract_state`, reset by a regression.
 
+### Done (phase B)
+
+- Four commission boards (`refresh: "commission"`), shown under "Contracts" where the NPC stands, once one of their commissions
+  fits the hero's skills (or one is under way): the old craftsman (Village,
+  once crafting is unlocked), the swampland tanner (after "In Times of Need"), the town smith and the town alchemist (Artisans'
+  quarter). The town smith takes the place of the armor trader of the plan, and the alchemist sells potions.
+- Each board offers one commission at a time, drawn from the templates whose skill conditions the hero meets (Crafting,
+  Forging, Butchering or Alchemy levels), so what is asked can be made. Examples: a cheap leather vest of quality 100+ at
+  Crafting 3, an iron short blade 80+ at Forging 5, a white iron plate vest 120+ at Forging 30, 3 to 6 potent healing potions at
+  Alchemy 20.
+- Rewards: money at 1.5 to 2 × the value of the item at the required quality (fixed when the commission is offered) and 3
+  reputation in the board's region. No guild xp.
+- The next commission comes `config.commission_refresh_days` (3) days after one is handed in, `config.commission_refused_days`
+  (7) after one is refused or given up. Every `config.commission_gift_every` (10) commissions to one NPC, a gift from the board's
+  list: the craftsman gives iron tools then healing powder, the smith steel tools then white iron ingots, the tanner leather, the
+  alchemist potions then an Everbloom elixir. Books and station tiers wait for phase F.
+
 ## 13. Regional prices
 
 ### What exists
@@ -562,7 +627,7 @@ Each phase is one pull request with its tests, docs and changelog.
 | Phase | Content | Why this order |
 |---|---|---|
 | A (done) | 4 (mod), 2 (reputation tiers, Swamp region), 7 (memories), 17 (Patience, Wanderlust; Gluttony existed) | small, no new engine |
-| B | the contract engine, 1 (guild, ranks, exams), 12 (commissions), `report_game_event` | the biggest engine, used by two features |
+| B (done) | the contract engine, 1 (guild, ranks, exams), 12 (commissions), `report_game_event` | the biggest engine, used by two features |
 | C | 3 (altar, Piety), 5 (weather condition and content), 6 (three events) | content on existing systems |
 | D | 9 (weapon stances), 8 (guardians) | combat; the guardians need guild rank A |
 | E | 11 (salvaging), 13 (regional prices), 14 (upgrades and garden) | economy |

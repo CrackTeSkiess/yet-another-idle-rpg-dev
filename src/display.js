@@ -18,7 +18,12 @@ import { game_options,
     get_context,
     can_change_wake_destination, get_foreseen_world_events, world_event_state,
     get_limbo_imprint_choices,
+    get_location_boards, get_contract_description, get_contract_rewards, get_guild_exam_rank, get_board_place_name,
     translate} from "./main.js";
+import { contract_boards, contract_templates } from "./data/contracts.js";
+import { contract_state, get_board_offers, get_board_contracts, get_guild_contracts, get_contract_slots, get_contract_progress,
+         is_contract_ready } from "./contracts.js";
+import { guilds, get_guild_xp_for_rank, get_guild_rank_name } from "./data/guilds.js";
 import { activities } from "./activities.js";
 import { format_time, current_game_time, seasons } from "./game_time.js";
 import { book_stats, item_templates, Weapon, Armor, Shield, rarity_multipliers, getItemRarity, getItemFromKey, item_log } from "./items.js";
@@ -2440,6 +2445,15 @@ function update_displayed_normal_location(location) {
         location_choice_divs["properties"].append(...create_location_choices({location: location, category: "property"}));
     }
 
+    ///////////////////////////////////////////
+    //add the contract board and commissions (contracts.js)
+
+    if(get_location_boards(location.id).length > 0) {
+        location_choice_divs["contracts"] = create_location_choice_dropdown({name: "Contracts", icon: "assignment", class_name: "choice_contracts"});
+
+        location_choice_divs["contracts"].append(...create_location_choices({location: location, category: "contracts"}));
+    }
+
      ////////////////////////////////////
     //add buttons for using interactables
 
@@ -2528,6 +2542,159 @@ function update_displayed_normal_location(location) {
 
 
     action_div.append(...Object.values(location_choice_divs));
+}
+
+/**
+ * @param {Object} rewards rewards of a contract (see get_contract_rewards in main.js)
+ * @returns {String} them, as a list for a tooltip
+ */
+function format_contract_rewards(rewards) {
+    const lines = [];
+    if(rewards.money) {
+        lines.push(format_money(rewards.money));
+    }
+    Object.keys(rewards.guild_xp || {}).forEach(guild_id => {
+        lines.push(`${format_number(rewards.guild_xp[guild_id])} guild xp`);
+    });
+    Object.keys(rewards.reputation || {}).forEach(region => {
+        lines.push(`${rewards.reputation[region]} ${region} reputation`);
+    });
+    return lines.map(line => `- ${line}`).join("<br>");
+}
+
+/**
+ * @param {Object} contract 
+ * @returns {String} progress text, e.g. "12/20" or "held: 3/5"
+ */
+function format_contract_progress(contract) {
+    const progress = get_contract_progress(contract, character.getItems());
+    const prefix = contract_templates[contract.template_id].kind === "deliver" ? "held: " : "";
+    return `${prefix}${progress}/${contract.count}`;
+}
+
+/**
+ * @param {Location} location 
+ * @returns {Array} divs of the boards at the location: per board a header, then the contracts taken there, then its offers
+ */
+function create_contract_choices(location) {
+    const choices = [];
+    get_location_boards(location.id).forEach(board_id => {
+        const board = contract_boards[board_id];
+        const header = document.createElement("div");
+        header.classList.add("contract_entry", "contract_board_header");
+        let header_text = translate(board.name);
+        if(board.guild_id) {
+            const rank = character.getGuildMemberComponent().getGuildRank({guild_id: board.guild_id});
+            header_text += ` [rank ${get_guild_rank_name(board.guild_id, rank)}, contracts: ${get_guild_contracts(board.guild_id).length}/${get_contract_slots(board.guild_id, rank)}]`;
+        }
+        insert_HTML(header, header_text);
+        choices.push(header);
+
+        get_board_contracts(board_id).forEach(contract => {
+            const div = document.createElement("div");
+            const ready = is_contract_ready(contract, character.getItems());
+            div.classList.add("contract_entry", "contract_choice", "location_choice", ready ? "contract_ready" : "contract_taken");
+            div.dataset.contract = contract.uid;
+            insert_HTML(div, `<i class="material-icons location_choice_icon">${ready ? "assignment_turned_in" : "assignment_ind"}</i> `
+                            + `${get_contract_description(contract)} (${format_contract_progress(contract)}) `
+                            + (ready ? `<span class="contract_action" onclick="event.stopPropagation(); hand_in_contract(${contract.uid})">[hand in]</span> ` : "")
+                            + `<span class="contract_action" onclick="event.stopPropagation(); abandon_contract(${contract.uid})">[give up]</span>`);
+            if(ready) {
+                div.setAttribute("onclick", `hand_in_contract(${contract.uid})`);
+            }
+            const tooltip = document.createElement("div");
+            tooltip.classList.add("job_tooltip");
+            insert_HTML(tooltip, `${ready ? "Done! Hand it in to get:" : "When done, hand it in here to get:"}<br>${format_contract_rewards(get_contract_rewards(contract))}`);
+            div.appendChild(tooltip);
+            choices.push(div);
+        });
+
+        const offers = get_board_offers(board_id);
+        offers.forEach(offer => {
+            const div = document.createElement("div");
+            div.classList.add("contract_entry", "contract_choice", "location_choice", "contract_offer");
+            div.dataset.offer = offer.uid;
+            const refuse = board.refresh === "commission" ? ` <span class="contract_action" onclick="event.stopPropagation(); refuse_commission(this.parentNode.dataset.board, ${offer.uid})">[refuse]</span>` : "";
+            insert_HTML(div, `<i class="material-icons location_choice_icon">check_box_outline_blank</i> ${get_contract_description(offer)} `
+                            + `<span class="contract_action">[take]</span>${refuse}`);
+            div.dataset.board = board_id;
+            div.setAttribute("onclick", `take_contract(this.dataset.board, ${offer.uid})`);
+            const tooltip = document.createElement("div");
+            tooltip.classList.add("job_tooltip");
+            insert_HTML(tooltip, `Take this ${board.refresh === "commission" ? "commission" : "contract"}, then hand it in here to get:<br>${format_contract_rewards(get_contract_rewards(offer))}`);
+            div.appendChild(tooltip);
+            choices.push(div);
+        });
+
+        if(!offers.length && !get_board_contracts(board_id).length) {
+            const div = document.createElement("div");
+            div.classList.add("contract_entry", "contract_none");
+            insert_HTML(div, board.refresh === "weekly" ? "No contracts for you until next Monday" : "Nothing to ask of you for now, come back in a few days");
+            choices.push(div);
+        }
+    });
+    return choices;
+}
+
+/**
+ * redraws the contract dropdown of the current location in place (keeping it expanded), if it's shown
+ */
+function update_displayed_contracts() {
+    const dropdown = location_choice_divs["contracts"];
+    if(!current_location || !dropdown?.isConnected) {
+        return;
+    }
+    dropdown.querySelectorAll(".contract_entry").forEach(elem => elem.remove());
+    dropdown.append(...create_contract_choices(current_location));
+}
+
+/**
+ * fills the journal's guild tab: rank and guild xp in each guild the hero belongs to, and all the contracts taken
+ */
+function update_displayed_guilds() {
+    const header = document.getElementById("guild_header");
+    const list = document.getElementById("guild_list");
+    if(!header || !list) {
+        return;
+    }
+    clear_HTML_content(header);
+    clear_HTML_content(list);
+
+    const member = character.getGuildMemberComponent();
+    const joined = Object.keys(guilds).filter(guild_id => member.belongsToGuild({guild_id}));
+    if(!joined.length) {
+        insert_HTML(header, `<div class="data_entry"><span class="data_entry_name">You aren't a member of any guild</span></div>`);
+    }
+    joined.forEach(guild_id => {
+        const rank = member.getGuildRank({guild_id});
+        const xp = member.getGuildXP({guild_id});
+        const is_max = rank >= guilds[guild_id].rank_names.length - 1;
+        const exam = get_guild_exam_rank(guild_id);
+        insert_HTML(header, `<div class="data_entry"><span class="data_entry_name">${guilds[guild_id].name}</span>`
+                          + `<span class="data_entry_value">rank ${get_guild_rank_name(guild_id, rank)}</span></div>`);
+        let progress_name;
+        let progress_value;
+        if(is_max) {
+            progress_name = "Guild xp (highest rank)";
+            progress_value = format_number(xp);
+        } else if(exam !== undefined) {
+            progress_name = `Exam for rank ${get_guild_rank_name(guild_id, exam)}`;
+            progress_value = "available";
+        } else {
+            progress_name = `Guild xp for the exam to rank ${get_guild_rank_name(guild_id, rank + 1)}`;
+            progress_value = `${format_number(xp)}/${format_number(get_guild_xp_for_rank(guild_id, rank + 1))}`;
+        }
+        insert_HTML(header, `<div class="data_entry"><span class="data_entry_name">${progress_name}</span><span class="data_entry_value">${progress_value}</span></div>`);
+    });
+    if(joined.length || contract_state.total_completed) {
+        insert_HTML(header, `<div class="data_entry"><span class="data_entry_name">Contracts handed in (this life)</span><span class="data_entry_value">${contract_state.total_completed}</span></div>`);
+    }
+
+    contract_state.active.forEach(contract => {
+        const ready = is_contract_ready(contract, character.getItems());
+        insert_HTML(list, `<div class="data_entry guild_contract_entry${ready ? " contract_ready" : ""}"><span class="data_entry_name">${get_contract_description(contract)} — ${get_board_place_name(contract.board)}</span>`
+                        + `<span class="data_entry_value">${ready ? "done" : format_contract_progress(contract)}</span></div>`);
+    });
 }
 
 function update_location_icon() {
@@ -2645,6 +2812,8 @@ function create_location_choices({location, category, is_combat = false}) {
 
             choice_list.push(property_div);
         });
+    } else if (category === "contracts") {
+        choice_list.push(...create_contract_choices(location));
     } else if (category === "interact") {
         for(let i = 0; i < location.interactables.length; i++) { 
             const interactable = interactableRegistry.get(location.interactables[i]);
@@ -7518,6 +7687,8 @@ export {
     skill_category_order,
     update_export_button_tooltip,
     update_displayed_reputation,
+    update_displayed_guilds,
+    update_displayed_contracts,
     hide_loading_screen, set_loading_screen_versions, set_loading_screen_errors_warning, 
     set_loading_screen_progress, hide_loading_text, show_play_button, set_loading_screen_warnings_warning, set_play_button_text,
     create_floating_effect,

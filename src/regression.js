@@ -84,6 +84,7 @@ const regression_state = {
     //the past life the next one resonates with, chosen in the limbo, until the life ends: {life, category, bonus (to that category's skill xp)}
     resonance: null,
     resonated_callings: {}, //category: times a past life with that calling was resonated with
+    highest_guild_ranks: {}, //guild_id: highest rank index reached in any loop (with the memory "Guild exams", lower exams are skipped)
 };
 
 //wounds belong to the current loop: saved on their own and reset by a regression
@@ -736,7 +737,7 @@ function load_regression_state(saved) {
          highest_character_level: 0, cleared_zones: {}, active_challenges: [], challenge_records: {},
          loop_history: [], loop_end_counts: {hourglass: 0, death: 0}, best_loop: null, loop_start: null, loop_wounds: 0, memories: {},
          lingering_souls: null, faded_souls: null, omens: null, event_outcomes: {}, changed_fates: 0, limbo_imprints: [],
-         nemesis: null, vengeances: 0, resonance: null, resonated_callings: {}}, 
+         nemesis: null, vengeances: 0, resonance: null, resonated_callings: {}, highest_guild_ranks: {}}, 
         saved || {});
 }
 
@@ -746,6 +747,18 @@ function load_regression_state(saved) {
  */
 function record_character_level(level) {
     regression_state.highest_character_level = Math.max(regression_state.highest_character_level || 0, level || 0);
+}
+
+/**
+ * remembers the highest rank reached in a guild, in any loop
+ * @param {String} guild_id 
+ * @param {Number} rank_index 
+ */
+function record_guild_rank(guild_id, rank_index) {
+    if(!regression_state.highest_guild_ranks) {
+        regression_state.highest_guild_ranks = {};
+    }
+    regression_state.highest_guild_ranks[guild_id] = Math.max(regression_state.highest_guild_ranks[guild_id] ?? 0, rank_index);
 }
 
 /**
@@ -1005,7 +1018,8 @@ const kept_save_keys = [
     "regression",
 ];
 //reset with the world, like the reputation they go with: "claimed_reputation_tiers" (tiers are reached again, achievements stay),
-//"textline_reputation" (reputation given by textlines in this loop)
+//"textline_reputation" (reputation given by textlines in this loop), "guild" (membership, guild xp and ranks; the highest ranks are
+//in regression_state.highest_guild_ranks) and "contracts" (boards, offers and contracts, see contracts.js)
 //availability categories that survive a regression: known recipes, finished achievements and learned stances
 //locations are not kept, so bought properties (which are just unlocked locations) are lost along with the rest of the world,
 //unless "Soulbound deeds" is bound
@@ -1149,7 +1163,7 @@ export {
     get_souls_for_kill, add_loop_souls, get_soul_gain_multiplier,
     get_upgrade_level, get_upgrade_cost, buy_upgrade, get_upgrade_bonuses, get_kept_material,
     get_hero_soul_class, get_upgrade_max_level, get_upgrade_unlock_class,
-    close_loop, load_regression_state, build_regressed_save, record_character_level, register_zone_clear, get_max_wounds,
+    close_loop, load_regression_state, build_regressed_save, record_character_level, record_guild_rank, register_zone_clear, get_max_wounds,
     wound_state, add_wound, heal_wounds, is_next_defeat_deadly, add_sleep_time, reset_sleep_streak,
     get_anchor_cost, set_anchor, release_anchor, get_anchor_slots, get_all_anchors, get_anchor_to_replace, release_spare_anchor, choose_destination,
     get_active_challenges, has_challenge_rule, get_forbidden_slots, get_challenge_soul_multiplier, get_challenge_mastery_count,

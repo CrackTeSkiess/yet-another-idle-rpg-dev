@@ -78,11 +78,12 @@ src/
   items.js, enemies.js, active_effects.js, crafting_recipes.js, crafting_component_filling.js,
   quests.js, activities.js, combat_stances.js, conditions.js, rewards.js, delayed_rewards.js,
   trade.js, market_saturation.js, weather.js, game_time.js, pathfinding.js, races.js,
-  reputation.js, character_creation.js, particles.js, misc.js, regression.js, balance_model.js
+  reputation.js, character_creation.js, particles.js, misc.js, regression.js, balance_model.js,
+  contracts.js (contract engine)
   data/             content definitions and registries: locations, dialogues, skills, npcs,
                     traders, inventory_templates, interactables, achievements, guilds,
                     storage, character, component_references, soul_upgrades, monster_classes,
-                    loop_challenges, memories, omens, world_events, gems
+                    loop_challenges, memories, omens, world_events, gems, contracts
   models/           classes: Location types, Person/Hero/NPC, Interactable, Skill, Combat,
                     GameAction/DialogueAction, Achievement, StatHaver, TradeItem, Story
   components/       composable parts: availability, dialogue, inventory, equipment,
@@ -136,6 +137,21 @@ src/
   processes a region's tier rewards once and saves its id in `claimed_reputation_tiers`; `load()` replays their unlocks without
   achievements. Both keys are reset by a regression. A tier can have a `property_discount`: `get_property_price()` (locations.js)
   takes it off the price of properties sold in that region (`get_location_region()`). The verifier checks the tiers.
+- **Guild and contracts** (`src/contracts.js`, data in `src/data/contracts.js`, `docs/gameplay.md` items 1 and 12): a `ContractBoard`
+  is a guild's board (`guild_id`, weekly offers) or an NPC's commissions (`npc_id`, `refresh: "commission"`, one offer at a time, the next
+  `config.commission_refresh_days` after a hand-in, `config.commission_refused_days` after a refusal, a gift every
+  `config.commission_gift_every`). A `ContractTemplate` has a `kind` (`kill`: `target.enemies`, the hero's bestiary kills; `gather` and
+  `craft`: `target.item`, counted from `report_game_event`; `deliver`: `target.item` in the inventory at hand-in, optional `min_quality`,
+  lowest qualities taken first), a `count` range, a guild `rank`, `conditions`, and `per_unit` money and guild xp or a `value_multiplier`
+  (commissions: × the item's value at that quality). Count and rewards are fixed when the offer is drawn. `contract_state` is saved as
+  `contracts`; its `reputation` is added back on load (reputation isn't saved). Boards show under "Contracts" at their location
+  (`get_location_boards()`, refreshed lazily when the location is drawn; a commission board only once one of its templates fits); `take_contract`, `hand_in_contract`, `abandon_contract` and
+  `refuse_commission` are on `window`. The Adventurers' guild: the receptionist's "guild register" action (level 5, 5 silver), ranks
+  F to X, guild xp `config.guild_rank_base_xp × xp_scaling^(rank-1)` for the exam to a rank (condition `guild_exam: {guild: rank}`),
+  exams are `ChallengeZone`s "Guild exam (E)" … "(X)" whose `repeatable_reward` has `guild_rank`. Rewards take `guilds`, `guild_rank`
+  and `guild_xp`. `getGuildRank()` is -1 outside a guild. The guild component is saved as `guild`. A regression resets both;
+  `regression_state.highest_guild_ranks` and the memory "Guild exams" (free registration, no xp needed for exams up to that rank) stay.
+  The journal's "Guild" tab is `update_displayed_guilds()`. The verifier checks boards, templates and the guild rewards.
 - **Titles**: an achievement can have a `title` translation key. `character.selected_title` stores an
   achievement id and is saved. The selector next to the hero's name is filled by
   `update_displayed_character_title()`.
@@ -210,7 +226,8 @@ src/
   Step 8, **omens** (`src/data/omens.js`): `config.omen_count` goals drawn for the next life by `draw_omens()` (in `regress()`, right
   after `close_loop()`), into `regression_state.omens` (`{life, list, rerolls, started}`; none before the first regression). The limbo
   lists them, and each can be rerolled for stored souls (`reroll_omen()`, cost from the last life's souls, doubled for each reroll in
-  the same limbo). `start_omens()` runs on waking up. main.js reports events with `advance_omen_progress(event, details)`: `kill`
+  the same limbo). `start_omens()` runs on waking up. main.js reports events with `report_game_event(event, details)`, which advances
+  the omens (`advance_omen_progress`) and then the contracts: `kill`
   (`kill_target`), `clear` (`finish_combat_round`, not story fights), `craft` (next to each `total_crafting_successes`), `gather`,
   `level` (`add_xp_to_character`), `lingering` (`check_lingering_souls`), `wound` (`kill_player`, it makes "Unbroken" fail), `vengeance`
   (`kill_target`, step 13), and
@@ -422,6 +439,9 @@ src/
   (the constructor registered them before ids existed), so their recipe unlocks were lost. `load()` skips
   that key and recovers what it can: recipes from finished actions and from the swampland cook's two
   textlines. Recipes given with `give()` in such a save cannot be recovered.
+- **Dialogue actions**: `finish_game_action()` passed `dialogue_source` to `get_game_action_result()`, which looked the action up by a
+  `dialogue_key` it never got, so every dialogue action that met its conditions threw (the gate guard's fee did nothing). It now
+  passes the action itself. In tests, start a dialogue action by clicking its `[data-location_action]` element.
 - **Combat effect popups**: `do_effect_animation()` (`src/ui/combat_display.js`) shows the message of an enemy's `on_hit` (or a
   fighter's `on_damaged`) in the `.combat_effect_popup` of the target's fighter div, so every fighter div needs one. The hero's had
   none, so every `on_hit` message on the hero (frogs, dragonflies, basilisk) threw and cut the attack short. This is fixed now.

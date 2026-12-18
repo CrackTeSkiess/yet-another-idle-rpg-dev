@@ -1,0 +1,249 @@
+"use strict";
+
+/*
+    contracts (see src/contracts.js for the state and the logic, docs/gameplay.md items 1 and 12)
+
+    a board offers contracts drawn from the templates that name it:
+    - the adventurers' guild board (refresh "weekly"): new offers every Monday, for members only; the hero holds up to
+      get_contract_slots() of its contracts at once
+    - an artisan's commissions (refresh "commission"): one offer at a time, a new one config.commission_refresh_days after one is
+      handed in, or config.commission_refused_days after one is refused or given up; every config.commission_gift_every commissions
+      handed in to that artisan, a gift
+
+    a template's kind says how it's done:
+    - kill: kill target.enemies (enemy_templates keys), outside of story fights
+    - gather: gather target.item by a gathering activity (not loot)
+    - craft: craft target.item
+    - deliver: hand in target.item at the board, at min_quality or better (only items with a quality have one); handing in takes
+      the lowest stacks that are good enough, so the best ones are kept
+
+    count: [min, max], drawn when the offer is made
+    rank: lowest guild rank (index in the guild's rank_names) that gets the template; the board draws from the hero's rank and the
+          two below (commissions have no rank)
+    conditions: one condition object (see conditions.js), checked when offers are drawn, e.g. skills for commissions
+    per_unit: {money, guild_xp} per unit of count
+    value_multiplier: [min, max] (commissions): money is this × the item's value at min_quality × count
+    reputation: {region: Number} given when handed in (saved in contract_state.reputation, as reputation isn't saved)
+    rewards: other rewards when handed in (see rewards.js)
+*/
+
+const contract_kinds = ["kill", "gather", "craft", "deliver"];
+
+class ContractBoard {
+    constructor({id, name, location_id, guild_id = null, npc_id = null, region = null, refresh = "weekly", offer_count = 1, offers_per_rank = 0,
+                 conditions = {}, gifts = []}) {
+        this.id = id;
+        this.name = name; //translation key
+        this.location_id = location_id; //where the board is (its offers are shown in the location's choices)
+        this.guild_id = guild_id; //guild boards: only members see it, contracts give guild xp and take guild contract slots
+        this.npc_id = npc_id; //commissions: the artisan
+        this.region = region; //reputation region of commissions
+        this.refresh = refresh; //"weekly" or "commission"
+        this.offer_count = offer_count;
+        this.offers_per_rank = offers_per_rank;
+        this.conditions = conditions;
+        this.gifts = gifts; //commissions: rewards of the 1st, 2nd... gift; the last one repeats
+    }
+
+    /**
+     * @param {Number} rank the hero's rank in the board's guild
+     * @returns {Number} how many offers the board draws
+     */
+    getOfferCount(rank = 0) {
+        return this.offer_count + Math.max(0, rank) * this.offers_per_rank;
+    }
+}
+
+class ContractTemplate {
+    constructor({id, board, kind, target, count = [1, 1], min_quality = 0, rank = 0, conditions = {}, per_unit = {}, value_multiplier = null,
+                 reputation = null, rewards = null, weight = 1}) {
+        this.id = id;
+        this.board = board;
+        this.kind = kind;
+        this.target = target;
+        this.count = count;
+        this.min_quality = min_quality;
+        this.rank = rank;
+        this.conditions = conditions;
+        this.per_unit = per_unit;
+        this.value_multiplier = value_multiplier;
+        this.reputation = reputation;
+        this.rewards = rewards;
+        this.weight = weight;
+    }
+
+    /**
+     * @returns {Boolean} whether the event (details of report_game_event) is about this contract's target
+     */
+    matchesEvent(event, details = {}) {
+        if(event !== this.kind) {
+            return false;
+        }
+        if(this.kind === "kill") {
+            return this.target.enemies.includes(details.enemy);
+        }
+        return details.item_id === this.target.item;
+    }
+}
+
+const contract_boards = {};
+const contract_templates = {};
+
+function add_board(board) {
+    contract_boards[board.id] = board;
+}
+
+function add_template(data) {
+    contract_templates[data.id] = new ContractTemplate(data);
+}
+
+(function(){
+    add_board(new ContractBoard({
+        id: "Adventurers' guild",
+        name: "board guild",
+        location_id: "Adventurers' guild",
+        guild_id: "Adventurer",
+        region: "Town",
+        refresh: "weekly",
+        offer_count: 4,
+        offers_per_rank: 1,
+        conditions: {guild_ranks: {Adventurer: 0}},
+    }));
+
+    add_board(new ContractBoard({
+        id: "old craftsman",
+        name: "board old craftsman",
+        location_id: "Village",
+        npc_id: "oldCraftsman",
+        region: "Village",
+        refresh: "commission",
+        conditions: {flags: ["is_crafting_unlocked"]},
+        gifts: [{items: ["Iron chopping axe"]}, {items: ["Iron pickaxe"]}, {items: ["Iron sickle"]}, {items: ["Iron shovel"]},
+                {items: [{item: "Healing powder", count: 5}]}],
+    }));
+
+    add_board(new ContractBoard({
+        id: "swampland tanner",
+        name: "board swampland tanner",
+        location_id: "Swampland tribe",
+        npc_id: "swamplandTanner",
+        region: "Swamp",
+        refresh: "commission",
+        conditions: {quests_completed: ["In Times of Need"]},
+        gifts: [{items: [{item: "Piece of alligator leather", count: 20}]}, {items: [{item: "Piece of snakeskin leather", count: 20}]},
+                {items: [{item: "Potent healing potion", count: 5}]}],
+    }));
+
+    add_board(new ContractBoard({
+        id: "town smith",
+        name: "board town smith",
+        location_id: "Artisans' quarter",
+        npc_id: "townSmith",
+        region: "Town",
+        refresh: "commission",
+        gifts: [{items: ["Steel chopping axe"]}, {items: ["Steel pickaxe"]}, {items: ["Steel sickle"]}, {items: ["Steel shovel"]},
+                {items: [{item: "White iron ingot", count: 20}]}],
+    }));
+
+    add_board(new ContractBoard({
+        id: "town alchemist",
+        name: "board town alchemist",
+        location_id: "Artisans' quarter",
+        npc_id: "townAlchemist",
+        region: "Town",
+        refresh: "commission",
+        gifts: [{items: [{item: "Potent healing potion", count: 5}]}, {items: ["Everbloom elixir"]}],
+    }));
+})();
+
+//adventurers' guild: kills, gathering and deliveries, by rank (F 0, E 1, D 2, C 3, B 4, A 5, X 6)
+//guild xp per contract grows about 3× per rank, so each rank takes a few more contracts than the last one (exams: 100 × 4^(r-1))
+(function(){
+    const guild = "Adventurers' guild";
+    const guild_contracts = [
+        //F
+        {id: "guild rats", rank: 0, kind: "kill", target: {enemies: ["Starving wolf rat", "Wolf rat", "Elite wolf rat"]}, count: [20, 40], per_unit: {money: 8, guild_xp: 1}},
+        {id: "guild wolves", rank: 0, kind: "kill", target: {enemies: ["Starving wolf", "Young wolf", "Wolf"]}, count: [10, 20], per_unit: {money: 25, guild_xp: 2}},
+        {id: "guild rough wood", rank: 0, kind: "gather", target: {item: "Rough wood log"}, count: [20, 40], per_unit: {money: 6, guild_xp: 1}},
+        {id: "guild poor ore", rank: 0, kind: "gather", target: {item: "Low quality iron ore"}, count: [20, 40], per_unit: {money: 6, guild_xp: 1}},
+        {id: "guild rat pelts", rank: 0, kind: "deliver", target: {item: "Rat pelt"}, count: [10, 20], per_unit: {money: 15, guild_xp: 2}},
+        {id: "guild wolf pelts", rank: 0, kind: "deliver", target: {item: "Wolf pelt"}, count: [8, 16], per_unit: {money: 30, guild_xp: 3}},
+        //E
+        {id: "guild boars", rank: 1, kind: "kill", target: {enemies: ["Boar", "Boar matriarch"]}, count: [8, 16], per_unit: {money: 80, guild_xp: 8}},
+        {id: "guild thugs", rank: 1, kind: "kill", target: {enemies: ["Slums thug"]}, count: [8, 16], per_unit: {money: 60, guild_xp: 8}},
+        {id: "guild iron ore", rank: 1, kind: "gather", target: {item: "Iron ore"}, count: [30, 50], per_unit: {money: 10, guild_xp: 2}},
+        {id: "guild golmoon", rank: 1, kind: "gather", target: {item: "Golmoon leaf"}, count: [15, 30], per_unit: {money: 15, guild_xp: 4}},
+        {id: "guild boar hides", rank: 1, kind: "deliver", target: {item: "Boar hide"}, count: [8, 16], per_unit: {money: 45, guild_xp: 8}},
+        {id: "guild weak powder", rank: 1, kind: "craft", target: {item: "Weak healing powder"}, count: [5, 10], per_unit: {money: 50, guild_xp: 12}},
+        //D
+        {id: "guild goats", rank: 2, kind: "kill", target: {enemies: ["Angry mountain goat"]}, count: [8, 15], per_unit: {money: 150, guild_xp: 25}},
+        {id: "guild dragonflies", rank: 2, kind: "kill", target: {enemies: ["Huge dragonfly", "Dragonfly queen"]}, count: [8, 15], per_unit: {money: 150, guild_xp: 25}},
+        {id: "guild squirrels", rank: 2, kind: "kill", target: {enemies: ["Grizzly squirrel"]}, count: [8, 15], per_unit: {money: 170, guild_xp: 25}},
+        {id: "guild ash wood", rank: 2, kind: "gather", target: {item: "Ash wood log"}, count: [20, 40], per_unit: {money: 20, guild_xp: 10}},
+        {id: "guild hickory", rank: 2, kind: "gather", target: {item: "Hickory wood log"}, count: [15, 30], per_unit: {money: 30, guild_xp: 13}},
+        {id: "guild goat hides", rank: 2, kind: "deliver", target: {item: "Mountain goat hide"}, count: [8, 15], per_unit: {money: 70, guild_xp: 25}},
+        //C
+        {id: "guild direwolves", rank: 3, kind: "kill", target: {enemies: ["Direwolf", "Direwolf hunter"]}, count: [8, 15], per_unit: {money: 300, guild_xp: 80}},
+        {id: "guild river crabs", rank: 3, kind: "kill", target: {enemies: ["River crab"]}, count: [10, 20], per_unit: {money: 200, guild_xp: 60}},
+        {id: "guild almiraj", rank: 3, kind: "kill", target: {enemies: ["Almiraj"]}, count: [8, 15], per_unit: {money: 250, guild_xp: 80}},
+        {id: "guild silver ore", rank: 3, kind: "gather", target: {item: "Silver ore"}, count: [15, 30], per_unit: {money: 60, guild_xp: 40}},
+        {id: "guild direwolf hides", rank: 3, kind: "deliver", target: {item: "Direwolf hide"}, count: [8, 15], per_unit: {money: 120, guild_xp: 80}},
+        {id: "guild crab chitin", rank: 3, kind: "deliver", target: {item: "Crab chitin"}, count: [10, 20], per_unit: {money: 100, guild_xp: 60}},
+        //B
+        {id: "guild forest bears", rank: 4, kind: "kill", target: {enemies: ["Forest bear"]}, count: [6, 12], per_unit: {money: 900, guild_xp: 300}},
+        {id: "guild stone crabs", rank: 4, kind: "kill", target: {enemies: ["Stone crab"]}, count: [6, 12], per_unit: {money: 700, guild_xp: 300}},
+        {id: "guild bandersnatches", rank: 4, kind: "kill", target: {enemies: ["Bandersnatch"]}, count: [6, 12], per_unit: {money: 1000, guild_xp: 300}},
+        {id: "guild frogs", rank: 4, kind: "kill", target: {enemies: ["Frog"]}, count: [6, 12], per_unit: {money: 1100, guild_xp: 300}},
+        {id: "guild ironwood", rank: 4, kind: "gather", target: {item: "Ironwood log"}, count: [15, 30], per_unit: {money: 150, guild_xp: 120}},
+        {id: "guild bear hides", rank: 4, kind: "deliver", target: {item: "Bear hide"}, count: [8, 15], per_unit: {money: 200, guild_xp: 240}},
+        {id: "guild bandersnatch hides", rank: 4, kind: "deliver", target: {item: "Bandersnatch hide"}, count: [8, 15], per_unit: {money: 250, guild_xp: 240}},
+        //A
+        {id: "guild alligators", rank: 5, kind: "kill", target: {enemies: ["Alligator"]}, count: [6, 12], per_unit: {money: 2500, guild_xp: 1000}},
+        {id: "guild grizzlies", rank: 5, kind: "kill", target: {enemies: ["Grizzly bear"]}, count: [6, 12], per_unit: {money: 2000, guild_xp: 1000}},
+        {id: "guild owlbears", rank: 5, kind: "kill", target: {enemies: ["Owlbear", "Basilisk"]}, count: [5, 10], per_unit: {money: 3000, guild_xp: 1200}},
+        {id: "guild scarabs", rank: 5, kind: "kill", target: {enemies: ["Starmetal scarab"]}, count: [6, 12], per_unit: {money: 2500, guild_xp: 1000}},
+        {id: "guild meteoric ore", rank: 5, kind: "gather", target: {item: "Meteoric iron ore"}, count: [15, 30], per_unit: {money: 500, guild_xp: 400}},
+        {id: "guild alligator skins", rank: 5, kind: "deliver", target: {item: "Alligator skin"}, count: [10, 20], per_unit: {money: 300, guild_xp: 600}},
+        {id: "guild gryphon feathers", rank: 5, kind: "deliver", target: {item: "Gryphon feather"}, count: [6, 12], per_unit: {money: 500, guild_xp: 1000}},
+        //X
+        {id: "guild catoblepas", rank: 6, kind: "kill", target: {enemies: ["Catoblepas"]}, count: [5, 10], per_unit: {money: 6000, guild_xp: 3000}},
+        {id: "guild bone gnawers", rank: 6, kind: "kill", target: {enemies: ["Bone gnawer"]}, count: [5, 10], per_unit: {money: 6000, guild_xp: 3000}},
+        {id: "guild nightmares", rank: 6, kind: "kill", target: {enemies: ["Nightmane", "Aeon weaver"]}, count: [4, 8], per_unit: {money: 8000, guild_xp: 4000}},
+        {id: "guild aeonite", rank: 6, kind: "gather", target: {item: "Aeonite ore"}, count: [10, 20], per_unit: {money: 1500, guild_xp: 1500}},
+        {id: "guild ancient bones", rank: 6, kind: "gather", target: {item: "Ancient bone"}, count: [10, 20], per_unit: {money: 1500, guild_xp: 1500}},
+        {id: "guild nightmane pelts", rank: 6, kind: "deliver", target: {item: "Nightmane pelt"}, count: [6, 12], per_unit: {money: 1500, guild_xp: 2500}},
+    ];
+    const reputation_by_rank = [2, 2, 3, 5, 5, 8, 8];
+    guild_contracts.forEach(data => add_template({...data, board: guild, reputation: {Town: reputation_by_rank[data.rank]}}));
+})();
+
+//artisans' commissions: one item (or a few) at a quality, paid 1.5 to 2 × its value at that quality; skills make sure it can be made
+(function(){
+    const commission = (board, region, list) => list.forEach(data => add_template({value_multiplier: [1.5, 2], reputation: {[region]: 3}, ...data, board, kind: "deliver"}));
+
+    commission("old craftsman", "Village", [
+        {id: "craftsman cheap vest", target: {item: "Cheap leather vest"}, min_quality: 100, conditions: {skills: {Crafting: 3}}},
+        {id: "craftsman iron blade", target: {item: "Iron short blade"}, min_quality: 80, conditions: {skills: {Forging: 5}}},
+        {id: "craftsman leather vest", target: {item: "Leather vest"}, min_quality: 100, conditions: {skills: {Crafting: 8}}},
+        {id: "craftsman chainmail", target: {item: "Iron chainmail vest"}, min_quality: 100, conditions: {skills: {Forging: 10}}},
+        {id: "craftsman wool shirt", target: {item: "Wool shirt"}, min_quality: 120, conditions: {skills: {Crafting: 12}}},
+    ]);
+    commission("swampland tanner", "Swamp", [
+        {id: "tanner goat vest", target: {item: "Goat leather vest"}, min_quality: 100, conditions: {skills: {Crafting: 12}}},
+        {id: "tanner boar armor", target: {item: "Boar leather chestplate armor"}, min_quality: 100, conditions: {skills: {Crafting: 15}}},
+        {id: "tanner alligator leather", target: {item: "Piece of alligator leather"}, count: [5, 10], conditions: {skills: {Butchering: 15}}},
+        {id: "tanner batrachian vest", target: {item: "Batrachian vest"}, min_quality: 100, conditions: {skills: {Crafting: 20}}},
+    ]);
+    commission("town smith", "Town", [
+        {id: "smith steel blade", target: {item: "Steel short blade"}, min_quality: 100, conditions: {skills: {Forging: 15}}},
+        {id: "smith steel plate", target: {item: "Steel plate vest"}, min_quality: 100, conditions: {skills: {Forging: 20}}},
+        {id: "smith white iron plate", target: {item: "White iron plate vest"}, min_quality: 120, conditions: {skills: {Forging: 30}}},
+    ]);
+    commission("town alchemist", "Town", [
+        {id: "alchemist powders", target: {item: "Healing powder"}, count: [5, 10], conditions: {skills: {Alchemy: 5}}},
+        {id: "alchemist potions", target: {item: "Healing potion"}, count: [5, 10], conditions: {skills: {Alchemy: 10}}},
+        {id: "alchemist potent potions", target: {item: "Potent healing potion"}, count: [3, 6], conditions: {skills: {Alchemy: 20}}},
+    ]);
+})();
+
+export { contract_boards, contract_templates, contract_kinds, ContractBoard, ContractTemplate };

@@ -30,6 +30,8 @@ import { memories } from "./data/memories.js";
 import { omens, omen_events } from "./data/omens.js";
 import { world_events, world_event_notice_places } from "./data/world_events.js";
 import { gem_list, gem_tiers, gem_types, socket_categories } from "./data/gems.js";
+import { guilds } from "./data/guilds.js";
+import { contract_boards, contract_templates, contract_kinds } from "./data/contracts.js";
 
 const trc = 1000000; //time rounding precision
 
@@ -808,6 +810,158 @@ function Verify_Game_Objects() {
     }
 
     start_time = performance.now();
+    let contract_results = [0,0];
+    console.log("Began verifying contract boards and templates.");
+    Object.keys(contract_boards).forEach(board_id => {
+        const board = contract_boards[board_id];
+        const where = `Contract board "${board_id}"`;
+        let has_issue = false;
+        if(board.id !== board_id) {
+            console.error(`${where} has a different id ("${board.id}")`);
+            has_issue = true;
+        }
+        if(!locations[board.location_id]) {
+            console.error(`${where} is at a non-existent location "${board.location_id}"`);
+            has_issue = true;
+        } else if(locations[board.location_id].tags?.combat_zone) {
+            console.error(`${where} is in a combat zone ("${board.location_id}")`);
+            has_issue = true;
+        }
+        if(board.guild_id && !guilds[board.guild_id]) {
+            console.error(`${where} belongs to a non-existent guild "${board.guild_id}"`);
+            has_issue = true;
+        }
+        if(board.npc_id) {
+            try {
+                NPCRegistry.get(board.npc_id);
+                if(locations[board.location_id] && !locations[board.location_id].npcs.includes(board.npc_id)) {
+                    console.error(`${where} names the artisan "${board.npc_id}", who isn't at "${board.location_id}"`);
+                    has_issue = true;
+                }
+            } catch {
+                console.error(`${where} names a non-existent NPC "${board.npc_id}"`);
+                has_issue = true;
+            }
+        }
+        if(!["weekly", "commission"].includes(board.refresh)) {
+            console.error(`${where} has an unknown refresh "${board.refresh}" (should be "weekly" or "commission")`);
+            has_issue = true;
+        }
+        if(board.region && !(board.region in character.reputation)) {
+            console.error(`${where} has a region "${board.region}" that isn't a reputation region`);
+            has_issue = true;
+        }
+        if(!translations[language][board.name]) {
+            console.error(`${where} has a name "${board.name}" without a translation`);
+            has_issue = true;
+        }
+        board.gifts.forEach((gift, index) => {
+            if(!verify_rewards(gift, "contract board", board_id, `gift ${index}`)) {
+                has_issue = true;
+            }
+            (gift.items || []).forEach(entry => {
+                const item_id = typeof entry === "string" ? entry : entry.item;
+                if(!item_templates[item_id]) {
+                    console.error(`${where} gives a non-existent item "${item_id}" as a gift`);
+                    has_issue = true;
+                }
+            });
+        });
+        if(!Object.values(contract_templates).some(template => template.board === board_id)) {
+            console.error(`${where} has no contract templates`);
+            has_issue = true;
+        }
+        contract_results[0]++;
+        contract_results[1]+=has_issue;
+        results[0]++;
+        results[1]+=has_issue;
+    });
+    Object.keys(contract_templates).forEach(template_id => {
+        const template = contract_templates[template_id];
+        const where = `Contract template "${template_id}"`;
+        const board = contract_boards[template.board];
+        let has_issue = false;
+        if(template.id !== template_id) {
+            console.error(`${where} has a different id ("${template.id}")`);
+            has_issue = true;
+        }
+        if(!board) {
+            console.error(`${where} is on a non-existent board "${template.board}"`);
+            has_issue = true;
+        }
+        if(!contract_kinds.includes(template.kind)) {
+            console.error(`${where} has an unknown kind "${template.kind}" (should be one of ${contract_kinds.join(", ")})`);
+            has_issue = true;
+        } else if(template.kind === "kill") {
+            if(!Array.isArray(template.target?.enemies) || !template.target.enemies.length) {
+                console.error(`${where} is a kill contract without target.enemies`);
+                has_issue = true;
+            } else {
+                template.target.enemies.forEach(enemy_id => {
+                    if(!enemy_templates[enemy_id]) {
+                        console.error(`${where} targets a non-existent enemy "${enemy_id}"`);
+                        has_issue = true;
+                    } else if(!enemy_templates[enemy_id].add_to_bestiary) {
+                        console.error(`${where} targets "${enemy_id}", whose kills don't count (not in the bestiary)`);
+                        has_issue = true;
+                    }
+                });
+            }
+        } else if(!item_templates[template.target?.item]) {
+            console.error(`${where} targets a non-existent item "${template.target?.item}"`);
+            has_issue = true;
+        }
+        if(!(template.count?.length === 2 && Number.isInteger(template.count[0]) && template.count[0] >= 1 && template.count[1] >= template.count[0])) {
+            console.error(`${where} has an invalid count (should be [min, max], whole numbers, min at least 1)`);
+            has_issue = true;
+        }
+        if(!(template.min_quality >= 0 && template.min_quality <= 300)) {
+            console.error(`${where} has an invalid min_quality "${template.min_quality}" (should be from 0 to 300)`);
+            has_issue = true;
+        } else if(template.min_quality > 0 && item_templates[template.target?.item] && item_templates[template.target.item].item_type !== "COMPONENT" 
+                  && item_templates[template.target.item].item_type !== "EQUIPPABLE") {
+            console.error(`${where} asks for a quality of "${template.target.item}", which has none`);
+            has_issue = true;
+        }
+        if(board?.guild_id) {
+            if(!(Number.isInteger(template.rank) && template.rank >= 0 && template.rank < guilds[board.guild_id].rank_names.length)) {
+                console.error(`${where} has a rank "${template.rank}" outside of the ranks of guild "${board.guild_id}"`);
+                has_issue = true;
+            }
+            if(!template.per_unit?.guild_xp) {
+                console.error(`${where} is on a guild board but gives no guild xp`);
+                has_issue = true;
+            }
+        } else if(board && !template.value_multiplier && !template.per_unit?.money) {
+            console.error(`${where} is a commission that gives no money (no value_multiplier nor per_unit.money)`);
+            has_issue = true;
+        }
+        if(template.value_multiplier && !(template.value_multiplier.length === 2 && template.value_multiplier[0] > 0 && template.value_multiplier[1] >= template.value_multiplier[0])) {
+            console.error(`${where} has an invalid value_multiplier (should be [min, max], above 0)`);
+            has_issue = true;
+        }
+        Object.keys(template.reputation || {}).forEach(region => {
+            if(!(region in character.reputation)) {
+                console.error(`${where} gives reputation in "${region}", which isn't a reputation region`);
+                has_issue = true;
+            }
+        });
+        if(template.rewards && !verify_rewards(template.rewards, "contract", template_id)) {
+            has_issue = true;
+        }
+        contract_results[0]++;
+        contract_results[1]+=has_issue;
+        results[0]++;
+        results[1]+=has_issue;
+    });
+    end_time = performance.now();
+    if(contract_results[1] > 0) {
+        console.log(`Finished verifying contracts in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound issue in ${contract_results[1]} out of ${contract_results[0]} boards and templates`);
+    } else {
+        console.log(`Finished verifying ${contract_results[0]} contract boards and templates in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
+    }
+
+    start_time = performance.now();
     let condition_results = [0,0];
     console.log("Began verifying availability conditions.");
     Object.keys(availabilities).forEach(category => {
@@ -1313,6 +1467,30 @@ function verify_rewards(rewards, source_type, source_key, subsource_key) {
                         is_correct = false;
                     });
                 }
+            } else if(reward_type === "guilds") {
+                if(!Array.isArray(rewards_to_process[i][reward_type])) {
+                    console.error(create_reward_error_message(source_type, source_key, subsource_key) + `guilds should be an array of guild keys`);
+                    is_correct = false;
+                } else {
+                    rewards_to_process[i][reward_type].filter(guild_id => !guilds[guild_id]).forEach(guild_id => {
+                        console.error(create_reward_error_message(source_type, source_key, subsource_key) + `non-existent guild '${guild_id}'`);
+                        is_correct = false;
+                    });
+                }
+            } else if(reward_type === "guild_rank" || reward_type === "guild_xp") {
+                Object.keys(rewards_to_process[i][reward_type]).forEach(guild_id => {
+                    const value = rewards_to_process[i][reward_type][guild_id];
+                    if(!guilds[guild_id]) {
+                        console.error(create_reward_error_message(source_type, source_key, subsource_key) + `non-existent guild '${guild_id}' in '${reward_type}'`);
+                        is_correct = false;
+                    } else if(reward_type === "guild_rank" && !(Number.isInteger(value) && value >= 0 && value < guilds[guild_id].rank_names.length)) {
+                        console.error(create_reward_error_message(source_type, source_key, subsource_key) + `rank '${value}' is outside of the ranks of guild '${guild_id}'`);
+                        is_correct = false;
+                    } else if(reward_type === "guild_xp" && typeof value !== "number") {
+                        console.error(create_reward_error_message(source_type, source_key, subsource_key) + `guild xp for '${guild_id}' should be a Number`);
+                        is_correct = false;
+                    }
+                });
             } else if(reward_type === "move_to") {
                 if(!locations[rewards_to_process[i][reward_type].location]) {
                     console.error(create_reward_error_message(source_type, source_key, subsource_key) + `non-existent location '${rewards_to_process[i][reward_type].location}' listed for moving to`);

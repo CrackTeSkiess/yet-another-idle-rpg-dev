@@ -13,6 +13,7 @@
         craft ({amount}), gather ({amount}), level ({level}): the hero's character level after a level up, and on waking up
         lingering: souls of the last death taken back
         vengeance ({enemy}): the hero's nemesis killed (see regression.js)
+        contract ({board, template_id}): a contract or a commission handed in (see contracts.js)
         end ({cause, kills}): the life ends, with the kills of the whole loop
     fail_event: an event that makes the omen fail for good (the "Unbroken" omen fails at the first wound)
     target: how much progress fulfils it; prepare(context) can override it and set details that the omen keeps
@@ -28,7 +29,7 @@
 import { config } from "../config.js";
 import { monster_classes } from "./monster_classes.js";
 
-const omen_events = ["kill", "clear", "craft", "gather", "level", "lingering", "end", "wound", "vengeance"];
+const omen_events = ["kill", "clear", "craft", "gather", "level", "lingering", "end", "wound", "vengeance", "contract"];
 
 class Omen {
     constructor({id, name, description, event, fail_event = null, target = 1, soul_bonus = 0.05, weight = 1,
@@ -174,6 +175,15 @@ omens["Defiance"] = new Omen({
     soul_bonus: 0.1,
     advance: (omen, {soul_pressure}) => omen.progress + ((soul_pressure || 0) > 0 ? 1 : 0),
     isAvailable: (context) => (context.soul_index || 0) >= 3 && (context.soul_index || 0) < monster_classes.length - 1,
+});
+
+omens["Contractor"] = new Omen({
+    //contracts of the adventurers' guild and artisans' commissions (contracts.js); drawn once a past life reached the level to register
+    name: "omen contractor name",
+    description: "omen contractor desc",
+    event: "contract",
+    target: 3,
+    isAvailable: (context) => (context.highest_level || 0) >= config.guild_registration_level,
 });
 
 Object.keys(omens).forEach(omen_id => {

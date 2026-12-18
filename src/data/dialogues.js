@@ -4,6 +4,7 @@ import DialogueAction from "../models/dialogue_action.js";
 
 import {DialogueComponent, Textline} from "../components/dialogue_component.js";
 import { Rewards } from "../rewards.js";
+import { config } from "../config.js";
 
 const dialogues = {};
 
@@ -2828,6 +2829,108 @@ const dialogues = {};
 
         },
         description: "altar1 description",
+    });
+})();
+
+//the adventurers' guild (data/guilds.js, contracts.js): registration and rank exams
+(function(){
+    const rank_names = ["F", "E", "D", "C", "B", "A", "X"];
+    const exam_textlines = {};
+    for(let rank = 1; rank < rank_names.length; rank++) {
+        //shown while the hero can take the exam to that rank (enough guild xp, or remembered exams); opens the exam's fight
+        exam_textlines[`exam ${rank_names[rank]}`] = new Textline({
+            name: `guild exam ${rank_names[rank]}`,
+            text: `guild exam ${rank_names[rank]} answ`,
+            display_conditions: {
+                guild_exam: {Adventurer: rank},
+            },
+            rewards: {
+                locations: [{location: `Guild exam (${rank_names[rank]})`}],
+            },
+        });
+    }
+
+    dialogues["guild receptionist"] = new DialogueComponent({
+        //a cheerful elf behind the counter, who has seen every kind of adventurer come and go
+        name: "guild receptionist",
+        textlines: {
+            "hello": new Textline({
+                name: "guild hello",
+                text: "guild hello answ",
+                rewards: {
+                    textlines: [{dialogue: "guild receptionist", lines: ["ranks", "contracts"]}],
+                },
+                locks_lines: ["hello"],
+            }),
+            "ranks": new Textline({
+                name: "guild ranks",
+                is_unlocked: false,
+                text: "guild ranks answ",
+            }),
+            "contracts": new Textline({
+                name: "guild contracts",
+                is_unlocked: false,
+                text: "guild contracts answ",
+            }),
+            "remember": new Textline({
+                //for a hero who passed a guild exam in a past loop: registered for free, without the level
+                name: "guild remember",
+                text: "guild remember answ",
+                display_conditions: {
+                    regression: {memories: {all: ["Guild exams"]}},
+                },
+                rewards: {
+                    flags: ["is_registered_adventurer"],
+                    guilds: ["Adventurer"],
+                    achievements: ["Registered"],
+                    textlines: [{dialogue: "guild receptionist", lines: ["ranks", "contracts"]}],
+                    locks: {
+                        actions: [{dialogue: "guild receptionist", action: "guild register"}],
+                    },
+                },
+                locks_lines: ["remember", "hello"],
+            }),
+            ...exam_textlines,
+        },
+        actions: {
+            "guild register": new DialogueAction({
+                action_id: "guild register",
+                is_unlocked: true,
+                repeatable: false,
+                starting_text: "guild register",
+                description: "",
+                action_text: "",
+                success_text: "guild register answ",
+                failure_texts: {
+                    unable_to_begin: ["guild register not"],
+                },
+                display_conditions: {
+                    regression: {memories: {none: ["Guild exams"]}},
+                },
+                start_conditions: {
+                    hero_level: config.guild_registration_level,
+                    money: {number: config.guild_registration_fee},
+                },
+                success_conditions: [{
+                    money: {
+                        number: config.guild_registration_fee,
+                        remove: true,
+                    },
+                }],
+                attempt_duration: 0,
+                success_chances: [1],
+                rewards: {
+                    flags: ["is_registered_adventurer"],
+                    guilds: ["Adventurer"],
+                    achievements: ["Registered"],
+                    textlines: [{dialogue: "guild receptionist", lines: ["ranks", "contracts"]}],
+                    locks: {
+                        textlines: {"guild receptionist": ["remember"]},
+                    },
+                },
+            }),
+        },
+        description: "guild receptionist description",
     });
 })();
 

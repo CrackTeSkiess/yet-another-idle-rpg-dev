@@ -51,6 +51,13 @@ memories["Tribe customs"] = new Memory({
     description: "memory tribe customs desc",
 });
 
+memories["Guild exams"] = new Memory({
+    //from the first guild exam passed; the receptionist registers the hero for free, and the exams up to the highest rank reached
+    //in any loop (regression_state.highest_guild_ranks) can be taken without the guild xp
+    name: "memory guild exams name",
+    description: "memory guild exams desc",
+});
+
 //world events (data/world_events.js): noticing one gives its memory, and the chronicle then shows when and where it comes
 memories["Falling star"] = new Memory({
     name: "memory falling star name",

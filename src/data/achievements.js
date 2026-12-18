@@ -210,6 +210,51 @@ const achievements = {};
             }
         }
     });
+
+    //adventurers' guild (contracts.js, data/guilds.js)
+    achievements["Registered"] = new Achievement({
+        //for joining the adventurers' guild
+        name: "achievement registered name",
+        description: "achievement registered desc",
+        bonuses: {
+            xp_multipliers: {
+                Haggling: 1.05,
+            }
+        }
+    });
+    achievements["Seasoned contractor"] = new Achievement({
+        //for handing in config.contract_achievement_count contracts and commissions in one life
+        name: "achievement seasoned contractor name",
+        description: "achievement seasoned contractor desc",
+        title: "achievement seasoned contractor title",
+        bonuses: {
+            xp_multipliers: {
+                all_skill: 1.02,
+            }
+        }
+    });
+    achievements["Rank A"] = new Achievement({
+        //for passing the exam to rank A
+        name: "achievement rank a name",
+        description: "achievement rank a desc",
+        title: "achievement rank a title",
+        bonuses: {
+            xp_multipliers: {
+                Combat: 1.05,
+            }
+        }
+    });
+    achievements["Rank X"] = new Achievement({
+        //for passing the exam to rank X, the highest
+        name: "achievement rank x name",
+        description: "achievement rank x desc",
+        title: "achievement rank x title",
+        bonuses: {
+            xp_multipliers: {
+                all_skill: 1.03,
+            }
+        }
+    });
 })();
 
 

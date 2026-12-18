@@ -993,9 +993,39 @@ input[type=checkbox], input[type=radio] {
 	opacity: 0.6;
 }
 
+/* contract boards and commissions (contracts.js) */
+.location_choice_dropdown:not(.location_choice_dropdown_expanded) .contract_entry {
+	display: none;
+}
+.contract_board_header, .contract_none {
+	font-size: 16px;
+}
+.contract_board_header {
+	font-weight: bold;
+	padding-left: 6px;
+	margin-top: 2px;
+	box-shadow: 0 1px 0 gray;
+}
+.contract_none {
+	padding-left: 12px;
+	opacity: 0.7;
+	font-style: italic;
+}
+.contract_action {
+	color: #9fb4e0;
+	cursor: pointer;
+	white-space: nowrap;
+}
+.contract_action:hover {
+	text-decoration: underline;
+}
+.contract_ready {
+	color: lightgreen;
+}
+
 .equipment_slot_div:hover .item_tooltip, .trader_item_control:hover .item_tooltip, .inventory_item_control:hover .item_tooltip, 
 .equipped_item_control:hover .item_tooltip, 
-.start_activity:hover .job_tooltip, .activity_unavailable:hover .job_tooltip, .start_property:hover .job_tooltip, #gathering_progress_bar_max:hover .job_tooltip, #location_name_div:hover .location_tooltip, 
+.start_activity:hover .job_tooltip, .activity_unavailable:hover .job_tooltip, .start_property:hover .job_tooltip, .contract_choice:hover .job_tooltip, #gathering_progress_bar_max:hover .job_tooltip, #location_name_div:hover .location_tooltip, 
 .selectable_component:hover .item_tooltip, .achievement_div:hover .achievement_tooltip{
 	display: block;
 }
@@ -2649,16 +2679,16 @@ i {
 				height: 255px;
 			}
 
-			#data_box_div, #books_box_div, #bestiary_box_div, #quests_box_div, #item_box_div, #achievement_box_div {
+			#data_box_div, #books_box_div, #bestiary_box_div, #quests_box_div, #item_box_div, #achievement_box_div, #guild_box_div {
 				width: 100%;
 				overflow-y: scroll;
 			}
 
-			#data_box_div, #books_box_div, #bestiary_box_div, #item_box_div, #achievement_box_div {
+			#data_box_div, #books_box_div, #bestiary_box_div, #item_box_div, #achievement_box_div, #guild_box_div {
 				height: 284px;
 			}
 
-			#data_box_div, #books_box_div, #bestiary_box_div, #item_box_div, #achievement_box_div {
+			#data_box_div, #books_box_div, #bestiary_box_div, #item_box_div, #achievement_box_div, #guild_box_div {
 				display: none;
 			}
 

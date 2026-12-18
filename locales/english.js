@@ -780,7 +780,38 @@ const dialogues = {
     "rat last expose answ": "When you grab and pull the trenchcoat, it reveals a whopping nine wolf rats, standing one atop the other. "
                            +"The second their snouts are exposed, they skedaddle away and disappear in a hole in the nearby wall. Right after that you hear some shouts, clang of weapons, "
                            +"and then a few angry words. Sounds like this stupid chase ended with them escaping in the worst possible place and getting killed by some startled guards.",
-    
+
+    "guild receptionist description": "Behind the long counter, an elf with ink-stained fingers sorts piles of reports without even looking at them. "
+                                     +"Somehow, she still notices every newcomer the moment they walk in.",
+    "guild hello": "Hello. What do I need to do to work here?",
+    "guild hello answ": "Welcome to the Adventurers' guild! To take contracts, you need to be registered. We take anyone who can hold their own (level 5 at least), "
+                       +"and the paperwork costs 5 silver. Members start at rank F and work their way up with contracts and rank exams.",
+    "guild ranks": "How do ranks work?",
+    "guild ranks answ": "Ranks go from F to E, D, C, B, A, and finally X, for the very best. Each contract you finish gives you guild experience. "
+                       +"Once you have enough, come to me and I'll set up your exam: you fight one of our examiners, and if you win, you rank up. "
+                       +"Higher ranks get better contracts, more of them at once, and a few other perks. Rank B members can even sleep in the bunks upstairs.",
+    "guild contracts": "What kind of contracts do you have?",
+    "guild contracts answ": "Pest control, hunting, gathering, deliveries... The board is renewed every Monday, and higher ranks see more of it. "
+                           +"You can hold three contracts at once at first, more once you reach ranks C and A. If one turns out to be too much, you can give it up.",
+    "guild remember": "I'd like to register. I already know how it works here.",
+    "guild remember answ": "*She looks up from her papers and stares at you for a long moment* ...Have we met? No, I'd remember. "
+                          +"But you talk like a veteran. Tell you what: no fee for you. Here's your card, rank F, for now. "
+                          +"And if you're as good as you sound, I can set up your exams whenever you're ready.",
+    "guild register": "Register at the guild (5 silver)",
+    "guild register answ": "*She takes the coins and hands you a small card with your name and a large F on it* Welcome aboard! The board is right over there.",
+    "guild register not": "Sorry, but I can only register people who reach level 5 and can pay the 5 silver for the paperwork.",
+    "guild exam E": "I'd like to take the exam for rank E",
+    "guild exam E answ": "Already? Good! Your examiner is waiting in the training yard. Don't worry, they won't hit too hard.",
+    "guild exam D": "I'd like to take the exam for rank D",
+    "guild exam D answ": "The examiner for rank D is a ranger, she'll see if you can keep up. The training yard is all yours.",
+    "guild exam C": "I'd like to take the exam for rank C",
+    "guild exam C answ": "Rank C is where things get serious. One of our knights will test you. Good luck!",
+    "guild exam B": "I'd like to take the exam for rank B",
+    "guild exam B answ": "For rank B, you'll face a mercenary captain. She doesn't do friendly spars, so be ready.",
+    "guild exam A": "I'd like to take the exam for rank A",
+    "guild exam A answ": "Rank A... Very few get this far. One of our elite will meet you in the yard. Please come back in one piece.",
+    "guild exam X": "I'd like to take the exam for rank X",
+    "guild exam X answ": "*She puts down her quill* The guild master wants to test you in person. Nobody has passed this one in years.",
 
     };
 
@@ -1021,6 +1052,7 @@ const locations = {
     "sleep text open cot": "Lie down on an open cot",
     "sleep text straw mattress": "Lie down on the straw mattress",
     "sleep text bed": "Sleep in your own bed",
+    "sleep text guild bunk": "Sleep in a bunk of the guild",
     
     "craft default": "Try to craft something",
     "craft cook": "Cook something on a campfire",
@@ -1097,6 +1129,24 @@ const achievements = {
     "memory boar problem desc": "A group of boars from the forest road keeps ruining the town's fields. You can offer the farm supervisor to deal with them before he thinks you strong enough.",
     "memory tribe customs name": "Tribe customs",
     "memory tribe customs desc": "The Snake Fang Tribe greets strangers with a trident. You know how to greet their chief without being taken for an intruder.",
+    "memory guild exams name": "Guild exams",
+    "memory guild exams desc": "You know how the Adventurers' guild works and how its exams go. The receptionist registers you for free, and you can take the exams up to the highest rank you ever reached without the guild experience.",
+    "achievement registered name": "Registered",
+    "achievement registered desc": "Joined the Adventurers' guild",
+    "achievement seasoned contractor name": "Seasoned contractor",
+    "achievement seasoned contractor desc": "Handed in 50 contracts and commissions in a single life",
+    "achievement seasoned contractor title": "the Reliable",
+    "achievement rank a name": "Rank A",
+    "achievement rank a desc": "Passed the exam for rank A of the Adventurers' guild",
+    "achievement rank a title": "the Elite",
+    "achievement rank x name": "Rank X",
+    "achievement rank x desc": "Passed the exam for rank X of the Adventurers' guild, set by the guild master in person",
+    "achievement rank x title": "the Unrivalled",
+    "board guild": "The guild's contract board",
+    "board old craftsman": "The old craftsman's commissions",
+    "board swampland tanner": "The tanner's commissions",
+    "board town smith": "The smith's commissions",
+    "board town alchemist": "The alchemist's commissions",
     "memory falling star name": "The falling star",
     "memory falling star desc": "On the night of the third day, a star falls just outside the village.",
     "memory merchant caravan name": "The merchant caravan",
@@ -1248,6 +1298,8 @@ const achievements = {
     "omen return desc": "Take back the souls that linger in {%param(0)%}",
     "omen defiance name": "Omen of defiance",
     "omen defiance desc": "Slay {%param(0)%} monsters that press on your soul",
+    "omen contractor name": "Omen of the contractor",
+    "omen contractor desc": "Hand in {%param(0)%} contracts or commissions",
     "omen vengeance name": "Omen of vengeance",
     "omen vengeance desc": "Avenge yourself: kill a {%param(0)%}, your nemesis",
 }
