@@ -235,6 +235,49 @@ Bugs found while reading:
 
 **Save.** None: blessings are active effects, and the action availabilities are already saved.
 
+### Done (phase C)
+
+- **The altar** is in the Temple (`interactables: ["altar1"]`, named "the altar"). Interactables now have their own "Interact with
+  something" menu (`location_choice_divs["interactables"]`); they used to share the "Talk to someone" menu's key and replaced it.
+  `start_game_action_display()` handles an action of an interactable's dialogue.
+- **Offerings** (`dialogues["altar 1"]`), shown once the priestess has explained them (flag `are_temple_blessings_unlocked`, from her
+  "services" line) and while no blessing is active (`effect_groups: {inactive: "blessing"}`; a "wait" line is shown instead):
+
+  | Offering | Takes | Blessing |
+  |---|---|---|
+  | coins | 1 silver (`config.altar_coin_offering`) | lesser |
+  | herbs | 5 healing herbs (`items_by_material_type`, the cheapest first) | lesser |
+  | gem | any gem (`items_by_tag: {gem}`) | greater |
+  | trophy | any hunting trophy (`items_by_tag: {trophy}`, a tag added to the trophies) | greater |
+
+- **Blessings** (`blessing_effects` in `active_effects.js`, `group_tags: {blessing: 1 | 2}`): the reward `blessing: {tier}` calls
+  `grant_blessing()`, which takes the effect of the current moon phase and gives it for `config.blessing_duration` (24 h) × the
+  Piety coefficient:
+
+  | Moon phase | Lesser | Greater |
+  |---|---|---|
+  | full | health regeneration 2, max health ×1.1 | 4, ×1.2 |
+  | new | critical chance +3% | +6% |
+  | waxing | all xp ×1.1 | ×1.2 |
+  | waning | defense ×1.1 | ×1.2 |
+
+  A trophy counts as greater too, because it's worth as much as a gem to a hunter. The verifier checks that each phase has both
+  tiers.
+- **Piety** xp: 25 per offering, 50 for a greater one. `game_stats.altar_offerings` counts them in all lives (saved, kept by a
+  regression); at 30, the achievement "Devout" (title, Piety xp ×1.1).
+- **The priestess**: "services" also unlocks her "altar" line, and "fate" now ends on the altar. The memory "Altar offering"
+  (given by every offering) shows her "recognise" line in a later life: she sees the soul that made offerings and opens them at
+  once. This replaces the "Seen beyond" free blessing of item 7.
+- **New conditions** (`conditions.js`, checked by the verifier): `items_by_tag` and `items_by_material_type` (`{key: {count,
+  remove_on_success}}`, all stacks counted together; `remove_matching_items()` takes the cheapest first) and `effect_groups:
+  {active, inactive}` (`get_context()` gives `active_effect_groups`).
+- **Found on the way**:
+  - deliveries never took their items: the availability keeps its start conditions as `[conditions]`, and `finish_game_action()`
+    read `items_by_id` on the array itself, so `remove_on_success` did nothing. It reads the first element now, so every delivery
+    of the game takes its items (bonemeal, crab meat, wood logs and the like);
+  - location actions with a duration never showed: `start_game_action()` only put dialogue actions on the content stack, so a
+    location action threw on every tick ("search for delivery" in the Village was broken). It's now on the stack too.
+
 ## 4. Glassmaking
 
 This is already in the game. The book "A Glint On The Sand" teaches:
@@ -279,6 +322,31 @@ tooltip.
 
 **Save.** None.
 
+### Done (phase C)
+
+- **The condition** `weather: {raining, rained_recently, temperature: {min, max}}` (`get_context().weather`: `is_raining()`,
+  `has_rained_recently()` (today or yesterday) and the shown temperature where the hero is). A context without weather meets no
+  weather condition. `is_rain_day(day_count)` uses a safe modulo.
+- **Gathering**:
+
+  | Place | Rain rows |
+  |---|---|
+  | Village river | trout |
+  | Riverbank rapids | trout, Stormfin |
+  | Lake beach | carp, Stormfin |
+  | Forest lake | carp |
+  | Waterfall basin | salmon, Stormfin |
+  | Swampland tribe | gloomcaps while it rains and the day after (`rained_recently`) |
+  | Town outskirts, Carya Canyon | Sunpetal from 25 °C (hot afternoons) |
+
+  Stormfin is a new rain-only fish (200, with quality). Mining and woodcutting take ×1.2 time in the rain when the place isn't
+  under a roof: a `rain_time_multiplier` on the activity (1 for other gathering) rather than a rain-only row, which would have
+  changed the drops too. The tooltip says "(slowed by the rain)".
+- **Sunpetal draught** (alchemy 12–22, sunpetal ×2 and a glass phial, unlocked by holding 4 sunpetals): heat has no effect in
+  the game (`heat_tolerance` is unused), so the potion gives "Stored sunlight", cold tolerance +6 for 4 h, instead of a
+  protection against heat.
+- The forecast waits for the "Almanac of rains" (phase F).
+
 ## 6. More world events
 
 ### What exists
@@ -311,6 +379,30 @@ Three stories in the first weeks, so a loop of normal length sees them.
 - "flooded": "Ruined mill", 22/04, five days; the millers can't grind, and fieldwork is closed.
 
 **Save.** None beyond what exists. Outcomes and witnessed events are already saved.
+
+### Done (phase C)
+
+| Event | When | Where | Outcomes and consequences |
+|---|---|---|---|
+| Fever in the slums | 12/04 08:00, 3 days | Slums | "contained" (the old woman gets 10 medicines: Slums +50) → "Grateful slums" (a week: she sells remedies at a low margin, 1.5); "spread" → "Quarantine" (15/04, 2 days, seen from the Town outskirts) |
+| Summer fair | 15/04 10:00–22:00 | Town square | three contests and the fair merchant |
+| River flood | 20/04 06:00, 2 days | Village | "held" (the riverbank reinforced: Village +50); "flooded" → "Ruined mill" (22/04, 5 days) |
+
+- Each event has a memory of its name (the chronicle in later loops).
+- **Fever**: the old woman's "fever" line and her action "fever remedies" (`items_by_tag: {medicine: 10}`, any medicine, the
+  cheapest first) set `is_slums_fever_contained`. The quarantine closes the Slums (`start_conditions` on the location, now
+  passed by `SafeLocation`): nobody can go in, and a hero inside can still leave (`fill_connections()` keeps the current
+  location's ways out). "Contained" gives the old woman a trader for a week instead of a cheaper slums trader.
+- **Fair**: the "fair merchant" (Town square, which now has a trade region) sells silver thistle, moonpetal, sunpetal, glass
+  bottles, healing potions and, now and then, cloudy gems.
+  The contests are location actions with `display_conditions` on the event (arm wrestling: strength 30–80, a cloudy ruby; race:
+  agility 30–80 and Running 5–20, a cloudy topaz; riddles: intuition 20–60, a cloudy sapphire), 10 minutes, 30% to 90%. The
+  first win of each gives 1 silver and its gem; a loss can be retried.
+- **Flood**: the Eastern mill is a windmill, so the mill race became the riverbank by the mill. After "It won't mill itself",
+  the millers' "river" line and their action "reinforce bank" (10 stone bricks and 10 wood logs, strength 15–40, 30 minutes) set
+  `is_riverbank_reinforced`. During "Ruined mill", the village fieldwork and the millstones (the mill's weightlifting) are closed:
+  `LocationActivity` takes `display_conditions`, and `can_work()` checks them, so an activity under way stops.
+- Pathing is refreshed when an event starts or ends (`check_world_events()`), so a closed location leaves the routes at once.
 
 ## 7. Memories for more NPCs
 
@@ -596,6 +688,11 @@ regression like the others.
 - Found on the way: the travel skills' modifiers were cached once and never updated, so a Running level-up shortened travel
   only after a reload. `fill_connections()` now recalculates them.
 
+### Done (phase C)
+
+- Piety: xp from each altar offering (25, 50 for a greater one); 15 levels, `base_xp_cost` 20, `xp_scaling` 1.5, and
+  `max_level_coefficient` 1.5 multiplies the duration of blessings. Milestones: Persistence xp ×1.05 at 5, all xp ×1.02 at 10.
+
 ## 18. More books
 
 ### What exists
@@ -628,7 +725,7 @@ Each phase is one pull request with its tests, docs and changelog.
 |---|---|---|
 | A (done) | 4 (mod), 2 (reputation tiers, Swamp region), 7 (memories), 17 (Patience, Wanderlust; Gluttony existed) | small, no new engine |
 | B (done) | the contract engine, 1 (guild, ranks, exams), 12 (commissions), `report_game_event` | the biggest engine, used by two features |
-| C | 3 (altar, Piety), 5 (weather condition and content), 6 (three events) | content on existing systems |
+| C (done) | 3 (altar, Piety), 5 (weather condition and content), 6 (three events) | content on existing systems |
 | D | 9 (weapon stances), 8 (guardians) | combat; the guardians need guild rank A |
 | E | 11 (salvaging), 13 (regional prices), 14 (upgrades and garden) | economy |
 | F | 18 (books), a balance pass, the balance model if souls changed | ties everything together |

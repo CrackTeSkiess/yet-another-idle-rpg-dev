@@ -2470,9 +2470,10 @@ function update_displayed_normal_location(location) {
     });
 
     if(interactables.length > 0) {
-        location_choice_divs["dialogues"] = create_location_choice_dropdown({name: "Interact with something", icon: "question_answer", class_name: "choice_dialogue"});
+        //its own key: sharing "dialogues" replaced the people to talk to where there are both (the temple's priestess and altar)
+        location_choice_divs["interactables"] = create_location_choice_dropdown({name: "Interact with something", icon: "question_answer", class_name: "choice_interact"});
 
-        location_choice_divs["dialogues"].append(...create_location_choices({location: location, category: "interact"}));
+        location_choice_divs["interactables"].append(...create_location_choices({location: location, category: "interact"}));
     }
     
 
@@ -4023,7 +4024,7 @@ function create_gathering_tooltip(location_activity) {
     gathering_tooltip.classList.add("job_tooltip");
     gathering_tooltip.dataset.job_tooltip = location_activity.activity_id;
     
-    const {gathering_time_needed, gained_resources} = location_activity.getActivityEfficiency();
+    const {gathering_time_needed, gained_resources, is_slowed_by_rain} = location_activity.getActivityEfficiency();
 
     let skill_names = "";
     let tooltip_content = "";
@@ -4046,7 +4047,7 @@ function create_gathering_tooltip(location_activity) {
         tooltip_content += `<span class="activity_efficiency_info">Efficiency scaling:<br>"${skill_names}" skill lvl ${location_activity.gained_resources.skill_required[0]} to ${location_activity.gained_resources.skill_required[1]}</span><br><br>`;
     }
 
-    tooltip_content += `Every ${format_working_time(gathering_time_needed)}, chance to find:`;
+    tooltip_content += `Every ${format_working_time(gathering_time_needed)}${is_slowed_by_rain ? " (slowed by the rain)" : ""}, chance to find:`;
     for(let i = 0; i < gained_resources.length; i++) {
         const count = gained_resources[i].count;
         tooltip_content += `<br>x${count[0]===count[1]?count[0]:`${count[0]}-${count[1]}`} "${obscure_name(gained_resources[i].name)}" at ${Math.round(100*gained_resources[i].chance)}%`;
@@ -4077,7 +4078,7 @@ function update_gathering_tooltip(activity) {
         return;
     }
     
-    const {gathering_time_needed, gained_resources} = activity.getActivityEfficiency();
+    const {gathering_time_needed, gained_resources, is_slowed_by_rain} = activity.getActivityEfficiency();
 
     let skill_names = "";
     let tooltip_content = "";
@@ -4088,7 +4089,7 @@ function update_gathering_tooltip(activity) {
     if(activity.gained_resources.skill_required) {
         tooltip_content = `<span class="activity_efficiency_info">Efficiency scaling:<br>"${skill_names}" skill lvl ${activity.gained_resources.skill_required[0]} to ${activity.gained_resources.skill_required[1]}</span><br><br>`;
     }
-    tooltip_content += `Every ${format_working_time(gathering_time_needed)}, chance to find:`;
+    tooltip_content += `Every ${format_working_time(gathering_time_needed)}${is_slowed_by_rain ? " (slowed by the rain)" : ""}, chance to find:`;
     for (let i = 0; i < gained_resources.length; i++) {
         tooltip_content += `<br>x${gained_resources[i].count[0] === gained_resources[i].count[1] ? gained_resources[i].count[0] : `${gained_resources[i].count[0]}-${gained_resources[i].count[1]}`} "${obscure_name(gained_resources[i].name)} " at ${Math.round(100*gained_resources[i].chance)}%`;
         if(gained_resources[i].conditions_text) {
@@ -4956,6 +4957,8 @@ function start_game_action_display({npc_id, interactable_id, action_key}) {
     let action;
     if(npc_id) {
         action = NPCRegistry.get(npc_id).getDialogueComponent().actions[action_key];
+    } else if(interactable_id) {
+        action = interactableRegistry.get(interactable_id).getDialogueComponent().actions[action_key];
     } else {
         action = current_location.actions[action_key];
     }

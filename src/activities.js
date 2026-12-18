@@ -64,12 +64,14 @@ class Gathering extends Training {
         base_skills_names,
         is_unlocked,
         required_tool_type,
+        rain_time_multiplier = 1,
         getBackgroundNoises = null
     }) {
         super({name, description, action_text, base_skills_names, is_unlocked, getBackgroundNoises});
         this.type = "GATHERING";
         this.tags["gathering"] = true;
         this.required_tool_type = required_tool_type;
+        this.rain_time_multiplier = rain_time_multiplier; //multiplies the gathering time while it rains on the hero (not under a roof)
         //drops are defined in locations
     }
 }
@@ -154,6 +156,7 @@ class Gathering extends Training {
 (function(){
     activities["mining"] = new Gathering({
         name: "mining",
+        rain_time_multiplier: 1.2, //wet handles and mud
         action_text: "Swinging the pickaxe",
         description: "Swing you pickaxe against the hard rock",
         base_skills_names: ["Mining"],
@@ -172,6 +175,7 @@ class Gathering extends Training {
     });
     activities["woodcutting"] = new Gathering({
         name: "woodcutting",
+        rain_time_multiplier: 1.2, //wet handles and mud
         action_text: "Gathering wood",
         description: "Chop chop",
         base_skills_names: ["Woodcutting"],

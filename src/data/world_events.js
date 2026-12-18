@@ -220,6 +220,117 @@ world_events["Village feast"] = new WorldEvent({
     witness_rewards: {items: [{item: "Roasted rat meat", count: 3}], xp: 50},
 });
 
+world_events["Fever in the slums"] = new WorldEvent({
+    //bringing remedies to the old woman of the slums while it lasts (data/dialogues.js) contains it
+    name: "world event slums fever name",
+    description: "world event slums fever desc",
+    notice_text: "world event slums fever notice",
+    witness_text: "world event slums fever witness",
+    start: {year: 999, month: 4, day: 12, hour: 8, minute: 0},
+    duration: 4320,
+    location_id: "Slums",
+    memory: "Fever in the slums",
+    noticed_from: "location",
+    outcomes: [
+        {
+            id: "contained",
+            name: "world event slums fever outcome contained",
+            text: "world event slums fever outcome contained text",
+            conditions: {flags: ["is_slums_fever_contained"]},
+            rewards: {reputation: {Slums: 50}},
+        },
+        {
+            id: "spread",
+            name: "world event slums fever outcome spread",
+            text: "world event slums fever outcome spread text",
+        },
+    ],
+});
+
+world_events["Grateful slums"] = new WorldEvent({
+    //the old woman of the slums sells remedies at cost while it lasts (data/traders.js)
+    name: "world event grateful slums name",
+    description: "world event grateful slums desc",
+    notice_text: "world event grateful slums notice",
+    witness_text: "world event grateful slums witness",
+    start: {year: 999, month: 4, day: 15, hour: 8, minute: 0},
+    duration: 10080,
+    location_id: "Slums",
+    memory: "Grateful slums",
+    noticed_from: "location",
+    follows: {event: "Fever in the slums", outcome: "contained"},
+});
+
+world_events["Quarantine"] = new WorldEvent({
+    //the guards close the slums (start_conditions of the Slums, data/locations.js): nobody goes in while it lasts
+    name: "world event quarantine name",
+    description: "world event quarantine desc",
+    notice_text: "world event quarantine notice",
+    witness_text: "world event quarantine witness",
+    start: {year: 999, month: 4, day: 15, hour: 8, minute: 0},
+    duration: 2880,
+    location_id: "Town outskirts",
+    memory: "Quarantine",
+    noticed_from: "location",
+    follows: {event: "Fever in the slums", outcome: "spread"},
+    witness_rewards: {memories: ["Fever in the slums"]}, //the guards tell the hero when the fever broke out
+});
+
+world_events["Summer fair"] = new WorldEvent({
+    //a fair merchant (data/traders.js) and three contests (actions of the Town square, data/locations.js), only while it lasts
+    name: "world event summer fair name",
+    description: "world event summer fair desc",
+    notice_text: "world event summer fair notice",
+    witness_text: "world event summer fair witness",
+    start: {year: 999, month: 4, day: 15, hour: 10, minute: 0},
+    duration: 720,
+    location_id: "Town square",
+    memory: "Summer fair",
+    noticed_from: "location",
+});
+
+world_events["River flood"] = new WorldEvent({
+    //the riverbank reinforced with the millers beforehand (data/dialogues.js) holds the river back
+    name: "world event river flood name",
+    description: "world event river flood desc",
+    notice_text: "world event river flood notice",
+    witness_text: "world event river flood witness",
+    start: {year: 999, month: 4, day: 20, hour: 6, minute: 0},
+    duration: 2880,
+    location_id: "Village",
+    memory: "River flood",
+    noticed_from: "location",
+    outcomes: [
+        {
+            id: "held",
+            name: "world event river flood outcome held",
+            text: "world event river flood outcome held text",
+            conditions: {flags: ["is_riverbank_reinforced"]},
+            rewards: {reputation: {Village: 50}},
+        },
+        {
+            id: "flooded",
+            name: "world event river flood outcome flooded",
+            text: "world event river flood outcome flooded text",
+        },
+    ],
+});
+
+world_events["Ruined mill"] = new WorldEvent({
+    //the millers can't grind (Eastern mill) and the fields are under water (Village fieldwork) while it lasts (data/locations.js)
+    name: "world event ruined mill name",
+    description: "world event ruined mill desc",
+    notice_text: "world event ruined mill notice",
+    witness_text: "world event ruined mill witness",
+    start: {year: 999, month: 4, day: 22, hour: 6, minute: 0},
+    duration: 7200,
+    location_id: "Village",
+    memory: "Ruined mill",
+    noticed_from: "location",
+    follows: {event: "River flood", outcome: "flooded"},
+    witness_rewards: {memories: ["River flood"]}, //the villagers tell the hero when the river rose
+});
+
 Object.keys(world_events).forEach(event_id => {
     world_events[event_id].id = event_id;
 });

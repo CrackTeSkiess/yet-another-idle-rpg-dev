@@ -2,7 +2,7 @@
 
 import { skills } from "./data/skills.js";
 import { character } from "./data/character.js";
-import { get_context } from "./main.js";
+import { get_context, current_location } from "./main.js";
 
 
 const speed_modifiers_from_skills = {};
@@ -111,7 +111,8 @@ class Pathfinder {
         this.update_time_skill_modifiers();
         const global_modifier = this.get_global_travel_modifier();
         Object.values(locations).forEach(location => {
-            if(location.canBeStarted(get_context())) { //don't bother if it's unavailable
+            //don't bother if it's unavailable, unless the hero is there (a location closed while they're in it can still be left)
+            if(location.canBeStarted(get_context()) || location.id === current_location?.id) {
                 if(location.tags.combat_zone) {
                     
                     const travel_time_to_here = location.parent_location.connected_locations.find(x => x.location === location).travel_time ?? default_travel_time;

@@ -37,6 +37,20 @@
             }
         ],
 
+        items_by_tag: { //items that have that tag (e.g. "gem"), all stacks counted together
+            "tag": {
+                count: Number,
+                remove_on_success: Boolean, //game actions: the cheapest ones go first (see remove_matching_items in main.js)
+            }
+        },
+
+        items_by_material_type: { //materials of that material_type (e.g. "healing herb"), all stacks counted together
+            "material_type": {
+                count: Number,
+                remove_on_success: Boolean,
+            }
+        },
+
         tools_by_slot: [
             
         ]
@@ -71,6 +85,15 @@
             to: Number,
         }
 
+        weather: { //see weather.js; get_context() gives context.weather
+            raining: Boolean, //it rains (true) or doesn't (false) now; the rain cycle is the same everywhere
+            rained_recently: Boolean, //it rains now or rained the day before (true), or neither (false)
+            temperature: { //the temperature where the hero is, in °C, as shown (min and max included)
+                min: Number,
+                max: Number,
+            }
+        }
+
         flags: [String] //global flags required
 
         relative_height: { //short / average / tall, relative to race
@@ -92,6 +115,11 @@
         race_type: {
             any: [String],
             all: [String]
+        }
+
+        effect_groups: { //group tags of the active effects (see active_effects.js); each a String or an array of Strings, all have to match
+            active: String|[String], //an active effect is in that group
+            inactive: String|[String], //no active effect is in that group
         }
 
         guild_ranks: { //at least that rank (index in the guild's rank_names, see data/guilds.js)
@@ -209,6 +237,18 @@ const process_conditions = (conditions, context) => {
             }
         });
     }
+    //items by tag or material type: all the matching stacks count together
+    const count_matching = (matches) => Object.values(character.getItems()).reduce((sum, stack) => sum + (matches(stack.item) ? stack.count : 0), 0);
+    Object.keys(conditions[0].items_by_tag || {}).forEach(tag => {
+        if(count_matching(item => item.tags?.[tag]) < conditions[0].items_by_tag[tag].count) {
+            met = 0;
+        }
+    });
+    Object.keys(conditions[0].items_by_material_type || {}).forEach(material_type => {
+        if(count_matching(item => item.material_type === material_type) < conditions[0].items_by_material_type[material_type].count) {
+            met = 0;
+        }
+    });
     if(!met) {
         return met;
     }
@@ -308,6 +348,25 @@ const process_conditions = (conditions, context) => {
     if(conditions[0].hours) {
         if(!is_hour_in_range(context.current_game_time.hour, conditions[0].hours)) {
             met = 0;
+        }
+    }
+
+    //checks the weather (a context without it meets no weather condition)
+    if(conditions[0].weather) {
+        const weather = context.weather;
+        const {raining, rained_recently, temperature} = conditions[0].weather;
+        if(!weather) {
+            met = 0;
+        } else {
+            if(typeof raining === "boolean" && weather.raining !== raining) {
+                met = 0;
+            }
+            if(typeof rained_recently === "boolean" && weather.rained_recently !== rained_recently) {
+                met = 0;
+            }
+            if(temperature && (weather.temperature < (temperature.min ?? -Infinity) || weather.temperature > (temperature.max ?? Infinity))) {
+                met = 0;
+            }
         }
     }
 
@@ -435,6 +494,16 @@ const process_conditions = (conditions, context) => {
                 met = 0;
             }
         });
+    }
+
+    if(conditions[0].effect_groups) {
+        //context.active_effect_groups: group tags of the active effects
+        const groups = context.active_effect_groups || [];
+        const list = (value) => value === undefined ? [] : [].concat(value);
+        if(list(conditions[0].effect_groups.active).some(group => !groups.includes(group))
+           || list(conditions[0].effect_groups.inactive).some(group => groups.includes(group))) {
+            met = 0;
+        }
     }
 
     return met;

@@ -76,6 +76,14 @@ const claimed_item_count_rewards = {};
             recipes: [{category: "alchemy", subcategory: "items", recipe_id: "Moonlight balm"}],
         },
     };
+    item_count_rewards["sunpetal bundle"] = {
+        item_id: "Sunpetal",
+        count: 4,
+        message: "The sunpetals are still warm in your hands. Steeped and bottled, they might keep that warmth for later",
+        rewards: {
+            recipes: [{category: "alchemy", subcategory: "items", recipe_id: "Sunpetal draught"}],
+        },
+    };
     item_count_rewards["gloomcap bundle"] = {
         item_id: "Gloomcap",
         count: 10,

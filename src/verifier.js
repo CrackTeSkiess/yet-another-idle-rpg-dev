@@ -1,4 +1,4 @@
-import { effect_templates } from "./active_effects.js";
+import { effect_templates, blessing_effects } from "./active_effects.js";
 import { activities } from "./activities.js";
 import { character } from "./data/character.js";
 import { dialogues } from "./data/dialogues.js";
@@ -102,6 +102,53 @@ function verify_time_conditions(conditions) {
                 });
             });
         }
+        if(condition.weather) {
+            const weather = condition.weather;
+            Object.keys(weather).forEach(key => {
+                if(!["raining", "rained_recently", "temperature"].includes(key)) {
+                    issues.push(`unknown weather condition "${key}" (should be one of: raining, rained_recently, temperature)`);
+                }
+            });
+            ["raining", "rained_recently"].forEach(key => {
+                if(key in weather && typeof weather[key] !== "boolean") {
+                    issues.push(`weather ${key} should be true or false, not "${weather[key]}"`);
+                }
+            });
+            if("temperature" in weather) {
+                const {min, max, ...rest} = weather.temperature || {};
+                if(Object.keys(rest).length || (min === undefined && max === undefined)) {
+                    issues.push(`weather temperature takes min and/or max, got ${JSON.stringify(weather.temperature)}`);
+                }
+                [min, max].filter(value => value !== undefined && typeof value !== "number").forEach(value => {
+                    issues.push(`weather temperature bound "${value}" should be a number`);
+                });
+                if(typeof min === "number" && typeof max === "number" && min > max) {
+                    issues.push(`weather temperature min ${min} is above max ${max}`);
+                }
+            }
+        }
+        if(condition.effect_groups) {
+            const known_groups = new Set(Object.values(effect_templates).flatMap(effect => Object.keys(effect.group_tags || {})));
+            Object.keys(condition.effect_groups).forEach(key => {
+                if(!["active", "inactive"].includes(key)) {
+                    issues.push(`unknown effect_groups condition "${key}" (should be active or inactive)`);
+                    return;
+                }
+                [condition.effect_groups[key]].flat().filter(group => !known_groups.has(group)).forEach(group => {
+                    issues.push(`effect_groups ${key} "${group}" is the group of no active effect`);
+                });
+            });
+        }
+        [["items_by_tag", item => tag => item.tags?.[tag]], ["items_by_material_type", item => type => item.material_type === type]].forEach(([key, matcher]) => {
+            Object.keys(condition[key] || {}).forEach(value => {
+                if(!Object.values(item_templates).some(item => matcher(item)(value))) {
+                    issues.push(`${key} "${value}" matches no item`);
+                }
+                if(!(condition[key][value]?.count > 0)) {
+                    issues.push(`${key} "${value}" needs a count above 0`);
+                }
+            });
+        });
         if(condition.world_events) {
             Object.keys(condition.world_events).forEach(key => {
                 if(!["active", "inactive", "witnessed", "not_witnessed", "outcomes"].includes(key)) {
@@ -681,6 +728,48 @@ function Verify_Game_Objects() {
         console.log(`Finished verifying interactables in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound issue in ${interactable_results[1]} out of ${interactable_results[0]}`);
     } else {
         console.log(`Finished verifying ${interactable_results[0]} interactables in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
+    }
+
+    start_time = performance.now();
+    let blessing_results = [0,0];
+    console.log("Began verifying altar blessings.");
+    valid_moon_phases.forEach(phase => {
+        let has_issue = false;
+        const list = blessing_effects[phase];
+        if(!Array.isArray(list) || list.length !== 2) {
+            has_issue = true;
+            console.error(`Moon phase "${phase}" needs two blessings (lesser and greater) in blessing_effects.`);
+        } else {
+            list.forEach((effect_id, index) => {
+                const effect = effect_templates[effect_id];
+                if(!effect) {
+                    has_issue = true;
+                    console.error(`Blessing "${effect_id}" of moon phase "${phase}" is not an existing effect.`);
+                } else if(effect.group_tags?.blessing !== index + 1) {
+                    has_issue = true;
+                    console.error(`Blessing "${effect_id}" of moon phase "${phase}" should have group_tags.blessing ${index + 1}.`);
+                }
+            });
+        }
+        blessing_results[0]++;
+        blessing_results[1]+=has_issue;
+        results[0]++;
+        results[1]+=has_issue;
+    });
+    Object.keys(blessing_effects).forEach(phase => {
+        if(!valid_moon_phases.includes(phase)) {
+            blessing_results[0]++;
+            blessing_results[1]++;
+            results[0]++;
+            results[1]++;
+            console.error(`blessing_effects has an entry for "${phase}", which is not a moon phase.`);
+        }
+    });
+    end_time = performance.now();
+    if(blessing_results[1] > 0) {
+        console.log(`Finished verifying blessings in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound issue in ${blessing_results[1]} out of ${blessing_results[0]} moon phases`);
+    } else {
+        console.log(`Finished verifying blessings of ${blessing_results[0]} moon phases in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
     }
 
 
@@ -1491,6 +1580,11 @@ function verify_rewards(rewards, source_type, source_key, subsource_key) {
                         is_correct = false;
                     }
                 });
+            } else if(reward_type === "blessing") {
+                if(![1, 2].includes(rewards_to_process[i][reward_type]?.tier)) {
+                    console.error(create_reward_error_message(source_type, source_key, subsource_key) + `blessing tier should be 1 (lesser) or 2 (greater)`);
+                    is_correct = false;
+                }
             } else if(reward_type === "move_to") {
                 if(!locations[rewards_to_process[i][reward_type].location]) {
                     console.error(create_reward_error_message(source_type, source_key, subsource_key) + `non-existent location '${rewards_to_process[i][reward_type].location}' listed for moving to`);

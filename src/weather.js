@@ -192,7 +192,29 @@ function get_current_temperature_smoothed() {
  * based on a simple 13-long cycle
  */
 function is_raining() {
-    return rain_cycle[current_game_time.day_count%13] < 0;
+    return is_rain_day(current_game_time.day_count);
+}
+
+/**
+ * @param {Number} day_count 
+ * @returns {Boolean} whether it rains on that day (the cycle is the same everywhere)
+ */
+function is_rain_day(day_count) {
+    return rain_cycle[((day_count%13)+13)%13] < 0;
+}
+
+/**
+ * @returns {Boolean} it rains, or it rained the day before (for what grows after rain, the condition weather.rained_recently)
+ */
+function has_rained_recently() {
+    return is_rain_day(current_game_time.day_count) || is_rain_day(current_game_time.day_count - 1);
+}
+
+/**
+ * @returns {Boolean} it rains and the hero isn't under a roof (gathering outside is slower, see rain_time_multiplier in activities.js)
+ */
+function is_hero_in_rain() {
+    return is_raining() && !!current_location && !current_location.is_under_roof;
 }
 
 function get_current_light_level() {
@@ -253,4 +275,5 @@ function get_current_light_level_for_roofed_location() {
 
 export {
     get_current_temperature_smoothed, is_raining, get_current_light_level, get_current_light_level_for_roofed_location,
+    is_rain_day, has_rained_recently, is_hero_in_rain,
 };
