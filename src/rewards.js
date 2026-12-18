@@ -131,6 +131,15 @@ class Rewards {
         this.memories = data.memories;
         //[String], memory keys (see data/memories.js); kept through regressions, unlike flags
 
+        this.guilds = data.guilds;
+        //[String], guild keys (see data/guilds.js) the hero joins, at the lowest rank
+
+        this.guild_rank = data.guild_rank;
+        //{ "guild_key": Number } //raises the hero's rank in that guild to this rank index (never lowers it); replayed on load like other unlocks
+
+        this.guild_xp = data.guild_xp;
+        //{ "guild_key": Number } //guild xp gained (see contracts.js); not replayed on load
+
         this.locks = data.locks;
         /*
         {
@@ -187,6 +196,7 @@ const reward_keys = [
     "housing", "items", "locations", "locks", "messages", "money", "move_to", "npcs",
     "quest_progress", "quests", "recipes", "reputation", "skill_xp", "skills", "stances",
     "textlines", "traders", "xp", "active_effects", "progress_timer", "achievements", "memories",
+    "guilds", "guild_rank", "guild_xp",
 ];
 const special_keys = ["required_clear_count", "chance"];
 const lock_keys = ["actions", "locations", "npcs", "quests", "textlines"];

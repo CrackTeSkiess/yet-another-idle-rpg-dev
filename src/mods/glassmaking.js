@@ -14,6 +14,11 @@ console.log("Glassmaking mod loaded");
     Originally created by OnonokiNonon
 
     Incorporated into the code, left as a proof of concept
+
+    Its content is now part of the core game, in a newer form: the items in items.js, the recipes in crafting_recipes.js,
+    the "sand" activities of the Village and the Lake beach in data/locations.js, and the book "A Glint On The Sand"
+    (which also teaches the Glass bottle and unlocks the Lake beach sand). Importing this file would overwrite those
+    definitions with these older ones, so it is only an example of how a mod adds content from outside the core files.
     
 */
 

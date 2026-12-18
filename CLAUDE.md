@@ -62,7 +62,8 @@ style.css           all styling
 help.html           in-game help page
 changelog.html      player-facing changelog (collapsible sections per version)
 docs/               design notes (materials.md: materials by monster class and their sources; crafting.md: their recipes and stations;
-                    zones.md: the class C to S zones added for the last sources)
+                    zones.md: the class C to S zones added for the last sources; gameplay.md: the plan of the next
+                    gameplay improvements)
 build.js            esbuild bundling + version string rewrite in index.html
 locales/english.js  all translatable text (dialogues, UI, skills, locations, achievements...)
 resources/          fonts, images, HackTimer (keeps timers running in background tabs)
@@ -77,18 +78,19 @@ src/
   items.js, enemies.js, active_effects.js, crafting_recipes.js, crafting_component_filling.js,
   quests.js, activities.js, combat_stances.js, conditions.js, rewards.js, delayed_rewards.js,
   trade.js, market_saturation.js, weather.js, game_time.js, pathfinding.js, races.js,
-  reputation.js, character_creation.js, particles.js, misc.js, regression.js, balance_model.js
+  reputation.js, character_creation.js, particles.js, misc.js, regression.js, balance_model.js,
+  contracts.js (contract engine)
   data/             content definitions and registries: locations, dialogues, skills, npcs,
                     traders, inventory_templates, interactables, achievements, guilds,
                     storage, character, component_references, soul_upgrades, monster_classes,
-                    loop_challenges, memories, omens, world_events, gems
+                    loop_challenges, memories, omens, world_events, gems, contracts
   models/           classes: Location types, Person/Hero/NPC, Interactable, Skill, Combat,
                     GameAction/DialogueAction, Achievement, StatHaver, TradeItem, Story
   components/       composable parts: availability, dialogue, inventory, equipment,
                     levelable, trader, bio, notification, guild_member
   ui/               combat_display.js
   mods/             debug_screen.js (DataViewer, imported by main.js), map.js,
-                    glassmaking.js (proof-of-concept content mod, not imported)
+                    glassmaking.js (proof-of-concept content mod, not imported; its content is in the core now)
 ```
 
 ## Architecture notes
@@ -122,9 +124,34 @@ src/
 - **Item count rewards** (`src/data/item_count_rewards.js`): a one-time reward given the first time the
   hero holds N of an item. It is checked every tick. The ids of claimed rewards are saved, and their
   unlocks are re-applied on load.
-- **Habit skills**: `Stubbornness`, `Greed` and `Curiosity` gain XP from behaviour, not from training.
-  The hooks are in `kill_player`, `add_money_to_character` and `start_textline`. Curiosity counts each
-  textline once (`picked_textlines`, saved).
+- **Habit skills**: `Stubbornness`, `Greed`, `Curiosity`, `Patience` and `Wanderlust` gain XP from behaviour, not from
+  training. The hooks are in `kill_player`, `add_money_to_character`, `start_textline`, the gathering tick (1 xp per minute of a
+  `GATHERING` activity) and `change_location` (1 xp per minute of travel). Curiosity counts each textline once
+  (`picked_textlines`, saved). Patience's coefficient (0.9 at max) multiplies the gathering time in `getActivityEfficiency()`;
+  Wanderlust's multiplies every travel time (`global_travel_skills` in `pathfinding.js`). `fill_connections()` recalculates
+  the travel skills' cached modifiers, so a level-up applies without a reload. (Gluttony, which grows by eating, is older.)
+- **Reputation tiers** (`src/data/reputation_tiers.js`): `character.reputation` has the regions Village, Slums, Town and Swamp.
+  Reputation isn't saved: `load()` rebuilds it by replaying quests, quest tasks and clear rewards, so a new source of reputation
+  that isn't replayed must be added back on load. Textlines record theirs in `textline_reputation` (saved), and the outcomes of
+  world events are read from `world_event_state.outcomes`. At 100, 300, 600 and 1000, `check_reputation_tiers()` (every tick)
+  processes a region's tier rewards once and saves its id in `claimed_reputation_tiers`; `load()` replays their unlocks without
+  achievements. Both keys are reset by a regression. A tier can have a `property_discount`: `get_property_price()` (locations.js)
+  takes it off the price of properties sold in that region (`get_location_region()`). The verifier checks the tiers.
+- **Guild and contracts** (`src/contracts.js`, data in `src/data/contracts.js`, `docs/gameplay.md` items 1 and 12): a `ContractBoard`
+  is a guild's board (`guild_id`, weekly offers) or an NPC's commissions (`npc_id`, `refresh: "commission"`, one offer at a time, the next
+  `config.commission_refresh_days` after a hand-in, `config.commission_refused_days` after a refusal, a gift every
+  `config.commission_gift_every`). A `ContractTemplate` has a `kind` (`kill`: `target.enemies`, the hero's bestiary kills; `gather` and
+  `craft`: `target.item`, counted from `report_game_event`; `deliver`: `target.item` in the inventory at hand-in, optional `min_quality`,
+  lowest qualities taken first), a `count` range, a guild `rank`, `conditions`, and `per_unit` money and guild xp or a `value_multiplier`
+  (commissions: × the item's value at that quality). Count and rewards are fixed when the offer is drawn. `contract_state` is saved as
+  `contracts`; its `reputation` is added back on load (reputation isn't saved). Boards show under "Contracts" at their location
+  (`get_location_boards()`, refreshed lazily when the location is drawn; a commission board only once one of its templates fits); `take_contract`, `hand_in_contract`, `abandon_contract` and
+  `refuse_commission` are on `window`. The Adventurers' guild: the receptionist's "guild register" action (level 5, 5 silver), ranks
+  F to X, guild xp `config.guild_rank_base_xp × xp_scaling^(rank-1)` for the exam to a rank (condition `guild_exam: {guild: rank}`),
+  exams are `ChallengeZone`s "Guild exam (E)" … "(X)" whose `repeatable_reward` has `guild_rank`. Rewards take `guilds`, `guild_rank`
+  and `guild_xp`. `getGuildRank()` is -1 outside a guild. The guild component is saved as `guild`. A regression resets both;
+  `regression_state.highest_guild_ranks` and the memory "Guild exams" (free registration, no xp needed for exams up to that rank) stay.
+  The journal's "Guild" tab is `update_displayed_guilds()`. The verifier checks boards, templates and the guild rewards.
 - **Titles**: an achievement can have a `title` translation key. `character.selected_title` stores an
   achievement id and is saved. The selector next to the hero's name is filled by
   `update_displayed_character_title()`.
@@ -183,6 +210,9 @@ src/
   remembered in), and the condition `regression: {memories: {all, any, none}}` checks them (`get_context()` lists the ids).
   That's how content lets the hero use in a later loop what they learned in an earlier one: the village elder's `"deja vu"`
   textline (shown with the memory "Elder's request", given by `"need to"`) skips his introduction and gives the same rewards.
+  The same goes for the old craftsman (`"lessons"`, "Craftsman's lessons"), the village guard (`"drills"`, "Guard's drills"),
+  the farm supervisor (`"boars"`, "The boar problem", no strength test) and the swampland chief (`"swampchief remember"`,
+  "Tribe customs").
   When a memory is added to a textline, also lock the shortcut from the normal line (`locks_lines`), so it can't be used in
   the same loop. `catch_up_memories()` (startup) remembers what textlines in `picked_textlines` give, for saves that went
   past them before the memory existed. The limbo lists the memories; the verifier checks ids in rewards and conditions.
@@ -196,7 +226,8 @@ src/
   Step 8, **omens** (`src/data/omens.js`): `config.omen_count` goals drawn for the next life by `draw_omens()` (in `regress()`, right
   after `close_loop()`), into `regression_state.omens` (`{life, list, rerolls, started}`; none before the first regression). The limbo
   lists them, and each can be rerolled for stored souls (`reroll_omen()`, cost from the last life's souls, doubled for each reroll in
-  the same limbo). `start_omens()` runs on waking up. main.js reports events with `advance_omen_progress(event, details)`: `kill`
+  the same limbo). `start_omens()` runs on waking up. main.js reports events with `report_game_event(event, details)`, which advances
+  the omens (`advance_omen_progress`) and then the contracts: `kill`
   (`kill_target`), `clear` (`finish_combat_round`, not story fights), `craft` (next to each `total_crafting_successes`), `gather`,
   `level` (`add_xp_to_character`), `lingering` (`check_lingering_souls`), `wound` (`kill_player`, it makes "Unbroken" fail), `vengeance`
   (`kill_target`, step 13), and
@@ -379,6 +410,11 @@ src/
 
 ## Known issues / gotchas
 
+- **A textline is finished once it's locked.** Locks (`locks_lines`, `rewards.locks.textlines`) set textlines locked, not
+  finished, so `Textline.isFinished()` returns true for either. Before that, every check of a textline's `isFinished()` failed:
+  the guard's third stance was never offered, and NPC descriptions never changed. `catch_up_finished_textlines()` (startup)
+  gives the third stance to saves that missed it.
+
 - **Import paths must match file names exactly, including case.** Upstream development happens on a
   case-insensitive filesystem, where `../models/NPC.js` happily resolves to `npc.js`. On Linux and on
   GitHub Pages it returns a 404 and the game never starts. This happened before with `npcs.js` and
@@ -403,6 +439,9 @@ src/
   (the constructor registered them before ids existed), so their recipe unlocks were lost. `load()` skips
   that key and recovers what it can: recipes from finished actions and from the swampland cook's two
   textlines. Recipes given with `give()` in such a save cannot be recovered.
+- **Dialogue actions**: `finish_game_action()` passed `dialogue_source` to `get_game_action_result()`, which looked the action up by a
+  `dialogue_key` it never got, so every dialogue action that met its conditions threw (the gate guard's fee did nothing). It now
+  passes the action itself. In tests, start a dialogue action by clicking its `[data-location_action]` element.
 - **Combat effect popups**: `do_effect_animation()` (`src/ui/combat_display.js`) shows the message of an enemy's `on_hit` (or a
   fighter's `on_damaged`) in the `.combat_effect_popup` of the target's fighter div, so every fighter div needs one. The hero's had
   none, so every `on_hit` message on the hero (frogs, dragonflies, basilisk) threw and cut the attack short. This is fixed now.
@@ -411,7 +450,8 @@ src/
   progress: none is placed in a location yet.
 - `src/mods/glassmaking.js` is a proof-of-concept content mod that nothing imports. It loads, and the
   verifier passes with it. Inventory templates are lists of `TradeItemGroup`s, so a mod wraps the trade
-  items it adds in a group.
+  items it adds in a group. Its content (sand, potash, raw glass, phials, the book) is in the core now, in a newer form,
+  so importing it would overwrite the core definitions with older ones: it's only an example of a mod.
 - The local clone may be shallow (`git rev-parse --is-shallow-repository`). Run `git fetch --unshallow`
   for the full history.
 

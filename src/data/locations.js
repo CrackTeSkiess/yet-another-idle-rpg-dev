@@ -7,6 +7,7 @@ import { GameAction } from "../models/game_action.js";
 import { fill_market_regions } from "../market_saturation.js";
 import { global_flags } from "../main.js";
 import { availabilities } from "./component_references.js";
+import { get_property_discount } from "./reputation_tiers.js";
 import { LocationType, SafeLocation, CombatZone, ChallengeZone, LocationCrafting, 
     LocationHousing, LocationProperty, LocationActivity, LocationGatheringActivity } from "../models/location.js";
 const locations = {}; //contains all the created locations
@@ -1648,6 +1649,13 @@ There's another gate on the wall in front of you, but you have a strange feeling
             noises.push("...I really don't get how they aren't famous yet, but...", "...I really think they could even fight HER...","...yes, of course as a team and not alone...", "...too bad she retired to who knows where.");
             return noises;
         },
+        npcs: ["guildReceptionist"],
+        //bunks upstairs, for members of rank B and above (unlocked by the exam to rank B)
+        housing: new LocationHousing({
+            is_unlocked: false,
+            sleeping_xp_per_tick: 4,
+            text_to_sleep: "sleep text guild bunk",
+        }),
         is_under_roof: true,
         is_temperature_static: true,
         static_temperature: 20,
@@ -1675,6 +1683,40 @@ There's another gate on the wall in front of you, but you have a strange feeling
         {location: locations["Antique store"], travel_time: 4},
         {location: locations["Gallows"], travel_time: 4},
     );
+
+    //rank exams of the adventurers' guild (data/guilds.js): opened by the receptionist once the hero can take them, locked when passed
+    //(story fights lock themselves on their first clear)
+    //each passed exam raises the rank, and the first one gives the memory "Guild exams" (see get_guild_exam_rank() in main.js)
+    [
+        {rank: 1, name: "E", description: "A veteran in mismatched armour wants to see whether you can hold a weapon without hurting yourself"},
+        {rank: 2, name: "D", description: "A grizzled ranger tests whether you can keep up with a real hunt"},
+        {rank: 3, name: "C", description: "A guild knight in polished steel, who doesn't hold back much"},
+        {rank: 4, name: "B", description: "A scarred mercenary captain, who fights as if her life depended on it",
+         rewards: {housing: ["Adventurers' guild"]}},
+        {rank: 5, name: "A", description: "One of the guild's elite, said to have cleared a dungeon on their own",
+         rewards: {achievements: ["Rank A"]}},
+        {rank: 6, name: "X", description: "The guild master in person, who left adventuring at the top and never lost the habit",
+         rewards: {achievements: ["Rank X"]}},
+    ].forEach(({rank, name, description, rewards = {}}) => {
+        const id = `Guild exam (${name})`;
+        locations[id] = new ChallengeZone({
+            description,
+            enemy_count: 1,
+            enemies_list: [`Guild examiner (${name})`],
+            enemy_group_size: [1,1],
+            is_unlocked: false,
+            name: id,
+            leave_text: "Withdraw from the exam",
+            parent_location: locations["Adventurers' guild"],
+            repeatable_reward: {
+                guild_rank: {Adventurer: rank},
+                memories: ["Guild exams"],
+                ...rewards,
+            },
+            unlock_text: `You can now take the exam for rank ${name} in the Adventurers' guild`,
+        });
+        locations["Adventurers' guild"].connected_locations.push({location: locations[id], custom_text: `Take the exam for rank ${name}`, travel_time: 0});
+    });
 
     locations["Temple district"] = new SafeLocation({
         connected_locations: [{location: locations["Town square"], travel_time: 20}],
@@ -2193,7 +2235,20 @@ There's another gate on the wall in front of you, but you have a strange feeling
             {
                 required_clear_count: 3,
                 locations: [{location: "Swampland tribe"}]
-            }
+            },
+            //the tribe hears about who keeps their hunting grounds safe
+            {
+                required_clear_count: 5,
+                reputation: {Swamp: 20},
+            },
+            {
+                required_clear_count: 10,
+                reputation: {Swamp: 30},
+            },
+            {
+                required_clear_count: 20,
+                reputation: {Swamp: 50},
+            },
         ]
     });
     locations["Swampland fields"].connected_locations.push({location: locations["The swamplands"], custom_text: "Wander randomly in the swamplands", travel_time: 45});
@@ -4677,4 +4732,28 @@ function get_properties_for_sale(location_id) {
     return Object.values(locations).filter(location => location.property?.sold_at === location_id && !location.isUnlocked());
 }
 
-export { locations, location_types, favourite_locations, get_properties_for_sale };
+/**
+ * @param {Object} location a property
+ * @returns {Number} its price, lowered by the reputation tier reached in the region it's sold in (data/reputation_tiers.js)
+ */
+function get_property_price(location) {
+    const region = get_location_region(locations[location.property.sold_at]);
+    return Math.round(location.property.price * (1 - get_property_discount(region)));
+}
+
+/**
+ * @param {Object} location
+ * @returns {String|undefined} its market (and reputation) region: its own, or that of the place a property is sold at
+ * (the Townhouse workshop is sold at the Townhouse, which is sold in the Artisans' quarter), or that of its parent location
+ */
+function get_location_region(location) {
+    for(let depth = 0; location && depth < 5; depth++) {
+        if(location.market_region) {
+            return location.market_region;
+        }
+        location = locations[location.property?.sold_at] || location.parent_location;
+    }
+    return undefined;
+}
+
+export { locations, location_types, favourite_locations, get_properties_for_sale, get_property_price, get_location_region };

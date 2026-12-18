@@ -94,7 +94,11 @@
             all: [String]
         }
 
-        guild_ranks: {
+        guild_ranks: { //at least that rank (index in the guild's rank_names, see data/guilds.js)
+            "guild_key": Number
+        }
+
+        guild_exam: { //the hero can take the exam to that rank now: a member of the rank below, with enough guild xp (see contracts.js)
             "guild_key": Number
         }
 
@@ -416,8 +420,18 @@ const process_conditions = (conditions, context) => {
     }
 
     if(conditions[0].guild_ranks) {
+        //getGuildRank() is -1 for a hero who isn't a member (it was undefined, which passed every rank)
         Object.keys(conditions[0].guild_ranks).forEach(guild => {
             if(character.getGuildMemberComponent().getGuildRank({guild_id: guild}) < conditions[0].guild_ranks[guild]) {
+                met = 0;
+            }
+        });
+    }
+
+    if(conditions[0].guild_exam) {
+        //the hero can take the exam to that rank (context.guild_exams: guild id -> rank of the exam the hero can take, see contracts.js)
+        Object.keys(conditions[0].guild_exam).forEach(guild => {
+            if(context.guild_exams?.[guild] !== conditions[0].guild_exam[guild]) {
                 met = 0;
             }
         });

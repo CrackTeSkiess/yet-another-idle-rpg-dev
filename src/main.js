@@ -3,7 +3,8 @@
 import { current_game_time, is_night } from "./game_time.js";
 import { item_templates, item_log, getItem, book_stats, rarity_multipliers, getArmorSlot, getItemFromKey, getItemRarity} from "./items.js";
 import { loot_sold_count, market_region_mapping, recover_item_prices, trickle_market_saturations, set_loot_sold_count, capped_at } from "./market_saturation.js";
-import { locations, favourite_locations, location_types } from "./data/locations.js";
+import { locations, favourite_locations, location_types, get_property_price } from "./data/locations.js";
+import { claimed_reputation_tiers, get_reached_reputation_tier_ids, get_reputation_tier_entry, reputation_tier_names } from "./data/reputation_tiers.js";
 import { skills } from "./data/skills.js";
 import { which_skills_affect_skill } from "./models/skill.js";
 import { enemy_killcount, enemy_templates, tags_for_droprate_modifier_skills } from "./enemies.js";
@@ -106,6 +107,8 @@ import { end_activity_animation,
          dialogue_div_to_talkable,
          get_article,
          update_bestiary_entry_name,
+         update_displayed_guilds,
+         update_displayed_contracts,
         } from "./display.js";
 import { update_displayed_fighters_stats, update_displayed_health_of_fighter, } from "./ui/combat_display.js";
 import { compare_game_version, crafting_tags_to_skills, get_component_name, is_a_older_than_b, get_item_mapping, random_range, skill_consumable_tags, rtp, write_availability_status, npc_key_mapping } from "./misc.js";
@@ -122,7 +125,7 @@ import { simulate_progression, format_progression_report } from "./balance_model
 import { regression_state, get_souls_for_kill, add_loop_souls, buy_upgrade, get_upgrade_bonuses, get_kept_material, close_loop, load_regression_state, build_regressed_save,
          wound_state, add_wound, heal_wounds, is_next_defeat_deadly, add_sleep_time, reset_sleep_streak, get_anchor_cost, set_anchor, release_anchor,
          get_anchor_slots, get_all_anchors, get_anchor_to_replace, release_spare_anchor, choose_destination,
-         record_character_level, register_zone_clear, get_max_wounds,
+         record_character_level, record_guild_rank, register_zone_clear, get_max_wounds,
          get_active_challenges, has_challenge_rule, get_forbidden_slots, get_challenge_soul_multiplier, toggle_challenge, register_challenge_clear,
          get_hero_soul_class, get_earned_regression_achievements, remember, recover_lingering_souls,
          get_current_omens, get_omen_soul_multiplier, draw_omens, reroll_omen, start_omens, advance_omens,
@@ -130,6 +133,10 @@ import { regression_state, get_souls_for_kill, add_loop_souls, buy_upgrade, get_
          get_resonance_cost, get_resonance_bonus, get_resonance_obstacle, resonate_with_life } from "./regression.js";
 import { loop_challenges } from "./data/loop_challenges.js";
 import { memories } from "./data/memories.js";
+import { guilds, get_guild_xp_for_rank, get_guild_rank_name } from "./data/guilds.js";
+import { contract_boards, contract_templates } from "./data/contracts.js";
+import { contract_state, load_contract_state, get_contract_slots, refresh_boards, get_board_offers, take_offer, refuse_offer, give_up_contract,
+         get_delivery, is_contract_ready, advance_contracts, complete_contract, get_board_contracts } from "./contracts.js";
 import { omens } from "./data/omens.js";
 import { world_events, get_world_minutes, format_world_date } from "./data/world_events.js";
 import { quests, questManager, active_quests } from "./quests.js";
@@ -219,6 +226,9 @@ let last_rewarded_export = 0;
 
 //textlines ("dialogue name:textline key") the hero has picked at least once; used for Curiosity skill xp
 const picked_textlines = {};
+//reputation given by textlines picked in this loop ("dialogue:textline": {region: amount}); textline rewards aren't replayed on load,
+//unlike those of quests and location clears, so this is saved and added back (reset by a regression, like reputation)
+const textline_reputation = {};
 
 //world events of this loop (data/world_events.js): noticed and witnessed ones, and the outcomes of those that ended (event_id: outcome_id),
 //are saved, and reset by a regression with the rest of the world; active ones are only kept to see when one starts or ends
@@ -778,7 +788,12 @@ function change_location({location_id, event, skip_travel_time = false, do_quest
     }
 
     if(previous_location && !skip_travel_time) {
-        progress_time({value: travel_times[previous_location.id][current_location.id], source: "travel"});
+        const travel_time = travel_times[previous_location.id][current_location.id];
+        progress_time({value: travel_time, source: "travel"});
+        if(travel_time > 0 && Number.isFinite(travel_time)) {
+            //habit skill: each minute of travel
+            add_xp_to_skill({skill: skills["Wanderlust"], xp_to_add: travel_time});
+        }
     }
 
     update_displayed_temperature();
@@ -1012,7 +1027,7 @@ function finish_game_action({action_key, conditions_status, dialogue_source}){
         //lost by failing to meet conditions, nothing to check, deal with it
         result_message = action.failure_texts.conditional_loss[Math.floor(action.failure_texts.conditional_loss.length * Math.random())];
     } else {
-        const action_result = get_game_action_result({action_key, conditions_status, dialogue_source});
+        const action_result = get_game_action_result({action, conditions_status});
         let is_won = false;
         if(action_result > Math.random()) {
             //win
@@ -1084,18 +1099,12 @@ function end_game_action() {
 
 /**
  * 
- * @param {String} action_key 
+ * @param {GameAction} action the action itself (a location's or a dialogue's; it used to be looked up from a key that
+ * finish_game_action never passed, so every dialogue action that met its conditions threw)
  * @param {Number} conditions_status assumed to be more than 0
- * @param {String} dialogue_key
- * @returns {Boolean} did_succeed
+ * @returns {Number} chance of success
  */
-function get_game_action_result({action_key, conditions_status, dialogue_key}) {
-    let action;
-    if(dialogue_key) {
-        action = NPCRegistry.get(dialogue_key).getDialogueComponent().actions[action_key];
-    } else {
-        action = current_location.actions[action_key];
-    }
+function get_game_action_result({action, conditions_status}) {
     if(action.success_chances.length == 1) {
         return action.success_chances[0];
     } else if(conditions_status == 1 && action.success_chances[1]) {
@@ -1692,6 +1701,37 @@ function process_rewards({rewards = {}, source_type, source_name, is_first_clear
         });
     }
 
+    if(rewards.guilds) {
+        //membership is saved on its own ("guild"), so joining again on load does nothing
+        rewards.guilds.forEach(guild_id => {
+            if(!guilds[guild_id]) {
+                console.warn(`Tried to join guild "${guild_id}", but no such guild exists!`);
+                return;
+            }
+            const member = character.getGuildMemberComponent();
+            if(!member.belongsToGuild({guild_id})) {
+                member.joinGuild({guild_id});
+                record_guild_rank(guild_id, 0);
+                if(inform_overall && !is_from_loading) {
+                    log_message(`%HeroName% joined the ${guilds[guild_id].name}, at rank ${get_guild_rank_name(guild_id, 0)}`, "activity_unlocked");
+                }
+                update_displayed_guilds();
+            }
+        });
+    }
+
+    if(rewards.guild_rank) {
+        Object.keys(rewards.guild_rank).forEach(guild_id => {
+            raise_guild_rank(guild_id, rewards.guild_rank[guild_id], {inform: inform_overall && !is_from_loading});
+        });
+    }
+
+    if(rewards.guild_xp && !only_unlocks) {
+        Object.keys(rewards.guild_xp).forEach(guild_id => {
+            add_guild_xp(guild_id, rewards.guild_xp[guild_id], {inform: inform_overall});
+        });
+    }
+
     if(rewards.locks) {
         if(rewards.locks.textlines) {
             Object.keys(rewards.locks.textlines).forEach(dialogue_key => {
@@ -2006,6 +2046,12 @@ function start_textline(textline_key){
 
     //curiosity only grows from asking new things, so it can't be farmed by repeating the same line
     const picked_textline_key = dialogue.name + ":" + textline_key;
+    if(textline.rewards?.reputation) {
+        const record = textline_reputation[picked_textline_key] ||= {};
+        Object.keys(textline.rewards.reputation).forEach(region => {
+            record[region] = (record[region] || 0) + textline.rewards.reputation[region];
+        });
+    }
     if(!picked_textlines[picked_textline_key]) {
         picked_textlines[picked_textline_key] = true;
         add_xp_to_skill({skill: skills["Curiosity"], xp_to_add: 3});
@@ -2065,6 +2111,11 @@ function get_context() {
             memories: Object.keys(regression_state.memories || {}),
         },
     };
+    //guild_id: rank of the exam the hero can take now (see get_guild_exam_rank), for the condition guild_exam
+    context.guild_exams = {};
+    Object.keys(guilds).forEach(guild_id => {
+        context.guild_exams[guild_id] = get_guild_exam_rank(guild_id);
+    });
     context.world_events = {
         active: get_active_world_event_ids(context),
         witnessed: Object.keys(world_event_state.witnessed),
@@ -2316,7 +2367,7 @@ function finish_combat_round(was_special_combat) {
 
             //story fights don't count for loop challenges (or omens), as they aren't affected by soul pressure either
             if(!cleared_zone.is_challenge) {
-                advance_omen_progress("clear", {class_index: get_monster_class(get_zone_max_rank(cleared_zone)).index});
+                report_game_event("clear", {class_index: get_monster_class(get_zone_max_rank(cleared_zone)).index, zone_id: cleared_zone.id});
                 const mastered = register_challenge_clear(get_monster_class(get_zone_max_rank(cleared_zone)).index);
                 if(mastered.length) {
                     grant_regression_achievements();
@@ -2405,13 +2456,13 @@ function kill_target({target_index, fighter_index, is_target_an_attacker, do_que
 
     if(fighter.tags.main_character && target.add_to_bestiary && !is_target_an_attacker && !is_special_combat) {
         add_loop_souls(get_souls_for_kill({rank: target.rank, lifetime_kills: enemy_killcount[target.name] || 0}));
-        advance_omen_progress("kill", {class_index: get_monster_class(target.rank).index, enemy: target.name, soul_pressure: target.soul_pressure || 0}, {update_display: false});
+        report_game_event("kill", {class_index: get_monster_class(target.rank).index, enemy: target.name, soul_pressure: target.soul_pressure || 0}, {update_display: false});
         //the kind of monster that killed the hero at their last death: the first one killed since avenges them
         const vengeance = avenge_nemesis(target.name, get_soul_value(target.rank));
         if(vengeance) {
             log_message(`Vengeance! ${get_article(target.name) === "an" ? "An" : "A"} ${target.name}, like the one that killed you in life ${vengeance.nemesis.life}, falls by your hand. `
                         + `The hourglass draws ${format_number(vengeance.souls)} souls from it`, "activity_unlocked");
-            advance_omen_progress("vengeance", {enemy: target.name}, {update_display: false});
+            report_game_event("vengeance", {enemy: target.name}, {update_display: false});
             grant_regression_achievements();
             update_bestiary_entry_name(target.name);
         }
@@ -2470,7 +2521,7 @@ function kill_player({is_combat = true, killer = null}) {
 
         log_message("%HeroName% has lost consciousness", "hero_defeat");
         const wounds = add_wound();
-        advance_omen_progress("wound");
+        report_game_event("wound");
         if(is_next_defeat_deadly()) {
             log_message(`%HeroName% suffered a grievous wound (${wounds}/${get_max_wounds()}). Losing consciousness again before it heals will be your death! A full night of sleep in a bed heals all wounds`, "hero_defeat");
         } else {
@@ -2639,7 +2690,8 @@ function add_xp_to_skill({skill, xp_to_add = 1, should_info = true, use_bonus = 
 
                 if(current_location?.connected_locations && !current_activity) {
                     Object.keys(current_location.activities).forEach(activity_key => {
-                        if(activities[current_location.activities[activity_key].activity_name].base_skills_names.includes(skill.skill_id)) {
+                        if(activities[current_location.activities[activity_key].activity_name].base_skills_names.includes(skill.skill_id)
+                            || (skill.skill_id === "Patience" && activities[current_location.activities[activity_key].activity_name].type === "GATHERING")) {
                             update_gathering_tooltip(current_location.activities[activity_key]);
                         }
                     });
@@ -2702,7 +2754,7 @@ function add_xp_to_character(xp_to_add, should_info = true, use_bonus) {
         
         full_stats.health = full_stats.max_health; //free healing on level up, because it's a nice thing to have
         character.updateStatsAndDisplay();
-        advance_omen_progress("level", {level: character.getCurrentLvl()});
+        report_game_event("level", {level: character.getCurrentLvl()});
     }
 
     update_displayed_character_xp(level_up);
@@ -2950,7 +3002,7 @@ function use_recipe(target, ammount_wanted_to_craft = 1) {
 
                 game_stats.total_crafting_attempts += attempted_crafting_ammount;
                 game_stats.total_crafting_successes += successful_crafting_ammount;
-                advance_omen_progress("craft", {amount: successful_crafting_ammount});
+                report_game_event("craft", {amount: successful_crafting_ammount, items: successful_crafting_ammount * (count || 1), item_id: result_id});
 
                 //remove used materials
                 for (let i = 0; i < selected_recipe.materials.length; i++) {
@@ -3086,7 +3138,7 @@ function use_recipe(target, ammount_wanted_to_craft = 1) {
                     }
                     game_stats.total_crafting_attempts+=ammount_that_can_be_crafted;
                     game_stats.total_crafting_successes+=ammount_that_can_be_crafted;
-                    advance_omen_progress("craft", {amount: ammount_that_can_be_crafted});
+                    report_game_event("craft", {amount: ammount_that_can_be_crafted, item_id: result.id, item: result});
 
                     if(crafted_count > 0) {
                         const qualities = Object.keys(crafted_items).map(x => Number(x)).sort((a,b)=>b-a);
@@ -3203,7 +3255,7 @@ function use_recipe(target, ammount_wanted_to_craft = 1) {
 
             game_stats.total_crafting_attempts+=ammount_that_can_be_crafted;
             game_stats.total_crafting_successes+=ammount_that_can_be_crafted;
-            advance_omen_progress("craft", {amount: ammount_that_can_be_crafted});
+            report_game_event("craft", {amount: ammount_that_can_be_crafted, item_id: result.id, item: result});
 
             if(crafted_count > 0) {
                 const qualities = Object.keys(crafted_items).map(x => Number(x)).sort((a,b)=>b-a);
@@ -3769,6 +3821,301 @@ function add_active_effect_to_enemy(target, effect_key, duration = 1, skip_xp){
 
 
 /**
+ * gives the rewards of each reputation tier (see data/reputation_tiers.js) the first time the hero reaches it
+ */
+function check_reputation_tiers() {
+    Object.keys(character.reputation).forEach(region => {
+        get_reached_reputation_tier_ids(region).forEach(tier_id => {
+            if(claimed_reputation_tiers[tier_id]) {
+                return;
+            }
+            claimed_reputation_tiers[tier_id] = true;
+            const tier = get_reputation_tier_entry(tier_id);
+            const index = Number(tier_id.split(":")[1]);
+            log_message(`${region} reputation: ${reputation_tier_names[index + 1]}. ${tier.message || ""}`, "activity_unlocked");
+            if(tier.rewards) {
+                process_rewards({rewards: tier.rewards, source_type: "reputation", source_name: tier_id});
+            }
+        });
+    });
+}
+
+/**
+ * adds reputation without processing any other reward (for reputation that is rebuilt on load)
+ * @param {Object} reputation {region: amount}
+ */
+function add_reputation_from(reputation) {
+    Object.keys(reputation || {}).forEach(region => {
+        if(region in character.reputation) {
+            ReputationManager.add_reputation({region, reputation: reputation[region]});
+        }
+    });
+}
+
+/**
+ * raises the hero's rank in a guild (never lowers it) and remembers the highest rank reached in any loop
+ * @param {String} guild_id
+ * @param {Number} rank_index
+ * @returns {Boolean} whether the rank went up
+ */
+function raise_guild_rank(guild_id, rank_index, {inform = true} = {}) {
+    if(!guilds[guild_id]) {
+        console.warn(`Tried to raise the rank in guild "${guild_id}", but no such guild exists!`);
+        return false;
+    }
+    const member = character.getGuildMemberComponent();
+    if(!member.increaseGuildRank({guild_id, target_rank: rank_index})) {
+        return false;
+    }
+    record_guild_rank(guild_id, rank_index);
+    if(inform) {
+        log_message(`%HeroName% is now a rank ${get_guild_rank_name(guild_id, rank_index)} member of the ${guilds[guild_id].name}`, "activity_unlocked");
+    }
+    update_displayed_guilds();
+    return true;
+}
+
+/**
+ * @param {String} guild_id
+ * @param {Number} xp
+ */
+function add_guild_xp(guild_id, xp, {inform = true} = {}) {
+    const member = character.getGuildMemberComponent();
+    if(!member.belongsToGuild({guild_id}) || !xp) {
+        return;
+    }
+    const exam_before = get_guild_exam_rank(guild_id);
+    member.addGuildXP({guild_id, xp_to_add: xp});
+    if(inform) {
+        log_message(`%HeroName% gained ${format_number(xp)} guild xp`);
+    }
+    const exam_after = get_guild_exam_rank(guild_id);
+    if(inform && exam_after !== undefined && exam_after !== exam_before) {
+        log_message(`%HeroName% can now take the exam for rank ${get_guild_rank_name(guild_id, exam_after)} at the ${guilds[guild_id].name}`, "activity_unlocked");
+    }
+    update_displayed_guilds();
+}
+
+/**
+ * @param {String} guild_id
+ * @returns {Number|undefined} the rank whose exam the hero can take now: the one above theirs, once they have its guild xp, or
+ *                             right away if they remember the exams ("Guild exams") and reached that rank in a past life
+ */
+function get_guild_exam_rank(guild_id) {
+    const member = character.getGuildMemberComponent();
+    if(!guilds[guild_id] || !member.belongsToGuild({guild_id})) {
+        return undefined;
+    }
+    const next = member.getGuildRank({guild_id}) + 1;
+    if(next >= guilds[guild_id].rank_names.length) {
+        return undefined;
+    }
+    if(member.getGuildXP({guild_id}) >= get_guild_xp_for_rank(guild_id, next)) {
+        return next;
+    }
+    if(regression_state.memories?.["Guild exams"] && next <= (regression_state.highest_guild_ranks?.[guild_id] ?? 0)) {
+        return next;
+    }
+    return undefined;
+}
+
+/**
+ * reports something the hero did to everything that follows it: the omens of this life and the contracts taken
+ * @param {String} event one of omen_events (data/omens.js) or contract kinds (data/contracts.js): kill, gather, craft, clear...
+ * @param {Object} details {amount, enemy, item_id, item...}, depending on the event
+ */
+function report_game_event(event, details = {}, {update_display = true} = {}) {
+    advance_omen_progress(event, details, {update_display});
+    advance_contract_progress(event, details);
+}
+
+/**
+ * advances the contracts taken (contracts.js) and says which ones can be handed in now
+ */
+function advance_contract_progress(event, details = {}) {
+    if(!contract_state.active.length) {
+        return;
+    }
+    const ready = advance_contracts(event, details);
+    ready.forEach(contract => {
+        log_message(`Contract done: ${get_contract_description(contract)}. Hand it in at the ${get_board_place_name(contract.board)}`, "activity_unlocked");
+    });
+    if(ready.length) {
+        update_displayed_guilds();
+        update_displayed_contracts();
+    }
+}
+
+/**
+ * @param {Object} contract a contract or an offer
+ * @returns {String} what it asks, e.g. "Kill 20 Wolf rats"
+ */
+function get_contract_description(contract) {
+    const template = contract_templates[contract.template_id];
+    const quality = contract.min_quality ? ` of ${contract.min_quality}% quality or better` : "";
+    if(template.kind === "kill") {
+        return `Kill ${contract.count} × ${template.target.enemies.join(" / ")}`;
+    } else if(template.kind === "gather") {
+        return `Gather ${contract.count} × ${template.target.item}`;
+    } else if(template.kind === "craft") {
+        return `Craft ${contract.count} × ${template.target.item}`;
+    } else {
+        return `Deliver ${contract.count} × ${template.target.item}${quality}`;
+    }
+}
+
+/**
+ * @param {String} board_id
+ * @returns {String} where the board is, for messages
+ */
+function get_board_place_name(board_id) {
+    const board = contract_boards[board_id];
+    return board.npc_id ? `${translate(board.name)} (${board.location_id})` : board.location_id;
+}
+
+/**
+ * @param {Object} contract a contract or an offer
+ * @returns {Object} the rewards it gives when handed in (see rewards.js)
+ */
+function get_contract_rewards(contract) {
+    const template = contract_templates[contract.template_id];
+    const board = contract_boards[contract.board];
+    const rewards = {...(template.rewards || {})};
+    if(contract.rewards.money) {
+        rewards.money = contract.rewards.money;
+    }
+    if(contract.rewards.guild_xp && board.guild_id) {
+        rewards.guild_xp = {[board.guild_id]: contract.rewards.guild_xp};
+    }
+    if(template.reputation) {
+        rewards.reputation = {...template.reputation};
+    }
+    return rewards;
+}
+
+/**
+ * @param {Array} board_ids
+ * @returns {Array} the boards among those the hero can use now, after drawing new offers on those that are due
+ */
+function refresh_contract_boards(board_ids) {
+    const context = get_context();
+    const are_conditions_met = (conditions) => !!process_conditions([conditions || {}], context);
+    refresh_boards({
+        day_count: current_game_time.day_count,
+        get_rank: (guild_id) => character.getGuildMemberComponent().getGuildRank({guild_id}),
+        are_conditions_met,
+        get_item_value: (item_id, quality) => item_templates[item_id].getBaseValue({quality}),
+        board_ids,
+    });
+    return board_ids.filter(board_id => {
+        const board = contract_boards[board_id];
+        if(!are_conditions_met(board.conditions)) {
+            return false;
+        }
+        if(board.guild_id) {
+            return true;
+        }
+        //an artisan's commissions are shown once they could ask for something the hero can make, or while something is under way
+        return get_board_offers(board_id).length || get_board_contracts(board_id).length
+               || Object.values(contract_templates).some(template => template.board === board_id && are_conditions_met(template.conditions));
+    });
+}
+
+/**
+ * @param {String} location_id
+ * @returns {Array} ids of the boards at that location the hero can use now (with fresh offers); commission boards only once
+ * one of their commissions fits the hero's skills
+ */
+function get_location_boards(location_id) {
+    return refresh_contract_boards(Object.keys(contract_boards).filter(board_id => contract_boards[board_id].location_id === location_id));
+}
+
+/**
+ * @param {String} board_id
+ * @returns {Boolean} whether the hero is at the board and can use it
+ */
+function can_use_board(board_id) {
+    const board = contract_boards[board_id];
+    if(!board || current_location?.id !== board.location_id) {
+        return false;
+    }
+    return !!process_conditions([board.conditions || {}], get_context());
+}
+
+function take_contract(board_id, uid) {
+    if(!can_use_board(board_id)) {
+        return;
+    }
+    const board = contract_boards[board_id];
+    const rank = board.guild_id ? character.getGuildMemberComponent().getGuildRank({guild_id: board.guild_id}) : 0;
+    const offer = get_board_offers(board_id).find(offer => offer.uid === uid);
+    const obstacle = take_offer(board_id, uid, {rank, day_count: current_game_time.day_count});
+    if(obstacle === "no free slot") {
+        log_message(`You can't take more contracts from the ${guilds[board.guild_id].name} for now (${get_contract_slots(board.guild_id, rank)} at your rank)`);
+        return;
+    } else if(obstacle) {
+        return;
+    }
+    log_message(`Contract taken: ${get_contract_description(offer)}`);
+    //a kill, gathering or crafting contract starts from zero; a delivery may already be ready
+    update_displayed_contracts();
+    update_displayed_guilds();
+}
+
+function refuse_commission(board_id, uid) {
+    if(!can_use_board(board_id)) {
+        return;
+    }
+    const offer = get_board_offers(board_id).find(offer => offer.uid === uid);
+    if(!offer || !window.confirm(`Refuse this commission (${get_contract_description(offer)})? The ${translate(contract_boards[board_id].name)} won't have another one for ${config.commission_refused_days} days`)) {
+        return;
+    }
+    refuse_offer(board_id, uid, current_game_time.day_count);
+    update_displayed_contracts();
+}
+
+function abandon_contract(uid) {
+    const contract = contract_state.active.find(contract => contract.uid === uid);
+    if(!contract || !window.confirm(`Give up this contract (${get_contract_description(contract)})? Its progress will be lost`)) {
+        return;
+    }
+    give_up_contract(uid, current_game_time.day_count);
+    log_message(`Contract given up: ${get_contract_description(contract)}`);
+    update_displayed_contracts();
+    update_displayed_guilds();
+}
+
+function hand_in_contract(uid) {
+    const contract = contract_state.active.find(contract => contract.uid === uid);
+    if(!contract || !can_use_board(contract.board)) {
+        return;
+    }
+    const template = contract_templates[contract.template_id];
+    if(!is_contract_ready(contract, character.getItems())) {
+        log_message(`This contract isn't done yet: ${get_contract_description(contract)}`);
+        return;
+    }
+    if(template.kind === "deliver") {
+        const delivery = get_delivery(contract, character.getItems());
+        character.removeFromInventory(delivery.map(({item_key, count}) => ({item_key, item_count: count})));
+        update_displayed_character_inventory();
+    }
+    const {gift} = complete_contract(uid, current_game_time.day_count);
+    log_message(`Contract handed in: ${get_contract_description(contract)}`, "activity_unlocked");
+    process_rewards({rewards: get_contract_rewards(contract), source_type: "contract", source_name: template.id});
+    if(gift) {
+        log_message(`As thanks for your ${contract_state.boards[contract.board].handed_in} commissions, the ${translate(contract_boards[contract.board].name)} gives you a gift`, "activity_unlocked");
+        process_rewards({rewards: gift, source_type: "contract", source_name: contract.board});
+    }
+    report_game_event("contract", {board: contract.board, template_id: template.id});
+    if(contract_state.total_completed >= config.contract_achievement_count) {
+        process_rewards({rewards: {achievements: ["Seasoned contractor"]}, source_type: "contract", source_name: template.id});
+    }
+    update_displayed_contracts();
+    update_displayed_guilds();
+}
+
+/**
  * gives each item count reward (see data/item_count_rewards.js) the first time hero holds enough of the item
  */
 function check_item_count_rewards() {
@@ -3959,7 +4306,7 @@ function check_lingering_souls() {
     const amount = recover_lingering_souls(current_location?.id);
     if(amount > 0) {
         log_message(`Where you fell in your past life, the hourglass catches the souls it lost: ${format_number(amount)} souls are yours again`, "activity_unlocked");
-        advance_omen_progress("lingering", {}, {update_display: false});
+        report_game_event("lingering", {}, {update_display: false});
         update_displayed_souls();
     }
 }
@@ -4397,6 +4744,17 @@ function catch_up_memories() {
 }
 
 /**
+ * locked textlines didn't count as finished for a while (Textline.isFinished()), so what was unlocked by checking it never was:
+ * the guard's third stance after both sparrings; called on startup
+ */
+function catch_up_finished_textlines() {
+    const guard_lines = dialogues["village guard"].textlines;
+    if(guard_lines["quick"].isFinished() && guard_lines["heavy"].isFinished() && !guard_lines["wide"].isUnlocked()) {
+        guard_lines["wide"].setUnlocked();
+    }
+}
+
+/**
  * gives the regression achievements (data/achievements.js) whose condition is met and that aren't finished yet;
  * called on startup (so also right after a regression, as it reloads) and when a loop challenge is mastered
  */
@@ -4445,7 +4803,7 @@ function leave_limbo() {
         apply_challenge_rules();
     }
     start_omens({character_level: character.getCurrentLvl()});
-    advance_omen_progress("level", {level: character.getCurrentLvl()}, {update_display: false});
+    report_game_event("level", {level: character.getCurrentLvl()}, {update_display: false});
     const life_omens = get_current_omens();
     if(life_omens.length) {
         log_message(`The sand in the hourglass draws omens for this life: ${life_omens.map(omen => get_omen_text(omen)).join("; ")}`, "activity_unlocked");
@@ -4493,7 +4851,7 @@ function buy_property(location_id) {
         return;
     }
 
-    const price = location.property.price;
+    const price = get_property_price(location);
     if(character.money < price) {
         log_message(`You can't afford the ${location.name} yet, it costs ${format_money(price)}`);
         return;
@@ -4615,6 +4973,10 @@ function create_save() {
         save_data.gathered_materials = game_stats.gathered_materials;
         save_data.global_flags = global_flags;
         save_data.claimed_item_count_rewards = Object.keys(claimed_item_count_rewards);
+        save_data.claimed_reputation_tiers = Object.keys(claimed_reputation_tiers);
+        save_data.textline_reputation = textline_reputation;
+        save_data.guild = character.getGuildMemberComponent().getSaveData();
+        save_data.contracts = contract_state;
         save_data.picked_textlines = Object.keys(picked_textlines);
         save_data.world_events = {
             noticed: Object.keys(world_event_state.noticed), 
@@ -4983,6 +5345,31 @@ function load(save_data) {
         load_regression_state(save_data.regression);
         wound_state.wounds = Math.min(save_data.wounds || 0, get_max_wounds());
 
+        //reputation is rebuilt by replaying the rewards that gave it (quests, location clears); textlines and world event
+        //outcomes aren't replayed, so the reputation they gave in this loop is added back here
+        Object.keys(save_data.textline_reputation || {}).forEach(textline_id => {
+            textline_reputation[textline_id] = save_data.textline_reputation[textline_id];
+            add_reputation_from(textline_reputation[textline_id]);
+        });
+        Object.keys(world_event_state.outcomes).forEach(event_id => {
+            add_reputation_from(world_events[event_id].getOutcome(world_event_state.outcomes[event_id])?.rewards?.reputation);
+        });
+        //guild membership and contracts (missing in older saves: not a member, no contracts); contracts aren't replayed either
+        character.getGuildMemberComponent().loadSaveData(save_data.guild);
+        load_contract_state(save_data.contracts);
+        add_reputation_from(contract_state.reputation);
+        //tiers reached before: their unlocks are given again, without their messages and items (same as item count rewards)
+        (save_data.claimed_reputation_tiers || []).forEach(tier_id => {
+            const tier = get_reputation_tier_entry(tier_id);
+            if(tier) {
+                claimed_reputation_tiers[tier_id] = true;
+                if(tier.rewards) {
+                    //achievements are restored with the other availabilities (and their bonuses by add_all_achievement_bonuses)
+                    process_rewards({rewards: {...tier.rewards, achievements: undefined}, only_unlocks: true, inform_overall: false, is_from_loading: true});
+                }
+            }
+        });
+
         (save_data.claimed_item_count_rewards || []).forEach(reward_id => {
             //saves from before this mechanic simply have none claimed
             if(item_count_rewards[reward_id]) {
@@ -5069,6 +5456,7 @@ function load(save_data) {
         })
 
         update_displayed_reputation();
+        update_displayed_guilds();
 
         set_loading_screen_progress("Checking out your books");
         
@@ -6930,6 +7318,7 @@ function update() {
         check_world_events();
 
         check_item_count_rewards();
+        check_reputation_tiers();
 
         if(start_date - last_rewarded_export > config.time_between_export_rewards) {
             document.getElementById("save_to_file_button").classList.add("export_button_with_reward");
@@ -7147,6 +7536,11 @@ function update() {
                 //ticks are varied for gathering activities, 1 second for most other activities
                 current_activity.gathering_time += 1;
 
+                if(activities[current_activity.activity_name].type === "GATHERING") {
+                    //habit skill: each minute spent gathering
+                    add_xp_to_skill({skill: skills["Patience"], xp_to_add: 1});
+                }
+
                 if(!current_activity.xp_given_per_working_period) {
                     add_xp_to_activity_skills();
                 }
@@ -7176,7 +7570,7 @@ function update() {
 
                                 game_stats.gathered_materials[resource.name] = (game_stats.gathered_materials[resource.name] || 0) + count;
                                 current_activity.gathered_materials[resource.name] = (current_activity.gathered_materials[resource.name] || 0) + count;
-                                advance_omen_progress("gather", {amount: count});
+                                report_game_event("gather", {amount: count, item_id: resource.name});
                             }
                         }
 
@@ -7349,6 +7743,8 @@ function run() {
         regression_state.loop_start.skill_levels = get_skill_levels_by_category();
     }
     catch_up_memories();
+    catch_up_finished_textlines();
+    update_displayed_guilds();
     grant_regression_achievements();
     if(regression_state.is_in_limbo) {
         open_limbo();
@@ -7379,6 +7775,10 @@ window.can_trade = can_trade;
 window.set_anchor_here = set_anchor_here;
 window.release_current_anchor = release_current_anchor;
 window.buy_property = buy_property;
+window.take_contract = take_contract;
+window.refuse_commission = refuse_commission;
+window.abandon_contract = abandon_contract;
+window.hand_in_contract = hand_in_contract;
 window.unequip_item = character_unequip_item;
 
 window.change_location = change_location;
@@ -7911,5 +8311,7 @@ export {
     can_change_wake_destination,
     get_foreseen_world_events, world_event_state,
     get_limbo_imprint_choices,
+    get_location_boards, get_contract_description, get_contract_rewards, get_guild_exam_rank, get_board_place_name,
+    report_game_event,
     translate
 };

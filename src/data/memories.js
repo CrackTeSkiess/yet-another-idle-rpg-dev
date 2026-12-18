@@ -26,6 +26,38 @@ memories["Elder's request"] = new Memory({
     description: "memory elder request desc",
 });
 
+//the same pattern for other NPCs: the textline that teaches it gives the memory, and a shortcut textline shown with it gives the same rewards
+memories["Craftsman's lessons"] = new Memory({
+    //from the old craftsman's "learn" textline; "lessons" skips the introduction and the lesson
+    name: "memory craftsman lessons name",
+    description: "memory craftsman lessons desc",
+});
+
+memories["Guard's drills"] = new Memory({
+    //from the village guard's "teach" textline; "drills" goes straight to the sparring
+    name: "memory guard drills name",
+    description: "memory guard drills desc",
+});
+
+memories["The boar problem"] = new Memory({
+    //from the farm supervisor's "fight" textline; "boars" gives the boar hunt without proving one's strength first
+    name: "memory boar problem name",
+    description: "memory boar problem desc",
+});
+
+memories["Tribe customs"] = new Memory({
+    //from the swampland chief's "swampchief help" textline; "swampchief remember" skips the hostile welcome
+    name: "memory tribe customs name",
+    description: "memory tribe customs desc",
+});
+
+memories["Guild exams"] = new Memory({
+    //from the first guild exam passed; the receptionist registers the hero for free, and the exams up to the highest rank reached
+    //in any loop (regression_state.highest_guild_ranks) can be taken without the guild xp
+    name: "memory guild exams name",
+    description: "memory guild exams desc",
+});
+
 //world events (data/world_events.js): noticing one gives its memory, and the chronicle then shows when and where it comes
 memories["Falling star"] = new Memory({
     name: "memory falling star name",

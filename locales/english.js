@@ -126,6 +126,9 @@ const dialogues = {
     "craftsman hello answ": "Ahh, good to see you, traveler. I just thought of a little something that could be of help for someone like you. See, young people these days "+
             "don't care about the good old art of crafting and prefer to buy everything from the store, but I have a feeling that you just might be different. "+
             "Would you like a quick lesson?",
+    "craftsman lessons": "No need for the lesson, I already know the basics. Tools, materials and a lot of patience, right?",
+    "craftsman lessons answ": "...Right you are. Did someone already tell you about my little lessons? Well, it saves an old man's breath. "
+            +"You do sound like you've done this before. Here, take these, they'll be more useful in your hands than gathering dust in mine.",
     "craftsman learn": "Sure, I'm in no hurry.",
     "craftsman learn answ": "Ahh, that's great. Well then... \n*[Old man spends some time explaining all the important basics of crafting and providing you with tips]*\n"+
             "Ahh, and before I forget, here, take these. They will be helpful for gathering necessary materials.",
@@ -164,6 +167,9 @@ const dialogues = {
     "guard tips answ": "First and foremost, don't rush. It's fine to spend some more time here, to better prepare yourself. "
             +"There's a lot of dangerous animals out there, much stronger than those annoying rats, and in worst case you might even run into some bandits. "
             +"If you see something that is too dangerous to fight, try to run away. There's no shame in staying alive to fight on another day, when chances of survival become better, and it would be a pity if someone with your looks were to die~",
+    "guard drills": "I know the basics already. Can we go straight to the three standard techniques?",
+    "guard drills answ": "Huh. You stand like someone I've already trained, and I'd remember a face like yours~ "
+            +"Never mind the lecture, then. Let's spar and see if your body remembers what your head seems to know.",
     "guard teach": "Could you maybe teach me something that would be of use?",
     "guard teach answ":  "Lemme take a look... Yes, it looks like you know some basics. Do you know any proper techniques? No? I thought so. I could teach you the most standard three. "
             +`They might be more tiring than fighting the "normal" way, but if used in a proper situation, they will be a lot more effective. Two can be easily presented through `
@@ -343,6 +349,9 @@ const dialogues = {
                         "For example our sheep need shearing, if you're interested in some free wool. There's also a lot of work with harvesting apples at the orchards during the season.",
     "sup fight0": "Do you have any task that requires some good old violence?",
     "sup fight0 answ": "I kinda do, but you don't seem strong enough for that. I'm sorry.",
+    "sup boars": "Are those boars still ruining your fields? I can deal with them.",
+    "sup boars answ": "How do you even know about the boars? ...Well, you sound like you've faced them before, and I'm in no position to refuse. "
+            +"They come from somewhere along the forest road. Make sure they stop bothering us and I'll pay you well.",
     "sup fight": "Do you have any task that requires some good old violence?",
     "sup fight answ": "Actually yes. There's that annoying group of boars that keep destroying our fields. "
         + "They don't do enough damage to cause any serious problems, but I would certainly be calmer if someone took care of them. "
@@ -481,6 +490,9 @@ const dialogues = {
 	
     "swampchief meet": "Hel-",
     "swampchief meet answ": "Intruder! How bold of you to walk so brashly through our grounds! Bold and foolish! To so bluntly insult the honor of the chief of the Snake Fang Tribe! Raise your blade! There is no sport in killing an unarmed foe!",
+    "swampchief remember": "*[You raise your empty hands and bow your head to the chief of the Snake Fang Tribe, as is their custom]* I come to offer my help to your people.",
+    "swampchief remember answ": "*[The chief's trident stops halfway, and he looks at you for a long moment]*\n\n"
+            +"A stranger from beyond the bog who knows how to greet a chief. Feh! Knowing our ways won't fill our bellies. If you wish to pay fealty to our strength, we'll take your tribute. Now begone from my sight.",
     "swampchief explain": "Wait! I'm not your enemy! I was passing through the swamp and saw the fortifications!",
     "swampchief explain answ": "*[The chief holds for a moment, before relaxing his stance and raising his trident away]*\n\n"
         +"A fool in shoddy garb. You aren't even worth bloodying my spear for. Begone from my sight. We have nothing to offer you, no quarter to give, and no supply to barter. Leave us, and do not return.",
@@ -768,7 +780,38 @@ const dialogues = {
     "rat last expose answ": "When you grab and pull the trenchcoat, it reveals a whopping nine wolf rats, standing one atop the other. "
                            +"The second their snouts are exposed, they skedaddle away and disappear in a hole in the nearby wall. Right after that you hear some shouts, clang of weapons, "
                            +"and then a few angry words. Sounds like this stupid chase ended with them escaping in the worst possible place and getting killed by some startled guards.",
-    
+
+    "guild receptionist description": "Behind the long counter, an elf with ink-stained fingers sorts piles of reports without even looking at them. "
+                                     +"Somehow, she still notices every newcomer the moment they walk in.",
+    "guild hello": "Hello. What do I need to do to work here?",
+    "guild hello answ": "Welcome to the Adventurers' guild! To take contracts, you need to be registered. We take anyone who can hold their own (level 5 at least), "
+                       +"and the paperwork costs 5 silver. Members start at rank F and work their way up with contracts and rank exams.",
+    "guild ranks": "How do ranks work?",
+    "guild ranks answ": "Ranks go from F to E, D, C, B, A, and finally X, for the very best. Each contract you finish gives you guild experience. "
+                       +"Once you have enough, come to me and I'll set up your exam: you fight one of our examiners, and if you win, you rank up. "
+                       +"Higher ranks get better contracts, more of them at once, and a few other perks. Rank B members can even sleep in the bunks upstairs.",
+    "guild contracts": "What kind of contracts do you have?",
+    "guild contracts answ": "Pest control, hunting, gathering, deliveries... The board is renewed every Monday, and higher ranks see more of it. "
+                           +"You can hold three contracts at once at first, more once you reach ranks C and A. If one turns out to be too much, you can give it up.",
+    "guild remember": "I'd like to register. I already know how it works here.",
+    "guild remember answ": "*She looks up from her papers and stares at you for a long moment* ...Have we met? No, I'd remember. "
+                          +"But you talk like a veteran. Tell you what: no fee for you. Here's your card, rank F, for now. "
+                          +"And if you're as good as you sound, I can set up your exams whenever you're ready.",
+    "guild register": "Register at the guild (5 silver)",
+    "guild register answ": "*She takes the coins and hands you a small card with your name and a large F on it* Welcome aboard! The board is right over there.",
+    "guild register not": "Sorry, but I can only register people who reach level 5 and can pay the 5 silver for the paperwork.",
+    "guild exam E": "I'd like to take the exam for rank E",
+    "guild exam E answ": "Already? Good! Your examiner is waiting in the training yard. Don't worry, they won't hit too hard.",
+    "guild exam D": "I'd like to take the exam for rank D",
+    "guild exam D answ": "The examiner for rank D is a ranger, she'll see if you can keep up. The training yard is all yours.",
+    "guild exam C": "I'd like to take the exam for rank C",
+    "guild exam C answ": "Rank C is where things get serious. One of our knights will test you. Good luck!",
+    "guild exam B": "I'd like to take the exam for rank B",
+    "guild exam B answ": "For rank B, you'll face a mercenary captain. She doesn't do friendly spars, so be ready.",
+    "guild exam A": "I'd like to take the exam for rank A",
+    "guild exam A answ": "Rank A... Very few get this far. One of our elite will meet you in the yard. Please come back in one piece.",
+    "guild exam X": "I'd like to take the exam for rank X",
+    "guild exam X answ": "*She puts down her quill* The guild master wants to test you in person. Nobody has passed this one in years.",
 
     };
 
@@ -1009,6 +1052,7 @@ const locations = {
     "sleep text open cot": "Lie down on an open cot",
     "sleep text straw mattress": "Lie down on the straw mattress",
     "sleep text bed": "Sleep in your own bed",
+    "sleep text guild bunk": "Sleep in a bunk of the guild",
     
     "craft default": "Try to craft something",
     "craft cook": "Cook something on a campfire",
@@ -1077,6 +1121,32 @@ const achievements = {
     "achievement fate desc": "Learned that your fate broke and remade itself on the day you should have died",
     "memory elder request name": "The elder's request",
     "memory elder request desc": "The village elder wants the fields cleared of wolf rats before letting you go. You can tell him so before he asks.",
+    "memory craftsman lessons name": "The craftsman's lessons",
+    "memory craftsman lessons desc": "The old craftsman of the village taught you the basics of gathering and crafting, and gave you his old tools. You can tell him so and skip the lesson.",
+    "memory guard drills name": "The guard's drills",
+    "memory guard drills desc": "The village guard teaches three standard techniques to those who know the basics. You can ask him for the sparring right away.",
+    "memory boar problem name": "The boar problem",
+    "memory boar problem desc": "A group of boars from the forest road keeps ruining the town's fields. You can offer the farm supervisor to deal with them before he thinks you strong enough.",
+    "memory tribe customs name": "Tribe customs",
+    "memory tribe customs desc": "The Snake Fang Tribe greets strangers with a trident. You know how to greet their chief without being taken for an intruder.",
+    "memory guild exams name": "Guild exams",
+    "memory guild exams desc": "You know how the Adventurers' guild works and how its exams go. The receptionist registers you for free, and you can take the exams up to the highest rank you ever reached without the guild experience.",
+    "achievement registered name": "Registered",
+    "achievement registered desc": "Joined the Adventurers' guild",
+    "achievement seasoned contractor name": "Seasoned contractor",
+    "achievement seasoned contractor desc": "Handed in 50 contracts and commissions in a single life",
+    "achievement seasoned contractor title": "the Reliable",
+    "achievement rank a name": "Rank A",
+    "achievement rank a desc": "Passed the exam for rank A of the Adventurers' guild",
+    "achievement rank a title": "the Elite",
+    "achievement rank x name": "Rank X",
+    "achievement rank x desc": "Passed the exam for rank X of the Adventurers' guild, set by the guild master in person",
+    "achievement rank x title": "the Unrivalled",
+    "board guild": "The guild's contract board",
+    "board old craftsman": "The old craftsman's commissions",
+    "board swampland tanner": "The tanner's commissions",
+    "board town smith": "The smith's commissions",
+    "board town alchemist": "The alchemist's commissions",
     "memory falling star name": "The falling star",
     "memory falling star desc": "On the night of the third day, a star falls just outside the village.",
     "memory merchant caravan name": "The merchant caravan",
@@ -1146,6 +1216,15 @@ const achievements = {
     "achievement resonant soul name": "Resonant soul",
     "achievement resonant soul desc": "Resonated with past lives of three different callings",
     "achievement resonant soul title": "of Many Lives",
+    "achievement pride of the village name": "Pride of the village",
+    "achievement pride of the village desc": "Became honoured in the village",
+    "achievement pride of the village title": "Pride of the Village",
+    "achievement hero of the village name": "Hero of the village",
+    "achievement hero of the village desc": "Became the hero of the village",
+    "achievement hero of the village title": "Hero of the Village",
+    "achievement friend of the tribe name": "Friend of the tribe",
+    "achievement friend of the tribe desc": "Earned the respect of the Swampland tribe",
+    "achievement friend of the tribe title": "Friend of the Tribe",
 
     "soul upgrade sharpened soul name": "Sharpened soul",
     "soul upgrade sharpened soul desc": "Whatever you learn sinks in a little deeper",
@@ -1219,6 +1298,8 @@ const achievements = {
     "omen return desc": "Take back the souls that linger in {%param(0)%}",
     "omen defiance name": "Omen of defiance",
     "omen defiance desc": "Slay {%param(0)%} monsters that press on your soul",
+    "omen contractor name": "Omen of the contractor",
+    "omen contractor desc": "Hand in {%param(0)%} contracts or commissions",
     "omen vengeance name": "Omen of vengeance",
     "omen vengeance desc": "Avenge yourself: kill a {%param(0)%}, your nemesis",
 }

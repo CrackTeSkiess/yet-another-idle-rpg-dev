@@ -98,6 +98,16 @@ const config = {
     gem_tier_multiplier: 1.45, //bonus of a gem compared to the same gem of the tier below
     gem_fuse_count: 3, //gems of the same kind fused into one of the next tier
     gem_drop_chance: 0.01, //chance that a kill by the hero drops a random gem of the enemy's class (see roll_gem_drop() in main.js)
+    //adventurers' guild (data/guilds.js, contracts.js): guild xp for the exam to rank r is guild_rank_base_xp × xp_scaling^(r - 1)
+    guild_rank_base_xp: 100,
+    guild_registration_fee: 5000, //5 silver (money is in wood coins: 10 per copper, 1000 per silver); free with the memory "Guild exams"
+    guild_registration_level: 5,
+    guild_contract_slots: 3, //contracts held at once, +1 for each of the guild's contract_slot_ranks reached
+    guild_board_offers: 4, //offers on the guild's board, +1 per rank
+    commission_refresh_days: 3, //a new commission this many days after one is handed in
+    commission_refused_days: 7, //or after one is refused or given up
+    commission_gift_every: 10, //commissions to one artisan between two gifts
+    contract_achievement_count: 50, //contracts and commissions handed in within one life for "Seasoned contractor"
 };
 
 

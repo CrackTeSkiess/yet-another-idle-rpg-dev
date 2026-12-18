@@ -1,6 +1,7 @@
 "use strict";
 
 import { skills } from "./data/skills.js";
+import { character } from "./data/character.js";
 import { get_context } from "./main.js";
 
 
@@ -8,6 +9,8 @@ const speed_modifiers_from_skills = {};
 const default_travel_skill = "Running";
 const default_travel_time = 60; //realistically shouldn't be relied upon, try to define travel times for every connection
 const max_modifier_from_skill = 4;
+//skills that shorten every travel (their own coefficient, e.g. Wanderlust: ×0.9 at max level), on top of the connection's skills
+const global_travel_skills = ["Wanderlust"];
 
 class PriorityQueue {
     constructor() {
@@ -53,10 +56,15 @@ class Pathfinder {
         this.adjacent[loc1].push([loc2,travel_time]);
     }
 
-    update_time_skill_modifiers() { //probably useless
+    /**
+     * recalculates the cached modifiers of all travel skills; called at the start of fill_connections, as their levels may have changed
+     * since the last fill (the cache is shared by all pathfinders, so it was never updated after the first one before)
+     */
+    update_time_skill_modifiers() {
         Object.keys(speed_modifiers_from_skills).forEach(skill_id => {
-            speed_modifiers_from_skills[skill_id] = 1/(max_modifier_from_skill**(skills[skill_id].getCurrentLvl()/skills[skill_id].max_level));
+            this.update_time_skill_modifier(skill_id);
         });
+        global_travel_skills.forEach(skill_id => this.update_time_skill_modifier(skill_id));
     }
 
     /**
@@ -64,7 +72,18 @@ class Pathfinder {
      * @param {*} skill_id 
      */
     update_time_skill_modifier(skill_id) {
-        speed_modifiers_from_skills[skill_id] = 1/(max_modifier_from_skill**(skills[skill_id].getCurrentLvl()/skills[skill_id].max_level));
+        if(global_travel_skills.includes(skill_id)) {
+            speed_modifiers_from_skills[skill_id] = character.getTotalSkillCoefficient({skill_id, scaling_type: "multiplicative"});
+        } else {
+            speed_modifiers_from_skills[skill_id] = 1/(max_modifier_from_skill**(skills[skill_id].getCurrentLvl()/skills[skill_id].max_level));
+        }
+    }
+
+    /**
+     * @returns modifier applied to every travel time, from the global travel skills
+     */
+    get_global_travel_modifier() {
+        return global_travel_skills.reduce((modifier, skill_id) => modifier * speed_modifiers_from_skills[skill_id], 1);
     }
 
     /**
@@ -89,6 +108,8 @@ class Pathfinder {
      * @param {*} locations 
      */
     fill_connections(locations) {
+        this.update_time_skill_modifiers();
+        const global_modifier = this.get_global_travel_modifier();
         Object.values(locations).forEach(location => {
             if(location.canBeStarted(get_context())) { //don't bother if it's unavailable
                 if(location.tags.combat_zone) {
@@ -97,7 +118,7 @@ class Pathfinder {
 
                     const used_skills = location.parent_location.connected_locations.find(x => x.location === location).travel_time_skills || [default_travel_skill];
 
-                    const skill_modifier = this.get_total_skills_modifier(used_skills);
+                    const skill_modifier = this.get_total_skills_modifier(used_skills) * global_modifier;
 
                     this.add_connection(location.id, location.parent_location.id, travel_time_to_here*skill_modifier);
                 } else {
@@ -106,7 +127,7 @@ class Pathfinder {
 
                             const used_skills = location.connected_locations[i].travel_time_skills || [default_travel_skill];
                             
-                            const skill_modifier = this.get_total_skills_modifier(used_skills);
+                            const skill_modifier = this.get_total_skills_modifier(used_skills) * global_modifier;
 
                             this.add_connection(location.id, location.connected_locations[i].location.id, (location.connected_locations[i].travel_time ?? default_travel_time)*skill_modifier);
                         }

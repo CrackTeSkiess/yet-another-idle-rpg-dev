@@ -1015,6 +1015,27 @@ const enemy_abilites = {
         size: enemy_sizes.MEDIUM,
         stats: {health: 300, attack: 20, agility: 20, dexterity: 50, magic: 0, intuition: 20, attack_speed: 2, defense: 10},
     });
+    //examiners of the adventurers' guild rank exams (story fights, see "Guild exam (E)" and the next ones in data/locations.js),
+    //about as strong as the monsters of the class of the rank they test for
+    [
+        {name: "E", rank: 3, stats: {health: 400, attack: 45, agility: 50, dexterity: 55, magic: 0, intuition: 45, attack_speed: 1.3, defense: 25}},
+        {name: "D", rank: 5, stats: {health: 900, attack: 70, agility: 60, dexterity: 70, magic: 0, intuition: 65, attack_speed: 1.4, defense: 45}},
+        {name: "C", rank: 7, stats: {health: 1800, attack: 180, agility: 160, dexterity: 120, magic: 0, intuition: 100, attack_speed: 1.5, defense: 60}},
+        {name: "B", rank: 8, stats: {health: 6000, attack: 550, agility: 200, dexterity: 220, magic: 0, intuition: 220, attack_speed: 1.1, defense: 450}},
+        {name: "A", rank: 9, stats: {health: 12000, attack: 780, agility: 240, dexterity: 270, magic: 0, intuition: 270, attack_speed: 1.1, defense: 600}},
+        {name: "X", rank: 11, stats: {health: 24000, attack: 950, agility: 300, dexterity: 320, magic: 0, intuition: 320, attack_speed: 1.1, defense: 750}},
+    ].forEach(({name, rank, stats}) => {
+        enemy_templates[`Guild examiner (${name})`] = new Enemy({
+            name: `Guild examiner (${name})`,
+            description: "",
+            add_to_bestiary: false,
+            xp_value: 1,
+            rank,
+            tags: ["living", "human"],
+            size: enemy_sizes.MEDIUM,
+            stats,
+        });
+    });
     enemy_templates["Suspicious wall"] = new Enemy({
         name: "Suspicious wall", 
         description: "", 

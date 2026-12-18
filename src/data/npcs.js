@@ -90,6 +90,7 @@ NPCRegistry.add("processedResourceTrader", new NPC({name: "processed resource tr
 NPCRegistry.add("townAlchemist", new NPC({name: "town alchemist", dialogue: dialogues["town alchemist"], trader: traders["town alchemist"]}));
 NPCRegistry.add("weaponTrader", new NPC({name: "weapon trader", trader: traders["weapon trader"]}));
 NPCRegistry.add("armorTrader", new NPC({name: "armor trader", trader: traders["armor trader"]}));
+NPCRegistry.add("guildReceptionist", new NPC({name: "guild receptionist", dialogue: dialogues["guild receptionist"]}));
 
 //swamp
 NPCRegistry.add("swamplandChief", new NPC({name: "swampland chief", dialogue: dialogues["swampland chief"]}));
