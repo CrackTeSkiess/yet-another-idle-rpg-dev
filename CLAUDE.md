@@ -79,11 +79,13 @@ src/
   quests.js, activities.js, combat_stances.js, conditions.js, rewards.js, delayed_rewards.js,
   trade.js, market_saturation.js, weather.js, game_time.js, pathfinding.js, races.js,
   reputation.js, character_creation.js, particles.js, misc.js, regression.js, balance_model.js,
-  contracts.js (contract engine)
+  contracts.js (contract engine), salvage.js (taking equipment apart), properties.js (home upgrades),
+  garden.js (garden plots and crops)
   data/             content definitions and registries: locations, dialogues, skills, npcs,
                     traders, inventory_templates, interactables, achievements, guilds,
                     storage, character, component_references, soul_upgrades, monster_classes,
-                    loop_challenges, memories, omens, world_events, gems, contracts
+                    loop_challenges, memories, omens, world_events, gems, contracts,
+                    market_demand, property_upgrades, garden
   models/           classes: Location types, Person/Hero/NPC, Interactable, Skill, Combat,
                     GameAction/DialogueAction, Achievement, StatHaver, TradeItem, Story
   components/       composable parts: availability, dialogue, inventory, equipment,
@@ -428,6 +430,29 @@ src/
   is the global `player_storage` (saved as `inventories.storage.player`). The verifier checks `sold_at`, the price, the connections, and that the
   property has a bed or a crafting station. Current ones are "Slum hovel" (Slums, 8S), "Townhouse"
   (Artisans' quarter, 40S, with a kitchen) and "Townhouse workshop" (Townhouse, 50S, a tier 4 crafting station, no bed).
+  **Upgrades** (`docs/gameplay.md` item 14): `LocationProperty.upgrades` lists ids of `property_upgrades`
+  (`src/data/property_upgrades.js`: price, `materials` as `{item_id | material_type, count}`, `effects`: `sleep_multiplier`,
+  `wound_healing_minutes`, `warm_sleep`, `crafting_tiers`). `src/properties.js` keeps `property_upgrade_state` (saved as
+  `property_upgrades`; older saves: none) and applies `crafting_tiers` to the home's station when an upgrade is bought or loaded
+  (the page reloads on each regression, so they're never added twice). Read the other effects with
+  `get_property_upgrade_effects(location_id)` (sleeping in `update()`, the cold status). "Improve your home" in an owned home
+  calls `buy_property_upgrade(id)`. `build_regressed_save()` keeps the upgrades of the homes "Soulbound deeds" keeps.
+- **Garden** (`src/garden.js`, data in `src/data/garden.js`, `docs/gameplay.md` item 14): `gardens` (Townhouse once owned, Village
+  from reputation 300) have `config.garden_plots` plots; `crops` are planted from items with the `seed` tag (sold by the village
+  trader, gathered with herbalism). `garden_state` (saved as `garden`, emptied by a regression, even with the deeds) is grown by
+  `tick_garden(minutes)`, called from `update_timer()`: growth only in the crop's `seasons`, `needs_full_moon` waits for one to
+  sprout, a ripe crop wilts after `config.garden_wilt_days` unless `never_wilts`. Herbalism speeds growth and raises the yield.
+  "Tend the garden" (`update_displayed_garden()`) calls `plant_seed`, `harvest_garden_plot` and `dig_up_garden_plot`.
+- **Salvaging** (`src/salvage.js`, `docs/gameplay.md` item 11): `get_salvage_sources()` indexes what equipment is made of from the
+  component, componentless and tool recipes. `salvage_item(key, {all})` (main.js; [salvage] on unworn equipment, shift+click for
+  every unfavourite stack of that name) gives back the components at a quality share from the "Salvaging" skill
+  (`config.salvage_quality_min` to `_max`), or half of the materials of an item without components, and the gems. Unique items,
+  artifacts, favourites and items without a known recipe can't be taken apart.
+- **Regional prices** (`src/data/market_demand.js`, `docs/gameplay.md` item 13): `get_market_demand({item, region, is_selling})`
+  multiplies the matching rules of the region (by tag or `material_type`), of the season and of the weekly rush
+  (`get_market_rush(week)`, a hash of the week's number, so the same in every loop). `Item.getValue({region, is_selling})` and
+  `getValueOfMultiple()` apply it; buying prices (`is_selling: false`, the trader's items) move half as much. Pass `is_selling`
+  wherever a trader's price is shown. The memory "Market rushes" lists the next rushes in the limbo's chronicle.
 - **Inline HTML handlers**: `index.html` and the generated HTML call functions through `window.*`
   assignments at the bottom of `main.js`. A function used from markup must be exported there.
 - **Save / load** (`create_save` / `load` in `main.js`): JSON in localStorage. The keys are

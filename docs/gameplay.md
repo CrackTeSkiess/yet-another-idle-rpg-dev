@@ -597,6 +597,22 @@ The stance skills scale the penalties like the others.
 
 **Save.** None: an inventory change, and the skill is saved like the others.
 
+### Done (phase E)
+
+- `src/salvage.js`: `get_salvage_sources()` indexes, once, what each item is made of: the rows of the component recipes (the
+  item's own components), the rows of the componentless equipment recipes (capes, scarves, jewelry), and the equipment
+  `ItemRecipe`s (tools: materials divided by the result's count).
+- `get_salvage_obstacle(item)` refuses what isn't equipment, unique items, artifacts and items made from nothing known (the old
+  tools sold by traders). `salvage_item()` (main.js) also refuses favourites.
+- An item with components gives one of each, at `max(config.salvage_min_quality, item quality × share)`, rounded to the crafting
+  quality precision. Without components: half of each material, at least one of the main one (the highest value × count).
+  Gems in its sockets come back as they are. The share is `config.salvage_quality_min` (0.4) to `salvage_quality_max` (0.8) of
+  the "Salvaging" skill (Crafting, child of Crafting mastery, max level 40).
+- Xp: `config.salvage_xp_per_tier` × tier^1.2, the tier being the highest of the item and of its parts (a tool has no tier of its own).
+- Inventory: [salvage] on unworn equipment that can be taken apart; shift+click takes apart every stack of that name that isn't a
+  favourite, after a confirmation (`salvage_item(key, {all: true})`). The message log lists the parts.
+- Verifier: every salvageable item gives at least one existing item, and the quality shares are in order.
+
 ## 12. Artisans' commissions
 
 ### What exists
@@ -676,6 +692,34 @@ and a memory (`"Market rushes"`, from the "Atlas of markets" book, 18) shows the
 
 **Save.** None: the data is static, and the rushes come from the date.
 
+### Done (phase E)
+
+- `src/data/market_demand.js`: `market_demand[region]` (rules `{tags | material_types, multiplier}`) and `seasonal_demand` (with
+  `seasons`). The multipliers of all the rules that match an item are multiplied, with the weekly rush, then kept between
+  `config.market_demand_min` (0.5) and `market_demand_max` (2).
+
+| Region | More | Less |
+|---|---|---|
+| Village | tools ×1.25, food ×1.15 | amulets and rings ×0.75 |
+| Town | amulets and rings ×1.3, fabric ×1.2, books ×1.2 | raw meat ×0.8 |
+| Slums | medicine ×1.3 | — |
+| Swamp | metal and raw metal ×1.3 | pelts and leather ×0.75, healing and culinary herbs ×0.7 |
+| Winter, everywhere | pelts ×1.2, food ×1.15 | — |
+
+- Prices: `Item.getValue({region, is_selling})` and `getValueOfMultiple()` (trade.js) multiply the trader margin by
+  `get_market_demand()`; the saturation modifier doesn't depend on the value, so it's the same as applying it after saturation.
+  A price the hero buys at (`is_selling: false`: the trader's items) moves by half: `1 + (demand − 1) / 2`. Without a region,
+  nothing changes (crafting, contracts and commissions use base values).
+- Trade tooltips say "Sells well here" or "Sells poorly here", and "(wanted this week)" for the rush. The "[originally …]" price
+  includes the demand, so it only shows the saturation.
+- Weekly rush: `get_market_rush(week)` hashes the week's number (`floor((day_count − 1) / 7)`) into one region and one of
+  `market_rush_materials`, ×`config.market_rush_multiplier` (1.5). Every loop has the same ones. The trade window of that region
+  shows "Wanted this week: …".
+- The memory "Market rushes" adds the next `config.market_rushes_shown` (6) weeks to the limbo's chronicle. Its source, the
+  "Atlas of markets", comes with the books of phase F (18).
+- Verifier: regions are market regions, tags and material types are on some item, multipliers are between 0.7 and 1.3 (not 1),
+  seasons exist, the rush materials exist, and the demand bounds are in order.
+
 ## 14. Property upgrades and the garden
 
 ### What exists
@@ -709,6 +753,46 @@ and a memory (`"Market rushes"`, from the "Atlas of markets" book, 18) shows the
 - A regression resets them with the property. "Soulbound deeds" keeps the upgrades of the properties it keeps, but empties
   the garden.
 - Older saves get empty objects.
+
+### Done (phase E)
+
+**Upgrades.**
+
+- `src/data/property_upgrades.js` defines them once (`PropertyUpgrade`: name, description, price, `materials`, `effects`), and
+  `LocationProperty.upgrades` lists the ids a home can take: the Slum hovel and the Townhouse take the feather bed and the hearth,
+  the Townhouse workshop the workbench.
+- Materials are `{item_id, count}` or `{material_type, count}`; the cheapest matching stacks are taken first (`remove_matching_items()`).
+- Effects: `sleep_multiplier` (health, stamina and Sleeping xp in `do_sleeping()`), `wound_healing_minutes` (passed to
+  `add_sleep_time()`), `warm_sleep` (no cold status while sleeping there) and `crafting_tiers` (added to the home's station when the
+  upgrade is bought or loaded, only to categories it already has). The hovel's hearth only keeps it warm: it has no kitchen.
+- `src/properties.js` keeps `property_upgrade_state` (`{location_id: [ids]}`, saved as `property_upgrades`). "Improve your home" in
+  an owned home lists them (installed ones greyed); `buy_property_upgrade(id)` asks to confirm.
+- A regression resets them with the world; `build_regressed_save()` copies the upgrades of the homes "Soulbound deeds" keeps.
+
+**Garden.**
+
+- `src/data/garden.js`: `crops` (seed, product, `grow_days`, `seasons`, `yield`, `tier`, `needs_full_moon`, `never_wilts`) and
+  `gardens` (`{plots, conditions}`): the Townhouse (once owned) and the Village (reputation 300, the second tier; its message says so).
+
+| Crop | Seed (source) | Days | Seasons | Yield |
+|---|---|---|---|---|
+| Golmoon leaf | Golmoon seeds (village trader, Forest road herbalism) | 3 | spring to autumn | 3–6 |
+| Oneberry | Oneberry seeds (village trader, Forest road herbalism) | 4 | summer, autumn | 3–6 |
+| Cooking herbs | Herb seeds (village trader, Motherwood herbalism) | 2 | spring to autumn | 2–4 |
+| Moonpetal | Moonpetal seeds (Motherwood herbalism) | 5, after a full moon | all | 1–3 |
+| Everbloom | Everbloom seed (Motherwood herbalism, rare) | 24, never wilts | all | 1–2 |
+
+- `src/garden.js`: `garden_state` (`{location_id: [plot | null]}`, a plot being `{crop, planted, growth, sprouted, state, ripe_since}`,
+  saved as `garden`). `tick_garden()` runs from `update_timer()`, so crops grow wherever the hero is, asleep or travelling.
+  Growth pauses outside the crop's seasons; a ripe crop wilts after `config.garden_wilt_days` (3).
+- Herbalism: growth ×(1 + `config.garden_growth_skill_bonus` (0.5) × level share), yield ×(1 + `garden_yield_skill_bonus` (1) ×
+  level share). A harvest gives `config.garden_harvest_xp` × tier^1.2 Herbalism xp and reports a `gather` event (contracts, omens).
+- "Tend the garden" lists the plots: [plant …] for each seed carried (greyed with the reason when it can't), [harvest], [clear] a
+  wilted one, [dig up] a growing one. It's redrawn every in-game hour and when a crop ripens or wilts there; the log tells when one does.
+- A regression empties the garden (it isn't a kept key, even with the deeds). The "Gardener's calendar" of phase F is still to come;
+  for now the moonpetal and everbloom seeds are only gathered.
+- Verifier: crops (seed items with the `seed` tag, one crop per seed, products, seasons, yield, tier), seeds without a crop, gardens
+  in safe locations, upgrades (materials, effects, crafting categories) and that each upgrade a home lists does something there.
 
 ## 17. More habit skills
 
@@ -780,5 +864,5 @@ Each phase is one pull request with its tests, docs and changelog.
 | B (done) | the contract engine, 1 (guild, ranks, exams), 12 (commissions), `report_game_event` | the biggest engine, used by two features |
 | C (done) | 3 (altar, Piety), 5 (weather condition and content), 6 (three events) | content on existing systems |
 | D (done) | 9 (weapon stances), 8 (guardians) | combat; the guardians need guild rank A |
-| E | 11 (salvaging), 13 (regional prices), 14 (upgrades and garden) | economy |
+| E (done) | 11 (salvaging), 13 (regional prices), 14 (upgrades and garden) | economy |
 | F | 18 (books), a balance pass, the balance model if souls changed | ties everything together |
