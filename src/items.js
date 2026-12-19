@@ -2155,6 +2155,38 @@ book_stats["Tragedy of the wise master"] = new BookData({
         value: 250,
         material_type: "healing herb",
     });
+
+    //seeds, planted in a garden (garden.js, data/garden.js)
+    item_templates["Golmoon seeds"] = new OtherItem({
+        name: "Golmoon seeds",
+        description: "A pouch of flat brown seeds. Planted in a garden in spring, summer or autumn, they grow into Golmoon leaves in a few days",
+        value: 4,
+        tags: {seed: true},
+    });
+    item_templates["Oneberry seeds"] = new OtherItem({
+        name: "Oneberry seeds",
+        description: "A pouch of tiny blue seeds. Planted in a garden in summer or autumn, they grow into Oneberry bushes in a few days",
+        value: 4,
+        tags: {seed: true},
+    });
+    item_templates["Herb seeds"] = new OtherItem({
+        name: "Herb seeds",
+        description: "A mix of parsley, sage, rosemary and thyme seeds. Planted in a garden from spring to autumn, they're ready in two days",
+        value: 5,
+        tags: {seed: true},
+    });
+    item_templates["Moonpetal seeds"] = new OtherItem({
+        name: "Moonpetal seeds",
+        description: "Pale, almost translucent seeds. Planted in a garden, they wait for a full moon to sprout",
+        value: 25,
+        tags: {seed: true},
+    });
+    item_templates["Everbloom seed"] = new OtherItem({
+        name: "Everbloom seed",
+        description: "A single seed, warm to the touch. Planted in a garden, it grows very slowly into a flower that never withers",
+        value: 120,
+        tags: {seed: true},
+    });
     item_templates["Aeonite ore"] = new Material({
         name: "Aeonite ore",
         description: "A pale ore that hums softly when held. It's said to form only where time flows slowest",

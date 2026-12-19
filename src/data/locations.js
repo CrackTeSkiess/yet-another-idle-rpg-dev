@@ -2853,6 +2853,8 @@ There's another gate on the wall in front of you, but you have a strange feeling
                     {name: "Golmoon leaf", chance: [0.1, 0.7]},
                     {name: "Belmart leaf", chance: [0.1, 0.7]},
                     {name: "Nettle fiber", ammount: [[1,1], [1,2]], chance: [0.05, 0.4]},
+                    {name: "Golmoon seeds", chance: [0.02, 0.15]},
+                    {name: "Oneberry seeds", chance: [0.02, 0.15]},
                     {   //bonus roll, golmoon thrives under full moon
                         name: "Golmoon leaf", chance: [0.2, 0.6],
                         conditions: [{moon_phase: {yes: "Full"}, hours: {from: 21, to: 4}}],
@@ -3341,6 +3343,9 @@ There's another gate on the wall in front of you, but you have a strange feeling
                         conditions_text: "only at night, under a full moon",
                     },
                     {name: "Everbloom", chance: [0.002, 0.02]},
+                    {name: "Herb seeds", chance: [0.05, 0.2]},
+                    {name: "Moonpetal seeds", chance: [0.01, 0.08]},
+                    {name: "Everbloom seed", chance: [0.001, 0.008]},
                 ], 
                 time_period: [120, 20],
                 skill_required: [10, 25]

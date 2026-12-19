@@ -22,7 +22,7 @@ import { activities } from "./activities.js";
 import { end_activity_animation, 
          update_displayed_character_inventory, update_displayed_trader_inventory, sort_displayed_inventory, sort_displayed_skills,
          update_displayed_money, log_message,
-         update_displayed_combat_location, update_displayed_normal_location,
+         update_displayed_combat_location, update_displayed_normal_location, update_displayed_garden,
          log_loot, update_displayed_equipment,
          update_displayed_health, update_displayed_stamina,
          format_money, update_displayed_stats,
@@ -150,6 +150,8 @@ import { get_salvage_obstacle, get_salvage_result, get_salvage_xp } from "./salv
 import { property_upgrade_state, get_property_upgrade_effects, get_property_upgrade_obstacle, apply_property_upgrade, load_property_upgrades,
     get_material_matcher, format_upgrade_material } from "./properties.js";
 import { property_upgrades } from "./data/property_upgrades.js";
+import { garden_state, is_garden_available, get_plant_obstacle, plant_crop, tick_garden, harvest_plot, dig_up_plot, load_garden_state } from "./garden.js";
+import { get_crop_by_seed } from "./data/garden.js";
 import NPCRegistry from "./data/npcs.js";
 import { inventories } from "./components/inventory_component.js";
 import { levels, availabilities } from "./data/component_references.js";
@@ -5244,6 +5246,7 @@ function create_save() {
         save_data.guild = character.getGuildMemberComponent().getSaveData();
         save_data.contracts = contract_state;
         save_data.property_upgrades = property_upgrade_state;
+        save_data.garden = garden_state;
         save_data.picked_textlines = Object.keys(picked_textlines);
         save_data.world_events = {
             noticed: Object.keys(world_event_state.noticed), 
@@ -5628,6 +5631,8 @@ function load(save_data) {
         add_reputation_from(contract_state.reputation);
         //upgrades of the homes (missing in older saves: none)
         load_property_upgrades(save_data.property_upgrades);
+        //crops in the gardens (missing in older saves: none)
+        load_garden_state(save_data.garden);
         //tiers reached before: their unlocks are given again, without their messages and items (same as item count rewards)
         (save_data.claimed_reputation_tiers || []).forEach(tier_id => {
             const tier = get_reputation_tier_entry(tier_id);
@@ -7482,7 +7487,8 @@ function hard_reset() {
 //update game time
 function update_timer(time_in_minutes) {
     const was_night = is_night(current_game_time);
-    current_game_time.goUp(time_in_minutes || (is_sleeping ? config.time_speedup_when_sleeping : 1));
+    const passed_minutes = time_in_minutes || (is_sleeping ? config.time_speedup_when_sleeping : 1);
+    current_game_time.goUp(passed_minutes);
 
     //character.updateStatsAndDisplay(); //done every second, probably only used for day-night cycle at this point
     const daynight_change = was_night !== is_night(current_game_time);
@@ -7492,6 +7498,109 @@ function update_timer(time_in_minutes) {
     
     update_displayed_time();
     tick_delayed_rewards(time_in_minutes);
+    tick_gardens(passed_minutes);
+}
+
+/**
+ * grows the crops of all gardens (garden.js) and tells about the ones that ripened or wilted
+ * @param {Number} minutes 
+ */
+let last_garden_redraw_hour = null;
+function tick_gardens(minutes) {
+    const changes = tick_garden(minutes);
+    if(!changes.length) {
+        //the shown growth is redrawn every in-game hour
+        if(last_garden_redraw_hour !== current_game_time.hour) {
+            last_garden_redraw_hour = current_game_time.hour;
+            update_displayed_garden(current_location);
+        }
+        return;
+    }
+    changes.forEach(({location_id, crop, change}) => {
+        if(change === "ripe") {
+            log_message(`Your ${crop} in the ${location_id} garden is ripe`, "activity_unlocked");
+        } else if(change === "wilted") {
+            log_message(`Your ${crop} in the ${location_id} garden wilted, it was left too long`, "activity_unlocked");
+        }
+    });
+    if(changes.some(change => change.location_id === current_location?.id)) {
+        update_displayed_garden(current_location);
+    }
+}
+
+/**
+ * @returns {Function} (conditions) => Boolean, to check a garden's conditions now
+ */
+function get_garden_condition_checker() {
+    const context = get_context();
+    return (conditions) => !!process_conditions([conditions || {}], context);
+}
+
+/**
+ * plants a seed the hero carries in an empty plot of the garden they're in
+ * @param {Number} plot_index 
+ * @param {String} seed_id 
+ * @returns {Boolean} if it was planted
+ */
+function plant_seed(plot_index, seed_id) {
+    const location_id = current_location?.id;
+    const obstacle = get_plant_obstacle(location_id, plot_index, seed_id, get_garden_condition_checker());
+    if(obstacle) {
+        log_message(obstacle);
+        return false;
+    }
+    const crop = get_crop_by_seed(seed_id);
+    character.removeFromInventory([{item_key: item_templates[seed_id].getInventoryKey(), item_count: 1}]);
+    update_displayed_character_inventory();
+    plant_crop(location_id, plot_index, crop.id);
+    log_message(`You plant ${seed_id} in your garden${crop.needs_full_moon ? "; they'll wait for a full moon to sprout" : ""}`, "crafting");
+    update_displayed_garden(current_location);
+    return true;
+}
+
+/**
+ * harvests a ripe plot (or clears a wilted one) of the garden the hero is in
+ * @param {Number} plot_index 
+ * @returns {Number} how many products were harvested
+ */
+function harvest_garden_plot(plot_index) {
+    const location_id = current_location?.id;
+    if(!is_garden_available(location_id, get_garden_condition_checker())) {
+        return 0;
+    }
+    const harvest = harvest_plot(location_id, plot_index);
+    if(!harvest) {
+        return 0;
+    }
+    if(harvest.count > 0) {
+        character.addToInventory([{item_id: harvest.crop.product, count: harvest.count}]);
+        update_displayed_character_inventory();
+        add_xp_to_skill({skill: skills["Herbalism"], xp_to_add: config.garden_harvest_xp * harvest.crop.tier ** 1.2});
+        game_stats.gathered_materials[harvest.crop.product] = (game_stats.gathered_materials[harvest.crop.product] || 0) + harvest.count;
+        report_game_event("gather", {amount: harvest.count, item_id: harvest.crop.product});
+        log_message(`You harvest ${harvest.crop.product} x${harvest.count}`, "crafting");
+    } else {
+        log_message(`You clear away the wilted ${harvest.crop.product}`, "crafting");
+    }
+    update_displayed_garden(current_location);
+    return harvest.count;
+}
+
+/**
+ * digs up whatever grows in a plot of the garden the hero is in (the seed is lost)
+ * @param {Number} plot_index 
+ */
+function dig_up_garden_plot(plot_index) {
+    const location_id = current_location?.id;
+    if(!is_garden_available(location_id, get_garden_condition_checker())) {
+        return false;
+    }
+    const plot = dig_up_plot(location_id, plot_index);
+    if(plot) {
+        log_message(`You dig up the ${plot.crop}`, "crafting");
+        update_displayed_garden(current_location);
+    }
+    return !!plot;
 }
 
 function progress_time({value = 0, source}) {
@@ -8045,6 +8154,9 @@ window.resonate_with_past_life = resonate_with_past_life;
 window.socket_gem = socket_gem;
 window.fuse_gems = fuse_gems;
 window.buy_property_upgrade = buy_property_upgrade;
+window.plant_seed = plant_seed;
+window.harvest_garden_plot = harvest_garden_plot;
+window.dig_up_garden_plot = dig_up_garden_plot;
 window.salvage_item = salvage_item;
 window.toggle_loop_challenge = toggle_loop_challenge;
 window.reroll_loop_omen = reroll_loop_omen;
@@ -8581,7 +8693,8 @@ export {
     game_stats, 
     kill_target, kill_player,
     process_current_loot, roll_gem_drop,
-    socket_gem, fuse_gems, salvage_item, get_socket_obstacle, buy_property_upgrade,
+    socket_gem, fuse_gems, salvage_item, get_socket_obstacle, buy_property_upgrade, plant_seed, harvest_garden_plot, dig_up_garden_plot,
+    get_garden_condition_checker,
     flag_unlock_texts,
     remove_location_from_favourites,
     change_location, change_current_location,

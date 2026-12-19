@@ -37,6 +37,7 @@ import { market_demand, seasonal_demand, market_rush_materials, get_market_rush 
 import { seasons } from "./game_time.js";
 import { get_salvage_obstacle, get_salvage_result } from "./salvage.js";
 import { property_upgrades } from "./data/property_upgrades.js";
+import { crops, gardens } from "./data/garden.js";
 
 const trc = 1000000; //time rounding precision
 
@@ -1042,6 +1043,81 @@ function Verify_Game_Objects() {
         console.log(`Finished verifying property upgrades in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound issue in ${upgrade_results[1]} out of ${upgrade_results[0]} upgrades and homes`);
     } else {
         console.log(`Finished verifying ${upgrade_results[0]} property upgrades and homes in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
+    }
+
+    start_time = performance.now();
+    let garden_results = [0,0];
+    console.log("Began verifying the garden.");
+    Object.keys(crops).forEach(crop_id => {
+        let has_issue = false;
+        const crop = crops[crop_id];
+        if(crop.id !== crop_id) {
+            has_issue = true;
+            console.error(`Id mismatch: crop "${crop_id}" - "${crop.id}"`);
+        }
+        if(!item_templates[crop.seed]?.tags?.seed) {
+            has_issue = true;
+            console.error(`Crop "${crop_id}" is planted from "${crop.seed}", which is not an item with the "seed" tag`);
+        }
+        if(!item_templates[crop.product]) {
+            has_issue = true;
+            console.error(`Crop "${crop_id}" gives a non-existent item "${crop.product}"`);
+        }
+        if(Object.values(crops).filter(other => other.seed === crop.seed).length > 1) {
+            has_issue = true;
+            console.error(`Crop "${crop_id}" shares its seed "${crop.seed}" with another crop`);
+        }
+        if(!(crop.grow_days > 0)) {
+            has_issue = true;
+            console.error(`Crop "${crop_id}" has an invalid grow_days "${crop.grow_days}"`);
+        }
+        if(!Array.isArray(crop.seasons) || crop.seasons.length === 0 || crop.seasons.some(season => !seasons.includes(season))) {
+            has_issue = true;
+            console.error(`Crop "${crop_id}" needs an array of seasons from: ${seasons.join(", ")}`);
+        }
+        if(!Array.isArray(crop.yield) || !(crop.yield[0] >= 1) || !(crop.yield[1] >= crop.yield[0])) {
+            has_issue = true;
+            console.error(`Crop "${crop_id}" has an invalid yield (needs [min, max], min at least 1)`);
+        }
+        if(!(crop.tier >= 1 && crop.tier <= monster_classes.length)) {
+            has_issue = true;
+            console.error(`Crop "${crop_id}" has a tier "${crop.tier}" outside of 1 to ${monster_classes.length}`);
+        }
+        garden_results[0]++;
+        garden_results[1]+=has_issue;
+        results[0]++;
+        results[1]+=has_issue;
+    });
+    Object.values(item_templates).filter(item => item.tags?.seed && !Object.values(crops).some(crop => crop.seed === item.id)).forEach(item => {
+        garden_results[0]++;
+        garden_results[1]++;
+        results[0]++;
+        results[1]++;
+        console.error(`Seed "${item.id}" plants no crop (data/garden.js)`);
+    });
+    Object.keys(gardens).forEach(location_id => {
+        let has_issue = false;
+        if(!locations[location_id]) {
+            has_issue = true;
+            console.error(`There's a garden in a non-existent location "${location_id}"`);
+        } else if(locations[location_id].tags?.combat_zone || "parent_location" in locations[location_id]) {
+            has_issue = true;
+            console.error(`There's a garden in "${location_id}", which is not a safe location`);
+        }
+        if(!(gardens[location_id].plots >= 1)) {
+            has_issue = true;
+            console.error(`The garden in "${location_id}" has no plots`);
+        }
+        garden_results[0]++;
+        garden_results[1]+=has_issue;
+        results[0]++;
+        results[1]+=has_issue;
+    });
+    end_time = performance.now();
+    if(garden_results[1] > 0) {
+        console.log(`Finished verifying the garden in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound issue in ${garden_results[1]} out of ${garden_results[0]} crops, seeds and gardens`);
+    } else {
+        console.log(`Finished verifying ${garden_results[0]} crops and gardens in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
     }
 
     start_time = performance.now();

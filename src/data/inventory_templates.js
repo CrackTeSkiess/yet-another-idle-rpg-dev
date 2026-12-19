@@ -91,6 +91,11 @@ inventory_templates["Basic"] =
             new TradeItem({item_name: "Weak healing powder", count: [2,5]}),
             new TradeItem({item_name: "Cooking herbs", count: [2,4], chance: 0.5}),
 
+            //seeds for the garden (garden.js)
+            new TradeItem({item_name: "Golmoon seeds", count: [2,5], chance: 0.8}),
+            new TradeItem({item_name: "Oneberry seeds", count: [2,5], chance: 0.6}),
+            new TradeItem({item_name: "Herb seeds", count: [2,5], chance: 0.8}),
+
             new TradeItem({item_name: "Coal", count: [5,20]}),
 
             new TradeItem({item_name: "ABC for kids", count: [1], chance: 1}),

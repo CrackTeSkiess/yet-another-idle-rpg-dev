@@ -19,6 +19,7 @@ import { game_options,
     can_change_wake_destination, get_foreseen_world_events, world_event_state,
     get_limbo_imprint_choices,
     get_location_boards, get_contract_description, get_contract_rewards, get_guild_exam_rank, get_board_place_name,
+    get_garden_condition_checker,
     translate} from "./main.js";
 import { contract_boards, contract_templates } from "./data/contracts.js";
 import { contract_state, get_board_offers, get_board_contracts, get_guild_contracts, get_contract_slots, get_contract_progress,
@@ -62,6 +63,8 @@ import { gem_list, gem_tiers, socket_categories, get_gem_bonus, get_next_gem_id 
 import { get_salvage_obstacle } from "./salvage.js";
 import { get_available_property_upgrades, has_property_upgrade, get_property_upgrade_obstacle, format_upgrade_material } from "./properties.js";
 import { property_upgrades } from "./data/property_upgrades.js";
+import { is_garden_available, get_garden_plots, get_plot_progress, get_plot_time_left, get_plant_obstacle } from "./garden.js";
+import { crops } from "./data/garden.js";
 import { get_market_demand, get_market_rush, is_item_in_market_rush, get_next_market_rushes } from "./data/market_demand.js";
 let activity_anim; //for the activity and gameAction animation interval
 
@@ -2469,6 +2472,15 @@ function update_displayed_normal_location(location) {
 
         location_choice_divs["property_upgrades"].append(...create_location_choices({location: location, category: "property_upgrade"}));
     }
+
+    /////////////////////////////////
+    //add the garden's plots (garden.js)
+
+    if(is_garden_available(location.id, get_garden_condition_checker())) {
+        location_choice_divs["garden"] = create_location_choice_dropdown({name: "Tend the garden", icon: "local_florist", class_name: "choice_garden"});
+
+        location_choice_divs["garden"].append(...create_garden_choices(location));
+    }
     
     ////////////////////////////////////
     //add buttons for starting dialogues
@@ -2704,6 +2716,117 @@ function create_contract_choices(location) {
         }
     });
     return choices;
+}
+
+/**
+ * @param {Number} minutes
+ * @returns {String} rounded up to hours, e.g. "1D 5h"
+ */
+function format_garden_time(minutes) {
+    return format_time({time: {minutes: Math.max(60, Math.ceil(minutes / 60) * 60)}}).trim();
+}
+
+/**
+ * @param {String} label text of the button
+ * @param {String} handler name of the window function, called with the plot index (and the seed id, if given)
+ * @param {Number} plot_index
+ * @param {Object} [options]
+ * @param {String} [options.seed_id]
+ * @param {String} [options.obstacle] shown as the title of a disabled button
+ * @returns {HTMLElement}
+ */
+function create_garden_button(label, handler, plot_index, {seed_id, obstacle} = {}) {
+    const button = document.createElement("span");
+    button.classList.add("garden_action");
+    button.textContent = `[${label}]`;
+    button.dataset.plot_index = plot_index;
+    if(seed_id) {
+        button.dataset.seed_id = seed_id;
+    }
+    if(obstacle) {
+        button.classList.add("garden_action_disabled");
+        button.title = obstacle;
+    } else {
+        button.addEventListener("click", (event) => {
+            event.stopPropagation();
+            if(seed_id) {
+                window[handler](plot_index, seed_id);
+            } else {
+                window[handler](plot_index);
+            }
+        });
+    }
+    return button;
+}
+
+/**
+ * @param {Location} location a location with a garden (data/garden.js)
+ * @returns {Array} an entry for each plot: what grows in it, and what can be done with it
+ */
+function create_garden_choices(location) {
+    const condition_checker = get_garden_condition_checker();
+    const seeds = Object.values(character.getItems()).filter(stack => stack.item.tags?.seed && stack.count > 0)
+                    .map(stack => stack.item.id).filter((seed_id, index, list) => list.indexOf(seed_id) === index);
+
+    return get_garden_plots(location.id).map((plot, plot_index) => {
+        const entry = document.createElement("div");
+        entry.classList.add("location_choice", "garden_plot");
+        entry.dataset.plot_index = plot_index;
+
+        const text = document.createElement("span");
+        text.classList.add("garden_plot_text");
+        const crop = crops[plot?.crop];
+        const buttons = [];
+
+        if(!plot || !crop) {
+            text.textContent = `Plot ${plot_index + 1}: empty`;
+            if(seeds.length === 0) {
+                text.textContent += " (you have no seeds)";
+            }
+            seeds.forEach(seed_id => {
+                buttons.push(create_garden_button(`plant ${seed_id}`, "plant_seed", plot_index,
+                    {seed_id, obstacle: get_plant_obstacle(location.id, plot_index, seed_id, condition_checker)}));
+            });
+        } else if(plot.state === "ripe") {
+            entry.classList.add("garden_plot_ripe");
+            text.textContent = `Plot ${plot_index + 1}: ${crop.product}, ripe`;
+            if(!crop.never_wilts) {
+                const wilts_in = config.garden_wilt_days * 24 * 60 - (get_world_minutes(current_game_time) - plot.ripe_since);
+                text.textContent += ` (wilts in ${format_garden_time(wilts_in)})`;
+            }
+            buttons.push(create_garden_button("harvest", "harvest_garden_plot", plot_index));
+        } else if(plot.state === "wilted") {
+            entry.classList.add("garden_plot_wilted");
+            text.textContent = `Plot ${plot_index + 1}: wilted ${crop.product}`;
+            buttons.push(create_garden_button("clear", "harvest_garden_plot", plot_index));
+        } else {
+            const progress = Math.floor(100 * get_plot_progress(plot));
+            if(!plot.sprouted) {
+                text.textContent = `Plot ${plot_index + 1}: ${crop.product}, waiting for a full moon to sprout`;
+            } else if(!crop.seasons.includes(current_game_time.getSeason())) {
+                text.textContent = `Plot ${plot_index + 1}: ${crop.product}, ${progress}% grown, resting until ${crop.seasons.map(season => season.toLowerCase()).join(" or ")}`;
+            } else {
+                text.textContent = `Plot ${plot_index + 1}: ${crop.product}, ${progress}% grown (about ${format_garden_time(get_plot_time_left(plot))} left)`;
+            }
+            buttons.push(create_garden_button("dig up", "dig_up_garden_plot", plot_index));
+        }
+
+        entry.append(text, ...buttons);
+        return entry;
+    });
+}
+
+/**
+ * redraws the garden dropdown of the location in place (keeping it expanded), if it's the current one and it's shown
+ * @param {Location} location
+ */
+function update_displayed_garden(location) {
+    const dropdown = location_choice_divs["garden"];
+    if(!location || location.id !== current_location?.id || !dropdown?.isConnected) {
+        return;
+    }
+    dropdown.querySelectorAll(".garden_plot").forEach(elem => elem.remove());
+    dropdown.append(...create_garden_choices(location));
 }
 
 /**
@@ -7818,7 +7941,7 @@ export {
     update_displayed_money,
     log_message,
     clear_action_div,
-    update_displayed_normal_location, update_displayed_combat_location,
+    update_displayed_normal_location, update_displayed_combat_location, update_displayed_garden,
     log_loot, log_location_xp,
     update_displayed_equipment, update_displayed_health, update_displayed_stamina, update_displayed_stats, update_displayed_effects, update_displayed_effect_durations,
     capitalize_first_letter,

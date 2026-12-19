@@ -109,6 +109,12 @@ const config = {
     market_demand_min: 0.5, //bounds of the product of all the demand multipliers that match an item
     market_demand_max: 2,
     market_rushes_shown: 6, //weeks of rushes the limbo's chronicle lists, with the memory "Market rushes"
+
+    garden_plots: 3, //plots in each garden (data/garden.js)
+    garden_wilt_days: 3, //days a ripe crop waits to be harvested before it wilts
+    garden_growth_skill_bonus: 0.5, //crops grow up to 1.5× as fast at max Herbalism
+    garden_yield_skill_bonus: 1, //and give up to twice as much
+    garden_harvest_xp: 8, //Herbalism xp per harvest, × the crop's tier^1.2
     gem_drop_chance: 0.01, //chance that a kill by the hero drops a random gem of the enemy's class (see roll_gem_drop() in main.js)
     //adventurers' guild (data/guilds.js, contracts.js): guild xp for the exam to rank r is guild_rank_base_xp × xp_scaling^(r - 1)
     guild_rank_base_xp: 100,
