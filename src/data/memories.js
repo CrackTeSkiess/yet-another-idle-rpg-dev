@@ -121,6 +121,12 @@ memories["Ruined mill"] = new Memory({
     description: "memory ruined mill desc",
 });
 
+memories["The first weaver"] = new Memory({
+    //from beating the first weaver, the class S zone guardian; the bestiary tells about its second phase (memory_note in enemies.js)
+    name: "memory first weaver name",
+    description: "memory first weaver desc",
+});
+
 Object.keys(memories).forEach(memory_id => {
     memories[memory_id].id = memory_id;
 });

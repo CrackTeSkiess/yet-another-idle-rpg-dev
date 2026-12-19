@@ -485,6 +485,41 @@ Each needs:
 
 **Save.** None beyond the location clears, which are already saved.
 
+### Done (phase D)
+
+| Class | Guardian | Fight (`ChallengeZone`) | From | Unlock | Trophy | Title |
+|---|---|---|---|---|---|---|
+| C | Horned elder (almiraj, rank 7): 2.2 attacks a second, 3200 health | Fight the horned elder | Mountain camp | 5 clears of the Alpine meadow | Horned elder's horn (agility ×1.15, attack speed ×1.1) | the Swift |
+| B | Lake matriarch (frog, rank 8): its bite causes "Bleeding" (25%) | Fight the lake matriarch | Forest lake | 5 clears of the Water's edge | Matriarch's tooth (attack power ×1.15, crit +4%, armor penetration +150) | the Lakebane |
+| A | Starfall colossus (scarab, rank 10): defense 1760; hitting it causes "Starmetal splinters" (15%) | Fight the starfall colossus | Starfall crater | 5 clears of the Crater floor, and guild rank A | Colossus shell (defense ×1.25, block ×1.15, health ×1.1) | the Starbreaker |
+| S | The first weaver (rank 13): paralysing poison (20%), two phases | Fight the first weaver | Hollow of ages | 5 clears of the Silken galleries, and guild rank A | First thread (attack power ×1.2, attack speed, agility and defense ×1.15) | the Timeless |
+
+- Changed from the plan: the alligator is rank 9 (class A), so the B guardian is a frog, at the Forest lake. A "Mire
+  matriarch" in the swamp would have been class A. The A guardian is fought from the crater itself, next to the Crater floor.
+- Stats: attack and the main stats are about ×1.6 the base monster's. Health is ×1.6 too, except for the colossus (×1.36 the
+  snapping turtle's, the sturdiest of class A), and the elder trades health for speed. They weren't checked against a geared
+  hero with `simulate_combat`: that is for the balance pass of phase F.
+- Enemies have the tag `guardian`. "Bleeding" is `health_loss_flat` -40, and it isn't a poison, so poison resistance doesn't help.
+  "Starmetal splinters" is -60 and dexterity ×0.9. Both only hit the hero (`target.tags.main_character`).
+- Unlock: `rewards_with_clear_requirement` (5 clears) of the class's zone, replayed on load. For A and S, the zone has
+  `start_conditions: {guild_ranks: {Adventurer: 5}}`, so it stays hidden until rank A. A challenge locks itself when won
+  (`is_locked`), so the replayed unlock doesn't bring it back: one fight per loop. A regression resets the clears and the
+  lock with the rest of the world, and the "paths" upgrade doesn't keep ChallengeZones.
+- Rewards: `first_reward` gives the xp (a challenge always takes the first-clear branch, so xp in `repeatable_reward` would be
+  lost). `repeatable_reward` gives the trophy, the achievement and, for S, the memory. Trophies are unique and unsellable.
+  They aren't hunting trophies (no `trophy` tag), so the altar doesn't take them.
+- Souls: no new `souls` reward. A `CombatZone` takes `first_clear_soul_multiplier`, which `register_zone_clear()` uses instead
+  of `config.soul_first_clear_multiplier` (20). Guardians use `config.guardian_soul_multiplier` (100), so the souls still come
+  only the first time across all loops (`cleared_zones`). `balance_report()` leaves the guardians out: they can't be farmed.
+- The first weaver: `enemy_groups_list` in order (`is_enemy_groups_list_random: false`, `enemy_count: 2`). The first group is
+  the weaver. The second is "The first weaver (unbound)" (faster, 25000 health) with two aeon weavers. With
+  `resets_progress_on_leave`, leaving before the clear starts the zone's groups over (`change_location()`).
+- Bestiary: an enemy takes `memory_note: {memory, text}`. Once the memory is remembered, `create_bestiary_entry_tooltip()` shows
+  the text. Giving a memory refreshes the tooltips of the killed enemies that need it, because the weaver's entry exists before
+  the win.
+- Verifier: memory notes (memory and translation), `first_clear_soul_multiplier` (a number above 0), `resets_progress_on_leave`
+  only with more than one group, and each `guardian` is fought in a challenge with `config.guardian_soul_multiplier`.
+
 ## 9. Weapon stances
 
 ### What exists
@@ -519,6 +554,24 @@ The stance skills scale the penalties like the others.
 **Save.** None: stances and skills are already saved and kept by a regression.
 
 **Verifier.** Weapon types exist, and the related skill exists.
+
+### Done (phase D)
+
+- `Stance` takes `required_weapons` (from `weapon_types` in `combat_stances.js`: sword, spear, axe, hammer, dagger) and has
+  `allowsWeapon()`. The five stances are "riposte", "long reach", "cleave", "shattering blow" and "flurry", each with its skill
+  (parent "Stance mastery", up to 30). The hammer's stance is "Shattering blow", because "Crushing Force" already exists.
+- Unlock: the milestone 10 of Swords, Spears, Axes, Hammers and Daggers has `unlocks: {stances: [id]}`, collected by
+  `Skill` like the recipe unlocks and given through `process_rewards` (`rewards.stances`).
+- `get_active_stance()` (main.js) is the stance the fight uses: the current stance if the weapon allows it, else the normal
+  stance. `Combat` (targets, stamina, skill xp) and `Hero.addAllStanceBonus()` read it. `check_stance_weapon()` runs every tick
+  and when an item is equipped or taken off: a chosen stance the weapon no longer allows goes back to the normal stance, with
+  a message. `change_stance()` refuses such a stance, except on load (`skip_weapon_check`), where the equipment comes after.
+- The list greys out a stance the weapon doesn't allow (`stance_unavailable`), and its tooltip says which weapon it needs.
+- "Long reach" raises `attack_points` (×1.2): there's no `hit_chance` stat, and hit chance comes from attack points. Berserk had
+  `hit_chance: 1.2`, which did nothing; it's `attack_points` now.
+- The stance books (one per weapon, unlocking the stance at 5) are left to the books of item 18 (phase F).
+- Verifier: stance ids, related skills, `required_weapons` among `weapon_types`, stat multipliers that are real stats, every
+  item's `weapon_type` among `weapon_types`, and stance ids in milestone unlocks.
 
 ## 11. Salvaging
 
@@ -726,6 +779,6 @@ Each phase is one pull request with its tests, docs and changelog.
 | A (done) | 4 (mod), 2 (reputation tiers, Swamp region), 7 (memories), 17 (Patience, Wanderlust; Gluttony existed) | small, no new engine |
 | B (done) | the contract engine, 1 (guild, ranks, exams), 12 (commissions), `report_game_event` | the biggest engine, used by two features |
 | C (done) | 3 (altar, Piety), 5 (weather condition and content), 6 (three events) | content on existing systems |
-| D | 9 (weapon stances), 8 (guardians) | combat; the guardians need guild rank A |
+| D (done) | 9 (weapon stances), 8 (guardians) | combat; the guardians need guild rank A |
 | E | 11 (salvaging), 13 (regional prices), 14 (upgrades and garden) | economy |
 | F | 18 (books), a balance pass, the balance model if souls changed | ties everything together |

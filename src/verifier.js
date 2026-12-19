@@ -32,6 +32,7 @@ import { world_events, world_event_notice_places } from "./data/world_events.js"
 import { gem_list, gem_tiers, gem_types, socket_categories } from "./data/gems.js";
 import { guilds } from "./data/guilds.js";
 import { contract_boards, contract_templates, contract_kinds } from "./data/contracts.js";
+import { stances, weapon_types } from "./combat_stances.js";
 
 const trc = 1000000; //time rounding precision
 
@@ -264,8 +265,14 @@ function Verify_Game_Objects() {
                     } else {
                         if(milestone_reward_type_key === "unlocks"){
                             Object.keys(milestone[milestone_reward_type_key]).forEach(unlock_key => {
-                                if(unlock_key !== "skills" && unlock_key !== "recipes" && unlock_key !== "quests") {
+                                if(unlock_key !== "skills" && unlock_key !== "recipes" && unlock_key !== "quests" && unlock_key !== "stances") {
                                     console.error(`Skill "${key}" has a milestone reward in form of unlocking "${unlock_key}" which is not supported`);
+                                    has_issue = true;
+                                }
+                            });
+                            (milestone.unlocks.stances || []).forEach(stance_id => {
+                                if(!stances[stance_id]) {
+                                    console.error(`Skill "${key}" has a milestone unlocking a non-existent stance "${stance_id}"`);
                                     has_issue = true;
                                 }
                             });
@@ -460,6 +467,17 @@ function Verify_Game_Objects() {
                     }
                 }
             }
+
+            //zone guardians: souls of the first clear, and fights in several phases
+            if(location.first_clear_soul_multiplier !== undefined
+                && !(typeof location.first_clear_soul_multiplier === "number" && location.first_clear_soul_multiplier > 0)) {
+                console.error(`Location "${key}" has an invalid first_clear_soul_multiplier "${location.first_clear_soul_multiplier}" (a number above 0)`);
+                has_issue = true;
+            }
+            if(location.resets_progress_on_leave && !(location.enemy_count > 1)) {
+                console.error(`Location "${key}" starts its groups over when left, but its clear takes a single group, so it makes no difference`);
+                has_issue = true;
+            }
         }
 
         location_results[0]++;
@@ -494,6 +512,31 @@ function Verify_Game_Objects() {
         if(!Number.isInteger(enemy.rank) || enemy.rank < 1) {
             console.error(`Enemy "${key}" has an invalid rank "${enemy.rank}"; it needs a whole number of at least 1, which gives its monster class and its souls`);
             has_issue = true;
+        }
+
+        //what the hero remembers of the fight, shown in the bestiary with the memory
+        if(enemy.memory_note) {
+            if(!memories[enemy.memory_note.memory]) {
+                console.error(`Enemy "${key}" has a bestiary note for a non-existent memory "${enemy.memory_note.memory}"`);
+                has_issue = true;
+            }
+            if(!translations[language]?.[enemy.memory_note.text]) {
+                console.error(`Enemy "${key}" has no translation provided for its bestiary note ("${enemy.memory_note.text}") for your chosen language "${language}"`);
+                has_issue = true;
+            }
+        }
+
+        //a zone guardian is fought in a ChallengeZone that gives the guardian's souls on its first clear
+        if(enemy.tags.guardian) {
+            const zones = Object.values(locations).filter(location => location.is_challenge
+                && [...(location.enemies_list || []), ...(location.enemy_groups_list || []).flatMap(group => group.enemies)].includes(key));
+            if(!zones.length) {
+                console.error(`Guardian "${key}" isn't fought in any challenge zone`);
+                has_issue = true;
+            } else if(zones.some(zone => zone.first_clear_soul_multiplier !== config.guardian_soul_multiplier)) {
+                console.error(`Guardian "${key}" is fought in a zone whose first_clear_soul_multiplier isn't config.guardian_soul_multiplier`);
+                has_issue = true;
+            }
         }
 
         enemy_results[0]++;
@@ -772,6 +815,57 @@ function Verify_Game_Objects() {
         console.log(`Finished verifying blessings of ${blessing_results[0]} moon phases in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
     }
 
+
+    start_time = performance.now();
+    let stance_results = [0,0];
+    console.log("Began verifying combat stances.");
+    Object.keys(stances).forEach(stance_id => {
+        let has_issue = false;
+        const stance = stances[stance_id];
+        if(stance.id !== stance_id) {
+            has_issue = true;
+            console.error(`Id mismatch: stance "${stance_id}" - "${stance.id}"`);
+        }
+        if(stance.related_skill && !skills[stance.related_skill]) {
+            has_issue = true;
+            console.error(`Stance "${stance_id}" has a non-existent related skill "${stance.related_skill}"`);
+        }
+        if(!Array.isArray(stance.required_weapons)) {
+            has_issue = true;
+            console.error(`Stance "${stance_id}" needs an array of weapon types in required_weapons`);
+        } else {
+            stance.required_weapons.forEach(type => {
+                if(!weapon_types.includes(type)) {
+                    has_issue = true;
+                    console.error(`Stance "${stance_id}" requires a non-existent weapon type "${type}" (weapon_types: ${weapon_types.join(", ")})`);
+                }
+            });
+        }
+        Object.keys(stance.stat_multipliers).forEach(stat => {
+            if(character.getBaseStats()[stat] === undefined) {
+                has_issue = true;
+                console.error(`Stance "${stance_id}" has a multiplier for a non-existent stat "${stat}"`);
+            }
+        });
+        stance_results[0]++;
+        stance_results[1]+=has_issue;
+        results[0]++;
+        results[1]+=has_issue;
+    });
+    //the types weapons get (items.js, Weapon) must all be known, or a stance could never ask for them
+    Object.values(item_templates).filter(item => item.weapon_type && !weapon_types.includes(item.weapon_type)).forEach(item => {
+        stance_results[0]++;
+        stance_results[1]++;
+        results[0]++;
+        results[1]++;
+        console.error(`Weapon "${item.id}" has a weapon type "${item.weapon_type}" missing from weapon_types (combat_stances.js)`);
+    });
+    end_time = performance.now();
+    if(stance_results[1] > 0) {
+        console.log(`Finished verifying stances in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound issue in ${stance_results[1]} out of ${stance_results[0]} stances`);
+    } else {
+        console.log(`Finished verifying ${stance_results[0]} stances in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
+    }
 
     start_time = performance.now();
     let achievement_results = [0,0];

@@ -266,6 +266,49 @@ const achievements = {};
             }
         }
     });
+
+    //zone guardians (class C to S, see their ChallengeZones in data/locations.js)
+    achievements["Horned elder"] = new Achievement({
+        name: "achievement horned elder name",
+        description: "achievement horned elder desc",
+        title: "achievement horned elder title",
+        bonuses: {
+            xp_multipliers: {
+                Evasion: 1.1,
+            }
+        }
+    });
+    achievements["Lake matriarch"] = new Achievement({
+        name: "achievement lake matriarch name",
+        description: "achievement lake matriarch desc",
+        title: "achievement lake matriarch title",
+        bonuses: {
+            xp_multipliers: {
+                "Giant slayer": 1.1,
+            }
+        }
+    });
+    achievements["Starfall colossus"] = new Achievement({
+        name: "achievement starfall colossus name",
+        description: "achievement starfall colossus desc",
+        title: "achievement starfall colossus title",
+        bonuses: {
+            xp_multipliers: {
+                "Iron skin": 1.1,
+                "Shield blocking": 1.1,
+            }
+        }
+    });
+    achievements["The first weaver"] = new Achievement({
+        name: "achievement first weaver name",
+        description: "achievement first weaver desc",
+        title: "achievement first weaver title",
+        bonuses: {
+            xp_multipliers: {
+                all_skill: 1.05,
+            }
+        }
+    });
 })();
 
 

@@ -381,6 +381,25 @@ src/
   "Nightmane pasture" (Nightmane, S, rank 12) and "Silken galleries" (Aeon weaver, S, rank 12; its clear unlocks mining aeonite
   ore and aeon crystals, and the "search the hollow" action, Forging 40–55, which finds the "Timeless forge", the tier 7 station).
   Unlocks go through `rewards_with_clear_requirement` (replayed on load) and `repeatable_reward`, so older saves get them.
+- **Zone guardians** (`docs/gameplay.md` item 8): one `ChallengeZone` per class from C up, opened by 5 clears of the class's zone
+  (`rewards_with_clear_requirement`): "Fight the horned elder" (C, Mountain camp, Alpine meadow), "Fight the lake matriarch" (B, Forest
+  lake, Water's edge), "Fight the starfall colossus" (A, Starfall crater, Crater floor) and "Fight the first weaver" (S, Hollow of ages,
+  Silken galleries). The A and S fights also need guild rank A (`start_conditions: {guild_ranks: {Adventurer: 5}}`). Their enemies have
+  the tag `guardian`. A won challenge locks itself (`is_locked`), so the replayed unlock doesn't reopen it: one fight per loop, until a
+  regression resets the world. Put a challenge's xp in `first_reward`: a challenge always takes the first-clear branch of
+  `get_location_rewards()`, so the xp of its `repeatable_reward` is never given (the older story fights lose theirs). The rewards are
+  a unique trophy (an `Artifact` without the `trophy` tag, so the altar doesn't take it), an achievement with a title, and for S the
+  memory "The first weaver". A `CombatZone` takes `first_clear_soul_multiplier` (guardians: `config.guardian_soul_multiplier`, 100,
+  instead of `config.soul_first_clear_multiplier`), passed to `register_zone_clear()`. The first weaver has two groups in order; with
+  `resets_progress_on_leave`, leaving between them starts the fight over (`change_location()`). An enemy takes `memory_note: {memory,
+  text}`, shown in its bestiary tooltip once the memory is remembered (giving a memory refreshes those tooltips). `balance_report()`
+  leaves the guardians out. "Bleeding" (the matriarch) and "Starmetal splinters" (hitting the colossus) only hit the hero.
+- **Weapon stances** (`docs/gameplay.md` item 9): a `Stance` takes `required_weapons` (`weapon_types` in `combat_stances.js`). Riposte
+  (sword), Long reach (spear), Cleave (axe), Shattering blow (hammer) and Flurry (dagger) are unlocked by the milestone 10 of their weapon
+  skill (`unlocks: {stances: [id]}`, given through `process_rewards`). Read the stance a fight uses with `get_active_stance()` (main.js):
+  it falls back to the normal stance when the weapon doesn't allow the current one. `check_stance_weapon()` (every tick, and on
+  equipping or taking off an item) sends a chosen stance the weapon no longer allows back to the normal stance; `change_stance()`
+  refuses one, except on load (`skip_weapon_check`, the equipment is loaded after the stance). The list greys such stances out.
 - **Crafting by class** (`docs/crafting.md`): processing recipes of the class C to S materials share a level range per class
   (C 20–30, B 28–38, A 36–46, S 44–56), start locked and are unlocked by skill milestones (`milestones` in `skills.js`, replayed
   on every load), item count rewards (e.g. holding 10 Gold ore) or a location reward (Processed ironwood, Primeval forest). Component
@@ -470,6 +489,8 @@ src/
 - **Combat effect popups**: `do_effect_animation()` (`src/ui/combat_display.js`) shows the message of an enemy's `on_hit` (or a
   fighter's `on_damaged`) in the `.combat_effect_popup` of the target's fighter div, so every fighter div needs one. The hero's had
   none, so every `on_hit` message on the hero (frogs, dragonflies, basilisk) threw and cut the attack short. This is fixed now.
+- **There's no `hit_chance` stat.** Hit chance comes from `attack_points` (dexterity × √intuition). Berserk had `hit_chance: 1.2` in its
+  multipliers, which did nothing; it's `attack_points` now, and the verifier checks that stance multipliers are real stats.
 - **Deliveries**: the availability keeps its start conditions as `[conditions]`, and `finish_game_action()` read `items_by_id` on the
   array itself, so `remove_on_success` never took the items of a delivery. It reads `start_conditions[0]` now.
 - **Location actions with a duration**: `start_game_action()` only put dialogue actions on the content stack, so a location action

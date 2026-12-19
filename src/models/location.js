@@ -287,6 +287,8 @@ class CombatZone extends BaseLocation {
                  temperature_modifier = 0,
                  is_under_roof = false,
                  start_conditions = {}, //e.g. {world_events: {active: "Wolf raid"}} for a zone that is only there during a world event
+                 first_clear_soul_multiplier, //souls of the first clear in all loops, × the zone's highest soul value (default: config.soul_first_clear_multiplier)
+                 resets_progress_on_leave = false, //true: leaving before the clear starts the zone's groups over (a fight in several phases)
                 }) {
 
         super({
@@ -347,6 +349,9 @@ class CombatZone extends BaseLocation {
 
         this.is_challenge = is_challenge;
         //challenges can be completed only once 
+
+        this.first_clear_soul_multiplier = first_clear_soul_multiplier;
+        this.resets_progress_on_leave = resets_progress_on_leave;
 
         //skills and their xp gain on every tick, based on location types;
         this.gained_skills = this.types

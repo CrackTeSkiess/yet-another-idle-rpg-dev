@@ -53,6 +53,7 @@ class Enemy {
         on_hit = (target, succeeded) => { },
         on_damaged = (attacker) => { },
         on_death = (attacker) => { },
+        memory_note, //{memory, text}: a translation key shown in the bestiary once the memory is remembered (see data/memories.js)
     }) {
                     
         this.name = name;
@@ -92,6 +93,8 @@ class Enemy {
         this.on_damaged = on_damaged;
         this.on_death = on_death;
         //try to limit the usage of those 3
+
+        this.memory_note = memory_note;
     }
 
     init() {
@@ -987,6 +990,105 @@ const enemy_abilites = {
             if(Math.random() < 0.15) {
                 add_active_effect("Paralysing poison", 20);
                 return "The aeon weaver's bite numbs your limbs!";
+            }
+        },
+    });
+})();
+
+//zone guardians: one per class from C up, fought alone in a ChallengeZone next to their region (see data/locations.js),
+//about 1.6 × the strongest monster of their class
+(function(){
+    enemy_templates["Horned elder"] = new Enemy({
+        name: "Horned elder",
+        description: "The oldest almiraj of the meadow, its fur gone white and its horn as long as a spear. It never flees, and strikes faster than the eye can follow",
+        xp_value: 300,
+        rank: 7,
+        size: enemy_sizes.MEDIUM,
+        tags: ["living", "beast", "guardian"],
+        stats: {health: 3200, attack: 770, agility: 420, dexterity: 150, intuition: 290, magic: 0, attack_speed: 2.2, defense: 65},
+        loot_list: [
+            {item_name: "Almiraj fur", chance: 1},
+            {item_name: "Almiraj horn", chance: 1},
+        ],
+    });
+
+    enemy_templates["Lake matriarch"] = new Enemy({
+        name: "Lake matriarch",
+        description: "A frog the size of a hut, mother of half the lake. Its mouth is lined with hooked teeth, and its bite leaves wounds that won't close",
+        xp_value: 800,
+        rank: 8,
+        size: enemy_sizes.LARGE,
+        tags: ["living", "beast", "guardian"],
+        stats: {health: 19200, attack: 800, agility: 400, dexterity: 480, intuition: 160, magic: 0, attack_speed: 0.9, defense: 640},
+        loot_list: [
+            {item_name: "Frog hide", chance: 1},
+            {item_name: "Toxin gland", chance: 1},
+            {item_name: "Bufonite", chance: 0.2},
+        ],
+        on_hit: (target) => {
+            if(target?.tags?.main_character && Math.random() < 0.25) {
+                add_active_effect("Bleeding", 10);
+                return "The matriarch's teeth tear a wound that won't stop bleeding!";
+            }
+        },
+    });
+
+    enemy_templates["Starfall colossus"] = new Enemy({
+        name: "Starfall colossus",
+        description: "A scarab grown for centuries on the heart of the fallen star. Its shell is solid star metal, and every blow against it sends sharp splinters flying",
+        xp_value: 1600,
+        rank: 10,
+        size: enemy_sizes.LARGE,
+        tags: ["living", "insect", "guardian"],
+        stats: {health: 30000, attack: 1040, agility: 240, dexterity: 450, intuition: 320, magic: 0, attack_speed: 0.9, defense: 1760},
+        loot_list: [
+            {item_name: "Meteoric iron ore", chance: 1},
+        ],
+        on_damaged: (attacker) => {
+            if(attacker?.tags?.main_character && Math.random() < 0.15) {
+                add_active_effect("Starmetal splinters", 10);
+                return "Splinters of star metal fly from the colossus's shell into your hands!";
+            }
+        },
+    });
+
+    enemy_templates["The first weaver"] = new Enemy({
+        name: "The first weaver",
+        description: "The spider that spun the first web of the hollow, before there were kingdoms to forget. Its silk holds time itself still",
+        xp_value: 3000,
+        rank: 13,
+        size: enemy_sizes.LARGE,
+        tags: ["living", "insect", "guardian"],
+        stats: {health: 35200, attack: 1600, agility: 610, dexterity: 900, intuition: 670, magic: 0, attack_speed: 1.8, defense: 1200},
+        loot_list: [
+            {item_name: "Aeon silk", chance: 1},
+        ],
+        on_hit: (target) => {
+            if(target?.tags?.main_character && Math.random() < 0.2) {
+                add_active_effect("Paralysing poison", 20);
+                return "The first weaver's bite numbs your whole body!";
+            }
+        },
+        //the memory of the fight, given by winning it, tells about its second phase
+        memory_note: {memory: "The first weaver", text: "bestiary first weaver note"},
+    });
+
+    enemy_templates["The first weaver (unbound)"] = new Enemy({
+        //the second phase of the fight: the weaver tears its own web and calls its brood
+        name: "The first weaver (unbound)",
+        description: "Free of its web, the first weaver moves faster and hits harder, and its brood answers its call",
+        xp_value: 3000,
+        rank: 13,
+        size: enemy_sizes.LARGE,
+        tags: ["living", "insect", "guardian"],
+        stats: {health: 25000, attack: 1800, agility: 700, dexterity: 950, intuition: 700, magic: 0, attack_speed: 2.2, defense: 1000},
+        loot_list: [
+            {item_name: "Aeon crystal", chance: 1},
+        ],
+        on_hit: (target) => {
+            if(target?.tags?.main_character && Math.random() < 0.2) {
+                add_active_effect("Paralysing poison", 20);
+                return "The first weaver's bite numbs your whole body!";
             }
         },
     });

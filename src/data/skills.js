@@ -416,6 +416,61 @@ Adds ${skills["Unarmed"].getCurrentLvl()/10} base damage to unarmed attacks`;
                                 get_effect_description: ()=> {
                                     return `Improves efficiency of the "Berserker's Stride" stance`;
                                 }});                  
+    skills["Riposte"] = new Skill({
+                                names: {0: "Riposte"},
+                                parent_skill: "Stance mastery",
+                                description: "A sword technique of parrying and striking back: light on your feet, quick to block, a little less forceful",
+                                max_level_coefficient: 2,
+                                base_xp_cost: 60,
+                                category: "Stance",
+                                max_level: 30,
+                                get_effect_description: ()=> {
+                                    return `Improves efficiency of the "Riposte" stance`;
+                                }});
+    skills["Long reach"] = new Skill({
+                                names: {0: "Long reach"},
+                                parent_skill: "Stance mastery",
+                                description: "A spear technique that keeps enemies at the tip of the weapon: precise thrusts that can reach two of them",
+                                max_level_coefficient: 2,
+                                base_xp_cost: 60,
+                                category: "Stance",
+                                max_level: 30,
+                                get_effect_description: ()=> {
+                                    return `Improves efficiency of the "Long Reach" stance`;
+                                }});
+    skills["Cleave"] = new Skill({
+                                names: {0: "Cleave"},
+                                parent_skill: "Stance mastery",
+                                description: "An axe technique of wide, heavy chops that bite into two enemies at once, at the cost of footwork",
+                                max_level_coefficient: 2,
+                                base_xp_cost: 60,
+                                category: "Stance",
+                                max_level: 30,
+                                get_effect_description: ()=> {
+                                    return `Improves efficiency of the "Cleave" stance`;
+                                }});
+    skills["Shattering blow"] = new Skill({
+                                names: {0: "Shattering blow"},
+                                parent_skill: "Stance mastery",
+                                description: "A hammer technique of slow, crushing blows that leave little standing",
+                                max_level_coefficient: 2,
+                                base_xp_cost: 60,
+                                category: "Stance",
+                                max_level: 30,
+                                get_effect_description: ()=> {
+                                    return `Improves efficiency of the "Shattering Blow" stance`;
+                                }});
+    skills["Flurry"] = new Skill({
+                                names: {0: "Flurry"},
+                                parent_skill: "Stance mastery",
+                                description: "A dagger technique of quick, shallow stabs, many more than an enemy can count",
+                                max_level_coefficient: 2,
+                                base_xp_cost: 60,
+                                category: "Stance",
+                                max_level: 30,
+                                get_effect_description: ()=> {
+                                    return `Improves efficiency of the "Flurry" stance`;
+                                }});
     skills["Flowing water"] = new Skill({
                                 names: {0: "Flowing water"}, 
                                 parent_skill: "Stance mastery",
@@ -964,6 +1019,7 @@ Multiplies AP with swords by ${Math.round((character.getTotalSkillCoefficient({s
                                         }
                                     },
                                     10: {
+                                        unlocks: {stances: ["riposte"]}, //the weapon's stance (combat_stances.js)
                                         stats: {
                                             "agility": {flat: 1},
                                             "crit_multiplier": {flat: 0.1}, 
@@ -1011,6 +1067,7 @@ Multiplies AP with axes by ${Math.round((character.getTotalSkillCoefficient({ski
                                         }
                                     },
                                     10: {
+                                        unlocks: {stances: ["cleave"]}, //the weapon's stance (combat_stances.js)
                                         stats: {
                                                 "strength": {multiplier: 1.05},
                                         },
@@ -1055,6 +1112,7 @@ Multiplies AP with spears by ${Math.round((character.getTotalSkillCoefficient({s
                                         }
                                     },
                                     10: {
+                                        unlocks: {stances: ["long reach"]}, //the weapon's stance (combat_stances.js)
                                         stats: {
                                             "strength": {flat: 1},
                                             "crit_multiplier": {flat: 0.1}, 
@@ -1101,6 +1159,7 @@ Multiplies AP with hammers by ${Math.round((character.getTotalSkillCoefficient({
                                                 }
                                             },
                                             10: {
+                                                unlocks: {stances: ["shattering blow"]}, //the weapon's stance (combat_stances.js)
                                                 stats: {
                                                     "strength": {flat: 1},
                                                     "dexterity": {flat: 1}, 
@@ -1147,6 +1206,7 @@ Multiplies AP with daggers by ${Math.round((character.getTotalSkillCoefficient({
                                         }
                                     },
                                     10: {
+                                        unlocks: {stances: ["flurry"]}, //the weapon's stance (combat_stances.js)
                                         stats: {
                                             "crit_rate": {flat: 0.02},
                                             "crit_multiplier": {flat: 0.1}, 

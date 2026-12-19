@@ -5,7 +5,7 @@ import { inventories } from "../components/inventory_component.js";
 import { update_displayed_character_inventory, update_displayed_equipment, update_displayed_health, update_displayed_item_log, update_displayed_location_types, update_displayed_skill_level, update_displayed_stamina, update_displayed_stamina_efficiency, update_displayed_stats } from "../display.js";
 import { is_night } from "../game_time.js";
 import { getItemFromKey, item_log, item_templates } from "../items.js";
-import { current_location, current_stance, favourite_consumables, favourite_items, remove_consumable_from_favourites, remove_item_from_favourites } from "../main.js";
+import { current_location, get_active_stance, favourite_consumables, favourite_items, remove_consumable_from_favourites, remove_item_from_favourites } from "../main.js";
 import { skill_consumable_tags } from "../misc.js";
 import { skills } from "../data/skills.js";
 import { levels, bios } from "../data/component_references.js";
@@ -116,7 +116,7 @@ class Hero extends Person {
     addAllStanceBonus() {
         const levelable = this.getLevelableComponent();
 
-        const multipliers = current_stance.getStats();
+        const multipliers = get_active_stance().getStats(); //the normal stance's if the weapon doesn't allow the current one
         Object.keys(levelable.base_stats).forEach(stat => {
             if(multipliers[stat]) {
                 levelable.stats.multiplier.stance[stat] = multipliers[stat] || 1;

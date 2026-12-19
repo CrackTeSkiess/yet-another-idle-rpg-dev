@@ -765,14 +765,15 @@ function record_guild_rank(guild_id, rank_index) {
  * marks a combat zone as cleared; the first clear in all loops gives bonus souls (to the current loop's souls)
  * @param {String} zone_id 
  * @param {Number} soul_value highest soul value among the enemies of the zone
+ * @param {Number} [multiplier] the zone's own multiplier (zone guardians: config.guardian_soul_multiplier), else config.soul_first_clear_multiplier
  * @returns {Number} souls given (0 if the zone was cleared before, in this loop or an earlier one)
  */
-function register_zone_clear(zone_id, soul_value) {
+function register_zone_clear(zone_id, soul_value, multiplier) {
     if(regression_state.cleared_zones[zone_id]) {
         return 0;
     }
     regression_state.cleared_zones[zone_id] = true;
-    const souls = config.soul_first_clear_multiplier * (soul_value || 0) * get_soul_gain_multiplier();
+    const souls = (multiplier ?? config.soul_first_clear_multiplier) * (soul_value || 0) * get_soul_gain_multiplier();
     regression_state.loop_souls += souls;
     return souls;
 }

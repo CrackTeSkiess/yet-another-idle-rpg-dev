@@ -10,6 +10,7 @@ import { availabilities } from "./component_references.js";
 import { get_property_discount } from "./reputation_tiers.js";
 import { LocationType, SafeLocation, CombatZone, ChallengeZone, LocationCrafting, 
     LocationHousing, LocationProperty, LocationActivity, LocationGatheringActivity } from "../models/location.js";
+import { config } from "../config.js";
 const locations = {}; //contains all the created locations
 const location_types = {};
 
@@ -1026,10 +1027,40 @@ There's another gate on the wall in front of you, but you have a strange feeling
                 //{location: "Forest lake", action: "search2"} //locked as the reward doesn't really have any uses yet
             ],
         },
+        rewards_with_clear_requirement: [
+            {
+                required_clear_count: 5,
+                locations: [{location: "Fight the lake matriarch"}],
+            }
+        ],
         temperature_range_modifier: 0.8,
         is_under_roof: false,
     });
     locations["Forest lake"].connected_locations.push({location: locations["Frogs"], custom_text: "Challenge the apex predator"});
+
+    //zone guardians (class C to S): one fight per loop, unlocked again in each loop by 5 clears of their class's zone (see enemies.js)
+    locations["Fight the lake matriarch"] = new ChallengeZone({
+        description: "The water at the middle of the lake heaves, and something far bigger than any frog rises from it",
+        enemy_count: 1,
+        types: [{type: "aquatic", stage: 1, xp_gain: 5}, {type: "open", stage: 1, xp_gain: 5}],
+        enemies_list: ["Lake matriarch"],
+        is_unlocked: false,
+        name: "Fight the lake matriarch",
+        leave_text: "Back away from the water",
+        parent_location: locations["Forest lake"],
+        first_reward: {
+            xp: 20000,
+        },
+        repeatable_reward: {
+            items: ["Matriarch's tooth"],
+            achievements: ["Lake matriarch"],
+        },
+        first_clear_soul_multiplier: config.guardian_soul_multiplier,
+        unlock_text: "With so many of its children dead, the mother of the lake won't hide any longer",
+        temperature_range_modifier: 0.8,
+        is_under_roof: false,
+    });
+    locations["Forest lake"].connected_locations.push({location: locations["Fight the lake matriarch"], custom_text: "Fight the [lake matriarch]", travel_time: 30});
 
     locations["Motherwood"] = new SafeLocation({
         connected_locations: [{location: locations["Forest lake"], travel_time: 30}],
@@ -1187,8 +1218,37 @@ There's another gate on the wall in front of you, but you have a strange feeling
             xp: 5000,
             activities: [{location: "Starfall crater", activity: "mining"}],
         },
+        rewards_with_clear_requirement: [
+            {
+                required_clear_count: 5,
+                locations: [{location: "Fight the starfall colossus"}],
+            }
+        ],
     });
     locations["Starfall crater"].connected_locations.push({location: locations["Crater floor"], travel_time: 30});
+
+    locations["Fight the starfall colossus"] = new ChallengeZone({
+        description: "At the very heart of the crater, the ground itself gets up: a scarab of solid star metal, as large as a house",
+        enemy_count: 1,
+        types: [{type: "open", stage: 2, xp_gain: 7}, {type: "perilous", stage: 1, xp_gain: 5}],
+        enemies_list: ["Starfall colossus"],
+        is_unlocked: false,
+        name: "Fight the starfall colossus",
+        leave_text: "Climb out of its reach",
+        parent_location: locations["Starfall crater"],
+        first_reward: {
+            xp: 50000,
+        },
+        repeatable_reward: {
+            items: ["Colossus shell"],
+            achievements: ["Starfall colossus"],
+        },
+        first_clear_soul_multiplier: config.guardian_soul_multiplier,
+        //the guild keeps the crater's heart closed to all but its best (rank A, see data/guilds.js)
+        start_conditions: {guild_ranks: {Adventurer: 5}},
+        unlock_text: "The scarabs are gone, and the heart of the crater trembles. The guild has posted a warning at its edge: only adventurers of rank A may go further",
+    });
+    locations["Starfall crater"].connected_locations.push({location: locations["Fight the starfall colossus"], custom_text: "Fight the [starfall colossus]", travel_time: 30});
 
     locations["Hollow of ages"] = new SafeLocation({
         connected_locations: [{location: locations["Motherwood"], custom_text: "Climb back up to the [Motherwood]", travel_time: 180}],
@@ -1265,8 +1325,45 @@ There's another gate on the wall in front of you, but you have a strange feeling
             activities: [{location: "Hollow of ages", activity: "mining"}],
             actions: [{location: "Hollow of ages", action: "search the hollow"}],
         },
+        rewards_with_clear_requirement: [
+            {
+                required_clear_count: 5,
+                locations: [{location: "Fight the first weaver"}],
+            }
+        ],
     });
     locations["Hollow of ages"].connected_locations.push({location: locations["Silken galleries"], travel_time: 90});
+
+    locations["Fight the first weaver"] = new ChallengeZone({
+        //two phases, in order; leaving between them starts the fight over
+        description: "At the end of the deepest gallery hangs a web older than the hollow itself, and the spider that spun it is still waiting",
+        enemy_groups_list: [
+            {enemies: ["The first weaver"]},
+            {enemies: ["The first weaver (unbound)", "Aeon weaver", "Aeon weaver"]},
+        ],
+        is_enemy_groups_list_random: false,
+        enemy_count: 2,
+        resets_progress_on_leave: true,
+        types: [{type: "narrow", stage: 2, xp_gain: 7}, {type: "dark", stage: 2, xp_gain: 7}],
+        is_unlocked: false,
+        name: "Fight the first weaver",
+        leave_text: "Tear yourself free of the web and run",
+        parent_location: locations["Hollow of ages"],
+        first_reward: {
+            xp: 150000,
+        },
+        repeatable_reward: {
+            items: ["First thread"],
+            achievements: ["The first weaver"],
+            memories: ["The first weaver"],
+        },
+        first_clear_soul_multiplier: config.guardian_soul_multiplier,
+        start_conditions: {guild_ranks: {Adventurer: 5}},
+        unlock_text: "The galleries fall silent. Deeper in, something vast shifts on its web. Only an adventurer of rank A would dare go further",
+        temperature_range_modifier: 0.2,
+        is_under_roof: true,
+    });
+    locations["Hollow of ages"].connected_locations.push({location: locations["Fight the first weaver"], custom_text: "Fight the [first weaver]", travel_time: 120});
 
     locations["Timeless forge"] = new SafeLocation({
         connected_locations: [{location: locations["Hollow of ages"], custom_text: "Go back to the [Hollow of ages]", travel_time: 30}],
@@ -2007,9 +2104,37 @@ There's another gate on the wall in front of you, but you have a strange feeling
         repeatable_reward: {
             xp: 1200,
         },
+        rewards_with_clear_requirement: [
+            {
+                required_clear_count: 5,
+                locations: [{location: "Fight the horned elder"}],
+            }
+        ],
         temperature_modifier: -3,
     });
     locations["Mountain camp"].connected_locations.push({location: locations["Alpine meadow"], travel_time: 150});
+
+    locations["Fight the horned elder"] = new ChallengeZone({
+        description: "On a rock above the meadow stands an almiraj with white fur and a horn as long as a spear. It doesn't flee",
+        enemy_count: 1,
+        types: [{type: "open", stage: 1, xp_gain: 5}, {type: "thin air", stage: 1, xp_gain: 5}],
+        enemies_list: ["Horned elder"],
+        is_unlocked: false,
+        name: "Fight the horned elder",
+        leave_text: "Leave the elder be",
+        parent_location: locations["Mountain camp"],
+        first_reward: {
+            xp: 6000,
+        },
+        repeatable_reward: {
+            items: ["Horned elder's horn"],
+            achievements: ["Horned elder"],
+        },
+        first_clear_soul_multiplier: config.guardian_soul_multiplier,
+        unlock_text: "The warrens of the meadow are empty, and their elder has come out to face you",
+        temperature_modifier: -3,
+    });
+    locations["Mountain camp"].connected_locations.push({location: locations["Fight the horned elder"], custom_text: "Fight the [horned elder]", travel_time: 150});
 	
     locations["Downstream from the village"] = new SafeLocation({       //start of the new content
         connected_locations: [{location: locations["Village"], custom_text: "Make the long hike back to the [Village]", travel_time: 2160}], 

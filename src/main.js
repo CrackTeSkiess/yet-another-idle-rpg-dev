@@ -760,6 +760,11 @@ function change_location({location_id, event, skip_travel_time = false, do_quest
         throw `No such location as "${location_id}"`;
     }
 
+    //a fight in several phases (the first weaver) starts over when the hero leaves before winning it
+    if(previous_location?.resets_progress_on_leave && previous_location.id !== location.id) {
+        previous_location.enemy_groups_killed -= previous_location.enemy_groups_killed % previous_location.enemy_count;
+    }
+
     if(do_quest_events) {
         do_quest_event({
             quest_event_type: "enter_location",
@@ -1743,8 +1748,14 @@ function process_rewards({rewards = {}, source_type, source_name, is_first_clear
                 console.warn(`Tried to give memory "${memory_id}", but no such memory exists!`);
                 return;
             }
-            if(remember(memory_id) && inform_overall && !is_from_loading) {
-                log_message(`You will remember this, whatever happens: ${translate(memories[memory_id].name)}`);
+            if(remember(memory_id)) {
+                if(inform_overall && !is_from_loading) {
+                    log_message(`You will remember this, whatever happens: ${translate(memories[memory_id].name)}`);
+                }
+                //bestiary entries that show what the hero remembers of a fight (the first weaver's second phase)
+                Object.keys(enemy_killcount).filter(enemy_id => enemy_templates[enemy_id]?.memory_note?.memory === memory_id).forEach(enemy_id => {
+                    update_bestiary_entry_tooltip(enemy_id);
+                });
             }
         });
     }
@@ -2351,7 +2362,58 @@ function unlock_combat_stance(stance_id) {
     update_displayed_stance_list(current_stance);
 }
 
-function change_stance({stance_id, is_temporary = false}) {
+/**
+ * @returns {String|undefined} the type of the weapon the hero holds (items.js, Weapon), none when unarmed
+ */
+function get_hero_weapon_type() {
+    return character.getEquipment().weapon?.weapon_type;
+}
+
+/**
+ * @param {Object} stance
+ * @returns {Boolean} whether the hero's weapon allows that stance (stances with required_weapons, combat_stances.js)
+ */
+function is_stance_usable(stance) {
+    return !!stance && stance.allowsWeapon(get_hero_weapon_type());
+}
+
+/**
+ * the stance the hero fights with: the current one, unless the weapon doesn't allow it (then the normal one);
+ * the combat code and the stats read the stance through this
+ * @returns {Object} stance
+ */
+function get_active_stance() {
+    return is_stance_usable(current_stance) ? current_stance : stances["normal"];
+}
+
+/**
+ * falls back to the normal stance when the weapon no longer allows the selected one (weapon changed or taken off);
+ * called when equipment changes and on every tick
+ */
+function check_stance_weapon() {
+    if(!is_stance_usable(selected_stance)) {
+        log_message(`${selected_stance.name} needs ${format_required_weapons(selected_stance)}: back to the normal stance`);
+        change_stance({stance_id: "normal"});
+    } else if(!is_stance_usable(current_stance)) {
+        change_stance({stance_id: "normal", is_temporary: true});
+    }
+}
+
+/**
+ * @param {Object} stance
+ * @returns {String} e.g. "a sword", "a sword or a spear"
+ */
+function format_required_weapons(stance) {
+    return stance.required_weapons.map(type => `${/^[aeiou]/.test(type) ? "an" : "a"} ${type}`).join(" or ");
+}
+
+function change_stance({stance_id, is_temporary = false, skip_weapon_check = false}) {
+    if(!is_temporary && !skip_weapon_check && stances[stance_id] && !is_stance_usable(stances[stance_id])) {
+        //a weapon stance without its weapon: the selection is refused (the list shows the one still selected)
+        log_message(`${stances[stance_id].name} needs ${format_required_weapons(stances[stance_id])}`);
+        update_displayed_stance(selected_stance);
+        return;
+    }
     if(is_temporary) {
         if(!stances[stance_id]) {
             throw new Error(`No such stance as "${stance_id}"`);
@@ -2430,7 +2492,7 @@ function finish_combat_round(was_special_combat) {
                 quest_event_count: 1,
             });
 
-            const souls = register_zone_clear(cleared_zone.id, get_zone_soul_value(cleared_zone));
+            const souls = register_zone_clear(cleared_zone.id, get_zone_soul_value(cleared_zone), cleared_zone.first_clear_soul_multiplier);
             if(souls > 0) {
                 log_message(`First clear of ${cleared_zone.name}, in all your lives: the hourglass draws ${Math.floor(souls)} souls from the place`, "activity_unlocked");
                 update_displayed_souls();
@@ -3463,6 +3525,8 @@ function character_equip_item(item_key) {
         return;
     }
     character.equipItemFromInventory(item_key);
+    check_stance_weapon();
+    update_displayed_stance_list(current_stance);
     if(current_combat) {
         current_combat.resetCombatLoops(true);
         update_displayed_fighters_stats();
@@ -3479,6 +3543,8 @@ function character_equip_item(item_key) {
 
 function character_unequip_item(item_slot) {
     character.unequipItem(item_slot);
+    check_stance_weapon();
+    update_displayed_stance_list(current_stance);
     if(current_combat) {
         current_combat.resetCombatLoops(true);
         update_displayed_fighters_stats();
@@ -5762,7 +5828,7 @@ function load(save_data) {
             current_stance = stances[save_data.current_stance.id] || stances[save_data.current_stance];
             selected_stance = stances[save_data.selected_stance.id] || stances[save_data.selected_stance];
 
-            change_stance({stance_id: selected_stance.id});
+            change_stance({stance_id: selected_stance.id, skip_weapon_check: true}); //the equipment is loaded after this
         }
 
         Object.keys(save_data.character.equipment).forEach(function(key){
@@ -5850,6 +5916,8 @@ function load(save_data) {
         if(character.getEquipment().weapon === null) {
             character._equipItem(null, true);
         }
+        //the stance list was drawn before the weapon was there: weapon stances are greyed out by it
+        update_displayed_stance_list(current_stance);
 
         if(save_data.item_log) {
             item_log.items = save_data.item_log;
@@ -7610,6 +7678,7 @@ function update() {
                 }
             } 
 
+            check_stance_weapon();
             if(selected_stance.id !== current_stance.id) {
                 change_stance({stance_id: selected_stance.id});
             }
@@ -8092,7 +8161,8 @@ function enable_dev_console() {
         },
         //estimates the hours of play to each soul class with the current tunables; assumptions override default_assumptions of balance_model.js
         balance_report: (assumptions = {}) => {
-            const enemies = Object.values(enemy_templates).filter(enemy => enemy.add_to_bestiary).map(enemy => ({name: enemy.name, rank: enemy.rank}));
+            //only what can be farmed: zone guardians are fought once per loop
+            const enemies = Object.values(enemy_templates).filter(enemy => enemy.add_to_bestiary && !enemy.tags.guardian).map(enemy => ({name: enemy.name, rank: enemy.rank}));
             const result = simulate_progression({enemies, assumptions});
             console.log(format_progression_report(result));
             return result;
@@ -8382,7 +8452,7 @@ export {
     enough_time_for_earnings, add_xp_to_skill,
     get_current_book,
     last_location_with_bed, last_combat_location,
-    current_stance, selected_stance, change_stance, faved_stances, 
+    current_stance, selected_stance, change_stance, faved_stances, get_active_stance, is_stance_usable, format_required_weapons, 
     game_options, global_flags,
     character_equip_item,
     unlocked_beds,

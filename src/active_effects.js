@@ -554,6 +554,31 @@ class ActiveEffect {
         group_tags: {dragonfly_venom: 2},
     });
 
+    //zone guardians (see the guardians in enemies.js)
+    effect_templates["Bleeding"] = new ActiveEffect({
+        //the lake matriarch's bite; a wound, not a poison, so poison resistance doesn't help
+        name: "Bleeding",
+        description: "A deep bite that won't stop bleeding",
+        effects: {
+            stats: {
+                health_loss_flat: {flat: -40},
+            }
+        },
+        tags: { "debuff": true },
+    });
+    effect_templates["Starmetal splinters"] = new ActiveEffect({
+        //hitting the starfall colossus drives shards of its shell into the hero's hands
+        name: "Starmetal splinters",
+        description: "Shards of star metal stuck in your hands, cutting deeper with every swing",
+        effects: {
+            stats: {
+                health_loss_flat: {flat: -60},
+                dexterity: {multiplier: 0.9},
+            }
+        },
+        tags: { "debuff": true },
+    });
+
     effect_templates["Petrified"] = new ActiveEffect({
         name: "Petrified",
         effects: {
