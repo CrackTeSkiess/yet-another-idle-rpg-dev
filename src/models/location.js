@@ -43,15 +43,18 @@ class LocationProperty {
      * @param {Number} param0.price in base currency units (1W)
      * @param {String} param0.sold_at id of the location where it can be bought; usually the one it's connected to
      * @param {String} param0.sale_description shown in the tooltip of the offer
+     * @param {Array} param0.upgrades ids of the upgrades the home can take (data/property_upgrades.js), bought from its own menu
      */
     constructor({
         price,
         sold_at,
         sale_description = "",
+        upgrades = [],
     }) {
         this.price = price;
         this.sold_at = sold_at;
         this.sale_description = sale_description;
+        this.upgrades = upgrades;
     }
 }
 

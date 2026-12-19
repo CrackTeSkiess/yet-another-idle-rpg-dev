@@ -1931,6 +1931,7 @@ There's another gate on the wall in front of you, but you have a strange feeling
             price: 8000,
             sold_at: "Slums",
             sale_description: "A crooked one-room hovel next to the town walls. Cramped and drafty, but cheap, with a straw mattress and a door that locks",
+            upgrades: ["Feather bed", "Hearth"],
         }),
         housing: new LocationHousing({
             is_unlocked: true,
@@ -1954,6 +1955,7 @@ There's another gate on the wall in front of you, but you have a strange feeling
             price: 40000,
             sold_at: "Artisans' quarter",
             sale_description: "A narrow two-storey house in the middle of the artisans' quarter, with thick walls, a proper bed and a small kitchen",
+            upgrades: ["Feather bed", "Hearth"],
         }),
         housing: new LocationHousing({
             is_unlocked: true,
@@ -1984,6 +1986,7 @@ There's another gate on the wall in front of you, but you have a strange feeling
             price: 50000,
             sold_at: "Townhouse",
             sale_description: "The old cooper next door is retiring and willing to sell his workshop: a forge, a furnace and a heavy workbench, all within a few steps of your bed",
+            upgrades: ["Workbench"],
         }),
         crafting: new LocationCrafting({
             is_unlocked: true,

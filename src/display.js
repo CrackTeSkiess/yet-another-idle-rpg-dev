@@ -60,6 +60,8 @@ import { monster_classes, get_monster_class, get_soul_value } from "./data/monst
 import { soul_upgrades } from "./data/soul_upgrades.js";
 import { gem_list, gem_tiers, socket_categories, get_gem_bonus, get_next_gem_id } from "./data/gems.js";
 import { get_salvage_obstacle } from "./salvage.js";
+import { get_available_property_upgrades, has_property_upgrade, get_property_upgrade_obstacle, format_upgrade_material } from "./properties.js";
+import { property_upgrades } from "./data/property_upgrades.js";
 import { get_market_demand, get_market_rush, is_item_in_market_rush, get_next_market_rushes } from "./data/market_demand.js";
 let activity_anim; //for the activity and gameAction animation interval
 
@@ -2458,6 +2460,15 @@ function update_displayed_normal_location(location) {
         //action_div.appendChild(start_sleeping_div);
         //action_div.appendChild(open_storage_div);
     }
+
+    ///////////////////////////////////////////////
+    //add the upgrades of an owned home (properties.js)
+
+    if(location.property && location.isUnlocked() && get_available_property_upgrades(location.id).length > 0) {
+        location_choice_divs["property_upgrades"] = create_location_choice_dropdown({name: "Improve your home", icon: "handyman", class_name: "choice_property"});
+
+        location_choice_divs["property_upgrades"].append(...create_location_choices({location: location, category: "property_upgrade"}));
+    }
     
     ////////////////////////////////////
     //add buttons for starting dialogues
@@ -2870,6 +2881,34 @@ function create_location_choices({location, category, is_combat = false}) {
             property_div.appendChild(property_tooltip);
 
             choice_list.push(property_div);
+        });
+    } else if (category === "property_upgrade") {
+        get_available_property_upgrades(location.id).forEach(upgrade_id => {
+            const upgrade = property_upgrades[upgrade_id];
+            const upgrade_div = document.createElement("div");
+            upgrade_div.setAttribute("data-property_upgrade", upgrade_id);
+            if(has_property_upgrade(location.id, upgrade_id)) {
+                insert_HTML(upgrade_div, `<i class="material-icons location_choice_icon">check_box</i> ${upgrade.name} (installed)`);
+                upgrade_div.classList.add("property_upgrade_installed", "location_choice");
+            } else {
+                const affordability_class = get_property_upgrade_obstacle(location.id, upgrade_id) ? " property_unaffordable" : "";
+                const costs = [format_money(upgrade.price), ...upgrade.materials.map(material => format_upgrade_material(material))];
+                insert_HTML(upgrade_div, `<i class="material-icons location_choice_icon">check_box_outline_blank</i> Get a [${upgrade.name}]: <span class="property_price${affordability_class}">${costs.join(", ")}</span>`);
+                upgrade_div.classList.add("start_property_upgrade", "location_choice");
+                upgrade_div.setAttribute("onclick", "buy_property_upgrade(this.getAttribute('data-property_upgrade'));");
+            }
+
+            const upgrade_tooltip = document.createElement("div");
+            upgrade_tooltip.classList.add("job_tooltip");
+            let tooltip_content = `${upgrade.description}<br><br>` + get_property_upgrade_effect_lines(location, upgrade).map(line => `- ${line}`).join("<br>");
+            const obstacle = has_property_upgrade(location.id, upgrade_id) ? null : get_property_upgrade_obstacle(location.id, upgrade_id);
+            if(obstacle) {
+                tooltip_content += `<br><br><i>${obstacle}</i>`;
+            }
+            insert_HTML(upgrade_tooltip, tooltip_content);
+            upgrade_div.appendChild(upgrade_tooltip);
+
+            choice_list.push(upgrade_div);
         });
     } else if (category === "contracts") {
         choice_list.push(...create_contract_choices(location));
@@ -3392,6 +3431,33 @@ function close_crafting_window() {
  * @param {*} location a location with a property component
  * @returns {Array} short plain-text descriptions of what owning it gives
  */
+/**
+ * @param {Location} location a home
+ * @param {PropertyUpgrade} upgrade
+ * @returns {Array} what the upgrade does in that home, as lines of text (effects that don't apply there are left out)
+ */
+function get_property_upgrade_effect_lines(location, upgrade) {
+    const lines = [];
+    const effects = upgrade.effects;
+    if(location.housing) {
+        if(effects.sleep_multiplier) {
+            lines.push(`sleep heals, rests and trains your Sleeping skill ${effects.sleep_multiplier}× as fast`);
+        }
+        if(effects.wound_healing_minutes) {
+            lines.push(`${effects.wound_healing_minutes/60} hours of sleep heal your wounds, instead of ${config.wound_healing_sleep_minutes/60}`);
+        }
+        if(effects.warm_sleep) {
+            lines.push("you don't get cold while you sleep here");
+        }
+    }
+    Object.keys(effects.crafting_tiers || {}).forEach(category => {
+        if(location.crafting?.tiers[category] > 0) {
+            lines.push(`${translate("ui " + category)} ${translate("word tier")} +${effects.crafting_tiers[category]}`);
+        }
+    });
+    return lines;
+}
+
 function get_property_benefits(location) {
     const benefits = [];
     if(location.housing?.isUnlocked()) {

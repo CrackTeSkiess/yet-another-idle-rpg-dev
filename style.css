@@ -993,6 +993,11 @@ input[type=checkbox], input[type=radio] {
 	opacity: 0.6;
 }
 
+.property_upgrade_installed {
+	opacity: 0.7;
+	cursor: default;
+}
+
 /* contract boards and commissions (contracts.js) */
 .location_choice_dropdown:not(.location_choice_dropdown_expanded) .contract_entry {
 	display: none;

@@ -36,6 +36,7 @@ import { stances, weapon_types } from "./combat_stances.js";
 import { market_demand, seasonal_demand, market_rush_materials, get_market_rush } from "./data/market_demand.js";
 import { seasons } from "./game_time.js";
 import { get_salvage_obstacle, get_salvage_result } from "./salvage.js";
+import { property_upgrades } from "./data/property_upgrades.js";
 
 const trc = 1000000; //time rounding precision
 
@@ -965,6 +966,82 @@ function Verify_Game_Objects() {
         console.log(`Finished verifying market demand in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound issue in ${market_results[1]} out of ${market_results[0]} entries`);
     } else {
         console.log(`Finished verifying ${market_results[0]} market demand entries in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
+    }
+
+    start_time = performance.now();
+    let upgrade_results = [0,0];
+    console.log("Began verifying property upgrades.");
+    {
+        const known_effects = ["sleep_multiplier", "wound_healing_minutes", "warm_sleep", "crafting_tiers"];
+        const crafting_categories = Object.keys(recipes);
+        const material_types = new Set(Object.values(item_templates).map(item => item.material_type).filter(type => type));
+        Object.keys(property_upgrades).forEach(upgrade_id => {
+            let has_issue = false;
+            const upgrade = property_upgrades[upgrade_id];
+            if(upgrade.id !== upgrade_id) {
+                has_issue = true;
+                console.error(`Id mismatch: property upgrade "${upgrade_id}" - "${upgrade.id}"`);
+            }
+            if(!(upgrade.price >= 0)) {
+                has_issue = true;
+                console.error(`Property upgrade "${upgrade_id}" has an invalid price "${upgrade.price}"`);
+            }
+            upgrade.materials.forEach(material => {
+                if(material.item_id ? !item_templates[material.item_id] : !material_types.has(material.material_type)) {
+                    has_issue = true;
+                    console.error(`Property upgrade "${upgrade_id}" needs a non-existent item or material type "${material.item_id || material.material_type}"`);
+                }
+                if(!(material.count >= 1)) {
+                    has_issue = true;
+                    console.error(`Property upgrade "${upgrade_id}" needs ${material.count} of "${material.item_id || material.material_type}"`);
+                }
+            });
+            Object.keys(upgrade.effects).forEach(effect => {
+                if(!known_effects.includes(effect)) {
+                    has_issue = true;
+                    console.error(`Property upgrade "${upgrade_id}" has an unknown effect "${effect}" (known: ${known_effects.join(", ")})`);
+                }
+            });
+            Object.keys(upgrade.effects.crafting_tiers || {}).forEach(category => {
+                if(!crafting_categories.includes(category)) {
+                    has_issue = true;
+                    console.error(`Property upgrade "${upgrade_id}" raises the tier of a non-existent crafting category "${category}"`);
+                }
+            });
+            upgrade_results[0]++;
+            upgrade_results[1]+=has_issue;
+            results[0]++;
+            results[1]+=has_issue;
+        });
+        //each upgrade a home lists must exist and do something there
+        Object.values(locations).filter(location => location.property?.upgrades?.length).forEach(location => {
+            let has_issue = false;
+            location.property.upgrades.forEach(upgrade_id => {
+                const upgrade = property_upgrades[upgrade_id];
+                if(!upgrade) {
+                    has_issue = true;
+                    console.error(`Property "${location.id}" lists a non-existent upgrade "${upgrade_id}"`);
+                    return;
+                }
+                const effects = upgrade.effects;
+                const does_something = (location.housing && (effects.sleep_multiplier || effects.wound_healing_minutes || effects.warm_sleep))
+                                        || Object.keys(effects.crafting_tiers || {}).some(category => location.crafting?.tiers[category] > 0);
+                if(!does_something) {
+                    has_issue = true;
+                    console.error(`Upgrade "${upgrade_id}" of property "${location.id}" does nothing there (no bed, or no station of its crafting tiers)`);
+                }
+            });
+            upgrade_results[0]++;
+            upgrade_results[1]+=has_issue;
+            results[0]++;
+            results[1]+=has_issue;
+        });
+    }
+    end_time = performance.now();
+    if(upgrade_results[1] > 0) {
+        console.log(`Finished verifying property upgrades in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound issue in ${upgrade_results[1]} out of ${upgrade_results[0]} upgrades and homes`);
+    } else {
+        console.log(`Finished verifying ${upgrade_results[0]} property upgrades and homes in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
     }
 
     start_time = performance.now();

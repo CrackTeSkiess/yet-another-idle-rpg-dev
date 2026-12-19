@@ -147,6 +147,9 @@ import { characterCreator } from "./character_creation.js";
 import { config } from "./config.js";
 import { gem_list, get_gem_bonus, get_next_gem_id, get_random_gem_id } from "./data/gems.js";
 import { get_salvage_obstacle, get_salvage_result, get_salvage_xp } from "./salvage.js";
+import { property_upgrade_state, get_property_upgrade_effects, get_property_upgrade_obstacle, apply_property_upgrade, load_property_upgrades,
+    get_material_matcher, format_upgrade_material } from "./properties.js";
+import { property_upgrades } from "./data/property_upgrades.js";
 import NPCRegistry from "./data/npcs.js";
 import { inventories } from "./components/inventory_component.js";
 import { levels, availabilities } from "./data/component_references.js";
@@ -1311,15 +1314,18 @@ function do_resting() {
     }
 }
 
-function do_sleeping() {
+/**
+ * @param {Number} [multiplier] from the upgrades of the home the hero sleeps in (a feather bed, properties.js)
+ */
+function do_sleeping(multiplier = 1) {
     if(full_stats.health < full_stats.max_health) {
-        const sleeping_heal_ammount = Math.round(Math.max(full_stats.max_health * 0.04, 5) * (1 + character.getTotalSkillLevel("Sleeping")/skills["Sleeping"].max_level) * (1 + 3*character.getTotalSkillLevel("Regeneration")/skills["Regeneration"].max_level));
+        const sleeping_heal_ammount = Math.round(multiplier * Math.max(full_stats.max_health * 0.04, 5) * (1 + character.getTotalSkillLevel("Sleeping")/skills["Sleeping"].max_level) * (1 + 3*character.getTotalSkillLevel("Regeneration")/skills["Regeneration"].max_level));
         
         update_health({ammount_to_restore: sleeping_heal_ammount});
     }
 
     if(full_stats.stamina < full_stats.max_stamina) {
-        const sleeping_stamina_ammount = Math.round(Math.max(full_stats.max_stamina/30, 5) * (1 + character.getTotalSkillLevel("Sleeping")/skills["Sleeping"].max_level));
+        const sleeping_stamina_ammount = Math.round(multiplier * Math.max(full_stats.max_stamina/30, 5) * (1 + character.getTotalSkillLevel("Sleeping")/skills["Sleeping"].max_level));
 
         full_stats.stamina += (sleeping_stamina_ammount);
         if(full_stats.stamina > full_stats.max_stamina) {
@@ -5098,6 +5104,40 @@ function buy_property(location_id) {
 }
 
 /**
+ * buys an upgrade (data/property_upgrades.js) for the home the hero is in: takes its price and materials (the cheapest
+ * matching stacks first) and applies it (properties.js)
+ * @param {String} upgrade_id
+ * @param {Object} [param1]
+ * @param {Boolean} [param1.skip_confirmation]
+ * @returns {Boolean} if it was bought
+ */
+function buy_property_upgrade(upgrade_id, {skip_confirmation = false} = {}) {
+    const location_id = current_location?.id;
+    const upgrade = property_upgrades[upgrade_id];
+    const obstacle = get_property_upgrade_obstacle(location_id, upgrade_id);
+    if(obstacle) {
+        log_message(obstacle);
+        return false;
+    }
+
+    const costs = [format_money(upgrade.price).replace(/<[^>]*>/g, ""), ...upgrade.materials.map(material => format_upgrade_material(material))];
+    if(!skip_confirmation && !window.confirm(`Get a ${upgrade.name} for your ${current_location.name}, for ${costs.join(", ")}?\n\n${upgrade.description}`)) {
+        return false;
+    }
+
+    character.money -= upgrade.price;
+    update_displayed_money();
+    upgrade.materials.forEach(material => {
+        remove_matching_items(get_material_matcher(material), material.count);
+    });
+    apply_property_upgrade(location_id, upgrade_id);
+
+    log_message(`Your ${current_location.name} now has a ${upgrade.name}`, "activity_unlocked");
+    update_displayed_normal_location(current_location);
+    return true;
+}
+
+/**
  * Handles preliminary management of quest events, simplifying work by automatically providing all the additional data
  * @param {Object} quest_event_data 
  */
@@ -5203,6 +5243,7 @@ function create_save() {
         save_data.textline_reputation = textline_reputation;
         save_data.guild = character.getGuildMemberComponent().getSaveData();
         save_data.contracts = contract_state;
+        save_data.property_upgrades = property_upgrade_state;
         save_data.picked_textlines = Object.keys(picked_textlines);
         save_data.world_events = {
             noticed: Object.keys(world_event_state.noticed), 
@@ -5585,6 +5626,8 @@ function load(save_data) {
         character.getGuildMemberComponent().loadSaveData(save_data.guild);
         load_contract_state(save_data.contracts);
         add_reputation_from(contract_state.reputation);
+        //upgrades of the homes (missing in older saves: none)
+        load_property_upgrades(save_data.property_upgrades);
         //tiers reached before: their unlocks are given again, without their messages and items (same as item count rewards)
         (save_data.claimed_reputation_tiers || []).forEach(tier_id => {
             const tier = get_reputation_tier_entry(tier_id);
@@ -7663,10 +7706,11 @@ function update() {
         
         current_temperature = new_temperature;
 
-        //add cold status if applicable
+        //add cold status if applicable (not while sleeping by a hearth, properties.js)
         let was_effect_added = false;
+        const is_kept_warm = is_sleeping && get_property_upgrade_effects(current_location.id).warm_sleep;
         for(let i = cold_status_temperatures.length - 1; i >= 0; i--) {
-            if(current_temperature + character.getColdTolerance() <= cold_status_temperatures[i]) {
+            if(!is_kept_warm && current_temperature + character.getColdTolerance() <= cold_status_temperatures[i]) {
                 if((active_effects["Wet"] && cold_status_counters[i] >= time_until_cold_when_wet) || (cold_status_counters[i] >= time_until_cold)) {
                     if(was_effect_added) {
                         continue;
@@ -7727,9 +7771,10 @@ function update() {
             add_xp_to_skill({skill: skills["Breathing"], xp_to_add: 0.1});
         } else { //everything other than combat
             if(is_sleeping) {
-                do_sleeping();
-                add_xp_to_skill({skill: skills["Sleeping"], xp_to_add: current_location.housing?.sleeping_xp_per_tick});
-                if(add_sleep_time(config.time_speedup_when_sleeping)) {
+                const home_effects = get_property_upgrade_effects(current_location.id);
+                do_sleeping(home_effects.sleep_multiplier);
+                add_xp_to_skill({skill: skills["Sleeping"], xp_to_add: (current_location.housing?.sleeping_xp_per_tick || 0) * home_effects.sleep_multiplier});
+                if(add_sleep_time(config.time_speedup_when_sleeping, home_effects.wound_healing_minutes ?? undefined)) {
                     log_message("After a full night of sleep, your wounds have healed", "activity_unlocked");
                     update_displayed_souls();
                 }
@@ -7999,6 +8044,7 @@ window.imprint_item = imprint_item;
 window.resonate_with_past_life = resonate_with_past_life;
 window.socket_gem = socket_gem;
 window.fuse_gems = fuse_gems;
+window.buy_property_upgrade = buy_property_upgrade;
 window.salvage_item = salvage_item;
 window.toggle_loop_challenge = toggle_loop_challenge;
 window.reroll_loop_omen = reroll_loop_omen;
@@ -8535,7 +8581,7 @@ export {
     game_stats, 
     kill_target, kill_player,
     process_current_loot, roll_gem_drop,
-    socket_gem, fuse_gems, salvage_item, get_socket_obstacle,
+    socket_gem, fuse_gems, salvage_item, get_socket_obstacle, buy_property_upgrade,
     flag_unlock_texts,
     remove_location_from_favourites,
     change_location, change_current_location,
