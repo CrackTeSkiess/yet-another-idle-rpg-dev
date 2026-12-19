@@ -127,6 +127,12 @@ memories["The first weaver"] = new Memory({
     description: "memory first weaver desc",
 });
 
+memories["Market rushes"] = new Memory({
+    //the weekly rushes (data/market_demand.js) come from the date, so they're the same in every loop; the limbo's chronicle lists the next ones
+    name: "memory market rushes name",
+    description: "memory market rushes desc",
+});
+
 Object.keys(memories).forEach(memory_id => {
     memories[memory_id].id = memory_id;
 });

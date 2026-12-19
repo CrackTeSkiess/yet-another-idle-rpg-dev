@@ -1225,6 +1225,8 @@ const achievements = {
     "memory ruined mill desc": "If the riverbank isn't reinforced, the flood ruins the mill and the fields for five days.",
     "memory first weaver name": "The first weaver",
     "memory first weaver desc": "You fought the first weaver in the depths of the Hollow of ages. You remember how it tore its own web to fight on, unbound, with its brood at its side.",
+    "memory market rushes name": "Market rushes",
+    "memory market rushes desc": "You read in the Atlas of markets which goods each market craves, week after week. The weeks come back with every life, and so do their rushes.",
     "bestiary first weaver note": "You remember this fight: once beaten, the first weaver tears its own web and fights on, unbound, faster and stronger, with two aeon weavers at its side. Leaving between the two halves of the fight gives it time to spin its web again.",
 
     "world event falling star name": "Falling star",

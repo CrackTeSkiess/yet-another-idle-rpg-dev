@@ -3680,6 +3680,29 @@ i {
 	padding-right: 5px;
 }
 
+#trader_market_rush {
+	display: none;
+	clear: both;
+	padding: 2px 5px;
+	color: gold;
+	font-size: 14px;
+}
+
+.market_demand_high {
+	color: #2e8b2e;
+	font-weight: bold;
+}
+
+.market_demand_low {
+	color: #b5651d;
+	font-weight: bold;
+}
+
+.market_demand_rush {
+	color: #b8860b;
+	font-style: italic;
+}
+
 #trade_price_text {
 	display: inline-block;
 	width: 80px;

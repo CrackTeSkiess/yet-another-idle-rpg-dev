@@ -33,6 +33,9 @@ import { gem_list, gem_tiers, gem_types, socket_categories } from "./data/gems.j
 import { guilds } from "./data/guilds.js";
 import { contract_boards, contract_templates, contract_kinds } from "./data/contracts.js";
 import { stances, weapon_types } from "./combat_stances.js";
+import { market_demand, seasonal_demand, market_rush_materials, get_market_rush } from "./data/market_demand.js";
+import { seasons } from "./game_time.js";
+import { get_salvage_obstacle, get_salvage_result } from "./salvage.js";
 
 const trc = 1000000; //time rounding precision
 
@@ -865,6 +868,149 @@ function Verify_Game_Objects() {
         console.log(`Finished verifying stances in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound issue in ${stance_results[1]} out of ${stance_results[0]} stances`);
     } else {
         console.log(`Finished verifying ${stance_results[0]} stances in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
+    }
+
+    start_time = performance.now();
+    let market_results = [0,0];
+    console.log("Began verifying market demand.");
+    {
+        //regions are the ones locations use; tags and material types must be on some item, or the rule never applies
+        const market_regions = new Set(Object.values(locations).map(location => location.market_region).filter(region => region));
+        Object.keys(market_region_mapping).forEach(region => market_regions.add(region));
+        const item_tags = new Set();
+        const material_types = new Set();
+        Object.values(item_templates).forEach(item => {
+            Object.keys(item.tags || {}).forEach(tag => item_tags.add(tag));
+            if(item.material_type) {
+                material_types.add(item.material_type);
+            }
+        });
+        const check_rule = (rule, where) => {
+            let has_issue = false;
+            if(!rule.tags && !rule.material_types) {
+                has_issue = true;
+                console.error(`Market demand rule ${where} has neither tags nor material_types`);
+            }
+            (rule.tags || []).forEach(tag => {
+                if(!item_tags.has(tag)) {
+                    has_issue = true;
+                    console.error(`Market demand rule ${where} has a tag "${tag}" that no item has`);
+                }
+            });
+            (rule.material_types || []).forEach(type => {
+                if(!material_types.has(type)) {
+                    has_issue = true;
+                    console.error(`Market demand rule ${where} has a material type "${type}" that no item has`);
+                }
+            });
+            if(typeof rule.multiplier !== "number" || rule.multiplier < 0.7 || rule.multiplier > 1.3 || rule.multiplier === 1) {
+                has_issue = true;
+                console.error(`Market demand rule ${where} has a multiplier "${rule.multiplier}" outside of 0.7 to 1.3 (or of 1)`);
+            }
+            return has_issue;
+        };
+        Object.keys(market_demand).forEach(region => {
+            let has_issue = false;
+            if(!market_regions.has(region)) {
+                has_issue = true;
+                console.error(`Market demand is set for "${region}", which no location has as market_region`);
+            }
+            market_demand[region].forEach((rule, index) => {
+                has_issue = check_rule(rule, `${index} of "${region}"`) || has_issue;
+            });
+            market_results[0]++;
+            market_results[1]+=has_issue;
+            results[0]++;
+            results[1]+=has_issue;
+        });
+        seasonal_demand.forEach((rule, index) => {
+            let has_issue = check_rule(rule, `${index} of seasonal_demand`);
+            if(!Array.isArray(rule.seasons) || rule.seasons.some(season => !seasons.includes(season))) {
+                has_issue = true;
+                console.error(`Seasonal market demand rule ${index} needs an array of seasons from: ${seasons.join(", ")}`);
+            }
+            market_results[0]++;
+            market_results[1]+=has_issue;
+            results[0]++;
+            results[1]+=has_issue;
+        });
+        market_rush_materials.forEach(type => {
+            let has_issue = false;
+            if(!material_types.has(type)) {
+                has_issue = true;
+                console.error(`Market rush material "${type}" is not the material type of any item`);
+            }
+            market_results[0]++;
+            market_results[1]+=has_issue;
+            results[0]++;
+            results[1]+=has_issue;
+        });
+        if(!market_demand[get_market_rush(0).region] || !(config.market_rush_multiplier > 1)) {
+            market_results[0]++;
+            market_results[1]++;
+            results[0]++;
+            results[1]++;
+            console.error(`Weekly market rushes need a region of market_demand and config.market_rush_multiplier above 1`);
+        }
+        if(!(config.market_demand_min > 0 && config.market_demand_min < 1 && config.market_demand_max > 1)) {
+            market_results[0]++;
+            market_results[1]++;
+            results[0]++;
+            results[1]++;
+            console.error(`config.market_demand_min must be between 0 and 1, and config.market_demand_max above 1`);
+        }
+    }
+    end_time = performance.now();
+    if(market_results[1] > 0) {
+        console.log(`Finished verifying market demand in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound issue in ${market_results[1]} out of ${market_results[0]} entries`);
+    } else {
+        console.log(`Finished verifying ${market_results[0]} market demand entries in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
+    }
+
+    start_time = performance.now();
+    let salvage_results = [0,0];
+    console.log("Began verifying salvaging.");
+    Object.values(item_templates).forEach(item => {
+        if(item.item_type !== "EQUIPPABLE" || get_salvage_obstacle(item)) {
+            return;
+        }
+        let has_issue = false;
+        try {
+            const result = get_salvage_result(item);
+            if(!result.items.length) {
+                has_issue = true;
+                console.error(`Salvaging "${item.id}" gives nothing`);
+            }
+            result.items.forEach(part => {
+                if(!item_templates[part.item_id]) {
+                    has_issue = true;
+                    console.error(`Salvaging "${item.id}" gives a non-existent item "${part.item_id}"`);
+                } else if(!(part.count >= 1)) {
+                    has_issue = true;
+                    console.error(`Salvaging "${item.id}" gives "${part.item_id}" ×${part.count}`);
+                }
+            });
+        } catch(error) {
+            has_issue = true;
+            console.error(`Salvaging "${item.id}" throws: ${error}`);
+        }
+        salvage_results[0]++;
+        salvage_results[1]+=has_issue;
+        results[0]++;
+        results[1]+=has_issue;
+    });
+    if(!(config.salvage_quality_min > 0 && config.salvage_quality_min <= config.salvage_quality_max && config.salvage_quality_max <= 1)) {
+        salvage_results[0]++;
+        salvage_results[1]++;
+        results[0]++;
+        results[1]++;
+        console.error(`config.salvage_quality_min and salvage_quality_max must be shares, the first not above the second`);
+    }
+    end_time = performance.now();
+    if(salvage_results[1] > 0) {
+        console.log(`Finished verifying salvaging in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound issue in ${salvage_results[1]} out of ${salvage_results[0]} salvageable items`);
+    } else {
+        console.log(`Finished verifying ${salvage_results[0]} salvageable items in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
     }
 
     start_time = performance.now();

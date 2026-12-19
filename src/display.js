@@ -59,6 +59,8 @@ import { omens } from "./data/omens.js";
 import { monster_classes, get_monster_class, get_soul_value } from "./data/monster_classes.js";
 import { soul_upgrades } from "./data/soul_upgrades.js";
 import { gem_list, gem_tiers, socket_categories, get_gem_bonus, get_next_gem_id } from "./data/gems.js";
+import { get_salvage_obstacle } from "./salvage.js";
+import { get_market_demand, get_market_rush, is_item_in_market_rush, get_next_market_rushes } from "./data/market_demand.js";
 let activity_anim; //for the activity and gameAction animation interval
 
 let location_choice_divs = {}; //for dropdowns
@@ -659,6 +661,25 @@ function create_gem_tooltip(gem) {
  * @param {Boolean} params.options.skip_quality
  * @param {Array} params.options.quality array with 1 or 2 values (1 - show only it, instead of item's; 2 - show start comparison between the two)
  */
+/**
+ * @param {Item} item
+ * @param {String} region market region
+ * @returns {String} html of the line about the region's demand for the item (data/market_demand.js), empty when it's normal
+ */
+function get_market_demand_note(item, region) {
+    const demand = get_market_demand({item, region});
+    let note = "";
+    if(demand > 1.001) {
+        note = `<br><span class="market_demand_high">Sells well here</span>`;
+    } else if(demand < 0.999) {
+        note = `<br><span class="market_demand_low">Sells poorly here</span>`;
+    }
+    if(is_item_in_market_rush(item, region)) {
+        note += ` <span class="market_demand_rush">(wanted this week)</span>`;
+    }
+    return note;
+}
+
 function create_item_tooltip_content({item, options={}, is_trade = false}) {
     let item_tooltip = "";
 
@@ -901,13 +922,18 @@ function create_item_tooltip_content({item, options={}, is_trade = false}) {
             //ignore quality, instead use quality passed as param
             item_tooltip += `<br><br>Value: ${format_money(
             round_item_price(
-                item[value_function]({quality:options.quality[0], region:current_location?.market_region})))} - ${format_money(round_item_price(item.getBaseValue({quality:options.quality[1]})
+                item[value_function]({quality:options.quality[0], region:current_location?.market_region, is_selling: !options.trader})))} - ${format_money(round_item_price(item.getBaseValue({quality:options.quality[1]})
             ))}`;
         } else {
-            item_tooltip += `<br><br>Value: ${format_money(round_item_price(item[value_function]({quality, region:current_location?.market_region, multiplier: ((options && options.trader) ? NPCRegistry.get(current_trader).getTraderComponent().getProfitMargin(current_location.market_region) : 1)})))}`;
+            item_tooltip += `<br><br>Value: ${format_money(round_item_price(item[value_function]({quality, region:current_location?.market_region, multiplier: ((options && options.trader) ? NPCRegistry.get(current_trader).getTraderComponent().getProfitMargin(current_location.market_region) : 1), is_selling: !options?.trader})))}`;
             if(item.saturates_market) {
-                item_tooltip += ` [originally ${format_money(round_item_price(item.getBaseValue({quality, region:current_location?.market_region}) * ((options && options.trader) ? NPCRegistry.get(current_trader).getTraderComponent().getProfitMargin(current_location.market_region) : 1) || 1))}]`
+                //before saturation, but with the region's demand (data/market_demand.js)
+                const demand = (is_trade && current_location?.market_region) ? get_market_demand({item, region: current_location.market_region, is_selling: !options?.trader}) : 1;
+                item_tooltip += ` [originally ${format_money(round_item_price(item.getBaseValue({quality, region:current_location?.market_region}) * ((options && options.trader) ? NPCRegistry.get(current_trader).getTraderComponent().getProfitMargin(current_location.market_region) : 1) * demand || 1))}]`
             }
+        }
+        if(is_trade && current_location?.market_region) {
+            item_tooltip += get_market_demand_note(item, current_location.market_region);
         }
     }
 
@@ -1383,7 +1409,26 @@ function update_displayed_trader() {
     action_div.style.display = "none";
     trade_div.style.display = "inherit";
     document.getElementById("trader_cost_mult_value").textContent = `${Math.round(100 * (NPCRegistry.get(current_trader).getTraderComponent().getProfitMargin(current_location.market_region)))}%`
+    update_displayed_market_rush();
     update_displayed_trader_inventory();
+}
+
+/**
+ * the weekly rush of the trader's market region, if there's one this week (data/market_demand.js)
+ */
+function update_displayed_market_rush() {
+    const rush_div = document.getElementById("trader_market_rush");
+    if(!rush_div) {
+        return;
+    }
+    const rush = get_market_rush();
+    if(current_location?.market_region && rush.region === current_location.market_region) {
+        rush_div.textContent = `Wanted this week: ${rush.material_type} (×${rush.multiplier} when sold)`;
+        rush_div.style.display = "block";
+    } else {
+        rush_div.textContent = "";
+        rush_div.style.display = "none";
+    }
 }
 
 function update_displayed_storage() {
@@ -1729,7 +1774,7 @@ function update_displayed_trader_inventory({item_key, trader_sorting="name", sor
                 tooltip_div.replaceWith(create_item_tooltip(inventory[inventory_key].item, {trader: true}, true));
 
                 const price_span = trader_item_divs[inventory_key].getElementsByClassName("item_value")[0];
-                set_HTML(price_span, `${format_money(round_item_price(inventory[inventory_key].item.getValue({region: current_location.market_region, multiplier: (trader.getProfitMargin(current_location.market_region) || 1)})), true)}`);
+                set_HTML(price_span, `${format_money(round_item_price(inventory[inventory_key].item.getValue({region: current_location.market_region, multiplier: (trader.getProfitMargin(current_location.market_region) || 1), is_selling: false})), true)}`);
             }
         });
 
@@ -2222,6 +2267,19 @@ function create_inventory_item_div({key, item_count, target, is_equipped, trade_
                 insert_HTML(item_equip_span, "[equip]")
                 item_equip_span.classList.add("equip_item_button", "item_controls");
                 item_additional.appendChild(item_equip_span);
+
+                //taking it apart (salvage.js); favourites are kept
+                if(!favourite_items[key] && !get_salvage_obstacle(target_item)) {
+                    const salvage_button = document.createElement("span");
+                    salvage_button.classList.add("salvage_item_button", "item_controls");
+                    salvage_button.innerText = "[salvage]";
+                    salvage_button.title = "Take it apart for its parts (shift+click: all of them that aren't favourites)";
+                    salvage_button.addEventListener("click", (event) => {
+                        event.stopPropagation();
+                        window.salvage_item(key, {all: event.shiftKey});
+                    });
+                    item_additional.appendChild(salvage_button);
+                }
             } else {
                 let item_unequip_div = document.createElement("div");
                 insert_HTML(item_unequip_div, "[take off]")
@@ -2236,7 +2294,7 @@ function create_inventory_item_div({key, item_count, target, is_equipped, trade_
 
     if(!target_item.tags.unsellable) {
         item_additional.appendChild(create_trade_buttons());
-        insert_HTML(item_value_span, `${format_money(round_item_price(target_item.getValue({region: current_location?.market_region, multiplier: price_multiplier})), true)}`);
+        insert_HTML(item_value_span, `${format_money(round_item_price(target_item.getValue({region: current_location?.market_region, multiplier: price_multiplier, is_selling: target !== "trader"})), true)}`);
     } else {
         item_control_div.setAttribute("data-unsellable", "true");
         clear_HTML_content(item_value_span);
@@ -6925,10 +6983,42 @@ function get_world_event_fate_text(event) {
  * @returns {HTMLElement} the world events the hero remembers, in order, with whether each is still to come when they wake up
  *                        (in the limbo, the game's time is already the time of the destination); null if they remember none
  */
+/**
+ * @returns {HTMLElement} the weekly rushes (data/market_demand.js) of the next weeks, from the one the hero wakes up in;
+ * shown in the chronicle with the memory "Market rushes"
+ */
+function create_limbo_market_rushes() {
+    const container = document.createElement("div");
+    container.id = "limbo_market_rushes";
+
+    const title = document.createElement("div");
+    title.classList.add("limbo_world_event_name");
+    title.textContent = "Market rushes";
+    title.title = translate(memories["Market rushes"].description);
+    container.appendChild(title);
+
+    get_next_market_rushes(config.market_rushes_shown).forEach((rush, index) => {
+        const row = document.createElement("div");
+        row.classList.add("limbo_market_rush");
+        let when;
+        if(index === 0) {
+            when = "This week";
+        } else if(index === 1) {
+            when = "Next week";
+        } else {
+            when = `In ${index} weeks`;
+        }
+        row.textContent = `${when}: the ${rush.region} market wants ${rush.material_type} (×${rush.multiplier})`;
+        container.appendChild(row);
+    });
+    return container;
+}
+
 function create_limbo_chronicle() {
     const all_events = Object.values(world_events).sort((a, b) => a.getStartMinutes() - b.getStartMinutes());
     const known = all_events.filter(event => regression_state.memories?.[event.memory]);
-    if(known.length === 0) {
+    const knows_rushes = !!regression_state.memories?.["Market rushes"];
+    if(known.length === 0 && !knows_rushes) {
         return null;
     }
     const now = get_world_minutes(current_game_time);
@@ -6984,6 +7074,10 @@ function create_limbo_chronicle() {
         row.append(name, description);
         container.appendChild(row);
     });
+
+    if(knows_rushes) {
+        container.appendChild(create_limbo_market_rushes());
+    }
 
     if(known.length < all_events.length) {
         const unknown = document.createElement("div");

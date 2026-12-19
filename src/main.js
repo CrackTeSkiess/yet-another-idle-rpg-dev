@@ -146,6 +146,7 @@ import { translationManager } from "./translation.js";
 import { characterCreator } from "./character_creation.js";
 import { config } from "./config.js";
 import { gem_list, get_gem_bonus, get_next_gem_id, get_random_gem_id } from "./data/gems.js";
+import { get_salvage_obstacle, get_salvage_result, get_salvage_xp } from "./salvage.js";
 import NPCRegistry from "./data/npcs.js";
 import { inventories } from "./components/inventory_component.js";
 import { levels, availabilities } from "./data/component_references.js";
@@ -3685,6 +3686,70 @@ function fuse_gems(gem_key, times = 1) {
     character.addToInventory([{item_key: item_templates[next_gem_id].getInventoryKey(), count: fusions}]);
     log_message(`You fuse ${fusions * config.gem_fuse_count} ${gem_name.toLowerCase()}s into ${fusions > 1 ? fusions + " " : ""}${next_gem_id.toLowerCase()}${fusions > 1 ? "s" : ""}`, "crafting");
     return fusions;
+}
+
+/**
+ * takes equipment from the inventory apart (see salvage.js): its parts come back, at a share of its quality
+ * @param {String} item_key 
+ * @param {Object} [options]
+ * @param {Boolean} [options.all] the whole stack, and every other stack of the same item that isn't a favourite, after a confirmation
+ * @param {Boolean} [options.skip_confirmation]
+ * @returns {Number} how many items were taken apart
+ */
+function salvage_item(item_key, {all = false, skip_confirmation = false} = {}) {
+    const entry = character.getItems()[item_key];
+    if(!entry) {
+        return 0;
+    }
+    if(favourite_items[item_key]) {
+        log_message("You won't take apart one of your favourites");
+        return 0;
+    }
+    const obstacle = get_salvage_obstacle(entry.item);
+    if(obstacle) {
+        log_message(obstacle);
+        return 0;
+    }
+
+    const name = entry.item.getName();
+    let keys = [item_key];
+    if(all) {
+        keys = Object.keys(character.getItems()).filter(key => !favourite_items[key]
+            && character.getItems()[key].item.getName() === name && !get_salvage_obstacle(character.getItems()[key].item));
+        const total = keys.reduce((sum, key) => sum + character.getItems()[key].count, 0);
+        if(!skip_confirmation && !window.confirm(`Take apart all ${total} ${name} that aren't favourites?`)) {
+            return 0;
+        }
+    }
+
+    const parts = {}; //"id|quality" -> {item_id, quality, count}
+    const removed = [];
+    let salvaged = 0;
+    let xp = 0;
+    keys.forEach(key => {
+        const {item, count} = character.getItems()[key];
+        const taken = all ? count : 1;
+        const result = get_salvage_result(item);
+        result.items.forEach(part => {
+            const part_key = `${part.item_id}|${part.quality || ""}`;
+            parts[part_key] ||= {...part, count: 0};
+            parts[part_key].count += part.count * taken;
+        });
+        xp += get_salvage_xp(result.tier) * taken;
+        salvaged += taken;
+        removed.push({item_key: key, item_count: taken});
+    });
+
+    character.removeFromInventory(removed);
+    const parts_list = Object.values(parts);
+    if(parts_list.length) {
+        character.addToInventory(parts_list.map(part => ({...part})));
+    }
+    add_xp_to_skill({skill: skills["Salvaging"], xp_to_add: xp});
+
+    const parts_text = parts_list.map(part => `${part.item_id}${part.quality ? ` [${part.quality}%]` : ""} x${part.count}`).join(", ");
+    log_message(`You take apart ${name}${salvaged > 1 ? ` x${salvaged}` : ""}: ${parts_text || "nothing worth keeping"}`, "crafting");
+    return salvaged;
 }
 
 /**
@@ -7934,6 +7999,7 @@ window.imprint_item = imprint_item;
 window.resonate_with_past_life = resonate_with_past_life;
 window.socket_gem = socket_gem;
 window.fuse_gems = fuse_gems;
+window.salvage_item = salvage_item;
 window.toggle_loop_challenge = toggle_loop_challenge;
 window.reroll_loop_omen = reroll_loop_omen;
 window.can_trade = can_trade;
@@ -8469,7 +8535,7 @@ export {
     game_stats, 
     kill_target, kill_player,
     process_current_loot, roll_gem_drop,
-    socket_gem, fuse_gems, get_socket_obstacle,
+    socket_gem, fuse_gems, salvage_item, get_socket_obstacle,
     flag_unlock_texts,
     remove_location_from_favourites,
     change_location, change_current_location,

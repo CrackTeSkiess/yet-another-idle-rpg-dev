@@ -98,6 +98,17 @@ const config = {
     gem_jewelry_sockets: 1,
     gem_tier_multiplier: 1.45, //bonus of a gem compared to the same gem of the tier below
     gem_fuse_count: 3, //gems of the same kind fused into one of the next tier
+
+    //salvaging (src/salvage.js): parts come back at a share of the item's quality, from min to max with the Salvaging level
+    salvage_quality_min: 0.4,
+    salvage_quality_max: 0.8,
+    salvage_min_quality: 10, //lowest quality a part comes back at
+    salvage_xp_per_tier: 5, //Salvaging xp per item, × its tier^1.2
+
+    market_rush_multiplier: 1.5, //price of the material a region wants in this week's rush (data/market_demand.js)
+    market_demand_min: 0.5, //bounds of the product of all the demand multipliers that match an item
+    market_demand_max: 2,
+    market_rushes_shown: 6, //weeks of rushes the limbo's chronicle lists, with the memory "Market rushes"
     gem_drop_chance: 0.01, //chance that a kill by the hero drops a random gem of the enemy's class (see roll_gem_drop() in main.js)
     //adventurers' guild (data/guilds.js, contracts.js): guild xp for the exam to rank r is guild_rank_base_xp × xp_scaling^(r - 1)
     guild_rank_base_xp: 100,

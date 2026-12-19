@@ -46,6 +46,7 @@ import { update_bestiary_entry_tooltip } from "./display.js";
 import AvailabilityComponent from "./components/availability_component.js";
 import { availabilities, availability_havers } from "./data/component_references.js";
 import { Rewards } from "./rewards.js";
+import { get_market_demand } from "./data/market_demand.js";
 import { gem_list, gem_tiers, get_gem_value, get_socket_category, get_socket_count, get_gem_bonus, add_gem_bonus, sort_gems } from "./data/gems.js";
 
 availabilities["item"] = {};
@@ -257,12 +258,26 @@ class Item {
         }
     }
 
-    getValue({quality, region, multiplier}) {
+    /**
+     * @param {Object} param0
+     * @param {Number} [param0.quality]
+     * @param {String} [param0.region] market region: applies its saturation and its demand (data/market_demand.js)
+     * @param {Number} [param0.multiplier] e.g. a trader's profit margin
+     * @param {Boolean} [param0.is_selling] false for a price the hero buys at (the demand moves it half as much)
+     * @returns 
+     */
+    getValue({quality, region, multiplier, is_selling = true}) {
         quality = quality || this.quality || 100;
-        if(!this.saturates_market || !region) {
+        if(!region) {
             return this.getBaseValue({quality, multiplier});
+        }
+
+        const demand = get_market_demand({item: this, region, is_selling});
+        if(!this.saturates_market) {
+            const value = this.getBaseValue({quality, multiplier});
+            return demand === 1 ? value : Math.max(1, round_item_price(value * demand));
         } else {
-            return this.getValueWithSaturation(region, multiplier);
+            return this.getValueWithSaturation(region, (multiplier ?? 1) * demand);
         }
     }
 
@@ -280,6 +295,9 @@ class Item {
      * @returns
      */
     getValueOfMultiple({additional_traded_count = 0, count, region, price_multiplier = 1, is_selling = true, stop_multiplier_at = Infinity}) {
+        //regional demand (data/market_demand.js); it moves buying prices half as much
+        price_multiplier *= get_market_demand({item: this, region, is_selling});
+
         if(!this.saturates_market) {
             //doesn't saturate market, so it's literally just price * count
             return round_item_price(this.getBaseValue()*price_multiplier) * count;
