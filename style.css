@@ -2819,6 +2819,12 @@ i {
 .stance_list_entry:hover .stance_tooltip {
 	display: block;
 }
+.stance_unavailable .stances_name {
+	opacity: 0.5;
+}
+.stance_weapon_missing {
+	color: red;
+}
 .stance_tooltip:hover {
 	display: none;
 }
@@ -3788,4 +3794,10 @@ i {
 .nemesis_mark {
 	color: #f08a7a;
 	cursor: help;
+}
+
+.bestiary_memory_note {
+	margin-top: 5px;
+	font-style: italic;
+	color: #8a7fc0;
 }

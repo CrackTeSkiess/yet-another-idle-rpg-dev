@@ -312,6 +312,15 @@ class ActiveEffect {
         },
         tags: {"buff": true, "food": true},
     });
+    effect_templates["Stored sunlight"] = new ActiveEffect({
+        name: "Stored sunlight",
+        effects: {
+            stats: {
+                cold_tolerance: {flat: 6},
+            }
+        },
+        tags: {"buff": true, "medicine": true},
+    });
     effect_templates["Hot meal"] = new ActiveEffect({
         name: "Hot meal",
         effects: {
@@ -545,6 +554,31 @@ class ActiveEffect {
         group_tags: {dragonfly_venom: 2},
     });
 
+    //zone guardians (see the guardians in enemies.js)
+    effect_templates["Bleeding"] = new ActiveEffect({
+        //the lake matriarch's bite; a wound, not a poison, so poison resistance doesn't help
+        name: "Bleeding",
+        description: "A deep bite that won't stop bleeding",
+        effects: {
+            stats: {
+                health_loss_flat: {flat: -40},
+            }
+        },
+        tags: { "debuff": true },
+    });
+    effect_templates["Starmetal splinters"] = new ActiveEffect({
+        //hitting the starfall colossus drives shards of its shell into the hero's hands
+        name: "Starmetal splinters",
+        description: "Shards of star metal stuck in your hands, cutting deeper with every swing",
+        effects: {
+            stats: {
+                health_loss_flat: {flat: -60},
+                dexterity: {multiplier: 0.9},
+            }
+        },
+        tags: { "debuff": true },
+    });
+
     effect_templates["Petrified"] = new ActiveEffect({
         name: "Petrified",
         effects: {
@@ -570,6 +604,43 @@ class ActiveEffect {
         },
         tags: { "buff": true},
     });
+})();
+
+//blessings of the temple altar (an offering gives the blessing of the current moon phase, see grant_blessing() in main.js);
+//a greater one (a gem or a trophy) is group 2, so it replaces a lesser one; tier: [lesser, greater]
+const blessing_effects = {
+    Full: ["Blessing of the full moon", "Greater blessing of the full moon"],
+    New: ["Blessing of the new moon", "Greater blessing of the new moon"],
+    Waxing: ["Blessing of the waxing moon", "Greater blessing of the waxing moon"],
+    Waning: ["Blessing of the waning moon", "Greater blessing of the waning moon"],
+};
+(()=>{
+    const blessing = (name, tier, description, effects) => {
+        effect_templates[name] = new ActiveEffect({
+            name,
+            description,
+            effects,
+            tags: {buff: true, blessing: true},
+            group_tags: {blessing: tier},
+            affected_by_travel: false,
+        });
+    };
+    blessing("Blessing of the full moon", 1, "The full moon's light lingers on you, closing your wounds", 
+             {stats: {health_regeneration_flat: {flat: 2}, max_health: {multiplier: 1.1}}});
+    blessing("Greater blessing of the full moon", 2, "The full moon's light lingers on you, closing your wounds", 
+             {stats: {health_regeneration_flat: {flat: 4}, max_health: {multiplier: 1.2}}});
+    blessing("Blessing of the new moon", 1, "In the moonless dark, you see the weak spots others miss", 
+             {stats: {crit_rate: {flat: 0.03}}});
+    blessing("Greater blessing of the new moon", 2, "In the moonless dark, you see the weak spots others miss", 
+             {stats: {crit_rate: {flat: 0.06}}});
+    blessing("Blessing of the waxing moon", 1, "Like the growing moon, everything you learn grows a little more", 
+             {xp_multipliers: {all: 1.1}});
+    blessing("Greater blessing of the waxing moon", 2, "Like the growing moon, everything you learn grows a little more", 
+             {xp_multipliers: {all: 1.2}});
+    blessing("Blessing of the waning moon", 1, "Like the fading moon, blows seem to fade before they reach you", 
+             {stats: {defense: {multiplier: 1.1}}});
+    blessing("Greater blessing of the waning moon", 2, "Like the fading moon, blows seem to fade before they reach you", 
+             {stats: {defense: {multiplier: 1.2}}});
 })();
 
 effect_templates["Recovering"] = new ActiveEffect({
@@ -599,4 +670,4 @@ Object.keys(effect_templates).forEach(effect_key => {
     effect_templates[effect_key].id = effect_key;
 });
 
-export {effect_templates, ActiveEffect};
+export {effect_templates, ActiveEffect, blessing_effects};

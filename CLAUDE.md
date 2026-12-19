@@ -47,7 +47,7 @@ There are no automated tests. Validation means running the game in a browser and
   after any content change.
 - **Dev console**: set `enable_dev_mode: true` in `src/config.js` (keep it `false` in commits). This puts
   helpers on `window`: `give({...rewards})`, `add_active_effect(key, minutes)`, `add_money`, `add_xp`,
-  `add_skill_xp`, `go_to(location)`, `set_flag`, `set_speed(n)`, `simulate_combat`, `list_items()`,
+  `add_skill_xp`, `go_to(location)` (it takes the travel time from a connected location), `set_flag`, `set_speed(n)`, `simulate_combat`, `list_items()`,
   `add_souls(n)`, `set_total_souls(n)`, `give_gems(tier, count)`, `balance_report()`, `regress()`, `knock_out()` (a defeat in the current combat location), `set_wounds(n)`,
   `list_locations()`, `list_dialogues()`, `list_flags()`, `show_data_viewer()`, etc.
   (see `enable_dev_console()` in `src/main.js`).
@@ -121,6 +121,15 @@ src/
 - **Time conditions**: besides `season`, conditions support `moon_phase` and `day_of_week` (`{yes, not}`,
   each a string or an array of strings) and `hours` (`{from, to}`, wraps past midnight). Gathering
   resources can carry `conditions` plus a `conditions_text` that is shown in the tooltip.
+  `weather: {raining, rained_recently, temperature: {min, max}}` reads `get_context().weather` (`is_raining()`,
+  `has_rained_recently()`: today or yesterday, and the temperature shown where the hero is); a context without it meets no weather
+  condition. Other conditions: `items_by_tag` and `items_by_material_type` (`{key: {count, remove_on_success}}`, all stacks counted
+  together; a game action takes the cheapest first, `remove_matching_items()`), and `effect_groups: {active, inactive}` (group tags of
+  the active effects, `context.active_effect_groups`). The verifier checks them. Mining and woodcutting have a
+  `rain_time_multiplier` (1.2; 1 for other gathering) applied in `getActivityEfficiency()` when `is_hero_in_rain()` (raining, and the
+  place isn't `is_under_roof`). `LocationActivity` takes `display_conditions`: `can_work()` checks them, so an activity under way stops
+  when they fail. `SafeLocation` takes `start_conditions` (closed: hidden from the connections and pathfinding, but a hero inside can
+  still leave, see `fill_connections()`).
 - **Item count rewards** (`src/data/item_count_rewards.js`): a one-time reward given the first time the
   hero holds N of an item. It is checked every tick. The ids of claimed rewards are saved, and their
   unlocks are re-applied on load.
@@ -130,6 +139,16 @@ src/
   (`picked_textlines`, saved). Patience's coefficient (0.9 at max) multiplies the gathering time in `getActivityEfficiency()`;
   Wanderlust's multiplies every travel time (`global_travel_skills` in `pathfinding.js`). `fill_connections()` recalculates
   the travel skills' cached modifiers, so a level-up applies without a reload. (Gluttony, which grows by eating, is older.)
+  `Piety` gains 25 xp per altar offering (50 for a greater one, in `grant_blessing()`); its coefficient (1.5 at max) multiplies
+  the duration of blessings.
+- **Temple altar** (`docs/gameplay.md` item 3): the interactable `"altar1"` ("the altar") is in the Temple. Interactables have their own
+  "Interact with something" menu (`location_choice_divs["interactables"]`). Its dialogue `"altar 1"` has four offerings (coins,
+  five healing herbs, a gem, a trophy), shown once the priestess's "services" line set `are_temple_blessings_unlocked` and while no
+  blessing is active (`effect_groups: {inactive: "blessing"}`). The reward `blessing: {tier}` calls `grant_blessing()`: the effect of
+  the current moon phase from `blessing_effects` (`active_effects.js`, lesser and greater for each phase, `group_tags.blessing` 1 or 2;
+  the verifier checks them) for `config.blessing_duration` × the Piety coefficient. `game_stats.altar_offerings` counts offerings in
+  all lives (saved, kept by a regression); at `config.devout_offerings`, the achievement "Devout". The memory "Altar offering" shows
+  the priestess's "recognise" line in later lives.
 - **Reputation tiers** (`src/data/reputation_tiers.js`): `character.reputation` has the regions Village, Slums, Town and Swamp.
   Reputation isn't saved: `load()` rebuilds it by replaying quests, quest tasks and clear rewards, so a new source of reputation
   that isn't replayed must be added back on load. Textlines record theirs in `textline_reputation` (saved), and the outcomes of
@@ -271,7 +290,13 @@ src/
   and the souls tooltip show the last outcome learned and what a consequence needs. Content: "Wolf raid" (08/04/999 20:00, 6 h, Village):
   clearing "Village outskirts" (only there during the raid) sets `is_wolf_raid_repelled`, so it ends "repelled" (reputation, a thank-you
   from the elder, "Village feast" on 09/04 18:00) rather than "ravaged" ("Ravaged village", 09/04 06:00 for three days: the village
-  market is closed).
+  market is closed). Phase C (`docs/gameplay.md` item 6): "Fever in the slums" (12/04 08:00, 3 days, Slums; the old woman's "fever
+  remedies", 10 medicines, set `is_slums_fever_contained`: "contained" gives "Grateful slums", a week in which she sells remedies;
+  "spread" gives "Quarantine", 15/04, 2 days, which closes the Slums through their `start_conditions`), "Summer fair" (15/04
+  10:00–22:00, Town square: the fair merchant and three contests, location actions with `display_conditions`) and "River flood"
+  (20/04 06:00, 2 days, Village; the millers' "reinforce bank" sets `is_riverbank_reinforced`: "held", or "flooded" and "Ruined mill",
+  22/04, 5 days, which closes the village fieldwork and the mill's grinding). `check_world_events()` refreshes the pathing when events
+  start or end.
   Step 12, **soul imprints**: the "Soul imprint" upgrade gives `imprint_slots` (`get_imprint_slots()`, applies right away). In the limbo,
   `get_limbo_imprint_choices()` reads the save the regression was made from (`read_regression_source()`): the items it wore (keys from
   `get_saved_item_key()`), then the equippable items it carried, unique ones excluded. `imprint_item(key)` takes
@@ -356,6 +381,25 @@ src/
   "Nightmane pasture" (Nightmane, S, rank 12) and "Silken galleries" (Aeon weaver, S, rank 12; its clear unlocks mining aeonite
   ore and aeon crystals, and the "search the hollow" action, Forging 40–55, which finds the "Timeless forge", the tier 7 station).
   Unlocks go through `rewards_with_clear_requirement` (replayed on load) and `repeatable_reward`, so older saves get them.
+- **Zone guardians** (`docs/gameplay.md` item 8): one `ChallengeZone` per class from C up, opened by 5 clears of the class's zone
+  (`rewards_with_clear_requirement`): "Fight the horned elder" (C, Mountain camp, Alpine meadow), "Fight the lake matriarch" (B, Forest
+  lake, Water's edge), "Fight the starfall colossus" (A, Starfall crater, Crater floor) and "Fight the first weaver" (S, Hollow of ages,
+  Silken galleries). The A and S fights also need guild rank A (`start_conditions: {guild_ranks: {Adventurer: 5}}`). Their enemies have
+  the tag `guardian`. A won challenge locks itself (`is_locked`), so the replayed unlock doesn't reopen it: one fight per loop, until a
+  regression resets the world. Put a challenge's xp in `first_reward`: a challenge always takes the first-clear branch of
+  `get_location_rewards()`, so the xp of its `repeatable_reward` is never given (the older story fights lose theirs). The rewards are
+  a unique trophy (an `Artifact` without the `trophy` tag, so the altar doesn't take it), an achievement with a title, and for S the
+  memory "The first weaver". A `CombatZone` takes `first_clear_soul_multiplier` (guardians: `config.guardian_soul_multiplier`, 100,
+  instead of `config.soul_first_clear_multiplier`), passed to `register_zone_clear()`. The first weaver has two groups in order; with
+  `resets_progress_on_leave`, leaving between them starts the fight over (`change_location()`). An enemy takes `memory_note: {memory,
+  text}`, shown in its bestiary tooltip once the memory is remembered (giving a memory refreshes those tooltips). `balance_report()`
+  leaves the guardians out. "Bleeding" (the matriarch) and "Starmetal splinters" (hitting the colossus) only hit the hero.
+- **Weapon stances** (`docs/gameplay.md` item 9): a `Stance` takes `required_weapons` (`weapon_types` in `combat_stances.js`). Riposte
+  (sword), Long reach (spear), Cleave (axe), Shattering blow (hammer) and Flurry (dagger) are unlocked by the milestone 10 of their weapon
+  skill (`unlocks: {stances: [id]}`, given through `process_rewards`). Read the stance a fight uses with `get_active_stance()` (main.js):
+  it falls back to the normal stance when the weapon doesn't allow the current one. `check_stance_weapon()` (every tick, and on
+  equipping or taking off an item) sends a chosen stance the weapon no longer allows back to the normal stance; `change_stance()`
+  refuses one, except on load (`skip_weapon_check`, the equipment is loaded after the stance). The list greys such stances out.
 - **Crafting by class** (`docs/crafting.md`): processing recipes of the class C to S materials share a level range per class
   (C 20–30, B 28–38, A 36–46, S 44–56), start locked and are unlocked by skill milestones (`milestones` in `skills.js`, replayed
   on every load), item count rewards (e.g. holding 10 Gold ore) or a location reward (Processed ironwood, Primeval forest). Component
@@ -445,9 +489,16 @@ src/
 - **Combat effect popups**: `do_effect_animation()` (`src/ui/combat_display.js`) shows the message of an enemy's `on_hit` (or a
   fighter's `on_damaged`) in the `.combat_effect_popup` of the target's fighter div, so every fighter div needs one. The hero's had
   none, so every `on_hit` message on the hero (frogs, dragonflies, basilisk) threw and cut the attack short. This is fixed now.
+- **There's no `hit_chance` stat.** Hit chance comes from `attack_points` (dexterity × √intuition). Berserk had `hit_chance: 1.2` in its
+  multipliers, which did nothing; it's `attack_points` now, and the verifier checks that stance multipliers are real stats.
+- **Deliveries**: the availability keeps its start conditions as `[conditions]`, and `finish_game_action()` read `items_by_id` on the
+  array itself, so `remove_on_success` never took the items of a delivery. It reads `start_conditions[0]` now.
+- **Location actions with a duration**: `start_game_action()` only put dialogue actions on the content stack, so a location action
+  with a duration threw on every tick and never showed ("search for delivery" in the Village). Location actions are on the stack too.
 - Dialogue owners are registered under `dialogue_owners["npc"]` and `dialogue_owners["interactable"]`
-  (singular). The interactables (`src/data/interactables.js`, the temple's `"altar1"`) are a work in
-  progress: none is placed in a location yet.
+  (singular). The only interactable (`src/data/interactables.js`) is the temple's `"altar1"`. Interactables used to share the
+  "Talk to someone" menu's key, so the altar's menu replaced the priestess's; they have their own key now, and
+  `start_game_action_display()` handles an action of an interactable's dialogue.
 - `src/mods/glassmaking.js` is a proof-of-concept content mod that nothing imports. It loads, and the
   verifier passes with it. Inventory templates are lists of `TradeItemGroup`s, so a mod wraps the trade
   items it adds in a group. Its content (sand, potash, raw glass, phials, the book) is in the core now, in a newer form,

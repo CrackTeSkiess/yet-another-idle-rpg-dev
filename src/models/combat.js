@@ -6,7 +6,7 @@ import { skills, weapon_type_to_skill } from "../data/skills.js";
 import { log_message, update_displayed_health, update_stance_tooltip } from "../display.js";
 import { enemy_tag_to_skill_mapping } from "../enemies.js";
 import { item_templates } from "../items.js";
-import { add_xp_to_character, add_xp_to_skill, change_stance, current_stance, finish_combat_round, game_options, game_stats, kill_target, kill_player, process_current_loot, roll_gem_drop, selected_stance, tickrate, use_stamina } from "../main.js";
+import { add_xp_to_character, add_xp_to_skill, change_stance, current_stance, get_active_stance, finish_combat_round, game_options, game_stats, kill_target, kill_player, process_current_loot, roll_gem_drop, selected_stance, tickrate, use_stamina } from "../main.js";
 import { get_hit_chance } from "../misc.js";
 import { do_onhit_animation, do_onstart_animation, do_effect_animation, fill_fighter_divs, remove_onhit_animation, update_attack_bar, update_displayed_health_of_fighter } from "../ui/combat_display.js";
 import { get_nemesis_damage_multiplier } from "../regression.js";
@@ -147,13 +147,14 @@ class Combat {
             }
         }
 
-        let target_count = current_stance.target_count;
+        const stance = get_active_stance(); //the normal stance if the weapon doesn't allow the current one
+        let target_count = stance.target_count;
         if(fighter.tags?.main_character && !this.is_special_combat) {
-            if(target_count > 1 && current_stance.related_skill) {
-                target_count = target_count + Math.round(target_count * fighter.getTotalSkillLevel(current_stance.related_skill)/skills[current_stance.related_skill].max_level);
+            if(target_count > 1 && stance.related_skill) {
+                target_count = target_count + Math.round(target_count * fighter.getTotalSkillLevel(stance.related_skill)/skills[stance.related_skill].max_level);
             }
 
-            if(current_stance.randomize_target_count) {
+            if(stance.randomize_target_count) {
                 target_count = Math.floor(Math.random()*target_count) || 1;
             }
         }
@@ -168,7 +169,7 @@ class Combat {
         let actual_cooldown = base_cooldown;
 
         if(fighter.tags?.main_character && !this.is_special_combat) {
-            use_stamina({stamina_to_use: current_stance.stamina_cost, skip_persistence_xp_for_stance_change});
+            use_stamina({stamina_to_use: stance.stamina_cost, skip_persistence_xp_for_stance_change});
             actual_cooldown = base_cooldown / fighter.getStaminaMultiplier();
         }
 
@@ -213,11 +214,12 @@ class Combat {
                     this.doCombatAction({fighter_index, is_attacker, target: targets[i], attack_power, target_count: targets.length});
                 }
 
-                if(fighter.tags?.main_character && current_stance.related_skill) {
-                    leveled = add_xp_to_skill({skill: skills[current_stance.related_skill], xp_to_add: targets.reduce((sum,enemy)=>sum+enemy.xp_value,0)/targets.length});
+                const stance = get_active_stance();
+                if(fighter.tags?.main_character && stance.related_skill) {
+                    leveled = add_xp_to_skill({skill: skills[stance.related_skill], xp_to_add: targets.reduce((sum,enemy)=>sum+enemy.xp_value,0)/targets.length});
                     
                     if(leveled) {
-                        update_stance_tooltip(current_stance);
+                        update_stance_tooltip(stance);
                         fighter.updateStatsAndDisplay();
                     }
                 }

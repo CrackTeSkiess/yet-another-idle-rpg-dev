@@ -7,6 +7,9 @@ import { skills } from "./data/skills.js";
 const stances = {};
 availabilities["stance"] = {};
 
+//the types a Weapon can have (see the Weapon class in items.js); a stance can ask for some of them (required_weapons)
+const weapon_types = ["sword", "spear", "axe", "hammer", "dagger"];
+
 class Stance {
 
     #availability;
@@ -21,7 +24,8 @@ class Stance {
                 is_unlocked = false,
                 stat_multipliers = {},
                 stamina_cost = 1,
-                description = ""
+                description = "",
+                required_weapons = [], //weapon types (weapon_types); empty: any weapon, or none
             }
         ) {
             
@@ -42,6 +46,15 @@ class Stance {
         availabilities["stance"][this.id] = this.#availability;
         this.stat_multipliers = stat_multipliers;
         this.stamina_cost = stamina_cost;
+        this.required_weapons = required_weapons;
+    }
+
+    /**
+     * @param {String} [weapon_type] type of the weapon held (none: unarmed)
+     * @returns {Boolean} whether the stance can be used with it
+     */
+    allowsWeapon(weapon_type) {
+        return this.required_weapons.length === 0 || this.required_weapons.includes(weapon_type);
     }
 
     getAvailabilityComponent() {
@@ -140,7 +153,7 @@ stances["berserk"] = new Stance({
     related_skill: "Berserker's stride",
     stat_multipliers: {
         attack_power: 1.2,
-        hit_chance: 1.2,
+        attack_points: 1.2, //accuracy: was hit_chance, which isn't a stat, so it did nothing (the hit chance comes from attack points)
         agility: 0.4,
         block_strength: 0.4,
     },
@@ -162,6 +175,70 @@ stances["flowing water"] = new Stance({
     stamina_cost: 4,
 });
 
+//weapon stances: each needs its weapon, and is unlocked by that weapon skill's milestone at level 10 (data/skills.js)
+stances["riposte"] = new Stance({
+    name: "Riposte",
+    id: "riposte",
+    related_skill: "Riposte",
+    required_weapons: ["sword"],
+    stat_multipliers: {
+        agility: 1.2,
+        block_strength: 1.2,
+        attack_power: 0.9,
+    },
+    stamina_cost: 2,
+});
+
+stances["long reach"] = new Stance({
+    name: "Long Reach",
+    id: "long reach",
+    related_skill: "Long reach",
+    required_weapons: ["spear"],
+    stat_multipliers: {
+        attack_points: 1.2, //accuracy (the hit chance comes from attack points)
+        attack_speed: 0.9,
+    },
+    target_count: 2,
+    stamina_cost: 3,
+});
+
+stances["cleave"] = new Stance({
+    name: "Cleave",
+    id: "cleave",
+    related_skill: "Cleave",
+    required_weapons: ["axe"],
+    stat_multipliers: {
+        attack_power: 1.15,
+        agility: 0.8,
+    },
+    target_count: 2,
+    stamina_cost: 3,
+});
+
+stances["shattering blow"] = new Stance({
+    name: "Shattering Blow",
+    id: "shattering blow",
+    related_skill: "Shattering blow",
+    required_weapons: ["hammer"],
+    stat_multipliers: {
+        attack_power: 1.4,
+        attack_speed: 0.7,
+    },
+    stamina_cost: 3,
+});
+
+stances["flurry"] = new Stance({
+    name: "Flurry",
+    id: "flurry",
+    related_skill: "Flurry",
+    required_weapons: ["dagger"],
+    stat_multipliers: {
+        attack_speed: 1.4,
+        attack_power: 0.75,
+    },
+    stamina_cost: 2,
+});
+
 availability_havers.push(Stance);
 
-export {stances};
+export {stances, weapon_types};

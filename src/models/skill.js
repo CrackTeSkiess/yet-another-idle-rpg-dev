@@ -195,7 +195,7 @@ class Skill {
             } else { //levelup
                 
                 let level_after_xp = 0;
-                let unlocks = {skills: [], recipes: [], quests: []};
+                let unlocks = {skills: [], recipes: [], quests: [], stances: []};
 
                 //its alright if this goes over max level, it will be overwritten in a if-else below that
                 while(skillXP.total_xp >= skillXP.total_xp_to_next_lvl) {
@@ -211,6 +211,9 @@ class Skill {
                     }
                     if(this.milestones[level_after_xp]?.unlocks?.quests) {
                         unlocks.quests.push(...this.milestones[level_after_xp].unlocks.quests);
+                    }
+                    if(this.milestones[level_after_xp]?.unlocks?.stances) {
+                        unlocks.stances.push(...this.milestones[level_after_xp].unlocks.stances);
                     }
                 } //calculates lvl reached after adding xp
                 //probably could be done much more efficiently, but it shouldn't be a problem anyway
@@ -488,6 +491,15 @@ function format_skill_rewards(milestone){
         }
         if(milestone.unlocks.recipes) {
             const phrasing = milestone.unlocks.recipes.length > 1?"new recipes":"a new recipe";
+            if(formatted) {
+                formatted += `, <br> Unlocked ${phrasing}`;
+            } else {
+                formatted = `Unlocked ${phrasing}`;
+            }
+        }
+        if(milestone.unlocks.stances) {
+            //(stances aren't imported here: combat_stances.js needs the skills first)
+            const phrasing = milestone.unlocks.stances.length > 1?"new combat stances":"a new combat stance";
             if(formatted) {
                 formatted += `, <br> Unlocked ${phrasing}`;
             } else {

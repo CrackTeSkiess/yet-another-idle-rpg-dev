@@ -2107,6 +2107,12 @@ book_stats["Tragedy of the wise master"] = new BookData({
         value: 120,
         material_type: "raw wood",
     });
+    item_templates["Sunpetal"] = new Material({
+        name: "Sunpetal",
+        description: "A golden flower that only opens in the heat of summer afternoons. Its petals stay warm long after being picked",
+        value: 30,
+        material_type: "miscellaneous",
+    });
     item_templates["Gloomcap"] = new Material({
         name: "Gloomcap",
         description: "A dark mushroom that grows in the deepest parts of the swamp. It's highly toxic, but alchemists can use it to brew potent tonics",
@@ -2224,6 +2230,14 @@ book_stats["Tragedy of the wise master"] = new BookData({
         base_size: 150,
         value: 300,
         material_type: "large fish",
+    });
+    item_templates["Stormfin"] = new Material({
+        name: "Stormfin",
+        description: "A silver fish with fins like ragged clouds. It only rises to the surface when rain hammers the water",
+        use_quality: true,
+        base_size: 70,
+        value: 200,
+        material_type: "medium fish",
     });
     item_templates["Coelacanth"] = new Material({
         name: "Coelacanth",
@@ -3390,6 +3404,80 @@ function add_gear() {
             }
         });
 
+        //zone guardians' trophies (see the guardians in enemies.js and their zones in data/locations.js): unique, between the pendants and
+        //the best gear of their class; not hunting trophies, so the altar doesn't take them
+        item_templates["Horned elder's horn"] = new Artifact({
+            name: "Horned elder's horn",
+            description: "The spiralling horn of the oldest almiraj of the meadow. Holding it, you feel the urge to run",
+            value: 1500,
+            tags: {unique: true, unsellable: true},
+            stats: {
+                agility: {
+                    multiplier: 1.15,
+                },
+                attack_speed: {
+                    multiplier: 1.1,
+                },
+            }
+        });
+
+        item_templates["Matriarch's tooth"] = new Artifact({
+            name: "Matriarch's tooth",
+            description: "A hooked tooth from the lake matriarch's jaw, still sharp enough to draw blood at a touch",
+            value: 3000,
+            tags: {unique: true, unsellable: true},
+            stats: {
+                attack_power: {
+                    multiplier: 1.15,
+                },
+                crit_rate: {
+                    flat: 0.04,
+                },
+                armor_penetration: {
+                    flat: 150,
+                },
+            }
+        });
+
+        item_templates["Colossus shell"] = new Artifact({
+            name: "Colossus shell",
+            description: "A plate of star metal from the colossus's shell. Nothing you own has ever been this hard",
+            value: 6000,
+            tags: {unique: true, unsellable: true},
+            stats: {
+                defense: {
+                    multiplier: 1.25,
+                },
+                block_strength: {
+                    multiplier: 1.15,
+                },
+                max_health: {
+                    multiplier: 1.1,
+                },
+            }
+        });
+
+        item_templates["First thread"] = new Artifact({
+            name: "First thread",
+            description: "A single thread of the first web ever spun. It doesn't age, doesn't break, and the moments around it seem to last a little longer",
+            value: 15000,
+            tags: {unique: true, unsellable: true},
+            stats: {
+                attack_power: {
+                    multiplier: 1.2,
+                },
+                attack_speed: {
+                    multiplier: 1.15,
+                },
+                agility: {
+                    multiplier: 1.15,
+                },
+                defense: {
+                    multiplier: 1.15,
+                },
+            }
+        });
+
         item_templates["Simple dream catcher"] = new Artifact({
             name: "Simple dream catcher",
             description: "Sinew netting stretched over a willow hoop. You don't know how it works or what it does, but it makes you feel safer. It's design came to you in a dream",
@@ -3400,7 +3488,12 @@ function add_gear() {
                 "Strength of mind": 2
             }
         });
-        
+
+        //hunting trophies: the temple altar takes one as an offering for a greater blessing (condition items_by_tag)
+        ["Wolf trophy", "Boar trophy", "Mountain goat trophy", "Bear trophy", "Crab trophy", "Frog trophy", "Bandersnatch trophy",
+         "Gryphon trophy", "Little kings trophy"].forEach(item_id => {
+            item_templates[item_id].tags["trophy"] = true;
+        });
     })();
 
     //amulets:
@@ -4413,6 +4506,14 @@ function add_gear() {
         description: "A pale, faintly glowing balm. Wounds covered with it heal through the whole fight",
         value: 400,
         effects: [{effect: "Moonlight balm", duration: 120}],
+        tags: {"medicine": true},
+    });
+    item_templates["Sunpetal draught"] = new UsableItem({
+        name: "Sunpetal draught",
+        description: "A golden draught that holds the warmth of a summer afternoon. It keeps the cold at bay for hours",
+        value: 100,
+        effects: [{effect: "Stored sunlight", duration: 240}],
+        recovery_chances: {"Glass phial": 0.75},
         tags: {"medicine": true},
     });
     item_templates["Antidote"] = new UsableItem({

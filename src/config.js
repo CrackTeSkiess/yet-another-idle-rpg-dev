@@ -50,6 +50,7 @@ const config = {
     soul_kill_decay_floor: 0.05,
     soul_first_kill_multiplier: 5, //bonus for the first kill of an enemy type ever, as a multiplier of its soul value
     soul_first_clear_multiplier: 20, //bonus for the first clear of a combat zone ever (story fights included), as a multiplier of the highest soul value among its enemies
+    guardian_soul_multiplier: 100, //the same for zone guardians (classes C to S, data/locations.js), whose zones set it as their first_clear_soul_multiplier
     soul_value_rank_multiplier: 1.4, //soul value of each rank above the lowest rank of its class, as a multiplier
     //soul pressure: monsters of a class above the hero's soul class are stronger, once per class of difference;
     //monsters up to the free class never are, so a hero without souls can still go through that part of the game
@@ -108,6 +109,11 @@ const config = {
     commission_refused_days: 7, //or after one is refused or given up
     commission_gift_every: 10, //commissions to one artisan between two gifts
     contract_achievement_count: 50, //contracts and commissions handed in within one life for "Seasoned contractor"
+    altar_coin_offering: 1000, //1 silver for a blessing at the temple altar
+    altar_herb_offering: 5, //healing herbs for a blessing
+    blessing_duration: 24*60, //in-game minutes of a blessing of the temple altar (before Piety)
+    piety_xp_per_offering: 25, //per offering, ×2 for a greater one (a gem or a trophy)
+    devout_offerings: 30, //offerings in all lives for the achievement "Devout"
 };
 
 

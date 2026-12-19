@@ -235,6 +235,49 @@ Bugs found while reading:
 
 **Save.** None: blessings are active effects, and the action availabilities are already saved.
 
+### Done (phase C)
+
+- **The altar** is in the Temple (`interactables: ["altar1"]`, named "the altar"). Interactables now have their own "Interact with
+  something" menu (`location_choice_divs["interactables"]`); they used to share the "Talk to someone" menu's key and replaced it.
+  `start_game_action_display()` handles an action of an interactable's dialogue.
+- **Offerings** (`dialogues["altar 1"]`), shown once the priestess has explained them (flag `are_temple_blessings_unlocked`, from her
+  "services" line) and while no blessing is active (`effect_groups: {inactive: "blessing"}`; a "wait" line is shown instead):
+
+  | Offering | Takes | Blessing |
+  |---|---|---|
+  | coins | 1 silver (`config.altar_coin_offering`) | lesser |
+  | herbs | 5 healing herbs (`items_by_material_type`, the cheapest first) | lesser |
+  | gem | any gem (`items_by_tag: {gem}`) | greater |
+  | trophy | any hunting trophy (`items_by_tag: {trophy}`, a tag added to the trophies) | greater |
+
+- **Blessings** (`blessing_effects` in `active_effects.js`, `group_tags: {blessing: 1 | 2}`): the reward `blessing: {tier}` calls
+  `grant_blessing()`, which takes the effect of the current moon phase and gives it for `config.blessing_duration` (24 h) × the
+  Piety coefficient:
+
+  | Moon phase | Lesser | Greater |
+  |---|---|---|
+  | full | health regeneration 2, max health ×1.1 | 4, ×1.2 |
+  | new | critical chance +3% | +6% |
+  | waxing | all xp ×1.1 | ×1.2 |
+  | waning | defense ×1.1 | ×1.2 |
+
+  A trophy counts as greater too, because it's worth as much as a gem to a hunter. The verifier checks that each phase has both
+  tiers.
+- **Piety** xp: 25 per offering, 50 for a greater one. `game_stats.altar_offerings` counts them in all lives (saved, kept by a
+  regression); at 30, the achievement "Devout" (title, Piety xp ×1.1).
+- **The priestess**: "services" also unlocks her "altar" line, and "fate" now ends on the altar. The memory "Altar offering"
+  (given by every offering) shows her "recognise" line in a later life: she sees the soul that made offerings and opens them at
+  once. This replaces the "Seen beyond" free blessing of item 7.
+- **New conditions** (`conditions.js`, checked by the verifier): `items_by_tag` and `items_by_material_type` (`{key: {count,
+  remove_on_success}}`, all stacks counted together; `remove_matching_items()` takes the cheapest first) and `effect_groups:
+  {active, inactive}` (`get_context()` gives `active_effect_groups`).
+- **Found on the way**:
+  - deliveries never took their items: the availability keeps its start conditions as `[conditions]`, and `finish_game_action()`
+    read `items_by_id` on the array itself, so `remove_on_success` did nothing. It reads the first element now, so every delivery
+    of the game takes its items (bonemeal, crab meat, wood logs and the like);
+  - location actions with a duration never showed: `start_game_action()` only put dialogue actions on the content stack, so a
+    location action threw on every tick ("search for delivery" in the Village was broken). It's now on the stack too.
+
 ## 4. Glassmaking
 
 This is already in the game. The book "A Glint On The Sand" teaches:
@@ -279,6 +322,31 @@ tooltip.
 
 **Save.** None.
 
+### Done (phase C)
+
+- **The condition** `weather: {raining, rained_recently, temperature: {min, max}}` (`get_context().weather`: `is_raining()`,
+  `has_rained_recently()` (today or yesterday) and the shown temperature where the hero is). A context without weather meets no
+  weather condition. `is_rain_day(day_count)` uses a safe modulo.
+- **Gathering**:
+
+  | Place | Rain rows |
+  |---|---|
+  | Village river | trout |
+  | Riverbank rapids | trout, Stormfin |
+  | Lake beach | carp, Stormfin |
+  | Forest lake | carp |
+  | Waterfall basin | salmon, Stormfin |
+  | Swampland tribe | gloomcaps while it rains and the day after (`rained_recently`) |
+  | Town outskirts, Carya Canyon | Sunpetal from 25 °C (hot afternoons) |
+
+  Stormfin is a new rain-only fish (200, with quality). Mining and woodcutting take ×1.2 time in the rain when the place isn't
+  under a roof: a `rain_time_multiplier` on the activity (1 for other gathering) rather than a rain-only row, which would have
+  changed the drops too. The tooltip says "(slowed by the rain)".
+- **Sunpetal draught** (alchemy 12–22, sunpetal ×2 and a glass phial, unlocked by holding 4 sunpetals): heat has no effect in
+  the game (`heat_tolerance` is unused), so the potion gives "Stored sunlight", cold tolerance +6 for 4 h, instead of a
+  protection against heat.
+- The forecast waits for the "Almanac of rains" (phase F).
+
 ## 6. More world events
 
 ### What exists
@@ -311,6 +379,30 @@ Three stories in the first weeks, so a loop of normal length sees them.
 - "flooded": "Ruined mill", 22/04, five days; the millers can't grind, and fieldwork is closed.
 
 **Save.** None beyond what exists. Outcomes and witnessed events are already saved.
+
+### Done (phase C)
+
+| Event | When | Where | Outcomes and consequences |
+|---|---|---|---|
+| Fever in the slums | 12/04 08:00, 3 days | Slums | "contained" (the old woman gets 10 medicines: Slums +50) → "Grateful slums" (a week: she sells remedies at a low margin, 1.5); "spread" → "Quarantine" (15/04, 2 days, seen from the Town outskirts) |
+| Summer fair | 15/04 10:00–22:00 | Town square | three contests and the fair merchant |
+| River flood | 20/04 06:00, 2 days | Village | "held" (the riverbank reinforced: Village +50); "flooded" → "Ruined mill" (22/04, 5 days) |
+
+- Each event has a memory of its name (the chronicle in later loops).
+- **Fever**: the old woman's "fever" line and her action "fever remedies" (`items_by_tag: {medicine: 10}`, any medicine, the
+  cheapest first) set `is_slums_fever_contained`. The quarantine closes the Slums (`start_conditions` on the location, now
+  passed by `SafeLocation`): nobody can go in, and a hero inside can still leave (`fill_connections()` keeps the current
+  location's ways out). "Contained" gives the old woman a trader for a week instead of a cheaper slums trader.
+- **Fair**: the "fair merchant" (Town square, which now has a trade region) sells silver thistle, moonpetal, sunpetal, glass
+  bottles, healing potions and, now and then, cloudy gems.
+  The contests are location actions with `display_conditions` on the event (arm wrestling: strength 30–80, a cloudy ruby; race:
+  agility 30–80 and Running 5–20, a cloudy topaz; riddles: intuition 20–60, a cloudy sapphire), 10 minutes, 30% to 90%. The
+  first win of each gives 1 silver and its gem; a loss can be retried.
+- **Flood**: the Eastern mill is a windmill, so the mill race became the riverbank by the mill. After "It won't mill itself",
+  the millers' "river" line and their action "reinforce bank" (10 stone bricks and 10 wood logs, strength 15–40, 30 minutes) set
+  `is_riverbank_reinforced`. During "Ruined mill", the village fieldwork and the millstones (the mill's weightlifting) are closed:
+  `LocationActivity` takes `display_conditions`, and `can_work()` checks them, so an activity under way stops.
+- Pathing is refreshed when an event starts or ends (`check_world_events()`), so a closed location leaves the routes at once.
 
 ## 7. Memories for more NPCs
 
@@ -393,6 +485,41 @@ Each needs:
 
 **Save.** None beyond the location clears, which are already saved.
 
+### Done (phase D)
+
+| Class | Guardian | Fight (`ChallengeZone`) | From | Unlock | Trophy | Title |
+|---|---|---|---|---|---|---|
+| C | Horned elder (almiraj, rank 7): 2.2 attacks a second, 3200 health | Fight the horned elder | Mountain camp | 5 clears of the Alpine meadow | Horned elder's horn (agility ×1.15, attack speed ×1.1) | the Swift |
+| B | Lake matriarch (frog, rank 8): its bite causes "Bleeding" (25%) | Fight the lake matriarch | Forest lake | 5 clears of the Water's edge | Matriarch's tooth (attack power ×1.15, crit +4%, armor penetration +150) | the Lakebane |
+| A | Starfall colossus (scarab, rank 10): defense 1760; hitting it causes "Starmetal splinters" (15%) | Fight the starfall colossus | Starfall crater | 5 clears of the Crater floor, and guild rank A | Colossus shell (defense ×1.25, block ×1.15, health ×1.1) | the Starbreaker |
+| S | The first weaver (rank 13): paralysing poison (20%), two phases | Fight the first weaver | Hollow of ages | 5 clears of the Silken galleries, and guild rank A | First thread (attack power ×1.2, attack speed, agility and defense ×1.15) | the Timeless |
+
+- Changed from the plan: the alligator is rank 9 (class A), so the B guardian is a frog, at the Forest lake. A "Mire
+  matriarch" in the swamp would have been class A. The A guardian is fought from the crater itself, next to the Crater floor.
+- Stats: attack and the main stats are about ×1.6 the base monster's. Health is ×1.6 too, except for the colossus (×1.36 the
+  snapping turtle's, the sturdiest of class A), and the elder trades health for speed. They weren't checked against a geared
+  hero with `simulate_combat`: that is for the balance pass of phase F.
+- Enemies have the tag `guardian`. "Bleeding" is `health_loss_flat` -40, and it isn't a poison, so poison resistance doesn't help.
+  "Starmetal splinters" is -60 and dexterity ×0.9. Both only hit the hero (`target.tags.main_character`).
+- Unlock: `rewards_with_clear_requirement` (5 clears) of the class's zone, replayed on load. For A and S, the zone has
+  `start_conditions: {guild_ranks: {Adventurer: 5}}`, so it stays hidden until rank A. A challenge locks itself when won
+  (`is_locked`), so the replayed unlock doesn't bring it back: one fight per loop. A regression resets the clears and the
+  lock with the rest of the world, and the "paths" upgrade doesn't keep ChallengeZones.
+- Rewards: `first_reward` gives the xp (a challenge always takes the first-clear branch, so xp in `repeatable_reward` would be
+  lost). `repeatable_reward` gives the trophy, the achievement and, for S, the memory. Trophies are unique and unsellable.
+  They aren't hunting trophies (no `trophy` tag), so the altar doesn't take them.
+- Souls: no new `souls` reward. A `CombatZone` takes `first_clear_soul_multiplier`, which `register_zone_clear()` uses instead
+  of `config.soul_first_clear_multiplier` (20). Guardians use `config.guardian_soul_multiplier` (100), so the souls still come
+  only the first time across all loops (`cleared_zones`). `balance_report()` leaves the guardians out: they can't be farmed.
+- The first weaver: `enemy_groups_list` in order (`is_enemy_groups_list_random: false`, `enemy_count: 2`). The first group is
+  the weaver. The second is "The first weaver (unbound)" (faster, 25000 health) with two aeon weavers. With
+  `resets_progress_on_leave`, leaving before the clear starts the zone's groups over (`change_location()`).
+- Bestiary: an enemy takes `memory_note: {memory, text}`. Once the memory is remembered, `create_bestiary_entry_tooltip()` shows
+  the text. Giving a memory refreshes the tooltips of the killed enemies that need it, because the weaver's entry exists before
+  the win.
+- Verifier: memory notes (memory and translation), `first_clear_soul_multiplier` (a number above 0), `resets_progress_on_leave`
+  only with more than one group, and each `guardian` is fought in a challenge with `config.guardian_soul_multiplier`.
+
 ## 9. Weapon stances
 
 ### What exists
@@ -427,6 +554,24 @@ The stance skills scale the penalties like the others.
 **Save.** None: stances and skills are already saved and kept by a regression.
 
 **Verifier.** Weapon types exist, and the related skill exists.
+
+### Done (phase D)
+
+- `Stance` takes `required_weapons` (from `weapon_types` in `combat_stances.js`: sword, spear, axe, hammer, dagger) and has
+  `allowsWeapon()`. The five stances are "riposte", "long reach", "cleave", "shattering blow" and "flurry", each with its skill
+  (parent "Stance mastery", up to 30). The hammer's stance is "Shattering blow", because "Crushing Force" already exists.
+- Unlock: the milestone 10 of Swords, Spears, Axes, Hammers and Daggers has `unlocks: {stances: [id]}`, collected by
+  `Skill` like the recipe unlocks and given through `process_rewards` (`rewards.stances`).
+- `get_active_stance()` (main.js) is the stance the fight uses: the current stance if the weapon allows it, else the normal
+  stance. `Combat` (targets, stamina, skill xp) and `Hero.addAllStanceBonus()` read it. `check_stance_weapon()` runs every tick
+  and when an item is equipped or taken off: a chosen stance the weapon no longer allows goes back to the normal stance, with
+  a message. `change_stance()` refuses such a stance, except on load (`skip_weapon_check`), where the equipment comes after.
+- The list greys out a stance the weapon doesn't allow (`stance_unavailable`), and its tooltip says which weapon it needs.
+- "Long reach" raises `attack_points` (×1.2): there's no `hit_chance` stat, and hit chance comes from attack points. Berserk had
+  `hit_chance: 1.2`, which did nothing; it's `attack_points` now.
+- The stance books (one per weapon, unlocking the stance at 5) are left to the books of item 18 (phase F).
+- Verifier: stance ids, related skills, `required_weapons` among `weapon_types`, stat multipliers that are real stats, every
+  item's `weapon_type` among `weapon_types`, and stance ids in milestone unlocks.
 
 ## 11. Salvaging
 
@@ -596,6 +741,11 @@ regression like the others.
 - Found on the way: the travel skills' modifiers were cached once and never updated, so a Running level-up shortened travel
   only after a reload. `fill_connections()` now recalculates them.
 
+### Done (phase C)
+
+- Piety: xp from each altar offering (25, 50 for a greater one); 15 levels, `base_xp_cost` 20, `xp_scaling` 1.5, and
+  `max_level_coefficient` 1.5 multiplies the duration of blessings. Milestones: Persistence xp ×1.05 at 5, all xp ×1.02 at 10.
+
 ## 18. More books
 
 ### What exists
@@ -628,7 +778,7 @@ Each phase is one pull request with its tests, docs and changelog.
 |---|---|---|
 | A (done) | 4 (mod), 2 (reputation tiers, Swamp region), 7 (memories), 17 (Patience, Wanderlust; Gluttony existed) | small, no new engine |
 | B (done) | the contract engine, 1 (guild, ranks, exams), 12 (commissions), `report_game_event` | the biggest engine, used by two features |
-| C | 3 (altar, Piety), 5 (weather condition and content), 6 (three events) | content on existing systems |
-| D | 9 (weapon stances), 8 (guardians) | combat; the guardians need guild rank A |
+| C (done) | 3 (altar, Piety), 5 (weather condition and content), 6 (three events) | content on existing systems |
+| D (done) | 9 (weapon stances), 8 (guardians) | combat; the guardians need guild rank A |
 | E | 11 (salvaging), 13 (regional prices), 14 (upgrades and garden) | economy |
 | F | 18 (books), a balance pass, the balance model if souls changed | ties everything together |

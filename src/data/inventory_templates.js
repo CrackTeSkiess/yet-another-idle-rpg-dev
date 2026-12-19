@@ -643,6 +643,38 @@ inventory_templates["Alchemist"] =
     }),
 ]
 
+//the summer fair in the town square ("Summer fair" world event, data/world_events.js): rare herbs, gems and fine glass
+inventory_templates["Summer fair"] = 
+[
+    new TradeItemGroup({
+        items: [
+            new TradeItem({item_name: "Silver thistle", count: [5,10]}),
+            new TradeItem({item_name: "Moonpetal", count: [3,6], chance: 0.8}),
+            new TradeItem({item_name: "Sunpetal", count: [5,10]}),
+            new TradeItem({item_name: "Glass bottle", count: [5,10]}),
+            new TradeItem({item_name: "Healing potion", count: [5,10]}),
+
+            new TradeItem({item_name: "Cloudy ruby", count: [1], chance: 0.5}),
+            new TradeItem({item_name: "Cloudy emerald", count: [1], chance: 0.5}),
+            new TradeItem({item_name: "Cloudy topaz", count: [1], chance: 0.5}),
+            new TradeItem({item_name: "Cloudy sapphire", count: [1], chance: 0.5}),
+        ],
+    }),
+]
+
+//the old woman of the slums, for a week after the fever was contained ("Grateful slums" world event): remedies at cost
+inventory_templates["Slums remedies"] = 
+[
+    new TradeItemGroup({
+        items: [
+            new TradeItem({item_name: "Healing powder", count: [10,20]}),
+            new TradeItem({item_name: "Oneberry juice", count: [10,20]}),
+            new TradeItem({item_name: "Healing potion", count: [5,10]}),
+            new TradeItem({item_name: "Healing balm", count: [5,10]}),
+        ],
+    }),
+]
+
 //the merchant caravan that stops in the village during the "Merchant caravan" world event (data/world_events.js): town gear, early
 inventory_templates["Caravan"] = 
 [

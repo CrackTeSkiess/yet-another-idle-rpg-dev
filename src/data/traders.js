@@ -22,6 +22,22 @@ const traders = {};
         profit_margin: 6,
         display_conditions: {world_events: {active: "Merchant caravan"}},
     });
+    traders["fair trader"] = new TraderComponent({
+        //only in the town square during the "Summer fair" world event (data/world_events.js): rare herbs, gems and fine glass
+        inventory_template: "Summer fair",
+        is_unlocked: true,
+        trade_text: "Browse the stalls of the summer fair",
+        profit_margin: 5,
+        display_conditions: {world_events: {active: "Summer fair"}},
+    });
+    traders["old woman's remedies"] = new TraderComponent({
+        //the old woman of the slums sells remedies at cost for a week after the fever was contained ("Grateful slums" world event)
+        inventory_template: "Slums remedies",
+        is_unlocked: true,
+        trade_text: "Buy remedies from the old woman",
+        profit_margin: 1.5,
+        display_conditions: {world_events: {active: "Grateful slums"}},
+    });
     traders["suspicious trader"] = new TraderComponent({
         inventory_template: "Slums",
         is_unlocked: true,
