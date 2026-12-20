@@ -1,0 +1,351 @@
+# Magic: plan
+
+The help page answers "Is magic implemented?" with "no. It will come in future, after the town becomes accessible". The
+town is open now, and the code already holds most of the pieces, unused. This plan adds magic to the game. It stays in
+the game's spirit: no clicking in combat, skills that grow by doing, data-driven content, and a world that loops.
+
+The magic must:
+
+- work without input during combat;
+- reuse what exists: stats, effects, skills, guilds, contracts, books, gems, crafting and memories;
+- know about regression;
+- be balanced through `config.js`.
+
+The same rules as `docs/gameplay.md` apply to every phase:
+
+- new saved state gets a default in `load()`;
+- it is classified as kept or reset in `build_regressed_save()`;
+- new text goes in `locales/english.js`;
+- the verifier checks every new id;
+- each phase has a headless test, then the whole suite is run;
+- each visible change gets a changelog line, spoilers wrapped.
+
+## What exists
+
+**Stats** (`src/models/stat_haver.js`):
+- `max_mana`, `mana`, `mana_regeneration_flat`, `mana_regeneration_percent` and `mana_efficiency` are marked "currently useless". All are 0, and `mana_efficiency` is 1.
+- `magic` is 0 for the hero, and 0 in every enemy template (the comment says "only magic & defense can be 0").
+- `update()` (`main.js`) already adds the mana regeneration each minute.
+- Races multiply `magic` and `max_mana` (×0.7 to ×1.2), but a multiplier of 0 is still 0.
+- The amethyst gem gives +1 `magic` in jewelry. That is the only source of magic.
+
+**Display:**
+- `index.html` has a mana bar (`#character_mana_div`) that always shows "0/0 mana". There is no update function: `update_displayed_mana()` is commented out in `person.js`.
+- The stats panel shows `magic` (`#magic_slot`).
+
+**Damage** (`Person.takeDamage()`):
+- One rule: `max(damage − defense, 5% of damage)`.
+- A TODO plans damage types: "physical", "elemental", "magic".
+
+**Weapons:**
+- The skills "Wands" ("Wand casting") and "Staffs" ("Staff casting") exist, and `weapon_type_to_skill` maps `wand` and `staff` to them. No item has those types.
+- `Weapon` builds its type from a head and a handle. There are five combinations, and any other one throws.
+- `weapon_types` (`combat_stances.js`) doesn't list wand or staff.
+
+**Skills:**
+- "Meditation" is trained by the "meditating" activity (Village, Nearby cave in front of the gate, Waterfall basin) and gives intuition.
+- "Strength of mind" is described as resisting "unnatural influence".
+- "Alchemy" has recipes and stations.
+
+**Places and story:**
+- The "Mages guild" location (Town square) is locked, nothing unlocks it, and its description is the nekomimi café's.
+- The priestess's lines set up a fate reading:
+  - after the memory ritual: "Someone more skilled would need to read it further";
+  - "fate 2": "Is there anyone in the temple I could ask for a proper fate reading?" gets "No, not currently.".
+- Lore:
+  - wolf rats "feed on natural magical energy", which fills the lower levels of the cave;
+  - silver is "peculiar for its ability to direct or disrupt magic";
+  - the silver ingot "has potential for use in magic tools";
+  - the Cracked hourglass that drives the regressions is the most magical thing in the game.
+
+**Engines to reuse:**
+- several guilds per hero (`GuildMemberComponent`), with ranks, exams (`ChallengeZone`s) and contract boards;
+- books with `rewards`;
+- active effects with `stats`, `bonus_skill_levels`, `tags` (`debuff`) and `group_tags`;
+- memories, omens and `report_game_event`;
+- gems in seven tiers that match the monster classes.
+
+## Decisions (recommended)
+
+1. **A spell takes the place of an attack.** When the hero would attack, the first ready spell of the loadout is cast
+   instead. Attack speed is also casting speed. There is no second loop to balance.
+   - Rejected: a separate casting loop. It doubles the actions per second and is hard to balance against stances.
+2. **One new damage type, "magic".** It ignores defense, evasion and blocks, and is reduced by a new stat,
+   `magic_resistance`, with the same rule as defense.
+   - Enemies without their own value get `defense × config.enemy_magic_resistance_share` (0.3 to start).
+   - So armour matters less against magic, but it still matters, and existing enemies need no hand tuning.
+3. **Wands and staffs are focus weapons.** A focus (a new head made from a gem) on a short handle is a wand, on a long
+   handle a staff.
+   - Their attacks deal magic damage scaled by `magic` instead of `strength`, and cost no mana.
+   - Wands cast cheaper (`mana_efficiency`); staffs cast stronger, but slower.
+4. **The awakening belongs to the soul.** Once awakened, the hero stays awakened through regressions, like skills.
+   Known spells are kept too. The Mages guild membership is reset, like the Adventurers'.
+5. **Four schools**, each a skill under a "Spellcasting" parent (category "Magic"):
+   - Elementalism (damage; the weather matters);
+   - Mending (healing, cleansing);
+   - Warding (protection, cold and heat);
+   - Chronomancy (time; only for a hero who has regressed, see M4).
+6. **Out-of-combat spells can be "kept up".** They are recast when their effect ends, if there is mana, so they stay
+   idle-friendly.
+7. **No enchanting for now.** Gems already add bonuses to equipment. It is listed under "Later".
+
+## Design
+
+### Mana and the magic stat
+
+- **Before the awakening** the hero has 0 magic and 0 mana, as now, and the mana bar is hidden.
+- **The awakening** sets the base stats to `config.awakened_magic` (6) and `config.awakened_max_mana` (30). Race
+  multipliers then apply: a kitsunemimi gets more, an inumimi less.
+- **Regeneration** is `mana_regeneration_percent` = `config.mana_regen_percent` (0.5% of the bar per minute), already
+  applied in `update()`. It is multiplied:
+  - while meditating, by `config.meditation_mana_multiplier` (×6);
+  - while meditating in the cave's lower levels, by another ×2: the wolf rats' magical energy;
+  - while sleeping, by ×3.
+  "Meditation" milestones add flat regeneration once awakened.
+- **Mana efficiency** divides spell costs, like stamina efficiency.
+- **New skill "Mana control":** xp per point of mana spent; its milestones give `max_mana` and `mana_efficiency`.
+- **Spell power** mirrors attack power:
+  `spell_power = (magic / 10) × focus_power × school multiplier`, against
+  `attack_power = (strength / 10) × weapon attack × weapon skill`.
+  Without a focus in hand, `focus_power` is `config.unfocused_spell_power`, as `unarmed_power` is for fists.
+- **A spell's damage** is `spell_power × spell.power` (× its weather modifier), then reduced by the target's
+  `magic_resistance`: `max(damage − resistance, 5% of damage)`. Spells can crit; they can't be evaded or blocked.
+
+### The awakening and the Mages guild
+
+**Opening the guild.** Two ways open the "Mages guild" location:
+- through the priestess: a new line after "fate", "Is there anyone outside the temple who could read it?", answered with
+  the guild across the square;
+- through the Adventurers' guild receptionist at rank E ("the mages' guild asked us to send them anyone who…"), for
+  heroes who skipped the memory ritual.
+
+The location gets its own description and noises (it currently has the café's).
+
+**The magus** (an NPC) reads fate.
+- The reading reveals that the hero's thread was cut and tied again by something that turns time back, and the magus
+  recognises the cracked hourglass. This gives the memory "Fate reading": in a later life the magus recognises the hero
+  and skips the test (with `locks_lines` on the normal line, like the other memories).
+- **The test** is a location action with a duration: "Sit in the circle", a few hours, with Meditation 5.
+- **The awakening** costs a fee and sets `magic_state.awakened`. It also:
+  - unlocks the skills "Spellcasting", "Mana control" and the first schools;
+  - teaches the first spells;
+  - registers the hero in the guild (`guilds: ["Mages"]`).
+
+**The guild** (`src/data/guilds.js`, `Mages`):
+- **Ranks:** Novice, Apprentice, Journeyman, Adept, Magus, Archmagus.
+- **Exams:** `ChallengeZone`s, as for the Adventurers. The opponents favour magic: an animated armour with a very high
+  defense and little magic resistance, a warded duelist, and so on.
+- **A contract board:**
+  - kill magical creatures (wolf rats, the cave's depths);
+  - gather (moonpetal);
+  - craft (mana tonics, foci);
+  - deliver (silver, gems).
+- **A library:** a trader of grimoires (books whose `rewards` teach spells), with item groups gated by guild rank
+  (`guild_ranks` conditions).
+- **What ranks give:**
+  - a spell slot at Apprentice and at Adept;
+  - grimoires;
+  - the guild's workshop (focus crafting, M3).
+- **Regression:** the highest rank is kept in `regression_state.highest_guild_ranks`. A memory, "Mages' trials", gives a
+  free registration and exams without guild xp up to that rank, as the Adventurers' "Guild exams" does.
+
+### Spells
+
+`src/data/spells.js`: `spells[id] = new Spell({...})`.
+
+| Field | Meaning |
+|---|---|
+| `school` | The school skill that scales it and gains its xp |
+| `kind` | `"combat"` (in the loadout) or `"utility"` (cast outside combat, can be kept up) |
+| `mana_cost` | Divided by `mana_efficiency` |
+| `cooldown` | Combat: in hero actions; utility: none (the effect's duration rules) |
+| `cast_condition` | When the loadout may cast it: `always`, `health_below` (heals; `config.heal_cast_threshold`), `effect_inactive` (wards), `has_debuff` (cleansing) |
+| `damage` | `{power, target_count}`; magic damage, weather modifiers |
+| `heal` | `{power}`: health restored = spell_power × power |
+| `effect` | An `effect_templates` id given to the hero (wards, warmth, light…), duration × the school's coefficient |
+| `cleanse` | Removes the hero's active effects tagged `debuff` (poison, bleeding) |
+| `enemy_effect` | (M4) A temporary modifier on the target in this fight (slow, weaken) |
+| `required` | `{skill level, guild rank, memory, regression}` conditions to use it, besides knowing it |
+| `xp` | School xp per cast (damage spells: the target's xp value, like weapon skills) |
+
+**In combat.**
+- The hero has `get_spell_slots()` slots: `config.spell_slots_base` (1), plus Spellcasting 10, guild Apprentice and
+  guild Adept, up to 4.
+- At each hero action, `Combat.doAttackLoop` takes the first spell of the loadout, in order, that is:
+  - off cooldown;
+  - affordable;
+  - allowed by its `cast_condition`.
+- That spell is cast instead of the weapon attack. Otherwise the hero attacks as now.
+- The stance still applies (its stamina cost, its target count for weapon attacks); spells have their own target count.
+- Each cast reports `report_game_event("cast", {spell, school})` (omens, contracts) and gives xp to the school, to
+  Spellcasting through the parent skill, and to Mana control.
+
+**Outside combat.**
+- The "Spells" tab lists the known spells. Utility spells have [cast] and a "keep up" toggle.
+- Spells kept up are recast in `update()` when their effect has ended and the mana allows it, never during combat.
+
+**Learning.** `rewards.spells: [id]` (`process_rewards`) teaches a spell. Sources:
+- the awakening;
+- grimoires (books: finish reading to learn; rewards replayed on load);
+- school milestones (`unlocks: {spells: [...]}`);
+- guild ranks;
+- memories and world events (see the table).
+
+`known_spells` is kept by a regression.
+
+### Schools and spells
+
+The first numbers are a starting point; M5 tunes them.
+
+| Spell | School | Kind | Mana | Cooldown | Effect | Source |
+|---|---|---|---|---|---|---|
+| Spark | Elementalism | combat | 6 | 2 | 1.6 power, 1 target | Awakening |
+| Frost lance | Elementalism | combat | 10 | 3 | 2.2 power; ×1.25 at 0 °C or below | Elementalism 10 |
+| Chain lightning | Elementalism | combat | 18 | 4 | 0.9 power, up to 3 targets; ×1.25 in rain | Grimoire (Journeyman) |
+| Firestorm | Elementalism | combat | 35 | 6 | 0.8 power, all targets; ×0.75 in rain | Grimoire (Magus) |
+| Starfall | Elementalism | combat | 60 | 10 | 6 power, 1 target | Memory "Falling star" + Elementalism 40 |
+| Mend | Mending | combat / utility | 8 | 3 | Heal 3 power; in combat below 60% health | Awakening |
+| Purge | Mending | combat | 12 | 5 | Cleanse (`debuff` effects) | Mending 10 |
+| Renewal | Mending | utility | 20 | – | Health regeneration for 30 min | Grimoire (Apprentice) |
+| Close wound | Mending | utility | all (100+) | 1/day | Closes one wound (`heal_wounds`) | Grimoire (Magus) + Mending 40 |
+| Ward | Warding | combat | 10 | – | Effect: defense and magic resistance for 10 min; when inactive | Awakening |
+| Warmth | Warding | utility | 5 | – | Effect: cold tolerance for 60 min | Awakening |
+| Bulwark | Warding | combat | 16 | – | Effect: block chance +15% for 10 min | Warding 15 |
+| Aegis | Warding | combat | 30 | – | Effect: defense ×1.3, magic resistance ×1.3 for 10 min | Grimoire (Adept) |
+| Light | Elementalism | utility | 4 | – | Effect: +3 levels of Night vision for 60 min | Awakening |
+| Clarity | Mending | utility | 10 | – | Effect: xp ×1.1 for Literacy and Meditation for 60 min | Grimoire (Novice) |
+| Stillness | Chronomancy | combat | 14 | 5 | Enemy: attack speed ×0.8 for 5 of its attacks | Fate reading, after one regression |
+| Echo | Chronomancy | combat | 20 | 6 | Effect: attack count +1 for 3 actions | Chronomancy 15 |
+| Borrowed moment | Chronomancy | utility | 40 | – | Effect: attack speed ×1.15 for 15 min | Chronomancy 30 |
+| Unravel | Chronomancy | combat | 45 | 8 | 4 power, ignores magic resistance | Memory "The first weaver" |
+
+The weather modifiers read `is_raining()` and the temperature shown where the hero is (`weather.js`), like the
+`weather` condition. Chronomancy needs `regression: {loops: {at_least: 1}}`: only a hero who has turned back time can
+bend it. It is the late school, and ties into the Hollow of ages.
+
+### Equipment and crafting (M3)
+
+**Foci.** A focus is a new component (`component_type: "focus"`), made from a gem: "Cracked ruby focus" … "Aeonic
+amethyst focus".
+- **Making them:** they are generated in code like the gems (6 types × 7 tiers), so their tier is the gem's tier, which
+  is the monster class.
+- **Recipe:** a gem plus a setting at the guild's workshop: silver up to class C, gold for B, meteoric iron for A,
+  aeonite for S. This also gives the many dropped gems a use.
+- **Affinity:** the gem type gives the focus a school: ruby Elementalism, emerald Mending, diamond Warding, amethyst
+  Chronomancy; sapphire and topaz give mana efficiency and regeneration.
+
+**Wands and staffs.**
+- **Assembly:** a focus on a short handle is a wand; on a long handle, a staff. The new combinations go in `Weapon`, and
+  `weapon_types` gets `wand` and `staff`.
+- **Attack value:** `config.focus_attack_share` (0.6 to start) of a blade of the same tier, since magic damage mostly
+  ignores armour.
+- **Differences:** a wand gives `mana_efficiency`, a staff a spell power multiplier and a slower attack speed.
+- **Naming:** "Cracked ruby wand", "Aeonic amethyst staff".
+
+**Consumables and jewelry:**
+- Alchemy makes mana tonics: moonpetal (full moon), and later everbloom for the strongest. They give an effect with
+  `mana_regeneration_flat` for a few minutes, which the existing regeneration code already applies.
+- Silver rings and pendants give `magic_resistance`.
+
+**A magic stance,** "Channeling" (`required_weapons: ["wand", "staff"]`): spells cost less, weapon attacks are slower.
+It is unlocked by Spellcasting 10.
+
+**Soul attributes** (`soul_attributes`), shown once awakened: "Soul magic" (+1 magic per level) and "Soul reservoir"
+(+5 max mana per level).
+
+### Enemies (M4)
+
+- **Explicit `magic_resistance`** (instead of the default share) for magical creatures:
+  - wolf rats: a little, they live on magic;
+  - starmetal scarab: high, as meteoric metal disrupts magic, so mages need a plan B there;
+  - aeon weaver and the first weaver;
+  - nightmane.
+- **Casters:** a few enemies whose attacks deal magic damage (`attack_damage_type: "magic"`), against the hero's magic
+  resistance instead of defense. That gives Warding a reason to exist: new cave-depths creatures, some guild exam
+  opponents, the aeon weaver.
+- **Soul pressure** also multiplies `magic_resistance`; the verifier's list of pressured stats gets it.
+- **Combat modifiers on enemies**, for `enemy_effect`: `Combat` keeps per fighter `{stat multipliers, remaining
+  actions}`, applied when that fighter attacks. This is the first enemy debuff in the game.
+- **Bestiary:** shows the magic resistance, and the default share when the template has none.
+
+### Regression
+
+| State | On a regression |
+|---|---|
+| `magic_state.awakened` | Kept (the soul) |
+| `magic_state.known_spells` | Kept, like recipes and stances |
+| Loadout, keep-up toggles | Kept, like options |
+| Current mana | Full on waking up |
+| Mages guild membership, rank, guild xp | Reset; highest rank in `highest_guild_ranks`, memory "Mages' trials" |
+| Fate reading | Memory "Fate reading" |
+
+Other links to regression:
+- **Resonance:** the "Magic" skill category can be a life's calling, with no change needed.
+- **Omens:** a new one, "Cast N spells" (event `cast`).
+- **Contracts:** a `kill` contract can ask for kills by spells (`report_game_event("kill", {by_spell})`).
+
+### UI
+
+- **Character panel:**
+  - the mana bar is shown once awakened (`update_displayed_mana()`, called where stamina's is);
+  - `magic_resistance` joins the stats panel.
+- **Combat:** a row of spell slots next to the stance selector. A click on a slot opens a list of the known combat
+  spells; the order is the priority.
+- **Journal:** a "Spells" tab, by school, with each spell's cost, cooldown, effect, the conditions still missing,
+  [cast], and "keep up".
+- **Bestiary:** magic resistance; enemies that cast are marked.
+- **Help page:** a "Magic" section replaces "Is magic implemented?".
+
+### Saves
+
+- `magic` (new key): `{awakened, known_spells, loadout, keep_up}`; older saves have none, which means not awakened.
+- `character.mana_to_full`, beside `stamina_to_full`; older saves have none, which means a full bar.
+- The base magic and mana of an awakened hero are applied on load from `magic_state.awakened`, not saved as stats.
+
+### Verifier
+
+The verifier checks:
+- **Spells:** id, school (a skill of category "Magic"), kind, costs and cooldowns (> 0), powers, effect ids, `required`
+  conditions;
+- every `rewards.spells` and `unlocks.spells`;
+- the spell slot config;
+- focus components (gem, tier), wand and staff combinations;
+- `magic_resistance` values (≥ 0) and `attack_damage_type`;
+- grimoires (books whose rewards teach a spell that exists);
+- the Mages guild ranks and exams, with the same checks as the Adventurers'.
+
+### Balance (M5)
+
+The goals, for a hero who puts the same time into magic as another puts into a weapon:
+- **Sustained damage:** 0.9 to 1.1 × that of a weapon user against enemies of average defense at the frontier class;
+  1.5 to 3 × against heavily armoured ones (colossus, crabs); 0.3 to 0.6 × against magic-resistant ones (scarab).
+- **Mana:** a full bar is 8 to 12 spells. In combat, regeneration pays for about one spell per 4 to 6 actions in the
+  middle game. Mixing weapon attacks or focus attacks with spells is the normal play; a pure caster leans on wand or
+  staff attacks between spells.
+- **Healing and wards** keep a hero alive about as well as consumables of the same tier. They don't replace them, since
+  they cost the action and the mana.
+
+**Method:** a script in the test harness, like the guardian check of phase F, computes kill times per class for reference
+builds (weapon, wand, staff, hybrid) with the real enemy stats. The tunables in `config.js` are adjusted until the goals
+hold. The soul model (`balance_model.js`) doesn't simulate combat; magic changes no soul value, so it only needs a re-run.
+
+## Phases
+
+Each phase is one pull request with its tests, docs and changelog.
+
+| Phase | Content | Why this order |
+|---|---|---|
+| M1 | The engine: awakening state, mana (regeneration, bar, save), the magic damage type and `magic_resistance` (default share), `Spell` and `spells.js`, casting in combat (a spell instead of an attack) and outside (keep up), loadout and "Spells" tab, `rewards.spells`, skills (Spellcasting, four schools, Mana control), verifier, regression. Content: the Mages guild opened by the priestess, the magus, the test and the awakening, the six first spells (Spark, Mend, Ward, Warmth, Light, and Clarity from the guild). Help page. | Everything else builds on it; playable from the first PR |
+| M2 | The Mages guild: ranks, exams, contract board, library of grimoires, the Adventurers' route, "Fate reading" and "Mages' trials" memories, the other Elementalism, Mending and Warding spells, the `cast` omen. | Content on the M1 engine, like phase B of the gameplay plan |
+| M3 | Equipment: focus components from gems, wands and staffs (Weapon combinations, names, stats), the guild's workshop, mana tonics (Alchemy), silver jewelry with magic resistance, the "Channeling" stance, the "Soul magic" and "Soul reservoir" attributes. | Gear multiplies the numbers: after the spells exist |
+| M4 | The world: magic resistance on magical creatures, enemy casters, combat modifiers on enemies, weather modifiers, Chronomancy (Stillness, Echo, Borrowed moment, Unravel) gated by regression and the Hollow of ages, the bestiary. | Needs the engine and the gear to be tested against |
+| M5 | Balance: the combat script with reference builds, tuning of `config.js`, the soul model re-run, docs. | Last, with everything in place |
+
+## Later
+
+- **Enchanting:** imbuing a weapon with an element, which adds magic damage to hits for mana. Gems cover equipment bonuses
+  for now.
+- **Elemental weaknesses** per enemy kind, beyond the generic magic resistance.
+- **Magic in gathering and crafting:** a spell that speeds up mining in the dark, or that keeps a forge hot. Light and
+  Warmth start this.
+- **The Mysterious gate** and the Writhing tunnel as a magic dungeon (Strength of mind against "unnatural influence").
