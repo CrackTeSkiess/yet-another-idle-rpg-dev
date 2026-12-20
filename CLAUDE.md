@@ -441,8 +441,15 @@ src/
   from reputation 300) have `config.garden_plots` plots; `crops` are planted from items with the `seed` tag (sold by the village
   trader, gathered with herbalism). `garden_state` (saved as `garden`, emptied by a regression, even with the deeds) is grown by
   `tick_garden(minutes)`, called from `update_timer()`: growth only in the crop's `seasons`, `needs_full_moon` waits for one to
-  sprout, a ripe crop wilts after `config.garden_wilt_days` unless `never_wilts`. Herbalism speeds growth and raises the yield.
+  sprout, a ripe crop wilts after `config.garden_wilt_days` unless `never_wilts`. Herbalism speeds growth and raises the yield, and so
+  does the "Gardener's calendar" (book), whose flag `has_gardeners_calendar` makes the village trader sell the rarer seeds.
   "Tend the garden" (`update_displayed_garden()`) calls `plant_seed`, `harvest_garden_plot` and `dig_up_garden_plot`.
+- **Books** (`book_stats` and the "//books" items in `src/items.js`, `docs/gameplay.md` item 18): a `BookData` has a reading time,
+  literacy xp, `bonuses` (xp multipliers, stats), `rewards` (processed when finished, and again with `only_unlocks` on every load, so
+  flags and memories come back after a regression; books are kept by one), `effects` (`book_effect_kinds`: guild xp of contracts,
+  blessing duration, garden growth, the rain forecast; read them with `get_book_effect(effect)`, nothing to save) and `stance_unlock:
+  {skill, level, stance}` (stance manuals: `check_book_stance_unlocks()` when a book is finished or a skill levels up). An enemy takes
+  `book_note: {book, text}`, shown in the bestiary once the book is read (`is_book_read()`). The verifier checks them.
 - **Salvaging** (`src/salvage.js`, `docs/gameplay.md` item 11): `get_salvage_sources()` indexes what equipment is made of from the
   component, componentless and tool recipes. `salvage_item(key, {all})` (main.js; [salvage] on unworn equipment, shift+click for
   every unfavourite stack of that name) gives back the components at a quality share from the "Salvaging" skill
@@ -452,7 +459,8 @@ src/
   multiplies the matching rules of the region (by tag or `material_type`), of the season and of the weekly rush
   (`get_market_rush(week)`, a hash of the week's number, so the same in every loop). `Item.getValue({region, is_selling})` and
   `getValueOfMultiple()` apply it; buying prices (`is_selling: false`, the trader's items) move half as much. Pass `is_selling`
-  wherever a trader's price is shown. The memory "Market rushes" lists the next rushes in the limbo's chronicle.
+  wherever a trader's price is shown. The memory "Market rushes" (given by the "Atlas of markets") lists the next rushes in the limbo's
+  chronicle and shows another region's rush in the trade window.
 - **Inline HTML handlers**: `index.html` and the generated HTML call functions through `window.*`
   assignments at the bottom of `main.js`. A function used from markup must be exported there.
 - **Save / load** (`create_save` / `load` in `main.js`): JSON in localStorage. The keys are
@@ -508,6 +516,13 @@ src/
   (the constructor registered them before ids existed), so their recipe unlocks were lost. `load()` skips
   that key and recovers what it can: recipes from finished actions and from the swampland cook's two
   textlines. Recipes given with `give()` in such a save cannot be recovered.
+- **Finishing a book threw** (upstream, since the toolcrafting update): `update_displayed_book()` set the reading progress bar, which
+  `end_reading()` had just removed, so the book's bonuses and rewards were skipped and the game loop stopped until a reload. The bar is
+  only updated while that book is being read now. To test reading, set `book_stats[id].accumulated_time` near the end, call
+  `start_reading(id)` and wait a few ticks.
+- **Textlines that cost money**: a money start condition with `remove` was never taken (`canBeStarted()` removes nothing, and a
+  textline's `start_conditions` written as `[{...}]` is wrapped once more by the availability, so it wasn't even checked).
+  `start_textline()` takes it now; write a textline's `start_conditions` as an object.
 - **Dialogue actions**: `finish_game_action()` passed `dialogue_source` to `get_game_action_result()`, which looked the action up by a
   `dialogue_key` it never got, so every dialogue action that met its conditions threw (the gate guard's fee did nothing). It now
   passes the action itself. In tests, start a dialogue action by clicking its `[data-location_action]` element.

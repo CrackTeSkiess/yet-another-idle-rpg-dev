@@ -345,7 +345,7 @@ tooltip.
 - **Sunpetal draught** (alchemy 12–22, sunpetal ×2 and a glass phial, unlocked by holding 4 sunpetals): heat has no effect in
   the game (`heat_tolerance` is unused), so the potion gives "Stored sunlight", cold tolerance +6 for 4 h, instead of a
   protection against heat.
-- The forecast waits for the "Almanac of rains" (phase F).
+- The forecast came with the "Almanac of rains" (phase F, item 18): the weather tooltip shows the rain of the next three days.
 
 ## 6. More world events
 
@@ -491,14 +491,14 @@ Each needs:
 |---|---|---|---|---|---|---|
 | C | Horned elder (almiraj, rank 7): 2.2 attacks a second, 3200 health | Fight the horned elder | Mountain camp | 5 clears of the Alpine meadow | Horned elder's horn (agility ×1.15, attack speed ×1.1) | the Swift |
 | B | Lake matriarch (frog, rank 8): its bite causes "Bleeding" (25%) | Fight the lake matriarch | Forest lake | 5 clears of the Water's edge | Matriarch's tooth (attack power ×1.15, crit +4%, armor penetration +150) | the Lakebane |
-| A | Starfall colossus (scarab, rank 10): defense 1760; hitting it causes "Starmetal splinters" (15%) | Fight the starfall colossus | Starfall crater | 5 clears of the Crater floor, and guild rank A | Colossus shell (defense ×1.25, block ×1.15, health ×1.1) | the Starbreaker |
+| A | Starfall colossus (scarab, rank 10): defense 1500 (1760 before phase F); hitting it causes "Starmetal splinters" (15%) | Fight the starfall colossus | Starfall crater | 5 clears of the Crater floor, and guild rank A | Colossus shell (defense ×1.25, block ×1.15, health ×1.1) | the Starbreaker |
 | S | The first weaver (rank 13): paralysing poison (20%), two phases | Fight the first weaver | Hollow of ages | 5 clears of the Silken galleries, and guild rank A | First thread (attack power ×1.2, attack speed, agility and defense ×1.15) | the Timeless |
 
 - Changed from the plan: the alligator is rank 9 (class A), so the B guardian is a frog, at the Forest lake. A "Mire
   matriarch" in the swamp would have been class A. The A guardian is fought from the crater itself, next to the Crater floor.
 - Stats: attack and the main stats are about ×1.6 the base monster's. Health is ×1.6 too, except for the colossus (×1.36 the
   snapping turtle's, the sturdiest of class A), and the elder trades health for speed. They weren't checked against a geared
-  hero with `simulate_combat`: that is for the balance pass of phase F.
+  hero with `simulate_combat`; the balance pass of phase F checked them with a rough model instead (see "Done (phase F)" in item 18).
 - Enemies have the tag `guardian`. "Bleeding" is `health_loss_flat` -40, and it isn't a poison, so poison resistance doesn't help.
   "Starmetal splinters" is -60 and dexterity ×0.9. Both only hit the hero (`target.tags.main_character`).
 - Unlock: `rewards_with_clear_requirement` (5 clears) of the class's zone, replayed on load. For A and S, the zone has
@@ -569,7 +569,7 @@ The stance skills scale the penalties like the others.
 - The list greys out a stance the weapon doesn't allow (`stance_unavailable`), and its tooltip says which weapon it needs.
 - "Long reach" raises `attack_points` (×1.2): there's no `hit_chance` stat, and hit chance comes from attack points. Berserk had
   `hit_chance: 1.2`, which did nothing; it's `attack_points` now.
-- The stance books (one per weapon, unlocking the stance at 5) are left to the books of item 18 (phase F).
+- The stance books (one per weapon, unlocking the stance at 5) came with the books of item 18 (phase F).
 - Verifier: stance ids, related skills, `required_weapons` among `weapon_types`, stat multipliers that are real stats, every
   item's `weapon_type` among `weapon_types`, and stance ids in milestone unlocks.
 
@@ -715,8 +715,8 @@ and a memory (`"Market rushes"`, from the "Atlas of markets" book, 18) shows the
 - Weekly rush: `get_market_rush(week)` hashes the week's number (`floor((day_count − 1) / 7)`) into one region and one of
   `market_rush_materials`, ×`config.market_rush_multiplier` (1.5). Every loop has the same ones. The trade window of that region
   shows "Wanted this week: …".
-- The memory "Market rushes" adds the next `config.market_rushes_shown` (6) weeks to the limbo's chronicle. Its source, the
-  "Atlas of markets", comes with the books of phase F (18).
+- The memory "Market rushes" adds the next `config.market_rushes_shown` (6) weeks to the limbo's chronicle. Its source is the
+  "Atlas of markets" (phase F, item 18), which also shows another region's rush in every trade window.
 - Verifier: regions are market regions, tags and material types are on some item, multipliers are between 0.7 and 1.3 (not 1),
   seasons exist, the rush materials exist, and the demand bounds are in order.
 
@@ -789,8 +789,8 @@ and a memory (`"Market rushes"`, from the "Atlas of markets" book, 18) shows the
   level share). A harvest gives `config.garden_harvest_xp` × tier^1.2 Herbalism xp and reports a `gather` event (contracts, omens).
 - "Tend the garden" lists the plots: [plant …] for each seed carried (greyed with the reason when it can't), [harvest], [clear] a
   wilted one, [dig up] a growing one. It's redrawn every in-game hour and when a crop ripens or wilts there; the log tells when one does.
-- A regression empties the garden (it isn't a kept key, even with the deeds). The "Gardener's calendar" of phase F is still to come;
-  for now the moonpetal and everbloom seeds are only gathered.
+- A regression empties the garden (it isn't a kept key, even with the deeds). The "Gardener's calendar" (phase F, item 18) makes
+  the village market sell moonpetal and everbloom seeds, and crops grow 10% faster.
 - Verifier: crops (seed items with the `seed` tag, one crop per seed, products, seasons, yield, tier), seeds without a crop, gardens
   in safe locations, upgrades (materials, effects, crafting categories) and that each upgrade a home lists does something there.
 
@@ -854,6 +854,65 @@ Books that open the new systems:
 
 **Save.** None.
 
+### Done (phase F)
+
+| Book | Source | Effect |
+|---|---|---|
+| Manual of the riposte, … long reach, … cleave, … shattering blow, … flurry | weapon trader (town), guild rank E, 60% each | the stance at weapon skill 5 (`stance_unlock`), its stance skill's xp ×1.25 |
+| Guild charter | the receptionist, on registering (and on the "remember" line) | guild xp of contracts ×1.1, the rules in its text |
+| Almanac of rains | village trader (40%) | the rain of the next three days in the weather tooltip |
+| Atlas of markets | caravan trader (the "Merchant caravan" world event) | the memory "Market rushes", another region's rush in every trade window, Haggling xp ×1.1 |
+| Salvager's handbook | the town smith's first commission gift, with the steel axe | Salvaging xp ×1.5 |
+| Gardener's calendar | village trader (40%) | crops grow ×1.1; the flag `has_gardeners_calendar` opens a village trader group of moonpetal (70%) and everbloom (15%) seeds |
+| Lives of the saints | the priestess's "saints" line (after "services" or "recognise"), for a donation of `config.saints_book_donation` (1 silver), once per life | blessings ×1.1 longer, Piety xp ×1.5 |
+| Hunter's notes on guardians | the guild exam for rank B | the guardians' notes in the bestiary |
+
+- `BookData` takes `effects` (`book_effect_kinds` in items.js: `guild_xp_multiplier`, `blessing_duration_multiplier`,
+  `garden_growth_multiplier` multiply; `rain_forecast_days` takes the highest) and `stance_unlock: {skill, level, stance}`.
+  `get_book_effect(effect)` combines the effects of the books read, so nothing is saved: books are, and they're kept by a regression.
+- Stance manuals: `check_book_stance_unlocks()` (main.js) runs when a book is finished and when a skill levels up (not while loading;
+  stances are saved). A manual read before level 5 teaches the stance at 5; one read after it teaches it at once.
+- An enemy takes `book_note: {book, text}`, shown in its bestiary tooltip once the book is read (like `memory_note`). The five guardian
+  enemies have one; finishing the book redraws their tooltips.
+- The calendar's trade group needs a condition: its reward sets a flag, and book rewards are replayed on load (`only_unlocks`
+  processes flags), so the flag comes back after a regression with the book.
+- The help page has a "Guild and contracts" section.
+- Found on the way:
+  - Finishing a book threw: `update_displayed_book()` set the reading progress bar, which `end_reading()` had just removed. The
+    exception skipped the book's bonuses and rewards, and stopped the game loop until a reload (upstream, since the toolcrafting
+    update). The bar is only updated while that book is read now.
+  - A textline's money start condition with `remove` was never taken: `canBeStarted()` doesn't remove anything, and a textline's
+    `start_conditions` written as `[{...}]` is wrapped once more by the availability, so it wasn't even checked. `start_textline()`
+    takes the money now (either form), so the priestess's ritual costs its 30 silver.
+- Verifier: book stats and book items match, xp bonuses name skills, effects are known and valid, stance manuals name a skill and a
+  stance and come before the skill's milestone, flags exist, and enemy book notes name a book and have a translation.
+
+**Balance pass.**
+
+- Guardians, with a rough model (`max(attack − defense, 5% of attack)` per hit): a hero who kills the zone's base monster in 10 hits
+  (attack = its defense + a tenth of its health). "DT" is the damage taken in one fight against the base monster; a group of n takes
+  about n(n+1)/2 DT.
+
+  | Guardian | Hits to kill | Damage taken | Worst encounter of the zone | Ratio |
+  |---|---|---|---|---|
+  | Horned elder (C) | 18 (×1.8) | 8.1 DT | 3 almiraj: 6 DT | 1.3 |
+  | Lake matriarch (B) | 20 (×2) | 3.6 DT, and bleeding | 1 frog: 1 DT | 3.6 |
+  | Starfall colossus (A), defense 1760 | 125 (×12.5) | 18 DT, and splinters | 3 scarabs: 6 DT | 3.0 |
+  | Starfall colossus (A), defense 1500 | 60 (×6) | 8.6 DT | 3 scarabs: 6 DT | 1.4 |
+  | The first weaver (S), both phases | 33 (×3.3), then two aeon weavers | about 11.6 DT | 2 aeon weavers: 3 DT | about 3.9 |
+
+  Flat defense makes the colossus a wall for a hero whose attack is just above the scarabs' defense: a fight twelve times as long,
+  under splinters. Its defense is 1500 now (×1.36 the scarab's, like its health is ×1.36 the snapping turtle's). The others stay: the
+  first weaver is the last fight, and the matriarch is fought from a zone of single frogs.
+- Economy: traders sell at their margin (×4 at the village market, ×20 in town, ×6–8 elsewhere), which Haggling and reputation
+  can halve at most, while the regional demand is at most ×2 when selling (×1.5 for the weekly rush), so buying in one region to sell
+  in another loses money, and so does salvaging bought gear. The one close call is the old woman's remedies during "Grateful slums"
+  (margin 1.5): with Haggling and reputation at their highest they cost about 1.29 × their value, against 1.3 for medicine sold in
+  the Slums, before saturation, for one week. Not worth a change. Seeds give about what they cost
+  (moonpetal seeds 25 for 1–3 moonpetals of 50, ×4 at the trader), more with Herbalism, which is slow money rather than a loop.
+- The soul model doesn't change: phases E and F add no monster and change no soul value (the colossus keeps its rank).
+  `balance_report()` still gives about 3240 h for an S-class soul.
+
 ## Phases
 
 Each phase is one pull request with its tests, docs and changelog.
@@ -865,4 +924,4 @@ Each phase is one pull request with its tests, docs and changelog.
 | C (done) | 3 (altar, Piety), 5 (weather condition and content), 6 (three events) | content on existing systems |
 | D (done) | 9 (weapon stances), 8 (guardians) | combat; the guardians need guild rank A |
 | E (done) | 11 (salvaging), 13 (regional prices), 14 (upgrades and garden) | economy |
-| F | 18 (books), a balance pass, the balance model if souls changed | ties everything together |
+| F (done) | 18 (books), a balance pass, the balance model if souls changed | ties everything together |
