@@ -141,7 +141,7 @@ function add_template(data) {
         npc_id: "townSmith",
         region: "Town",
         refresh: "commission",
-        gifts: [{items: ["Steel chopping axe"]}, {items: ["Steel pickaxe"]}, {items: ["Steel sickle"]}, {items: ["Steel shovel"]},
+        gifts: [{items: ["Steel chopping axe", "Salvager's handbook"]}, {items: ["Steel pickaxe"]}, {items: ["Steel sickle"]}, {items: ["Steel shovel"]},
                 {items: [{item: "White iron ingot", count: 20}]}],
     }));
 

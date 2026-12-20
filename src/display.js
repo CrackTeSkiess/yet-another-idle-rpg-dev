@@ -27,7 +27,7 @@ import { contract_state, get_board_offers, get_board_contracts, get_guild_contra
 import { guilds, get_guild_xp_for_rank, get_guild_rank_name } from "./data/guilds.js";
 import { activities } from "./activities.js";
 import { format_time, current_game_time, seasons } from "./game_time.js";
-import { book_stats, item_templates, Weapon, Armor, Shield, rarity_multipliers, getItemRarity, getItemFromKey, item_log } from "./items.js";
+import { book_stats, item_templates, Weapon, Armor, Shield, rarity_multipliers, getItemRarity, getItemFromKey, item_log, get_book_effect, is_book_read } from "./items.js";
 import { favourite_locations, location_types, locations, get_properties_for_sale, get_property_price } from "./data/locations.js";
 import { get_reputation_tier } from "./data/reputation_tiers.js";
 import { get_location_type_penalty } from "./models/location.js";
@@ -38,7 +38,7 @@ import { recipes, get_recipe_xp_value, find_recipe_material, get_component_stats
 import { effect_templates } from "./active_effects.js";
 import { player_storage } from "./data/storage.js";
 import { quests } from "./quests.js";
-import { get_current_light_level, get_current_light_level_for_roofed_location, get_current_temperature_smoothed, is_raining } from "./weather.js";
+import { get_current_light_level, get_current_light_level_for_roofed_location, get_current_temperature_smoothed, is_raining, is_rain_day } from "./weather.js";
 import { PointyStarParticle, RainParticle, SnowParticle } from "./particles.js";
 import { get_game_version } from "./game_version.js";
 import { playable_races } from "./races.js";
@@ -1430,6 +1430,10 @@ function update_displayed_market_rush() {
     if(current_location?.market_region && rush.region === current_location.market_region) {
         rush_div.textContent = `Wanted this week: ${rush.material_type} (×${rush.multiplier} when sold)`;
         rush_div.style.display = "block";
+    } else if(regression_state.memories?.["Market rushes"]) {
+        //the "Atlas of markets" (book) gives the memory: the rush of another region
+        rush_div.textContent = `Wanted this week in the ${rush.region}: ${rush.material_type} (×${rush.multiplier} when sold there)`;
+        rush_div.style.display = "block";
     } else {
         rush_div.textContent = "";
         rush_div.style.display = "none";
@@ -2375,8 +2379,13 @@ function update_displayed_book(book_id) {
     item_divs[book_key].getElementsByClassName("item_book")[0].appendChild(create_item_tooltip(book));
 
 
-    let percent = Math.min(book_stats[book_id].accumulated_time / book_stats[book_id].required_time, 1);
-    document.getElementById("action_progress_bar").style.width = 385*percent+"px";
+    //the bar is only there while the book is being read: end_reading() redraws the location before calling this, and a book
+    //can be redrawn while something else is going on (it threw, which skipped the finished book's bonuses and stopped the game loop)
+    const progress_bar = document.getElementById("action_progress_bar");
+    if(progress_bar && get_current_book() === book_id) {
+        const percent = Math.min(book_stats[book_id].accumulated_time / book_stats[book_id].required_time, 1);
+        progress_bar.style.width = 385*percent+"px";
+    }
 }
 
 function update_displayed_normal_location(location) {
@@ -4752,6 +4761,15 @@ function create_temperature_tooltip() {
     tooltip.id = "temperature_tooltip";
     clear_HTML_content(tooltip);
     let html_content = `Moon phase: <strong>${current_game_time.getMoonPhaseName(current_game_time.getMoonPhase())}</strong><br><br>`;
+    //the "Almanac of rains" (book): the rain cycle (weather.js) of the next days
+    const forecast_days = get_book_effect("rain_forecast_days");
+    if(forecast_days > 0) {
+        const days = [];
+        for(let i = 1; i <= forecast_days; i++) {
+            days.push(`${i === 1 ? "tomorrow" : `in ${i} days`}: ${is_rain_day(current_game_time.day_count + i) ? "<strong>rain</strong>" : "dry"}`);
+        }
+        html_content += `Forecast: ${days.join(", ")}<br><br>`;
+    }
     if(!game_options.use_uncivilised_temperature_scale) {
         html_content += `Lowest tolerable temperature: <strong>${Math.round(10*(lowest_tolerable_temperature - cold_tolerance))/10}</strong>`;
         html_content += `<br>(<strong>${lowest_tolerable_temperature}</strong> base minus <strong>${Math.round(10*cold_tolerance)/10}</strong> cold protection)<br>`;
@@ -5993,6 +6011,13 @@ function create_bestiary_entry_tooltip(enemy_name) {
         tooltip_memory.classList.add("bestiary_memory_note");
         tooltip_memory.innerText = translate(enemy.memory_note.text);
         bestiary_tooltip.appendChild(tooltip_memory);
+    }
+    //what a book says about it (the guardians, "Hunter's notes on guardians")
+    if(enemy.book_note && is_book_read(enemy.book_note.book)) {
+        const tooltip_book = document.createElement("div");
+        tooltip_book.classList.add("bestiary_book_note");
+        tooltip_book.innerText = `${enemy.book_note.book}: ${translate(enemy.book_note.text)}`;
+        bestiary_tooltip.appendChild(tooltip_book);
     }
 
     bestiary_tooltip.appendChild(tooltip_xp);

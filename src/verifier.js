@@ -3,14 +3,14 @@ import { activities } from "./activities.js";
 import { character } from "./data/character.js";
 import { dialogues } from "./data/dialogues.js";
 import { enemy_templates } from "./enemies.js";
-import { item_templates } from "./items.js";
+import { item_templates, book_stats, book_effect_kinds } from "./items.js";
 import { locations } from "./data/locations.js";
 import { skills, skill_categories } from "./data/skills.js";
 import { quests } from "./quests.js";
 import { market_region_mapping } from "./market_saturation.js";
 import { translations } from "./translation.js";
 import { recipes } from "./crafting_recipes.js";
-import { get_context, language } from "./main.js";
+import { get_context, language, global_flags } from "./main.js";
 import { translations_for_verifier } from "../locales/english.js";
 import NPCRegistry from "./data/npcs.js";
 import { traders } from "./data/traders.js";
@@ -1164,6 +1164,93 @@ function Verify_Game_Objects() {
         console.log(`Finished verifying salvaging in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound issue in ${salvage_results[1]} out of ${salvage_results[0]} salvageable items`);
     } else {
         console.log(`Finished verifying ${salvage_results[0]} salvageable items in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
+    }
+
+    start_time = performance.now();
+    let book_results = [0,0];
+    console.log("Began verifying books.");
+    Object.keys(book_stats).forEach(book_id => {
+        const book = book_stats[book_id];
+        let has_issue = false;
+        if(item_templates[book_id]?.item_type !== "BOOK") {
+            has_issue = true;
+            console.error(`Book stats "${book_id}" have no book item`);
+        }
+        Object.keys(book.bonuses?.xp_multipliers || {}).forEach(skill_id => {
+            if(skill_id !== "all" && !skills[skill_id] && !(skill_id.startsWith("category_") && skill_categories[skill_id.slice(9)])) {
+                has_issue = true;
+                console.error(`Book "${book_id}" has an xp bonus for a non-existent skill "${skill_id}"`);
+            }
+        });
+        Object.keys(book.effects || {}).forEach(effect => {
+            const value = book.effects[effect];
+            if(!book_effect_kinds[effect]) {
+                has_issue = true;
+                console.error(`Book "${book_id}" has an unknown effect "${effect}" (known: ${Object.keys(book_effect_kinds).join(", ")})`);
+            } else if(!(typeof value === "number" && value > 0) || (book_effect_kinds[effect] === "multiplier" && value === 1)) {
+                has_issue = true;
+                console.error(`Book "${book_id}" has a wrong value for its effect "${effect}": ${value}`);
+            }
+        });
+        if(book.stance_unlock) {
+            const {skill, level, stance} = book.stance_unlock;
+            if(!skills[skill]) {
+                has_issue = true;
+                console.error(`Stance manual "${book_id}" is for a non-existent skill "${skill}"`);
+            }
+            if(!stances[stance]) {
+                has_issue = true;
+                console.error(`Stance manual "${book_id}" teaches a non-existent stance "${stance}"`);
+            }
+            //the manual is worth reading only if it comes before the skill's own milestone
+            const milestone = Object.keys(skills[skill]?.milestones || {}).find(milestone_level => skills[skill].milestones[milestone_level].unlocks?.stances?.includes(stance));
+            if(!(Number.isInteger(level) && level >= 1) || (milestone && level >= Number(milestone))) {
+                has_issue = true;
+                console.error(`Stance manual "${book_id}" teaches "${stance}" at level ${level}, which isn't a level below the skill's milestone (${milestone})`);
+            }
+        }
+        (book.rewards?.flags || []).forEach(flag => {
+            if(!(flag in global_flags)) {
+                has_issue = true;
+                console.error(`Book "${book_id}" sets an unknown flag "${flag}"`);
+            }
+        });
+        book_results[0]++;
+        book_results[1]+=has_issue;
+        results[0]++;
+        results[1]+=has_issue;
+    });
+    Object.values(item_templates).filter(item => item.item_type === "BOOK" && !book_stats[item.id]).forEach(item => {
+        book_results[0]++;
+        book_results[1]++;
+        results[0]++;
+        results[1]++;
+        console.error(`Book "${item.id}" has no book stats`);
+    });
+    Object.keys(enemy_templates).forEach(key => {
+        const note = enemy_templates[key].book_note;
+        if(!note) {
+            return;
+        }
+        let has_issue = false;
+        if(!book_stats[note.book]) {
+            has_issue = true;
+            console.error(`Enemy "${key}" has a bestiary note for a non-existent book "${note.book}"`);
+        }
+        if(!translations[language]?.[note.text]) {
+            has_issue = true;
+            console.error(`Enemy "${key}" has no translation provided for its book note ("${note.text}") for your chosen language "${language}"`);
+        }
+        book_results[0]++;
+        book_results[1]+=has_issue;
+        results[0]++;
+        results[1]+=has_issue;
+    });
+    end_time = performance.now();
+    if(book_results[1] > 0) {
+        console.log(`Finished verifying books in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound issue in ${book_results[1]} out of ${book_results[0]} books and notes`);
+    } else {
+        console.log(`Finished verifying ${book_results[0]} books and notes in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
     }
 
     start_time = performance.now();

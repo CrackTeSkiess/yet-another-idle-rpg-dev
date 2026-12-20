@@ -130,6 +130,7 @@ const config = {
     altar_herb_offering: 5, //healing herbs for a blessing
     blessing_duration: 24*60, //in-game minutes of a blessing of the temple altar (before Piety)
     piety_xp_per_offering: 25, //per offering, ×2 for a greater one (a gem or a trophy)
+    saints_book_donation: 1000, //1 silver to the priestess for "Lives of the saints" (data/dialogues.js; its textline says "1 silver")
     devout_offerings: 30, //offerings in all lives for the achievement "Devout"
 };
 

@@ -1,7 +1,7 @@
 "use strict";
 
 import { current_game_time, is_night } from "./game_time.js";
-import { item_templates, item_log, getItem, book_stats, rarity_multipliers, getArmorSlot, getItemFromKey, getItemRarity} from "./items.js";
+import { item_templates, item_log, getItem, book_stats, rarity_multipliers, getArmorSlot, getItemFromKey, getItemRarity, get_book_effect} from "./items.js";
 import { loot_sold_count, market_region_mapping, recover_item_prices, trickle_market_saturations, set_loot_sold_count, capped_at } from "./market_saturation.js";
 import { locations, favourite_locations, location_types, get_property_price } from "./data/locations.js";
 import { claimed_reputation_tiers, get_reached_reputation_tier_ids, get_reputation_tier_entry, reputation_tier_names } from "./data/reputation_tiers.js";
@@ -196,6 +196,7 @@ const global_flags = {
     is_wolf_raid_repelled: false, //"Village outskirts" cleared during the "Wolf raid" world event, which decides how it ends
     is_slums_fever_contained: false, //remedies brought to the old woman during the "Fever in the slums" world event
     is_riverbank_reinforced: false, //the millers' riverbank reinforced before the "River flood" world event
+    has_gardeners_calendar: false, //the "Gardener's calendar" was read (book rewards are replayed on load, so it comes back after a regression)
 };
 const flag_unlock_texts = {
     is_gathering_unlocked: "You have gained the ability to gather new materials! Remember to equip your tools first <br>[Note: equipped tools do not appear in inventory as you will be swapping them very rarely]",
@@ -1407,6 +1408,7 @@ function do_reading() {
     add_xp_to_skill({skill: skills["Literacy"], xp_to_add: book.literacy_xp_rate});
 
     if(item_templates[is_reading].isFinished()) {
+        const book_id = is_reading;
         log_message(`Finished the book "${is_reading}"`);
         update_booklist_entry(is_reading, true);
         end_reading();
@@ -1414,7 +1416,39 @@ function do_reading() {
         character.addBookBonus(book.bonuses);
         character.updateStatsAndDisplay();
         process_rewards({rewards: book.rewards});
+        check_book_stance_unlocks();
+        on_book_effects_changed(book_id);
     }
+}
+
+/**
+ * stance manuals (BookData.stance_unlock): a read manual teaches its stance once its weapon skill reaches the manual's level,
+ * before the skill's own milestone; called when a book is finished and when a weapon skill levels up (stances are saved)
+ * @param {String} [skill_id] only the manuals of that skill
+ */
+function check_book_stance_unlocks(skill_id) {
+    Object.keys(book_stats).forEach(book_id => {
+        const unlock = book_stats[book_id].stance_unlock;
+        if(!unlock || (skill_id && unlock.skill !== skill_id) || !item_templates[book_id]?.isFinished()) {
+            return;
+        }
+        if(skills[unlock.skill].getCurrentLvl() >= unlock.level && stances[unlock.stance] && !stances[unlock.stance].isUnlocked()) {
+            unlock_combat_stance(unlock.stance);
+        }
+    });
+}
+
+/**
+ * redraws what a finished book's effects change (BookData.effects, enemies' book_note)
+ * @param {String} book_id
+ */
+function on_book_effects_changed(book_id) {
+    if(book_stats[book_id].effects?.rain_forecast_days) {
+        update_displayed_temperature();
+    }
+    Object.keys(enemy_killcount).filter(enemy_id => enemy_templates[enemy_id]?.book_note?.book === book_id).forEach(enemy_id => {
+        update_bestiary_entry_tooltip(enemy_id);
+    });
 }
 
 function get_current_book() {
@@ -2119,6 +2153,17 @@ function start_textline(textline_key){
         return;
     }
 
+    //a textline's price: its money start condition with remove (written as {money} or [{money}], which the availability wraps once more);
+    //nothing took it before, so the priestess's ritual was free
+    const money_condition = textline.getAvailabilityComponent().start_conditions.flat()[0]?.money;
+    if(money_condition?.remove) {
+        if(character.money < money_condition.number) {
+            return;
+        }
+        character.money -= money_condition.number;
+        update_displayed_money();
+    }
+
     process_rewards({rewards: textline.rewards, source_type: "textline", inform_textline: false, source_name: current_dialogue_source.id});
     prepare_delayed_rewards({delayed_rewards: textline.delayed_rewards, source_type: "textline", inform_textline: false, source_name: current_dialogue_source.id});
 
@@ -2819,6 +2864,9 @@ function add_xp_to_skill({skill, xp_to_add = 1, should_info = true, use_bonus = 
             update_displayed_stamina_efficiency();
             
             process_rewards({source_name: skill.skill_id, source_type: "skill", rewards: unlocks, inform_overall: should_info});
+            if(!is_from_loading) {
+                check_book_stance_unlocks(skill.skill_id); //stance manuals teach their stance before the skill's milestone
+            }
             
             if(typeof should_info === "undefined" || should_info){
                 log_message(message, "skill_raised");
@@ -4119,7 +4167,8 @@ function grant_blessing({tier = 1} = {}) {
         return;
     }
     const piety = character.getTotalSkillCoefficient({skill_id: "Piety", scaling_type: "multiplicative"});
-    const duration = Math.round(config.blessing_duration * piety);
+    //"Lives of the saints" (book) lengthens them
+    const duration = Math.round(config.blessing_duration * piety * get_book_effect("blessing_duration_multiplier"));
     add_active_effect(effect_id, duration, true);
     log_message(`The altar's stone feels warm under your hand: ${effect_id} (${Math.round(duration/6)/10} hours)`, "activity_unlocked");
     add_xp_to_skill({skill: skills["Piety"], xp_to_add: config.piety_xp_per_offering * tier});
@@ -4218,7 +4267,8 @@ function get_contract_rewards(contract) {
         rewards.money = contract.rewards.money;
     }
     if(contract.rewards.guild_xp && board.guild_id) {
-        rewards.guild_xp = {[board.guild_id]: contract.rewards.guild_xp};
+        //the "Guild charter" (book) adds to the guild xp of contracts
+        rewards.guild_xp = {[board.guild_id]: Math.round(contract.rewards.guild_xp * get_book_effect("guild_xp_multiplier"))};
     }
     if(template.reputation) {
         rewards.reputation = {...template.reputation};

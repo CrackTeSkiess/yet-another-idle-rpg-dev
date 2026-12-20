@@ -487,6 +487,9 @@ const dialogues = {
                                +"like a gem or a hunting trophy. The gods answer with a blessing, and which one depends on the moon: the full moon heals, "
                                +"the new moon sharpens the eye, the waxing moon helps you learn and the waning moon shields you. Dearer offerings bring stronger "
                                +"blessings. And please, one at a time~ The gods remember those who come back, but not those who pester them.",
+    "temple priest saints": "Is there something I could read about the saints? [donate 1 silver]",
+    "temple priest saints answ": "Of course~ We copy the lives of the saints for anyone who wants to know whom they're praying to. Thank you for the donation! "
+                                +"Read about a saint before you leave an offering: the gods listen longer to those who know whom they're speaking to.",
     "temple priest recognise": "I'd like to make an offering at the altars.",
     "temple priest recognise answ": "*[She looks at you for a long moment, her head tilted]* How strange... Your soul carries the warmth of our altars, as if you had "
                                    +"prayed here for years. But I've never seen you before. Well, you clearly know the way, so go ahead~",
@@ -1228,6 +1231,11 @@ const achievements = {
     "memory market rushes name": "Market rushes",
     "memory market rushes desc": "You read in the Atlas of markets which goods each market craves, week after week. The weeks come back with every life, and so do their rushes.",
     "bestiary first weaver note": "You remember this fight: once beaten, the first weaver tears its own web and fights on, unbound, faster and stronger, with two aeon weavers at its side. Leaving between the two halves of the fight gives it time to spin its web again.",
+    "bestiary horned elder hunter note": "It never flees and strikes more than twice for each of your blows, but its hide is thin and it has little health for a guardian. Dodge what you can and hit hard: the longer the fight, the more its speed tells.",
+    "bestiary lake matriarch hunter note": "One bite in four leaves a wound that keeps bleeding, and it isn't a poison, so antidotes do nothing. It's slow, with a thick hide and a lot of health: bring healing, and a weapon that gets through armour.",
+    "bestiary starfall colossus hunter note": "Its star-metal shell turns weak blows aside. Hitting it sometimes drives splinters into your hands, which bleed and make you clumsier: a few strong blows cost less than many weak ones.",
+    "bestiary first weaver hunter note": "One bite in five paralyses. Nobody who fought it came back saying it was over when it fell: keep something in reserve, and a cure for poison.",
+    "bestiary first weaver unbound hunter note": "Free of its web, it hits harder and faster, but it has less health and a thinner guard than before. Finish it quickly.",
 
     "world event falling star name": "Falling star",
     "world event falling star desc": "A star falls just outside the village. Whoever is there when it lands can pick up a shard of it.",

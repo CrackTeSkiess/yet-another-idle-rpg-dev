@@ -54,6 +54,7 @@ class Enemy {
         on_damaged = (attacker) => { },
         on_death = (attacker) => { },
         memory_note, //{memory, text}: a translation key shown in the bestiary once the memory is remembered (see data/memories.js)
+        book_note, //{book, text}: a translation key shown in the bestiary once the book is read (items.js, book_stats)
     }) {
                     
         this.name = name;
@@ -95,6 +96,7 @@ class Enemy {
         //try to limit the usage of those 3
 
         this.memory_note = memory_note;
+        this.book_note = book_note;
     }
 
     init() {
@@ -1010,6 +1012,7 @@ const enemy_abilites = {
             {item_name: "Almiraj fur", chance: 1},
             {item_name: "Almiraj horn", chance: 1},
         ],
+        book_note: {book: "Hunter's notes on guardians", text: "bestiary horned elder hunter note"},
     });
 
     enemy_templates["Lake matriarch"] = new Enemy({
@@ -1031,6 +1034,7 @@ const enemy_abilites = {
                 return "The matriarch's teeth tear a wound that won't stop bleeding!";
             }
         },
+        book_note: {book: "Hunter's notes on guardians", text: "bestiary lake matriarch hunter note"},
     });
 
     enemy_templates["Starfall colossus"] = new Enemy({
@@ -1040,7 +1044,7 @@ const enemy_abilites = {
         rank: 10,
         size: enemy_sizes.LARGE,
         tags: ["living", "insect", "guardian"],
-        stats: {health: 30000, attack: 1040, agility: 240, dexterity: 450, intuition: 320, magic: 0, attack_speed: 0.9, defense: 1760},
+        stats: {health: 30000, attack: 1040, agility: 240, dexterity: 450, intuition: 320, magic: 0, attack_speed: 0.9, defense: 1500}, //defense 1760 before the balance pass of phase F (docs/gameplay.md item 8)
         loot_list: [
             {item_name: "Meteoric iron ore", chance: 1},
         ],
@@ -1050,6 +1054,7 @@ const enemy_abilites = {
                 return "Splinters of star metal fly from the colossus's shell into your hands!";
             }
         },
+        book_note: {book: "Hunter's notes on guardians", text: "bestiary starfall colossus hunter note"},
     });
 
     enemy_templates["The first weaver"] = new Enemy({
@@ -1071,6 +1076,7 @@ const enemy_abilites = {
         },
         //the memory of the fight, given by winning it, tells about its second phase
         memory_note: {memory: "The first weaver", text: "bestiary first weaver note"},
+        book_note: {book: "Hunter's notes on guardians", text: "bestiary first weaver hunter note"},
     });
 
     enemy_templates["The first weaver (unbound)"] = new Enemy({
@@ -1085,6 +1091,7 @@ const enemy_abilites = {
         loot_list: [
             {item_name: "Aeon crystal", chance: 1},
         ],
+        book_note: {book: "Hunter's notes on guardians", text: "bestiary first weaver unbound hunter note"},
         on_hit: (target) => {
             if(target?.tags?.main_character && Math.random() < 0.2) {
                 add_active_effect("Paralysing poison", 20);

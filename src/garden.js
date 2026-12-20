@@ -18,6 +18,7 @@ import { character } from "./data/character.js";
 import { current_game_time } from "./game_time.js";
 import { get_world_minutes } from "./data/world_events.js";
 import { config } from "./config.js";
+import { get_book_effect } from "./items.js";
 
 const garden_state = {};
 
@@ -63,10 +64,11 @@ function get_herbalism_share() {
 }
 
 /**
- * @returns {Number} how much faster crops grow, from Herbalism
+ * @returns {Number} how much faster crops grow, from Herbalism and books
  */
 function get_growth_multiplier() {
-    return 1 + config.garden_growth_skill_bonus * get_herbalism_share();
+    //the "Gardener's calendar" (book) adds to it
+    return (1 + config.garden_growth_skill_bonus * get_herbalism_share()) * get_book_effect("garden_growth_multiplier");
 }
 
 /**

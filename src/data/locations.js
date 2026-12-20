@@ -1791,7 +1791,7 @@ There's another gate on the wall in front of you, but you have a strange feeling
         {rank: 2, name: "D", description: "A grizzled ranger tests whether you can keep up with a real hunt"},
         {rank: 3, name: "C", description: "A guild knight in polished steel, who doesn't hold back much"},
         {rank: 4, name: "B", description: "A scarred mercenary captain, who fights as if her life depended on it",
-         rewards: {housing: ["Adventurers' guild"]}},
+         rewards: {housing: ["Adventurers' guild"], items: ["Hunter's notes on guardians"]}},
         {rank: 5, name: "A", description: "One of the guild's elite, said to have cleared a dungeon on their own",
          rewards: {achievements: ["Rank A"]}},
         {rank: 6, name: "X", description: "The guild master in person, who left adventuring at the top and never lost the habit",
