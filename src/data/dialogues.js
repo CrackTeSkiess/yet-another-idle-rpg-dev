@@ -1598,7 +1598,7 @@ const dialogues = {};
                 is_unlocked: false,
                 rewards: {
                     flags: ["are_temple_blessings_unlocked"], //better this way than direct unlock of a bunch of actions, since they are likely to be expanded
-                    textlines: [{dialogue: "temple priest", lines: ["altar"]}],
+                    textlines: [{dialogue: "temple priest", lines: ["altar", "saints"]}],
                 },
                 locks_lines: ["services", "recognise"],
             }),
@@ -1612,7 +1612,7 @@ const dialogues = {};
                 },
                 rewards: {
                     flags: ["are_temple_blessings_unlocked"],
-                    textlines: [{dialogue: "temple priest", lines: ["altar"]}],
+                    textlines: [{dialogue: "temple priest", lines: ["altar", "saints"]}],
                 },
                 locks_lines: ["recognise", "services"],
             }),
@@ -1620,6 +1620,25 @@ const dialogues = {};
                 name: "temple priest altar",
                 text: "temple priest altar answ",
                 is_unlocked: false,
+            }),
+            "saints": new Textline({
+                //"Lives of the saints" (items.js) for a donation: longer blessings and Piety xp
+                name: "temple priest saints",
+                text: "temple priest saints answ",
+                is_unlocked: false,
+                display_conditions: {
+                    money: config.saints_book_donation,
+                },
+                start_conditions: {
+                    money: {
+                        number: config.saints_book_donation,
+                        remove: true, //taken by start_textline() (main.js)
+                    },
+                },
+                rewards: {
+                    items: ["Lives of the saints"],
+                },
+                locks_lines: ["saints"],
             }),
             "memory": new Textline({
                 name: "temple priest memory",
@@ -3001,6 +3020,7 @@ const dialogues = {};
                     flags: ["is_registered_adventurer"],
                     guilds: ["Adventurer"],
                     achievements: ["Registered"],
+                    items: ["Guild charter"],
                     textlines: [{dialogue: "guild receptionist", lines: ["ranks", "contracts"]}],
                     locks: {
                         actions: [{dialogue: "guild receptionist", action: "guild register"}],
@@ -3041,6 +3061,7 @@ const dialogues = {};
                     flags: ["is_registered_adventurer"],
                     guilds: ["Adventurer"],
                     achievements: ["Registered"],
+                    items: ["Guild charter"],
                     textlines: [{dialogue: "guild receptionist", lines: ["ranks", "contracts"]}],
                     locks: {
                         textlines: {"guild receptionist": ["remember"]},

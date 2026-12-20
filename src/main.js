@@ -1,7 +1,7 @@
 "use strict";
 
 import { current_game_time, is_night } from "./game_time.js";
-import { item_templates, item_log, getItem, book_stats, rarity_multipliers, getArmorSlot, getItemFromKey, getItemRarity} from "./items.js";
+import { item_templates, item_log, getItem, book_stats, rarity_multipliers, getArmorSlot, getItemFromKey, getItemRarity, get_book_effect} from "./items.js";
 import { loot_sold_count, market_region_mapping, recover_item_prices, trickle_market_saturations, set_loot_sold_count, capped_at } from "./market_saturation.js";
 import { locations, favourite_locations, location_types, get_property_price } from "./data/locations.js";
 import { claimed_reputation_tiers, get_reached_reputation_tier_ids, get_reputation_tier_entry, reputation_tier_names } from "./data/reputation_tiers.js";
@@ -22,7 +22,7 @@ import { activities } from "./activities.js";
 import { end_activity_animation, 
          update_displayed_character_inventory, update_displayed_trader_inventory, sort_displayed_inventory, sort_displayed_skills,
          update_displayed_money, log_message,
-         update_displayed_combat_location, update_displayed_normal_location,
+         update_displayed_combat_location, update_displayed_normal_location, update_displayed_garden,
          log_loot, update_displayed_equipment,
          update_displayed_health, update_displayed_stamina,
          format_money, update_displayed_stats,
@@ -146,6 +146,12 @@ import { translationManager } from "./translation.js";
 import { characterCreator } from "./character_creation.js";
 import { config } from "./config.js";
 import { gem_list, get_gem_bonus, get_next_gem_id, get_random_gem_id } from "./data/gems.js";
+import { get_salvage_obstacle, get_salvage_result, get_salvage_xp } from "./salvage.js";
+import { property_upgrade_state, get_property_upgrade_effects, get_property_upgrade_obstacle, apply_property_upgrade, load_property_upgrades,
+    get_material_matcher, format_upgrade_material } from "./properties.js";
+import { property_upgrades } from "./data/property_upgrades.js";
+import { garden_state, is_garden_available, get_plant_obstacle, plant_crop, tick_garden, harvest_plot, dig_up_plot, load_garden_state } from "./garden.js";
+import { get_crop_by_seed } from "./data/garden.js";
 import NPCRegistry from "./data/npcs.js";
 import { inventories } from "./components/inventory_component.js";
 import { levels, availabilities } from "./data/component_references.js";
@@ -190,6 +196,7 @@ const global_flags = {
     is_wolf_raid_repelled: false, //"Village outskirts" cleared during the "Wolf raid" world event, which decides how it ends
     is_slums_fever_contained: false, //remedies brought to the old woman during the "Fever in the slums" world event
     is_riverbank_reinforced: false, //the millers' riverbank reinforced before the "River flood" world event
+    has_gardeners_calendar: false, //the "Gardener's calendar" was read (book rewards are replayed on load, so it comes back after a regression)
 };
 const flag_unlock_texts = {
     is_gathering_unlocked: "You have gained the ability to gather new materials! Remember to equip your tools first <br>[Note: equipped tools do not appear in inventory as you will be swapping them very rarely]",
@@ -1310,15 +1317,18 @@ function do_resting() {
     }
 }
 
-function do_sleeping() {
+/**
+ * @param {Number} [multiplier] from the upgrades of the home the hero sleeps in (a feather bed, properties.js)
+ */
+function do_sleeping(multiplier = 1) {
     if(full_stats.health < full_stats.max_health) {
-        const sleeping_heal_ammount = Math.round(Math.max(full_stats.max_health * 0.04, 5) * (1 + character.getTotalSkillLevel("Sleeping")/skills["Sleeping"].max_level) * (1 + 3*character.getTotalSkillLevel("Regeneration")/skills["Regeneration"].max_level));
+        const sleeping_heal_ammount = Math.round(multiplier * Math.max(full_stats.max_health * 0.04, 5) * (1 + character.getTotalSkillLevel("Sleeping")/skills["Sleeping"].max_level) * (1 + 3*character.getTotalSkillLevel("Regeneration")/skills["Regeneration"].max_level));
         
         update_health({ammount_to_restore: sleeping_heal_ammount});
     }
 
     if(full_stats.stamina < full_stats.max_stamina) {
-        const sleeping_stamina_ammount = Math.round(Math.max(full_stats.max_stamina/30, 5) * (1 + character.getTotalSkillLevel("Sleeping")/skills["Sleeping"].max_level));
+        const sleeping_stamina_ammount = Math.round(multiplier * Math.max(full_stats.max_stamina/30, 5) * (1 + character.getTotalSkillLevel("Sleeping")/skills["Sleeping"].max_level));
 
         full_stats.stamina += (sleeping_stamina_ammount);
         if(full_stats.stamina > full_stats.max_stamina) {
@@ -1398,6 +1408,7 @@ function do_reading() {
     add_xp_to_skill({skill: skills["Literacy"], xp_to_add: book.literacy_xp_rate});
 
     if(item_templates[is_reading].isFinished()) {
+        const book_id = is_reading;
         log_message(`Finished the book "${is_reading}"`);
         update_booklist_entry(is_reading, true);
         end_reading();
@@ -1405,7 +1416,39 @@ function do_reading() {
         character.addBookBonus(book.bonuses);
         character.updateStatsAndDisplay();
         process_rewards({rewards: book.rewards});
+        check_book_stance_unlocks();
+        on_book_effects_changed(book_id);
     }
+}
+
+/**
+ * stance manuals (BookData.stance_unlock): a read manual teaches its stance once its weapon skill reaches the manual's level,
+ * before the skill's own milestone; called when a book is finished and when a weapon skill levels up (stances are saved)
+ * @param {String} [skill_id] only the manuals of that skill
+ */
+function check_book_stance_unlocks(skill_id) {
+    Object.keys(book_stats).forEach(book_id => {
+        const unlock = book_stats[book_id].stance_unlock;
+        if(!unlock || (skill_id && unlock.skill !== skill_id) || !item_templates[book_id]?.isFinished()) {
+            return;
+        }
+        if(skills[unlock.skill].getCurrentLvl() >= unlock.level && stances[unlock.stance] && !stances[unlock.stance].isUnlocked()) {
+            unlock_combat_stance(unlock.stance);
+        }
+    });
+}
+
+/**
+ * redraws what a finished book's effects change (BookData.effects, enemies' book_note)
+ * @param {String} book_id
+ */
+function on_book_effects_changed(book_id) {
+    if(book_stats[book_id].effects?.rain_forecast_days) {
+        update_displayed_temperature();
+    }
+    Object.keys(enemy_killcount).filter(enemy_id => enemy_templates[enemy_id]?.book_note?.book === book_id).forEach(enemy_id => {
+        update_bestiary_entry_tooltip(enemy_id);
+    });
 }
 
 function get_current_book() {
@@ -2110,6 +2153,17 @@ function start_textline(textline_key){
         return;
     }
 
+    //a textline's price: its money start condition with remove (written as {money} or [{money}], which the availability wraps once more);
+    //nothing took it before, so the priestess's ritual was free
+    const money_condition = textline.getAvailabilityComponent().start_conditions.flat()[0]?.money;
+    if(money_condition?.remove) {
+        if(character.money < money_condition.number) {
+            return;
+        }
+        character.money -= money_condition.number;
+        update_displayed_money();
+    }
+
     process_rewards({rewards: textline.rewards, source_type: "textline", inform_textline: false, source_name: current_dialogue_source.id});
     prepare_delayed_rewards({delayed_rewards: textline.delayed_rewards, source_type: "textline", inform_textline: false, source_name: current_dialogue_source.id});
 
@@ -2810,6 +2864,9 @@ function add_xp_to_skill({skill, xp_to_add = 1, should_info = true, use_bonus = 
             update_displayed_stamina_efficiency();
             
             process_rewards({source_name: skill.skill_id, source_type: "skill", rewards: unlocks, inform_overall: should_info});
+            if(!is_from_loading) {
+                check_book_stance_unlocks(skill.skill_id); //stance manuals teach their stance before the skill's milestone
+            }
             
             if(typeof should_info === "undefined" || should_info){
                 log_message(message, "skill_raised");
@@ -3688,6 +3745,70 @@ function fuse_gems(gem_key, times = 1) {
 }
 
 /**
+ * takes equipment from the inventory apart (see salvage.js): its parts come back, at a share of its quality
+ * @param {String} item_key 
+ * @param {Object} [options]
+ * @param {Boolean} [options.all] the whole stack, and every other stack of the same item that isn't a favourite, after a confirmation
+ * @param {Boolean} [options.skip_confirmation]
+ * @returns {Number} how many items were taken apart
+ */
+function salvage_item(item_key, {all = false, skip_confirmation = false} = {}) {
+    const entry = character.getItems()[item_key];
+    if(!entry) {
+        return 0;
+    }
+    if(favourite_items[item_key]) {
+        log_message("You won't take apart one of your favourites");
+        return 0;
+    }
+    const obstacle = get_salvage_obstacle(entry.item);
+    if(obstacle) {
+        log_message(obstacle);
+        return 0;
+    }
+
+    const name = entry.item.getName();
+    let keys = [item_key];
+    if(all) {
+        keys = Object.keys(character.getItems()).filter(key => !favourite_items[key]
+            && character.getItems()[key].item.getName() === name && !get_salvage_obstacle(character.getItems()[key].item));
+        const total = keys.reduce((sum, key) => sum + character.getItems()[key].count, 0);
+        if(!skip_confirmation && !window.confirm(`Take apart all ${total} ${name} that aren't favourites?`)) {
+            return 0;
+        }
+    }
+
+    const parts = {}; //"id|quality" -> {item_id, quality, count}
+    const removed = [];
+    let salvaged = 0;
+    let xp = 0;
+    keys.forEach(key => {
+        const {item, count} = character.getItems()[key];
+        const taken = all ? count : 1;
+        const result = get_salvage_result(item);
+        result.items.forEach(part => {
+            const part_key = `${part.item_id}|${part.quality || ""}`;
+            parts[part_key] ||= {...part, count: 0};
+            parts[part_key].count += part.count * taken;
+        });
+        xp += get_salvage_xp(result.tier) * taken;
+        salvaged += taken;
+        removed.push({item_key: key, item_count: taken});
+    });
+
+    character.removeFromInventory(removed);
+    const parts_list = Object.values(parts);
+    if(parts_list.length) {
+        character.addToInventory(parts_list.map(part => ({...part})));
+    }
+    add_xp_to_skill({skill: skills["Salvaging"], xp_to_add: xp});
+
+    const parts_text = parts_list.map(part => `${part.item_id}${part.quality ? ` [${part.quality}%]` : ""} x${part.count}`).join(", ");
+    log_message(`You take apart ${name}${salvaged > 1 ? ` x${salvaged}` : ""}: ${parts_text || "nothing worth keeping"}`, "crafting");
+    return salvaged;
+}
+
+/**
  * a kill by the hero can drop a gem of the enemy's class
  * @param {Object} param0
  * @param {Number} param0.rank enemy rank
@@ -4046,7 +4167,8 @@ function grant_blessing({tier = 1} = {}) {
         return;
     }
     const piety = character.getTotalSkillCoefficient({skill_id: "Piety", scaling_type: "multiplicative"});
-    const duration = Math.round(config.blessing_duration * piety);
+    //"Lives of the saints" (book) lengthens them
+    const duration = Math.round(config.blessing_duration * piety * get_book_effect("blessing_duration_multiplier"));
     add_active_effect(effect_id, duration, true);
     log_message(`The altar's stone feels warm under your hand: ${effect_id} (${Math.round(duration/6)/10} hours)`, "activity_unlocked");
     add_xp_to_skill({skill: skills["Piety"], xp_to_add: config.piety_xp_per_offering * tier});
@@ -4145,7 +4267,8 @@ function get_contract_rewards(contract) {
         rewards.money = contract.rewards.money;
     }
     if(contract.rewards.guild_xp && board.guild_id) {
-        rewards.guild_xp = {[board.guild_id]: contract.rewards.guild_xp};
+        //the "Guild charter" (book) adds to the guild xp of contracts
+        rewards.guild_xp = {[board.guild_id]: Math.round(contract.rewards.guild_xp * get_book_effect("guild_xp_multiplier"))};
     }
     if(template.reputation) {
         rewards.reputation = {...template.reputation};
@@ -5033,6 +5156,40 @@ function buy_property(location_id) {
 }
 
 /**
+ * buys an upgrade (data/property_upgrades.js) for the home the hero is in: takes its price and materials (the cheapest
+ * matching stacks first) and applies it (properties.js)
+ * @param {String} upgrade_id
+ * @param {Object} [param1]
+ * @param {Boolean} [param1.skip_confirmation]
+ * @returns {Boolean} if it was bought
+ */
+function buy_property_upgrade(upgrade_id, {skip_confirmation = false} = {}) {
+    const location_id = current_location?.id;
+    const upgrade = property_upgrades[upgrade_id];
+    const obstacle = get_property_upgrade_obstacle(location_id, upgrade_id);
+    if(obstacle) {
+        log_message(obstacle);
+        return false;
+    }
+
+    const costs = [format_money(upgrade.price).replace(/<[^>]*>/g, ""), ...upgrade.materials.map(material => format_upgrade_material(material))];
+    if(!skip_confirmation && !window.confirm(`Get a ${upgrade.name} for your ${current_location.name}, for ${costs.join(", ")}?\n\n${upgrade.description}`)) {
+        return false;
+    }
+
+    character.money -= upgrade.price;
+    update_displayed_money();
+    upgrade.materials.forEach(material => {
+        remove_matching_items(get_material_matcher(material), material.count);
+    });
+    apply_property_upgrade(location_id, upgrade_id);
+
+    log_message(`Your ${current_location.name} now has a ${upgrade.name}`, "activity_unlocked");
+    update_displayed_normal_location(current_location);
+    return true;
+}
+
+/**
  * Handles preliminary management of quest events, simplifying work by automatically providing all the additional data
  * @param {Object} quest_event_data 
  */
@@ -5138,6 +5295,8 @@ function create_save() {
         save_data.textline_reputation = textline_reputation;
         save_data.guild = character.getGuildMemberComponent().getSaveData();
         save_data.contracts = contract_state;
+        save_data.property_upgrades = property_upgrade_state;
+        save_data.garden = garden_state;
         save_data.picked_textlines = Object.keys(picked_textlines);
         save_data.world_events = {
             noticed: Object.keys(world_event_state.noticed), 
@@ -5520,6 +5679,10 @@ function load(save_data) {
         character.getGuildMemberComponent().loadSaveData(save_data.guild);
         load_contract_state(save_data.contracts);
         add_reputation_from(contract_state.reputation);
+        //upgrades of the homes (missing in older saves: none)
+        load_property_upgrades(save_data.property_upgrades);
+        //crops in the gardens (missing in older saves: none)
+        load_garden_state(save_data.garden);
         //tiers reached before: their unlocks are given again, without their messages and items (same as item count rewards)
         (save_data.claimed_reputation_tiers || []).forEach(tier_id => {
             const tier = get_reputation_tier_entry(tier_id);
@@ -7374,7 +7537,8 @@ function hard_reset() {
 //update game time
 function update_timer(time_in_minutes) {
     const was_night = is_night(current_game_time);
-    current_game_time.goUp(time_in_minutes || (is_sleeping ? config.time_speedup_when_sleeping : 1));
+    const passed_minutes = time_in_minutes || (is_sleeping ? config.time_speedup_when_sleeping : 1);
+    current_game_time.goUp(passed_minutes);
 
     //character.updateStatsAndDisplay(); //done every second, probably only used for day-night cycle at this point
     const daynight_change = was_night !== is_night(current_game_time);
@@ -7384,6 +7548,109 @@ function update_timer(time_in_minutes) {
     
     update_displayed_time();
     tick_delayed_rewards(time_in_minutes);
+    tick_gardens(passed_minutes);
+}
+
+/**
+ * grows the crops of all gardens (garden.js) and tells about the ones that ripened or wilted
+ * @param {Number} minutes 
+ */
+let last_garden_redraw_hour = null;
+function tick_gardens(minutes) {
+    const changes = tick_garden(minutes);
+    if(!changes.length) {
+        //the shown growth is redrawn every in-game hour
+        if(last_garden_redraw_hour !== current_game_time.hour) {
+            last_garden_redraw_hour = current_game_time.hour;
+            update_displayed_garden(current_location);
+        }
+        return;
+    }
+    changes.forEach(({location_id, crop, change}) => {
+        if(change === "ripe") {
+            log_message(`Your ${crop} in the ${location_id} garden is ripe`, "activity_unlocked");
+        } else if(change === "wilted") {
+            log_message(`Your ${crop} in the ${location_id} garden wilted, it was left too long`, "activity_unlocked");
+        }
+    });
+    if(changes.some(change => change.location_id === current_location?.id)) {
+        update_displayed_garden(current_location);
+    }
+}
+
+/**
+ * @returns {Function} (conditions) => Boolean, to check a garden's conditions now
+ */
+function get_garden_condition_checker() {
+    const context = get_context();
+    return (conditions) => !!process_conditions([conditions || {}], context);
+}
+
+/**
+ * plants a seed the hero carries in an empty plot of the garden they're in
+ * @param {Number} plot_index 
+ * @param {String} seed_id 
+ * @returns {Boolean} if it was planted
+ */
+function plant_seed(plot_index, seed_id) {
+    const location_id = current_location?.id;
+    const obstacle = get_plant_obstacle(location_id, plot_index, seed_id, get_garden_condition_checker());
+    if(obstacle) {
+        log_message(obstacle);
+        return false;
+    }
+    const crop = get_crop_by_seed(seed_id);
+    character.removeFromInventory([{item_key: item_templates[seed_id].getInventoryKey(), item_count: 1}]);
+    update_displayed_character_inventory();
+    plant_crop(location_id, plot_index, crop.id);
+    log_message(`You plant ${seed_id} in your garden${crop.needs_full_moon ? "; they'll wait for a full moon to sprout" : ""}`, "crafting");
+    update_displayed_garden(current_location);
+    return true;
+}
+
+/**
+ * harvests a ripe plot (or clears a wilted one) of the garden the hero is in
+ * @param {Number} plot_index 
+ * @returns {Number} how many products were harvested
+ */
+function harvest_garden_plot(plot_index) {
+    const location_id = current_location?.id;
+    if(!is_garden_available(location_id, get_garden_condition_checker())) {
+        return 0;
+    }
+    const harvest = harvest_plot(location_id, plot_index);
+    if(!harvest) {
+        return 0;
+    }
+    if(harvest.count > 0) {
+        character.addToInventory([{item_id: harvest.crop.product, count: harvest.count}]);
+        update_displayed_character_inventory();
+        add_xp_to_skill({skill: skills["Herbalism"], xp_to_add: config.garden_harvest_xp * harvest.crop.tier ** 1.2});
+        game_stats.gathered_materials[harvest.crop.product] = (game_stats.gathered_materials[harvest.crop.product] || 0) + harvest.count;
+        report_game_event("gather", {amount: harvest.count, item_id: harvest.crop.product});
+        log_message(`You harvest ${harvest.crop.product} x${harvest.count}`, "crafting");
+    } else {
+        log_message(`You clear away the wilted ${harvest.crop.product}`, "crafting");
+    }
+    update_displayed_garden(current_location);
+    return harvest.count;
+}
+
+/**
+ * digs up whatever grows in a plot of the garden the hero is in (the seed is lost)
+ * @param {Number} plot_index 
+ */
+function dig_up_garden_plot(plot_index) {
+    const location_id = current_location?.id;
+    if(!is_garden_available(location_id, get_garden_condition_checker())) {
+        return false;
+    }
+    const plot = dig_up_plot(location_id, plot_index);
+    if(plot) {
+        log_message(`You dig up the ${plot.crop}`, "crafting");
+        update_displayed_garden(current_location);
+    }
+    return !!plot;
 }
 
 function progress_time({value = 0, source}) {
@@ -7598,10 +7865,11 @@ function update() {
         
         current_temperature = new_temperature;
 
-        //add cold status if applicable
+        //add cold status if applicable (not while sleeping by a hearth, properties.js)
         let was_effect_added = false;
+        const is_kept_warm = is_sleeping && get_property_upgrade_effects(current_location.id).warm_sleep;
         for(let i = cold_status_temperatures.length - 1; i >= 0; i--) {
-            if(current_temperature + character.getColdTolerance() <= cold_status_temperatures[i]) {
+            if(!is_kept_warm && current_temperature + character.getColdTolerance() <= cold_status_temperatures[i]) {
                 if((active_effects["Wet"] && cold_status_counters[i] >= time_until_cold_when_wet) || (cold_status_counters[i] >= time_until_cold)) {
                     if(was_effect_added) {
                         continue;
@@ -7662,9 +7930,10 @@ function update() {
             add_xp_to_skill({skill: skills["Breathing"], xp_to_add: 0.1});
         } else { //everything other than combat
             if(is_sleeping) {
-                do_sleeping();
-                add_xp_to_skill({skill: skills["Sleeping"], xp_to_add: current_location.housing?.sleeping_xp_per_tick});
-                if(add_sleep_time(config.time_speedup_when_sleeping)) {
+                const home_effects = get_property_upgrade_effects(current_location.id);
+                do_sleeping(home_effects.sleep_multiplier);
+                add_xp_to_skill({skill: skills["Sleeping"], xp_to_add: (current_location.housing?.sleeping_xp_per_tick || 0) * home_effects.sleep_multiplier});
+                if(add_sleep_time(config.time_speedup_when_sleeping, home_effects.wound_healing_minutes ?? undefined)) {
                     log_message("After a full night of sleep, your wounds have healed", "activity_unlocked");
                     update_displayed_souls();
                 }
@@ -7934,6 +8203,11 @@ window.imprint_item = imprint_item;
 window.resonate_with_past_life = resonate_with_past_life;
 window.socket_gem = socket_gem;
 window.fuse_gems = fuse_gems;
+window.buy_property_upgrade = buy_property_upgrade;
+window.plant_seed = plant_seed;
+window.harvest_garden_plot = harvest_garden_plot;
+window.dig_up_garden_plot = dig_up_garden_plot;
+window.salvage_item = salvage_item;
 window.toggle_loop_challenge = toggle_loop_challenge;
 window.reroll_loop_omen = reroll_loop_omen;
 window.can_trade = can_trade;
@@ -8469,7 +8743,8 @@ export {
     game_stats, 
     kill_target, kill_player,
     process_current_loot, roll_gem_drop,
-    socket_gem, fuse_gems, get_socket_obstacle,
+    socket_gem, fuse_gems, salvage_item, get_socket_obstacle, buy_property_upgrade, plant_seed, harvest_garden_plot, dig_up_garden_plot,
+    get_garden_condition_checker,
     flag_unlock_texts,
     remove_location_from_favourites,
     change_location, change_current_location,

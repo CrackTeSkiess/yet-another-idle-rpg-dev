@@ -1791,7 +1791,7 @@ There's another gate on the wall in front of you, but you have a strange feeling
         {rank: 2, name: "D", description: "A grizzled ranger tests whether you can keep up with a real hunt"},
         {rank: 3, name: "C", description: "A guild knight in polished steel, who doesn't hold back much"},
         {rank: 4, name: "B", description: "A scarred mercenary captain, who fights as if her life depended on it",
-         rewards: {housing: ["Adventurers' guild"]}},
+         rewards: {housing: ["Adventurers' guild"], items: ["Hunter's notes on guardians"]}},
         {rank: 5, name: "A", description: "One of the guild's elite, said to have cleared a dungeon on their own",
          rewards: {achievements: ["Rank A"]}},
         {rank: 6, name: "X", description: "The guild master in person, who left adventuring at the top and never lost the habit",
@@ -1931,6 +1931,7 @@ There's another gate on the wall in front of you, but you have a strange feeling
             price: 8000,
             sold_at: "Slums",
             sale_description: "A crooked one-room hovel next to the town walls. Cramped and drafty, but cheap, with a straw mattress and a door that locks",
+            upgrades: ["Feather bed", "Hearth"],
         }),
         housing: new LocationHousing({
             is_unlocked: true,
@@ -1954,6 +1955,7 @@ There's another gate on the wall in front of you, but you have a strange feeling
             price: 40000,
             sold_at: "Artisans' quarter",
             sale_description: "A narrow two-storey house in the middle of the artisans' quarter, with thick walls, a proper bed and a small kitchen",
+            upgrades: ["Feather bed", "Hearth"],
         }),
         housing: new LocationHousing({
             is_unlocked: true,
@@ -1984,6 +1986,7 @@ There's another gate on the wall in front of you, but you have a strange feeling
             price: 50000,
             sold_at: "Townhouse",
             sale_description: "The old cooper next door is retiring and willing to sell his workshop: a forge, a furnace and a heavy workbench, all within a few steps of your bed",
+            upgrades: ["Workbench"],
         }),
         crafting: new LocationCrafting({
             is_unlocked: true,
@@ -2850,6 +2853,8 @@ There's another gate on the wall in front of you, but you have a strange feeling
                     {name: "Golmoon leaf", chance: [0.1, 0.7]},
                     {name: "Belmart leaf", chance: [0.1, 0.7]},
                     {name: "Nettle fiber", ammount: [[1,1], [1,2]], chance: [0.05, 0.4]},
+                    {name: "Golmoon seeds", chance: [0.02, 0.15]},
+                    {name: "Oneberry seeds", chance: [0.02, 0.15]},
                     {   //bonus roll, golmoon thrives under full moon
                         name: "Golmoon leaf", chance: [0.2, 0.6],
                         conditions: [{moon_phase: {yes: "Full"}, hours: {from: 21, to: 4}}],
@@ -3338,6 +3343,9 @@ There's another gate on the wall in front of you, but you have a strange feeling
                         conditions_text: "only at night, under a full moon",
                     },
                     {name: "Everbloom", chance: [0.002, 0.02]},
+                    {name: "Herb seeds", chance: [0.05, 0.2]},
+                    {name: "Moonpetal seeds", chance: [0.01, 0.08]},
+                    {name: "Everbloom seed", chance: [0.001, 0.008]},
                 ], 
                 time_period: [120, 20],
                 skill_required: [10, 25]

@@ -19,6 +19,7 @@ import { game_options,
     can_change_wake_destination, get_foreseen_world_events, world_event_state,
     get_limbo_imprint_choices,
     get_location_boards, get_contract_description, get_contract_rewards, get_guild_exam_rank, get_board_place_name,
+    get_garden_condition_checker,
     translate} from "./main.js";
 import { contract_boards, contract_templates } from "./data/contracts.js";
 import { contract_state, get_board_offers, get_board_contracts, get_guild_contracts, get_contract_slots, get_contract_progress,
@@ -26,7 +27,7 @@ import { contract_state, get_board_offers, get_board_contracts, get_guild_contra
 import { guilds, get_guild_xp_for_rank, get_guild_rank_name } from "./data/guilds.js";
 import { activities } from "./activities.js";
 import { format_time, current_game_time, seasons } from "./game_time.js";
-import { book_stats, item_templates, Weapon, Armor, Shield, rarity_multipliers, getItemRarity, getItemFromKey, item_log } from "./items.js";
+import { book_stats, item_templates, Weapon, Armor, Shield, rarity_multipliers, getItemRarity, getItemFromKey, item_log, get_book_effect, is_book_read } from "./items.js";
 import { favourite_locations, location_types, locations, get_properties_for_sale, get_property_price } from "./data/locations.js";
 import { get_reputation_tier } from "./data/reputation_tiers.js";
 import { get_location_type_penalty } from "./models/location.js";
@@ -37,7 +38,7 @@ import { recipes, get_recipe_xp_value, find_recipe_material, get_component_stats
 import { effect_templates } from "./active_effects.js";
 import { player_storage } from "./data/storage.js";
 import { quests } from "./quests.js";
-import { get_current_light_level, get_current_light_level_for_roofed_location, get_current_temperature_smoothed, is_raining } from "./weather.js";
+import { get_current_light_level, get_current_light_level_for_roofed_location, get_current_temperature_smoothed, is_raining, is_rain_day } from "./weather.js";
 import { PointyStarParticle, RainParticle, SnowParticle } from "./particles.js";
 import { get_game_version } from "./game_version.js";
 import { playable_races } from "./races.js";
@@ -59,6 +60,12 @@ import { omens } from "./data/omens.js";
 import { monster_classes, get_monster_class, get_soul_value } from "./data/monster_classes.js";
 import { soul_upgrades } from "./data/soul_upgrades.js";
 import { gem_list, gem_tiers, socket_categories, get_gem_bonus, get_next_gem_id } from "./data/gems.js";
+import { get_salvage_obstacle } from "./salvage.js";
+import { get_available_property_upgrades, has_property_upgrade, get_property_upgrade_obstacle, format_upgrade_material } from "./properties.js";
+import { property_upgrades } from "./data/property_upgrades.js";
+import { is_garden_available, get_garden_plots, get_plot_progress, get_plot_time_left, get_plant_obstacle } from "./garden.js";
+import { crops } from "./data/garden.js";
+import { get_market_demand, get_market_rush, is_item_in_market_rush, get_next_market_rushes } from "./data/market_demand.js";
 let activity_anim; //for the activity and gameAction animation interval
 
 let location_choice_divs = {}; //for dropdowns
@@ -659,6 +666,25 @@ function create_gem_tooltip(gem) {
  * @param {Boolean} params.options.skip_quality
  * @param {Array} params.options.quality array with 1 or 2 values (1 - show only it, instead of item's; 2 - show start comparison between the two)
  */
+/**
+ * @param {Item} item
+ * @param {String} region market region
+ * @returns {String} html of the line about the region's demand for the item (data/market_demand.js), empty when it's normal
+ */
+function get_market_demand_note(item, region) {
+    const demand = get_market_demand({item, region});
+    let note = "";
+    if(demand > 1.001) {
+        note = `<br><span class="market_demand_high">Sells well here</span>`;
+    } else if(demand < 0.999) {
+        note = `<br><span class="market_demand_low">Sells poorly here</span>`;
+    }
+    if(is_item_in_market_rush(item, region)) {
+        note += ` <span class="market_demand_rush">(wanted this week)</span>`;
+    }
+    return note;
+}
+
 function create_item_tooltip_content({item, options={}, is_trade = false}) {
     let item_tooltip = "";
 
@@ -901,13 +927,18 @@ function create_item_tooltip_content({item, options={}, is_trade = false}) {
             //ignore quality, instead use quality passed as param
             item_tooltip += `<br><br>Value: ${format_money(
             round_item_price(
-                item[value_function]({quality:options.quality[0], region:current_location?.market_region})))} - ${format_money(round_item_price(item.getBaseValue({quality:options.quality[1]})
+                item[value_function]({quality:options.quality[0], region:current_location?.market_region, is_selling: !options.trader})))} - ${format_money(round_item_price(item.getBaseValue({quality:options.quality[1]})
             ))}`;
         } else {
-            item_tooltip += `<br><br>Value: ${format_money(round_item_price(item[value_function]({quality, region:current_location?.market_region, multiplier: ((options && options.trader) ? NPCRegistry.get(current_trader).getTraderComponent().getProfitMargin(current_location.market_region) : 1)})))}`;
+            item_tooltip += `<br><br>Value: ${format_money(round_item_price(item[value_function]({quality, region:current_location?.market_region, multiplier: ((options && options.trader) ? NPCRegistry.get(current_trader).getTraderComponent().getProfitMargin(current_location.market_region) : 1), is_selling: !options?.trader})))}`;
             if(item.saturates_market) {
-                item_tooltip += ` [originally ${format_money(round_item_price(item.getBaseValue({quality, region:current_location?.market_region}) * ((options && options.trader) ? NPCRegistry.get(current_trader).getTraderComponent().getProfitMargin(current_location.market_region) : 1) || 1))}]`
+                //before saturation, but with the region's demand (data/market_demand.js)
+                const demand = (is_trade && current_location?.market_region) ? get_market_demand({item, region: current_location.market_region, is_selling: !options?.trader}) : 1;
+                item_tooltip += ` [originally ${format_money(round_item_price(item.getBaseValue({quality, region:current_location?.market_region}) * ((options && options.trader) ? NPCRegistry.get(current_trader).getTraderComponent().getProfitMargin(current_location.market_region) : 1) * demand || 1))}]`
             }
+        }
+        if(is_trade && current_location?.market_region) {
+            item_tooltip += get_market_demand_note(item, current_location.market_region);
         }
     }
 
@@ -1383,7 +1414,30 @@ function update_displayed_trader() {
     action_div.style.display = "none";
     trade_div.style.display = "inherit";
     document.getElementById("trader_cost_mult_value").textContent = `${Math.round(100 * (NPCRegistry.get(current_trader).getTraderComponent().getProfitMargin(current_location.market_region)))}%`
+    update_displayed_market_rush();
     update_displayed_trader_inventory();
+}
+
+/**
+ * the weekly rush of the trader's market region, if there's one this week (data/market_demand.js)
+ */
+function update_displayed_market_rush() {
+    const rush_div = document.getElementById("trader_market_rush");
+    if(!rush_div) {
+        return;
+    }
+    const rush = get_market_rush();
+    if(current_location?.market_region && rush.region === current_location.market_region) {
+        rush_div.textContent = `Wanted this week: ${rush.material_type} (×${rush.multiplier} when sold)`;
+        rush_div.style.display = "block";
+    } else if(regression_state.memories?.["Market rushes"]) {
+        //the "Atlas of markets" (book) gives the memory: the rush of another region
+        rush_div.textContent = `Wanted this week in the ${rush.region}: ${rush.material_type} (×${rush.multiplier} when sold there)`;
+        rush_div.style.display = "block";
+    } else {
+        rush_div.textContent = "";
+        rush_div.style.display = "none";
+    }
 }
 
 function update_displayed_storage() {
@@ -1729,7 +1783,7 @@ function update_displayed_trader_inventory({item_key, trader_sorting="name", sor
                 tooltip_div.replaceWith(create_item_tooltip(inventory[inventory_key].item, {trader: true}, true));
 
                 const price_span = trader_item_divs[inventory_key].getElementsByClassName("item_value")[0];
-                set_HTML(price_span, `${format_money(round_item_price(inventory[inventory_key].item.getValue({region: current_location.market_region, multiplier: (trader.getProfitMargin(current_location.market_region) || 1)})), true)}`);
+                set_HTML(price_span, `${format_money(round_item_price(inventory[inventory_key].item.getValue({region: current_location.market_region, multiplier: (trader.getProfitMargin(current_location.market_region) || 1), is_selling: false})), true)}`);
             }
         });
 
@@ -2222,6 +2276,19 @@ function create_inventory_item_div({key, item_count, target, is_equipped, trade_
                 insert_HTML(item_equip_span, "[equip]")
                 item_equip_span.classList.add("equip_item_button", "item_controls");
                 item_additional.appendChild(item_equip_span);
+
+                //taking it apart (salvage.js); favourites are kept
+                if(!favourite_items[key] && !get_salvage_obstacle(target_item)) {
+                    const salvage_button = document.createElement("span");
+                    salvage_button.classList.add("salvage_item_button", "item_controls");
+                    salvage_button.innerText = "[salvage]";
+                    salvage_button.title = "Take it apart for its parts (shift+click: all of them that aren't favourites)";
+                    salvage_button.addEventListener("click", (event) => {
+                        event.stopPropagation();
+                        window.salvage_item(key, {all: event.shiftKey});
+                    });
+                    item_additional.appendChild(salvage_button);
+                }
             } else {
                 let item_unequip_div = document.createElement("div");
                 insert_HTML(item_unequip_div, "[take off]")
@@ -2236,7 +2303,7 @@ function create_inventory_item_div({key, item_count, target, is_equipped, trade_
 
     if(!target_item.tags.unsellable) {
         item_additional.appendChild(create_trade_buttons());
-        insert_HTML(item_value_span, `${format_money(round_item_price(target_item.getValue({region: current_location?.market_region, multiplier: price_multiplier})), true)}`);
+        insert_HTML(item_value_span, `${format_money(round_item_price(target_item.getValue({region: current_location?.market_region, multiplier: price_multiplier, is_selling: target !== "trader"})), true)}`);
     } else {
         item_control_div.setAttribute("data-unsellable", "true");
         clear_HTML_content(item_value_span);
@@ -2312,8 +2379,13 @@ function update_displayed_book(book_id) {
     item_divs[book_key].getElementsByClassName("item_book")[0].appendChild(create_item_tooltip(book));
 
 
-    let percent = Math.min(book_stats[book_id].accumulated_time / book_stats[book_id].required_time, 1);
-    document.getElementById("action_progress_bar").style.width = 385*percent+"px";
+    //the bar is only there while the book is being read: end_reading() redraws the location before calling this, and a book
+    //can be redrawn while something else is going on (it threw, which skipped the finished book's bonuses and stopped the game loop)
+    const progress_bar = document.getElementById("action_progress_bar");
+    if(progress_bar && get_current_book() === book_id) {
+        const percent = Math.min(book_stats[book_id].accumulated_time / book_stats[book_id].required_time, 1);
+        progress_bar.style.width = 385*percent+"px";
+    }
 }
 
 function update_displayed_normal_location(location) {
@@ -2399,6 +2471,24 @@ function update_displayed_normal_location(location) {
         location_choice_divs["storage"] = open_storage_div;
         //action_div.appendChild(start_sleeping_div);
         //action_div.appendChild(open_storage_div);
+    }
+
+    ///////////////////////////////////////////////
+    //add the upgrades of an owned home (properties.js)
+
+    if(location.property && location.isUnlocked() && get_available_property_upgrades(location.id).length > 0) {
+        location_choice_divs["property_upgrades"] = create_location_choice_dropdown({name: "Improve your home", icon: "handyman", class_name: "choice_property"});
+
+        location_choice_divs["property_upgrades"].append(...create_location_choices({location: location, category: "property_upgrade"}));
+    }
+
+    /////////////////////////////////
+    //add the garden's plots (garden.js)
+
+    if(is_garden_available(location.id, get_garden_condition_checker())) {
+        location_choice_divs["garden"] = create_location_choice_dropdown({name: "Tend the garden", icon: "local_florist", class_name: "choice_garden"});
+
+        location_choice_divs["garden"].append(...create_garden_choices(location));
     }
     
     ////////////////////////////////////
@@ -2638,6 +2728,117 @@ function create_contract_choices(location) {
 }
 
 /**
+ * @param {Number} minutes
+ * @returns {String} rounded up to hours, e.g. "1D 5h"
+ */
+function format_garden_time(minutes) {
+    return format_time({time: {minutes: Math.max(60, Math.ceil(minutes / 60) * 60)}}).trim();
+}
+
+/**
+ * @param {String} label text of the button
+ * @param {String} handler name of the window function, called with the plot index (and the seed id, if given)
+ * @param {Number} plot_index
+ * @param {Object} [options]
+ * @param {String} [options.seed_id]
+ * @param {String} [options.obstacle] shown as the title of a disabled button
+ * @returns {HTMLElement}
+ */
+function create_garden_button(label, handler, plot_index, {seed_id, obstacle} = {}) {
+    const button = document.createElement("span");
+    button.classList.add("garden_action");
+    button.textContent = `[${label}]`;
+    button.dataset.plot_index = plot_index;
+    if(seed_id) {
+        button.dataset.seed_id = seed_id;
+    }
+    if(obstacle) {
+        button.classList.add("garden_action_disabled");
+        button.title = obstacle;
+    } else {
+        button.addEventListener("click", (event) => {
+            event.stopPropagation();
+            if(seed_id) {
+                window[handler](plot_index, seed_id);
+            } else {
+                window[handler](plot_index);
+            }
+        });
+    }
+    return button;
+}
+
+/**
+ * @param {Location} location a location with a garden (data/garden.js)
+ * @returns {Array} an entry for each plot: what grows in it, and what can be done with it
+ */
+function create_garden_choices(location) {
+    const condition_checker = get_garden_condition_checker();
+    const seeds = Object.values(character.getItems()).filter(stack => stack.item.tags?.seed && stack.count > 0)
+                    .map(stack => stack.item.id).filter((seed_id, index, list) => list.indexOf(seed_id) === index);
+
+    return get_garden_plots(location.id).map((plot, plot_index) => {
+        const entry = document.createElement("div");
+        entry.classList.add("location_choice", "garden_plot");
+        entry.dataset.plot_index = plot_index;
+
+        const text = document.createElement("span");
+        text.classList.add("garden_plot_text");
+        const crop = crops[plot?.crop];
+        const buttons = [];
+
+        if(!plot || !crop) {
+            text.textContent = `Plot ${plot_index + 1}: empty`;
+            if(seeds.length === 0) {
+                text.textContent += " (you have no seeds)";
+            }
+            seeds.forEach(seed_id => {
+                buttons.push(create_garden_button(`plant ${seed_id}`, "plant_seed", plot_index,
+                    {seed_id, obstacle: get_plant_obstacle(location.id, plot_index, seed_id, condition_checker)}));
+            });
+        } else if(plot.state === "ripe") {
+            entry.classList.add("garden_plot_ripe");
+            text.textContent = `Plot ${plot_index + 1}: ${crop.product}, ripe`;
+            if(!crop.never_wilts) {
+                const wilts_in = config.garden_wilt_days * 24 * 60 - (get_world_minutes(current_game_time) - plot.ripe_since);
+                text.textContent += ` (wilts in ${format_garden_time(wilts_in)})`;
+            }
+            buttons.push(create_garden_button("harvest", "harvest_garden_plot", plot_index));
+        } else if(plot.state === "wilted") {
+            entry.classList.add("garden_plot_wilted");
+            text.textContent = `Plot ${plot_index + 1}: wilted ${crop.product}`;
+            buttons.push(create_garden_button("clear", "harvest_garden_plot", plot_index));
+        } else {
+            const progress = Math.floor(100 * get_plot_progress(plot));
+            if(!plot.sprouted) {
+                text.textContent = `Plot ${plot_index + 1}: ${crop.product}, waiting for a full moon to sprout`;
+            } else if(!crop.seasons.includes(current_game_time.getSeason())) {
+                text.textContent = `Plot ${plot_index + 1}: ${crop.product}, ${progress}% grown, resting until ${crop.seasons.map(season => season.toLowerCase()).join(" or ")}`;
+            } else {
+                text.textContent = `Plot ${plot_index + 1}: ${crop.product}, ${progress}% grown (about ${format_garden_time(get_plot_time_left(plot))} left)`;
+            }
+            buttons.push(create_garden_button("dig up", "dig_up_garden_plot", plot_index));
+        }
+
+        entry.append(text, ...buttons);
+        return entry;
+    });
+}
+
+/**
+ * redraws the garden dropdown of the location in place (keeping it expanded), if it's the current one and it's shown
+ * @param {Location} location
+ */
+function update_displayed_garden(location) {
+    const dropdown = location_choice_divs["garden"];
+    if(!location || location.id !== current_location?.id || !dropdown?.isConnected) {
+        return;
+    }
+    dropdown.querySelectorAll(".garden_plot").forEach(elem => elem.remove());
+    dropdown.append(...create_garden_choices(location));
+}
+
+/**
  * redraws the contract dropdown of the current location in place (keeping it expanded), if it's shown
  */
 function update_displayed_contracts() {
@@ -2812,6 +3013,34 @@ function create_location_choices({location, category, is_combat = false}) {
             property_div.appendChild(property_tooltip);
 
             choice_list.push(property_div);
+        });
+    } else if (category === "property_upgrade") {
+        get_available_property_upgrades(location.id).forEach(upgrade_id => {
+            const upgrade = property_upgrades[upgrade_id];
+            const upgrade_div = document.createElement("div");
+            upgrade_div.setAttribute("data-property_upgrade", upgrade_id);
+            if(has_property_upgrade(location.id, upgrade_id)) {
+                insert_HTML(upgrade_div, `<i class="material-icons location_choice_icon">check_box</i> ${upgrade.name} (installed)`);
+                upgrade_div.classList.add("property_upgrade_installed", "location_choice");
+            } else {
+                const affordability_class = get_property_upgrade_obstacle(location.id, upgrade_id) ? " property_unaffordable" : "";
+                const costs = [format_money(upgrade.price), ...upgrade.materials.map(material => format_upgrade_material(material))];
+                insert_HTML(upgrade_div, `<i class="material-icons location_choice_icon">check_box_outline_blank</i> Get a [${upgrade.name}]: <span class="property_price${affordability_class}">${costs.join(", ")}</span>`);
+                upgrade_div.classList.add("start_property_upgrade", "location_choice");
+                upgrade_div.setAttribute("onclick", "buy_property_upgrade(this.getAttribute('data-property_upgrade'));");
+            }
+
+            const upgrade_tooltip = document.createElement("div");
+            upgrade_tooltip.classList.add("job_tooltip");
+            let tooltip_content = `${upgrade.description}<br><br>` + get_property_upgrade_effect_lines(location, upgrade).map(line => `- ${line}`).join("<br>");
+            const obstacle = has_property_upgrade(location.id, upgrade_id) ? null : get_property_upgrade_obstacle(location.id, upgrade_id);
+            if(obstacle) {
+                tooltip_content += `<br><br><i>${obstacle}</i>`;
+            }
+            insert_HTML(upgrade_tooltip, tooltip_content);
+            upgrade_div.appendChild(upgrade_tooltip);
+
+            choice_list.push(upgrade_div);
         });
     } else if (category === "contracts") {
         choice_list.push(...create_contract_choices(location));
@@ -3334,6 +3563,33 @@ function close_crafting_window() {
  * @param {*} location a location with a property component
  * @returns {Array} short plain-text descriptions of what owning it gives
  */
+/**
+ * @param {Location} location a home
+ * @param {PropertyUpgrade} upgrade
+ * @returns {Array} what the upgrade does in that home, as lines of text (effects that don't apply there are left out)
+ */
+function get_property_upgrade_effect_lines(location, upgrade) {
+    const lines = [];
+    const effects = upgrade.effects;
+    if(location.housing) {
+        if(effects.sleep_multiplier) {
+            lines.push(`sleep heals, rests and trains your Sleeping skill ${effects.sleep_multiplier}× as fast`);
+        }
+        if(effects.wound_healing_minutes) {
+            lines.push(`${effects.wound_healing_minutes/60} hours of sleep heal your wounds, instead of ${config.wound_healing_sleep_minutes/60}`);
+        }
+        if(effects.warm_sleep) {
+            lines.push("you don't get cold while you sleep here");
+        }
+    }
+    Object.keys(effects.crafting_tiers || {}).forEach(category => {
+        if(location.crafting?.tiers[category] > 0) {
+            lines.push(`${translate("ui " + category)} ${translate("word tier")} +${effects.crafting_tiers[category]}`);
+        }
+    });
+    return lines;
+}
+
 function get_property_benefits(location) {
     const benefits = [];
     if(location.housing?.isUnlocked()) {
@@ -4505,6 +4761,15 @@ function create_temperature_tooltip() {
     tooltip.id = "temperature_tooltip";
     clear_HTML_content(tooltip);
     let html_content = `Moon phase: <strong>${current_game_time.getMoonPhaseName(current_game_time.getMoonPhase())}</strong><br><br>`;
+    //the "Almanac of rains" (book): the rain cycle (weather.js) of the next days
+    const forecast_days = get_book_effect("rain_forecast_days");
+    if(forecast_days > 0) {
+        const days = [];
+        for(let i = 1; i <= forecast_days; i++) {
+            days.push(`${i === 1 ? "tomorrow" : `in ${i} days`}: ${is_rain_day(current_game_time.day_count + i) ? "<strong>rain</strong>" : "dry"}`);
+        }
+        html_content += `Forecast: ${days.join(", ")}<br><br>`;
+    }
     if(!game_options.use_uncivilised_temperature_scale) {
         html_content += `Lowest tolerable temperature: <strong>${Math.round(10*(lowest_tolerable_temperature - cold_tolerance))/10}</strong>`;
         html_content += `<br>(<strong>${lowest_tolerable_temperature}</strong> base minus <strong>${Math.round(10*cold_tolerance)/10}</strong> cold protection)<br>`;
@@ -5747,6 +6012,13 @@ function create_bestiary_entry_tooltip(enemy_name) {
         tooltip_memory.innerText = translate(enemy.memory_note.text);
         bestiary_tooltip.appendChild(tooltip_memory);
     }
+    //what a book says about it (the guardians, "Hunter's notes on guardians")
+    if(enemy.book_note && is_book_read(enemy.book_note.book)) {
+        const tooltip_book = document.createElement("div");
+        tooltip_book.classList.add("bestiary_book_note");
+        tooltip_book.innerText = `${enemy.book_note.book}: ${translate(enemy.book_note.text)}`;
+        bestiary_tooltip.appendChild(tooltip_book);
+    }
 
     bestiary_tooltip.appendChild(tooltip_xp);
     bestiary_tooltip.appendChild(tooltip_tags);
@@ -6925,10 +7197,42 @@ function get_world_event_fate_text(event) {
  * @returns {HTMLElement} the world events the hero remembers, in order, with whether each is still to come when they wake up
  *                        (in the limbo, the game's time is already the time of the destination); null if they remember none
  */
+/**
+ * @returns {HTMLElement} the weekly rushes (data/market_demand.js) of the next weeks, from the one the hero wakes up in;
+ * shown in the chronicle with the memory "Market rushes"
+ */
+function create_limbo_market_rushes() {
+    const container = document.createElement("div");
+    container.id = "limbo_market_rushes";
+
+    const title = document.createElement("div");
+    title.classList.add("limbo_world_event_name");
+    title.textContent = "Market rushes";
+    title.title = translate(memories["Market rushes"].description);
+    container.appendChild(title);
+
+    get_next_market_rushes(config.market_rushes_shown).forEach((rush, index) => {
+        const row = document.createElement("div");
+        row.classList.add("limbo_market_rush");
+        let when;
+        if(index === 0) {
+            when = "This week";
+        } else if(index === 1) {
+            when = "Next week";
+        } else {
+            when = `In ${index} weeks`;
+        }
+        row.textContent = `${when}: the ${rush.region} market wants ${rush.material_type} (×${rush.multiplier})`;
+        container.appendChild(row);
+    });
+    return container;
+}
+
 function create_limbo_chronicle() {
     const all_events = Object.values(world_events).sort((a, b) => a.getStartMinutes() - b.getStartMinutes());
     const known = all_events.filter(event => regression_state.memories?.[event.memory]);
-    if(known.length === 0) {
+    const knows_rushes = !!regression_state.memories?.["Market rushes"];
+    if(known.length === 0 && !knows_rushes) {
         return null;
     }
     const now = get_world_minutes(current_game_time);
@@ -6984,6 +7288,10 @@ function create_limbo_chronicle() {
         row.append(name, description);
         container.appendChild(row);
     });
+
+    if(knows_rushes) {
+        container.appendChild(create_limbo_market_rushes());
+    }
 
     if(known.length < all_events.length) {
         const unknown = document.createElement("div");
@@ -7658,7 +7966,7 @@ export {
     update_displayed_money,
     log_message,
     clear_action_div,
-    update_displayed_normal_location, update_displayed_combat_location,
+    update_displayed_normal_location, update_displayed_combat_location, update_displayed_garden,
     log_loot, log_location_xp,
     update_displayed_equipment, update_displayed_health, update_displayed_stamina, update_displayed_stats, update_displayed_effects, update_displayed_effect_durations,
     capitalize_first_letter,

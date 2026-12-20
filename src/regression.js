@@ -821,12 +821,17 @@ function is_next_defeat_deadly() {
  * @param {Number} minutes slept in this tick
  * @returns {Boolean} whether wounds were healed just now
  */
-function add_sleep_time(minutes) {
+/**
+ * @param {Number} minutes of sleep to add to the streak
+ * @param {Number} [required] minutes of uninterrupted sleep that heal all wounds (less in a feather bed, properties.js)
+ * @returns {Boolean} if the wounds were healed now
+ */
+function add_sleep_time(minutes, required = config.wound_healing_sleep_minutes) {
     if(wound_state.wounds === 0) {
         return false;
     }
     wound_state.sleep_streak += minutes;
-    if(wound_state.sleep_streak >= config.wound_healing_sleep_minutes) {
+    if(wound_state.sleep_streak >= required) {
         wound_state.wounds = 0;
         return true;
     }
@@ -1107,6 +1112,11 @@ function build_regressed_save({fresh, previous, hero_id, property_ids = [], path
                     save.availabilities.location[availability_id] = previous.availabilities.location[availability_id];
                 }
             });
+            //and so are its upgrades (properties.js); the garden is not, it's part of the world
+            if(previous.property_upgrades?.[property_id]?.length) {
+                save.property_upgrades ||= {};
+                save.property_upgrades[property_id] = structuredClone(previous.property_upgrades[property_id]);
+            }
         });
     }
     if(kept.paths) {

@@ -1,6 +1,7 @@
 "use strict";
 
 import { character } from "./character.js";
+import { config } from "../config.js";
 import { get_crafting_quality_caps } from "../crafting_recipes.js";
 import { Skill } from "../models/skill.js";
 import { availabilities } from "./component_references.js";
@@ -2410,6 +2411,23 @@ Multiplies AP with daggers by ${Math.round((character.getTotalSkillCoefficient({
             },
         }
     });
+    skills["Salvaging"] = new Skill({
+        //taking equipment apart (src/salvage.js, salvage_item() in main.js): the parts come back at a better quality with the level
+        skill_id: "Salvaging",
+        names: {0: "Salvaging"},
+        description: "Taking apart what you no longer need, to get back what it was made of",
+        category: skill_category_crafting,
+        parent_skill: "Crafting mastery",
+        base_xp_cost: 40,
+        xp_scaling: 1.5,
+        max_level: 40,
+        get_effect_description: () => {
+            const level = Math.min(skills["Salvaging"].max_level, character.getTotalSkillLevel("Salvaging"));
+            const share = config.salvage_quality_min + (config.salvage_quality_max - config.salvage_quality_min) * level / skills["Salvaging"].max_level;
+            return `Parts come back at ${Math.round(share * 100)}% of the item's quality`;
+        },
+    });
+
     skills["Woodworking"] = new Skill({
         skill_id: "Woodworking", 
         names: {0: "Woodworking"}, 

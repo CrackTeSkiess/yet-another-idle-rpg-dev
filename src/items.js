@@ -46,6 +46,7 @@ import { update_bestiary_entry_tooltip } from "./display.js";
 import AvailabilityComponent from "./components/availability_component.js";
 import { availabilities, availability_havers } from "./data/component_references.js";
 import { Rewards } from "./rewards.js";
+import { get_market_demand } from "./data/market_demand.js";
 import { gem_list, gem_tiers, get_gem_value, get_socket_category, get_socket_count, get_gem_bonus, add_gem_bonus, sort_gems } from "./data/gems.js";
 
 availabilities["item"] = {};
@@ -257,12 +258,26 @@ class Item {
         }
     }
 
-    getValue({quality, region, multiplier}) {
+    /**
+     * @param {Object} param0
+     * @param {Number} [param0.quality]
+     * @param {String} [param0.region] market region: applies its saturation and its demand (data/market_demand.js)
+     * @param {Number} [param0.multiplier] e.g. a trader's profit margin
+     * @param {Boolean} [param0.is_selling] false for a price the hero buys at (the demand moves it half as much)
+     * @returns 
+     */
+    getValue({quality, region, multiplier, is_selling = true}) {
         quality = quality || this.quality || 100;
-        if(!this.saturates_market || !region) {
+        if(!region) {
             return this.getBaseValue({quality, multiplier});
+        }
+
+        const demand = get_market_demand({item: this, region, is_selling});
+        if(!this.saturates_market) {
+            const value = this.getBaseValue({quality, multiplier});
+            return demand === 1 ? value : Math.max(1, round_item_price(value * demand));
         } else {
-            return this.getValueWithSaturation(region, multiplier);
+            return this.getValueWithSaturation(region, (multiplier ?? 1) * demand);
         }
     }
 
@@ -280,6 +295,9 @@ class Item {
      * @returns
      */
     getValueOfMultiple({additional_traded_count = 0, count, region, price_multiplier = 1, is_selling = true, stop_multiplier_at = Infinity}) {
+        //regional demand (data/market_demand.js); it moves buying prices half as much
+        price_multiplier *= get_market_demand({item: this, region, is_selling});
+
         if(!this.saturates_market) {
             //doesn't saturate market, so it's literally just price * count
             return round_item_price(this.getBaseValue()*price_multiplier) * count;
@@ -1159,6 +1177,8 @@ class BookData{
         finish_reward = {},
         bonuses = {}, //xp/stat bonuses
         rewards = {}, //unlocks, etc
+        effects = {}, //what the book changes in other systems once read, see book_effect_kinds and get_book_effect()
+        stance_unlock, //{skill, level, stance}: a stance manual teaches the stance once the weapon skill reaches that level (main.js, check_book_stance_unlocks)
     }) {
         this.required_time = required_time;
         this.accumulated_time = 0;
@@ -1167,10 +1187,52 @@ class BookData{
         this.finish_reward = finish_reward;
         this.bonuses = bonuses;
         this.rewards = new Rewards(rewards);
+        this.effects = effects;
+        this.stance_unlock = stance_unlock;
     }
 }
 
 const book_stats = {};
+
+/**
+ * the effects a read book can have on other systems (BookData.effects), and how those of several books add up:
+ * "multiplier" (multiplied together, 1 without any), "max" (the highest, 0 without any)
+ */
+const book_effect_kinds = {
+    guild_xp_multiplier: "multiplier", //guild xp of contracts (main.js, get_contract_rewards)
+    blessing_duration_multiplier: "multiplier", //blessings of the temple altar (main.js, grant_blessing)
+    garden_growth_multiplier: "multiplier", //growth of crops (garden.js, get_growth_multiplier)
+    rain_forecast_days: "max", //days of rain forecast in the weather tooltip (display.js)
+};
+
+/**
+ * @param {String} effect a key of book_effect_kinds
+ * @returns {Number} the effect of all the books read
+ */
+function get_book_effect(effect) {
+    const kind = book_effect_kinds[effect];
+    let result = kind === "multiplier" ? 1 : 0;
+    Object.keys(book_stats).forEach(book_id => {
+        const value = book_stats[book_id].effects?.[effect];
+        if(value === undefined || !item_templates[book_id]?.isFinished()) {
+            return;
+        }
+        if(kind === "multiplier") {
+            result *= value;
+        } else {
+            result = Math.max(result, value);
+        }
+    });
+    return result;
+}
+
+/**
+ * @param {String} book_id
+ * @returns {Boolean} whether the book was read to the end
+ */
+function is_book_read(book_id) {
+    return !!item_templates[book_id]?.isFinished();
+}
 
 class Book extends Item {
     constructor(item_data) {
@@ -1478,6 +1540,96 @@ book_stats["Tragedy of the wise master"] = new BookData({
     }
 });
 
+//books that open the newer systems (docs/gameplay.md item 18): stance manuals, guild, weather, markets, salvaging, garden, temple, guardians
+//stance manuals: the weapon's stance at skill 5 instead of the milestone at 10 (combat_stances.js), sold by the town's weapon trader
+[
+    {book: "Manual of the riposte", skill: "Swords", stance: "riposte", stance_skill: "Riposte"},
+    {book: "Manual of the long reach", skill: "Spears", stance: "long reach", stance_skill: "Long reach"},
+    {book: "Manual of the cleave", skill: "Axes", stance: "cleave", stance_skill: "Cleave"},
+    {book: "Manual of the shattering blow", skill: "Hammers", stance: "shattering blow", stance_skill: "Shattering blow"},
+    {book: "Manual of the flurry", skill: "Daggers", stance: "flurry", stance_skill: "Flurry"},
+].forEach(({book, skill, stance, stance_skill}) => {
+    book_stats[book] = new BookData({
+        required_time: 360,
+        literacy_xp_rate: 2,
+        stance_unlock: {skill, level: 5, stance},
+        bonuses: {
+            xp_multipliers: {
+                [stance_skill]: 1.25,
+            },
+        },
+    });
+});
+
+book_stats["Guild charter"] = new BookData({
+    required_time: 120,
+    literacy_xp_rate: 2,
+    effects: {
+        guild_xp_multiplier: 1.1,
+    },
+});
+
+book_stats["Almanac of rains"] = new BookData({
+    required_time: 180,
+    literacy_xp_rate: 2,
+    effects: {
+        rain_forecast_days: 3,
+    },
+});
+
+book_stats["Atlas of markets"] = new BookData({
+    required_time: 300,
+    literacy_xp_rate: 3,
+    rewards: {
+        memories: ["Market rushes"],
+    },
+    bonuses: {
+        xp_multipliers: {
+            Haggling: 1.1,
+        },
+    },
+});
+
+book_stats["Salvager's handbook"] = new BookData({
+    required_time: 240,
+    literacy_xp_rate: 2,
+    bonuses: {
+        xp_multipliers: {
+            Salvaging: 1.5,
+        },
+    },
+});
+
+book_stats["Gardener's calendar"] = new BookData({
+    required_time: 240,
+    literacy_xp_rate: 2,
+    rewards: {
+        flags: ["has_gardeners_calendar"], //the village trader sells moonpetal and everbloom seeds (data/inventory_templates.js)
+    },
+    effects: {
+        garden_growth_multiplier: 1.1,
+    },
+});
+
+book_stats["Lives of the saints"] = new BookData({
+    required_time: 300,
+    literacy_xp_rate: 3,
+    bonuses: {
+        xp_multipliers: {
+            Piety: 1.5,
+        },
+    },
+    effects: {
+        blessing_duration_multiplier: 1.1,
+    },
+});
+
+book_stats["Hunter's notes on guardians"] = new BookData({
+    required_time: 360,
+    literacy_xp_rate: 4,
+    //the guardians' traits in the bestiary: enemies with a book_note for this book (enemies.js)
+});
+
 //books
 (()=>{
     item_templates["ABC for kids"] = new Book({
@@ -1540,6 +1692,65 @@ book_stats["Tragedy of the wise master"] = new BookData({
         flavor_description: "Ironic...",
         additional_description: "The story is deeply tragic yet also highly stimulating intellectually, containing a set of dichotomies "
                                +"complex enough that an entire thesis could be written about them",
+    });
+
+    [
+        {book: "Manual of the riposte", weapon: "sword", text: "how to turn a parried blow into an opening"},
+        {book: "Manual of the long reach", weapon: "spear", text: "how to keep two enemies at the point of a spear"},
+        {book: "Manual of the cleave", weapon: "axe", text: "how to carry an axe's swing through more than one enemy"},
+        {book: "Manual of the shattering blow", weapon: "hammer", text: "how to put the whole body behind a single hammer blow"},
+        {book: "Manual of the flurry", weapon: "dagger", text: "how to strike with a dagger faster than an enemy can follow"},
+    ].forEach(({book, weapon, text}) => {
+        item_templates[book] = new Book({
+            name: book,
+            description: `A fighting manual of the adventurers' guild, explaining ${text}`,
+            value: 400,
+            additional_description: `Teaches its stance once your ${weapon} skill reaches level 5, instead of 10`,
+        });
+    });
+    item_templates["Guild charter"] = new Book({
+        name: "Guild charter",
+        description: "The rules of the adventurers' guild, handed to every new member. Mostly about what happens to those who don't follow them",
+        value: 50,
+        additional_description: "Contracts: the board offers new ones every week, more of them and harder ones with each rank. "
+                               +"Kills and gathering count from the moment a contract is taken, deliveries are taken from your bag when you hand it in. "
+                               +"Guild xp opens the exam to the next rank. Artisans' commissions come one at a time, a new one a few days after the last, "
+                               +"and every tenth one handed in earns a gift",
+    });
+    item_templates["Almanac of rains"] = new Book({
+        name: "Almanac of rains",
+        description: "A farmer's almanac that claims the rains come back in a cycle that never changes. Oddly, it seems to be right",
+        value: 250,
+        additional_description: "The weather tooltip shows the rain of the next three days",
+    });
+    item_templates["Atlas of markets"] = new Book({
+        name: "Atlas of markets",
+        description: "A merchant's atlas of what sells where, with a calendar of the weeks when one region suddenly wants a material more than anything",
+        value: 1200,
+        additional_description: "Trade windows show which region wants what this week, and you'll remember the coming weeks' rushes",
+    });
+    item_templates["Salvager's handbook"] = new Book({
+        name: "Salvager's handbook",
+        description: "A smith's notes on taking apart old gear without ruining the parts",
+        value: 400,
+    });
+    item_templates["Gardener's calendar"] = new Book({
+        name: "Gardener's calendar",
+        description: "A calendar of sowing and harvest, with notes on the rarer flowers that only open under the full moon or never wither",
+        value: 300,
+        additional_description: "Crops grow 10% faster, and the village market sells moonpetal and everbloom seeds",
+    });
+    item_templates["Lives of the saints"] = new Book({
+        name: "Lives of the saints",
+        description: "The lives of those the temple honours, and the prayers each of them was known for",
+        value: 500,
+        additional_description: "Blessings of the altar last 10% longer",
+    });
+    item_templates["Hunter's notes on guardians"] = new Book({
+        name: "Hunter's notes on guardians",
+        description: "A worn notebook passed between the guild's best hunters, about the oldest beasts of each land and how they fight",
+        value: 800,
+        additional_description: "The bestiary shows what the notes say about the guardians you have fought",
     });
 	
 })();
@@ -2136,6 +2347,38 @@ book_stats["Tragedy of the wise master"] = new BookData({
         description: "A flower that never withers, even long after being picked. Legends claim it can mend any wound",
         value: 250,
         material_type: "healing herb",
+    });
+
+    //seeds, planted in a garden (garden.js, data/garden.js)
+    item_templates["Golmoon seeds"] = new OtherItem({
+        name: "Golmoon seeds",
+        description: "A pouch of flat brown seeds. Planted in a garden in spring, summer or autumn, they grow into Golmoon leaves in a few days",
+        value: 4,
+        tags: {seed: true},
+    });
+    item_templates["Oneberry seeds"] = new OtherItem({
+        name: "Oneberry seeds",
+        description: "A pouch of tiny blue seeds. Planted in a garden in summer or autumn, they grow into Oneberry bushes in a few days",
+        value: 4,
+        tags: {seed: true},
+    });
+    item_templates["Herb seeds"] = new OtherItem({
+        name: "Herb seeds",
+        description: "A mix of parsley, sage, rosemary and thyme seeds. Planted in a garden from spring to autumn, they're ready in two days",
+        value: 5,
+        tags: {seed: true},
+    });
+    item_templates["Moonpetal seeds"] = new OtherItem({
+        name: "Moonpetal seeds",
+        description: "Pale, almost translucent seeds. Planted in a garden, they wait for a full moon to sprout",
+        value: 25,
+        tags: {seed: true},
+    });
+    item_templates["Everbloom seed"] = new OtherItem({
+        name: "Everbloom seed",
+        description: "A single seed, warm to the touch. Planted in a garden, it grows very slowly into a flower that never withers",
+        value: 120,
+        tags: {seed: true},
     });
     item_templates["Aeonite ore"] = new Material({
         name: "Aeonite ore",
@@ -4809,7 +5052,7 @@ export {
     Material, WeaponComponent, ArmorComponent, ShieldComponent, Amulet, Ring, Gem,
     getItem, getItemFromKey,
     round_item_price, getArmorSlot, getEquipmentValue,
-    book_stats, BookData,
+    book_stats, BookData, book_effect_kinds, get_book_effect, is_book_read,
     rarity_multipliers,
     getItemRarity
 };

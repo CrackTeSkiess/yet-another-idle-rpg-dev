@@ -28,7 +28,7 @@ const reputation_tiers = {
             rewards: {items: [{item: "Healing balm", count: 5}]},
         },
         {
-            message: "The villagers have started to count on you. The old craftsman sends you a few of his best balms, \"for the road\"",
+            message: "The villagers have started to count on you. The old craftsman sends you a few of his best balms, \"for the road\", and the elder lends you a plot of land in the village to grow what you like",
             rewards: {items: [{item: "Thick healing balm", count: 3}]},
         },
         {

@@ -993,6 +993,34 @@ input[type=checkbox], input[type=radio] {
 	opacity: 0.6;
 }
 
+/* garden plots (garden.js) */
+.garden_action {
+	margin-left: 6px;
+	cursor: pointer;
+	color: var(--location_choice_color, inherit);
+	text-decoration: underline dotted;
+}
+.garden_action:hover {
+	filter: brightness(1.3);
+}
+.garden_action_disabled {
+	opacity: 0.5;
+	cursor: not-allowed;
+}
+.garden_plot_ripe .garden_plot_text {
+	color: #2e8b2e;
+	font-weight: bold;
+}
+.garden_plot_wilted .garden_plot_text {
+	color: #8b6b3a;
+	font-style: italic;
+}
+
+.property_upgrade_installed {
+	opacity: 0.7;
+	cursor: default;
+}
+
 /* contract boards and commissions (contracts.js) */
 .location_choice_dropdown:not(.location_choice_dropdown_expanded) .contract_entry {
 	display: none;
@@ -3680,6 +3708,29 @@ i {
 	padding-right: 5px;
 }
 
+#trader_market_rush {
+	display: none;
+	clear: both;
+	padding: 2px 5px;
+	color: gold;
+	font-size: 14px;
+}
+
+.market_demand_high {
+	color: #2e8b2e;
+	font-weight: bold;
+}
+
+.market_demand_low {
+	color: #b5651d;
+	font-weight: bold;
+}
+
+.market_demand_rush {
+	color: #b8860b;
+	font-style: italic;
+}
+
 #trade_price_text {
 	display: inline-block;
 	width: 80px;
@@ -3800,4 +3851,10 @@ i {
 	margin-top: 5px;
 	font-style: italic;
 	color: #8a7fc0;
+}
+
+.bestiary_book_note {
+	margin-top: 5px;
+	font-style: italic;
+	color: #9a8350;
 }

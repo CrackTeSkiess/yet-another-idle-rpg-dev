@@ -3,14 +3,14 @@ import { activities } from "./activities.js";
 import { character } from "./data/character.js";
 import { dialogues } from "./data/dialogues.js";
 import { enemy_templates } from "./enemies.js";
-import { item_templates } from "./items.js";
+import { item_templates, book_stats, book_effect_kinds } from "./items.js";
 import { locations } from "./data/locations.js";
 import { skills, skill_categories } from "./data/skills.js";
 import { quests } from "./quests.js";
 import { market_region_mapping } from "./market_saturation.js";
 import { translations } from "./translation.js";
 import { recipes } from "./crafting_recipes.js";
-import { get_context, language } from "./main.js";
+import { get_context, language, global_flags } from "./main.js";
 import { translations_for_verifier } from "../locales/english.js";
 import NPCRegistry from "./data/npcs.js";
 import { traders } from "./data/traders.js";
@@ -33,6 +33,11 @@ import { gem_list, gem_tiers, gem_types, socket_categories } from "./data/gems.j
 import { guilds } from "./data/guilds.js";
 import { contract_boards, contract_templates, contract_kinds } from "./data/contracts.js";
 import { stances, weapon_types } from "./combat_stances.js";
+import { market_demand, seasonal_demand, market_rush_materials, get_market_rush } from "./data/market_demand.js";
+import { seasons } from "./game_time.js";
+import { get_salvage_obstacle, get_salvage_result } from "./salvage.js";
+import { property_upgrades } from "./data/property_upgrades.js";
+import { crops, gardens } from "./data/garden.js";
 
 const trc = 1000000; //time rounding precision
 
@@ -865,6 +870,387 @@ function Verify_Game_Objects() {
         console.log(`Finished verifying stances in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound issue in ${stance_results[1]} out of ${stance_results[0]} stances`);
     } else {
         console.log(`Finished verifying ${stance_results[0]} stances in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
+    }
+
+    start_time = performance.now();
+    let market_results = [0,0];
+    console.log("Began verifying market demand.");
+    {
+        //regions are the ones locations use; tags and material types must be on some item, or the rule never applies
+        const market_regions = new Set(Object.values(locations).map(location => location.market_region).filter(region => region));
+        Object.keys(market_region_mapping).forEach(region => market_regions.add(region));
+        const item_tags = new Set();
+        const material_types = new Set();
+        Object.values(item_templates).forEach(item => {
+            Object.keys(item.tags || {}).forEach(tag => item_tags.add(tag));
+            if(item.material_type) {
+                material_types.add(item.material_type);
+            }
+        });
+        const check_rule = (rule, where) => {
+            let has_issue = false;
+            if(!rule.tags && !rule.material_types) {
+                has_issue = true;
+                console.error(`Market demand rule ${where} has neither tags nor material_types`);
+            }
+            (rule.tags || []).forEach(tag => {
+                if(!item_tags.has(tag)) {
+                    has_issue = true;
+                    console.error(`Market demand rule ${where} has a tag "${tag}" that no item has`);
+                }
+            });
+            (rule.material_types || []).forEach(type => {
+                if(!material_types.has(type)) {
+                    has_issue = true;
+                    console.error(`Market demand rule ${where} has a material type "${type}" that no item has`);
+                }
+            });
+            if(typeof rule.multiplier !== "number" || rule.multiplier < 0.7 || rule.multiplier > 1.3 || rule.multiplier === 1) {
+                has_issue = true;
+                console.error(`Market demand rule ${where} has a multiplier "${rule.multiplier}" outside of 0.7 to 1.3 (or of 1)`);
+            }
+            return has_issue;
+        };
+        Object.keys(market_demand).forEach(region => {
+            let has_issue = false;
+            if(!market_regions.has(region)) {
+                has_issue = true;
+                console.error(`Market demand is set for "${region}", which no location has as market_region`);
+            }
+            market_demand[region].forEach((rule, index) => {
+                has_issue = check_rule(rule, `${index} of "${region}"`) || has_issue;
+            });
+            market_results[0]++;
+            market_results[1]+=has_issue;
+            results[0]++;
+            results[1]+=has_issue;
+        });
+        seasonal_demand.forEach((rule, index) => {
+            let has_issue = check_rule(rule, `${index} of seasonal_demand`);
+            if(!Array.isArray(rule.seasons) || rule.seasons.some(season => !seasons.includes(season))) {
+                has_issue = true;
+                console.error(`Seasonal market demand rule ${index} needs an array of seasons from: ${seasons.join(", ")}`);
+            }
+            market_results[0]++;
+            market_results[1]+=has_issue;
+            results[0]++;
+            results[1]+=has_issue;
+        });
+        market_rush_materials.forEach(type => {
+            let has_issue = false;
+            if(!material_types.has(type)) {
+                has_issue = true;
+                console.error(`Market rush material "${type}" is not the material type of any item`);
+            }
+            market_results[0]++;
+            market_results[1]+=has_issue;
+            results[0]++;
+            results[1]+=has_issue;
+        });
+        if(!market_demand[get_market_rush(0).region] || !(config.market_rush_multiplier > 1)) {
+            market_results[0]++;
+            market_results[1]++;
+            results[0]++;
+            results[1]++;
+            console.error(`Weekly market rushes need a region of market_demand and config.market_rush_multiplier above 1`);
+        }
+        if(!(config.market_demand_min > 0 && config.market_demand_min < 1 && config.market_demand_max > 1)) {
+            market_results[0]++;
+            market_results[1]++;
+            results[0]++;
+            results[1]++;
+            console.error(`config.market_demand_min must be between 0 and 1, and config.market_demand_max above 1`);
+        }
+    }
+    end_time = performance.now();
+    if(market_results[1] > 0) {
+        console.log(`Finished verifying market demand in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound issue in ${market_results[1]} out of ${market_results[0]} entries`);
+    } else {
+        console.log(`Finished verifying ${market_results[0]} market demand entries in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
+    }
+
+    start_time = performance.now();
+    let upgrade_results = [0,0];
+    console.log("Began verifying property upgrades.");
+    {
+        const known_effects = ["sleep_multiplier", "wound_healing_minutes", "warm_sleep", "crafting_tiers"];
+        const crafting_categories = Object.keys(recipes);
+        const material_types = new Set(Object.values(item_templates).map(item => item.material_type).filter(type => type));
+        Object.keys(property_upgrades).forEach(upgrade_id => {
+            let has_issue = false;
+            const upgrade = property_upgrades[upgrade_id];
+            if(upgrade.id !== upgrade_id) {
+                has_issue = true;
+                console.error(`Id mismatch: property upgrade "${upgrade_id}" - "${upgrade.id}"`);
+            }
+            if(!(upgrade.price >= 0)) {
+                has_issue = true;
+                console.error(`Property upgrade "${upgrade_id}" has an invalid price "${upgrade.price}"`);
+            }
+            upgrade.materials.forEach(material => {
+                if(material.item_id ? !item_templates[material.item_id] : !material_types.has(material.material_type)) {
+                    has_issue = true;
+                    console.error(`Property upgrade "${upgrade_id}" needs a non-existent item or material type "${material.item_id || material.material_type}"`);
+                }
+                if(!(material.count >= 1)) {
+                    has_issue = true;
+                    console.error(`Property upgrade "${upgrade_id}" needs ${material.count} of "${material.item_id || material.material_type}"`);
+                }
+            });
+            Object.keys(upgrade.effects).forEach(effect => {
+                if(!known_effects.includes(effect)) {
+                    has_issue = true;
+                    console.error(`Property upgrade "${upgrade_id}" has an unknown effect "${effect}" (known: ${known_effects.join(", ")})`);
+                }
+            });
+            Object.keys(upgrade.effects.crafting_tiers || {}).forEach(category => {
+                if(!crafting_categories.includes(category)) {
+                    has_issue = true;
+                    console.error(`Property upgrade "${upgrade_id}" raises the tier of a non-existent crafting category "${category}"`);
+                }
+            });
+            upgrade_results[0]++;
+            upgrade_results[1]+=has_issue;
+            results[0]++;
+            results[1]+=has_issue;
+        });
+        //each upgrade a home lists must exist and do something there
+        Object.values(locations).filter(location => location.property?.upgrades?.length).forEach(location => {
+            let has_issue = false;
+            location.property.upgrades.forEach(upgrade_id => {
+                const upgrade = property_upgrades[upgrade_id];
+                if(!upgrade) {
+                    has_issue = true;
+                    console.error(`Property "${location.id}" lists a non-existent upgrade "${upgrade_id}"`);
+                    return;
+                }
+                const effects = upgrade.effects;
+                const does_something = (location.housing && (effects.sleep_multiplier || effects.wound_healing_minutes || effects.warm_sleep))
+                                        || Object.keys(effects.crafting_tiers || {}).some(category => location.crafting?.tiers[category] > 0);
+                if(!does_something) {
+                    has_issue = true;
+                    console.error(`Upgrade "${upgrade_id}" of property "${location.id}" does nothing there (no bed, or no station of its crafting tiers)`);
+                }
+            });
+            upgrade_results[0]++;
+            upgrade_results[1]+=has_issue;
+            results[0]++;
+            results[1]+=has_issue;
+        });
+    }
+    end_time = performance.now();
+    if(upgrade_results[1] > 0) {
+        console.log(`Finished verifying property upgrades in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound issue in ${upgrade_results[1]} out of ${upgrade_results[0]} upgrades and homes`);
+    } else {
+        console.log(`Finished verifying ${upgrade_results[0]} property upgrades and homes in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
+    }
+
+    start_time = performance.now();
+    let garden_results = [0,0];
+    console.log("Began verifying the garden.");
+    Object.keys(crops).forEach(crop_id => {
+        let has_issue = false;
+        const crop = crops[crop_id];
+        if(crop.id !== crop_id) {
+            has_issue = true;
+            console.error(`Id mismatch: crop "${crop_id}" - "${crop.id}"`);
+        }
+        if(!item_templates[crop.seed]?.tags?.seed) {
+            has_issue = true;
+            console.error(`Crop "${crop_id}" is planted from "${crop.seed}", which is not an item with the "seed" tag`);
+        }
+        if(!item_templates[crop.product]) {
+            has_issue = true;
+            console.error(`Crop "${crop_id}" gives a non-existent item "${crop.product}"`);
+        }
+        if(Object.values(crops).filter(other => other.seed === crop.seed).length > 1) {
+            has_issue = true;
+            console.error(`Crop "${crop_id}" shares its seed "${crop.seed}" with another crop`);
+        }
+        if(!(crop.grow_days > 0)) {
+            has_issue = true;
+            console.error(`Crop "${crop_id}" has an invalid grow_days "${crop.grow_days}"`);
+        }
+        if(!Array.isArray(crop.seasons) || crop.seasons.length === 0 || crop.seasons.some(season => !seasons.includes(season))) {
+            has_issue = true;
+            console.error(`Crop "${crop_id}" needs an array of seasons from: ${seasons.join(", ")}`);
+        }
+        if(!Array.isArray(crop.yield) || !(crop.yield[0] >= 1) || !(crop.yield[1] >= crop.yield[0])) {
+            has_issue = true;
+            console.error(`Crop "${crop_id}" has an invalid yield (needs [min, max], min at least 1)`);
+        }
+        if(!(crop.tier >= 1 && crop.tier <= monster_classes.length)) {
+            has_issue = true;
+            console.error(`Crop "${crop_id}" has a tier "${crop.tier}" outside of 1 to ${monster_classes.length}`);
+        }
+        garden_results[0]++;
+        garden_results[1]+=has_issue;
+        results[0]++;
+        results[1]+=has_issue;
+    });
+    Object.values(item_templates).filter(item => item.tags?.seed && !Object.values(crops).some(crop => crop.seed === item.id)).forEach(item => {
+        garden_results[0]++;
+        garden_results[1]++;
+        results[0]++;
+        results[1]++;
+        console.error(`Seed "${item.id}" plants no crop (data/garden.js)`);
+    });
+    Object.keys(gardens).forEach(location_id => {
+        let has_issue = false;
+        if(!locations[location_id]) {
+            has_issue = true;
+            console.error(`There's a garden in a non-existent location "${location_id}"`);
+        } else if(locations[location_id].tags?.combat_zone || "parent_location" in locations[location_id]) {
+            has_issue = true;
+            console.error(`There's a garden in "${location_id}", which is not a safe location`);
+        }
+        if(!(gardens[location_id].plots >= 1)) {
+            has_issue = true;
+            console.error(`The garden in "${location_id}" has no plots`);
+        }
+        garden_results[0]++;
+        garden_results[1]+=has_issue;
+        results[0]++;
+        results[1]+=has_issue;
+    });
+    end_time = performance.now();
+    if(garden_results[1] > 0) {
+        console.log(`Finished verifying the garden in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound issue in ${garden_results[1]} out of ${garden_results[0]} crops, seeds and gardens`);
+    } else {
+        console.log(`Finished verifying ${garden_results[0]} crops and gardens in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
+    }
+
+    start_time = performance.now();
+    let salvage_results = [0,0];
+    console.log("Began verifying salvaging.");
+    Object.values(item_templates).forEach(item => {
+        if(item.item_type !== "EQUIPPABLE" || get_salvage_obstacle(item)) {
+            return;
+        }
+        let has_issue = false;
+        try {
+            const result = get_salvage_result(item);
+            if(!result.items.length) {
+                has_issue = true;
+                console.error(`Salvaging "${item.id}" gives nothing`);
+            }
+            result.items.forEach(part => {
+                if(!item_templates[part.item_id]) {
+                    has_issue = true;
+                    console.error(`Salvaging "${item.id}" gives a non-existent item "${part.item_id}"`);
+                } else if(!(part.count >= 1)) {
+                    has_issue = true;
+                    console.error(`Salvaging "${item.id}" gives "${part.item_id}" ×${part.count}`);
+                }
+            });
+        } catch(error) {
+            has_issue = true;
+            console.error(`Salvaging "${item.id}" throws: ${error}`);
+        }
+        salvage_results[0]++;
+        salvage_results[1]+=has_issue;
+        results[0]++;
+        results[1]+=has_issue;
+    });
+    if(!(config.salvage_quality_min > 0 && config.salvage_quality_min <= config.salvage_quality_max && config.salvage_quality_max <= 1)) {
+        salvage_results[0]++;
+        salvage_results[1]++;
+        results[0]++;
+        results[1]++;
+        console.error(`config.salvage_quality_min and salvage_quality_max must be shares, the first not above the second`);
+    }
+    end_time = performance.now();
+    if(salvage_results[1] > 0) {
+        console.log(`Finished verifying salvaging in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound issue in ${salvage_results[1]} out of ${salvage_results[0]} salvageable items`);
+    } else {
+        console.log(`Finished verifying ${salvage_results[0]} salvageable items in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
+    }
+
+    start_time = performance.now();
+    let book_results = [0,0];
+    console.log("Began verifying books.");
+    Object.keys(book_stats).forEach(book_id => {
+        const book = book_stats[book_id];
+        let has_issue = false;
+        if(item_templates[book_id]?.item_type !== "BOOK") {
+            has_issue = true;
+            console.error(`Book stats "${book_id}" have no book item`);
+        }
+        Object.keys(book.bonuses?.xp_multipliers || {}).forEach(skill_id => {
+            if(skill_id !== "all" && !skills[skill_id] && !(skill_id.startsWith("category_") && skill_categories[skill_id.slice(9)])) {
+                has_issue = true;
+                console.error(`Book "${book_id}" has an xp bonus for a non-existent skill "${skill_id}"`);
+            }
+        });
+        Object.keys(book.effects || {}).forEach(effect => {
+            const value = book.effects[effect];
+            if(!book_effect_kinds[effect]) {
+                has_issue = true;
+                console.error(`Book "${book_id}" has an unknown effect "${effect}" (known: ${Object.keys(book_effect_kinds).join(", ")})`);
+            } else if(!(typeof value === "number" && value > 0) || (book_effect_kinds[effect] === "multiplier" && value === 1)) {
+                has_issue = true;
+                console.error(`Book "${book_id}" has a wrong value for its effect "${effect}": ${value}`);
+            }
+        });
+        if(book.stance_unlock) {
+            const {skill, level, stance} = book.stance_unlock;
+            if(!skills[skill]) {
+                has_issue = true;
+                console.error(`Stance manual "${book_id}" is for a non-existent skill "${skill}"`);
+            }
+            if(!stances[stance]) {
+                has_issue = true;
+                console.error(`Stance manual "${book_id}" teaches a non-existent stance "${stance}"`);
+            }
+            //the manual is worth reading only if it comes before the skill's own milestone
+            const milestone = Object.keys(skills[skill]?.milestones || {}).find(milestone_level => skills[skill].milestones[milestone_level].unlocks?.stances?.includes(stance));
+            if(!(Number.isInteger(level) && level >= 1) || (milestone && level >= Number(milestone))) {
+                has_issue = true;
+                console.error(`Stance manual "${book_id}" teaches "${stance}" at level ${level}, which isn't a level below the skill's milestone (${milestone})`);
+            }
+        }
+        (book.rewards?.flags || []).forEach(flag => {
+            if(!(flag in global_flags)) {
+                has_issue = true;
+                console.error(`Book "${book_id}" sets an unknown flag "${flag}"`);
+            }
+        });
+        book_results[0]++;
+        book_results[1]+=has_issue;
+        results[0]++;
+        results[1]+=has_issue;
+    });
+    Object.values(item_templates).filter(item => item.item_type === "BOOK" && !book_stats[item.id]).forEach(item => {
+        book_results[0]++;
+        book_results[1]++;
+        results[0]++;
+        results[1]++;
+        console.error(`Book "${item.id}" has no book stats`);
+    });
+    Object.keys(enemy_templates).forEach(key => {
+        const note = enemy_templates[key].book_note;
+        if(!note) {
+            return;
+        }
+        let has_issue = false;
+        if(!book_stats[note.book]) {
+            has_issue = true;
+            console.error(`Enemy "${key}" has a bestiary note for a non-existent book "${note.book}"`);
+        }
+        if(!translations[language]?.[note.text]) {
+            has_issue = true;
+            console.error(`Enemy "${key}" has no translation provided for its book note ("${note.text}") for your chosen language "${language}"`);
+        }
+        book_results[0]++;
+        book_results[1]+=has_issue;
+        results[0]++;
+        results[1]+=has_issue;
+    });
+    end_time = performance.now();
+    if(book_results[1] > 0) {
+        console.log(`Finished verifying books in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound issue in ${book_results[1]} out of ${book_results[0]} books and notes`);
+    } else {
+        console.log(`Finished verifying ${book_results[0]} books and notes in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
     }
 
     start_time = performance.now();

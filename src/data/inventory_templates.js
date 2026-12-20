@@ -31,7 +31,10 @@ const item_conditions = { //key: conditions, for easier assignment
         guild_ranks: {
             "Adventurer": 1,
         }
-    }
+    },
+    gardeners_calendar_read: {
+        flags: ["has_gardeners_calendar"], //set by the book's rewards (items.js), replayed on load
+    },
 }
 
 const inventory_templates = {};
@@ -91,6 +94,11 @@ inventory_templates["Basic"] =
             new TradeItem({item_name: "Weak healing powder", count: [2,5]}),
             new TradeItem({item_name: "Cooking herbs", count: [2,4], chance: 0.5}),
 
+            //seeds for the garden (garden.js)
+            new TradeItem({item_name: "Golmoon seeds", count: [2,5], chance: 0.8}),
+            new TradeItem({item_name: "Oneberry seeds", count: [2,5], chance: 0.6}),
+            new TradeItem({item_name: "Herb seeds", count: [2,5], chance: 0.8}),
+
             new TradeItem({item_name: "Coal", count: [5,20]}),
 
             new TradeItem({item_name: "ABC for kids", count: [1], chance: 1}),
@@ -99,6 +107,8 @@ inventory_templates["Basic"] =
             new TradeItem({item_name: "Medicine for dummies", count: [1], chance: 0.2}),
             new TradeItem({item_name: "Ode to Whimsy, and other poems", count: [1], chance: 0.2}),
             new TradeItem({item_name: "A Glint On The Sand", count: [1], chance: 0.2}),
+            new TradeItem({item_name: "Almanac of rains", count: [1], chance: 0.4}),
+            new TradeItem({item_name: "Gardener's calendar", count: [1], chance: 0.4}),
             
             new TradeItem({item_name: "Glass phial", count: [5,10], chance: 1}),
             new TradeItem({item_name: "Glass bottle", count: [4,8], chance: 1}),
@@ -112,7 +122,15 @@ inventory_templates["Basic"] =
             new TradeItem({item_name: "Old sickle", count: [1], chance: 1}),
             new TradeItem({item_name: "Old shovel", count: [1], chance: 1}),
         ]
-    })
+    }),
+    new TradeItemGroup({
+        //the rarer crops of the garden (data/garden.js), once the "Gardener's calendar" was read
+        start_conditions: item_conditions.gardeners_calendar_read,
+        items: [
+            new TradeItem({item_name: "Moonpetal seeds", count: [1,3], chance: 0.7}),
+            new TradeItem({item_name: "Everbloom seed", count: [1], chance: 0.15}),
+        ],
+    }),
 ];
 
 inventory_templates["Basic plus"] = 
@@ -690,6 +708,8 @@ inventory_templates["Caravan"] =
             new TradeItem({item_name: "Steel chainmail helmet", count: [1], quality: [100,140], chance: 0.5}),
             new TradeItem({item_name: "Steel chainmail pants", count: [1], quality: [100,140], chance: 0.5}),
             new TradeItem({item_name: "Steel shield", count: [1], quality: [100,140], chance: 0.5}),
+
+            new TradeItem({item_name: "Atlas of markets", count: [1], chance: 1}),
         ],
     }),
 ]
@@ -721,9 +741,14 @@ inventory_templates["Weapon trader"] =
         ],
     }),
     new TradeItemGroup({
+        //stance manuals (items.js): the weapon's stance at skill 5 instead of 10
         start_conditions: item_conditions.rank_1_adventurer,
         items: [
-
+            new TradeItem({item_name: "Manual of the riposte", count: [1], chance: 0.6}),
+            new TradeItem({item_name: "Manual of the long reach", count: [1], chance: 0.6}),
+            new TradeItem({item_name: "Manual of the cleave", count: [1], chance: 0.6}),
+            new TradeItem({item_name: "Manual of the shattering blow", count: [1], chance: 0.6}),
+            new TradeItem({item_name: "Manual of the flurry", count: [1], chance: 0.6}),
         ],
     }),
 ]
