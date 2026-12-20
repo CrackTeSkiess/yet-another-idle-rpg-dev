@@ -6,10 +6,11 @@ import { skills, weapon_type_to_skill } from "../data/skills.js";
 import { log_message, update_displayed_health, update_stance_tooltip } from "../display.js";
 import { enemy_tag_to_skill_mapping } from "../enemies.js";
 import { item_templates } from "../items.js";
-import { add_xp_to_character, add_xp_to_skill, change_stance, current_stance, get_active_stance, finish_combat_round, game_options, game_stats, kill_target, kill_player, process_current_loot, roll_gem_drop, selected_stance, tickrate, use_stamina } from "../main.js";
+import { active_effects, add_xp_to_character, add_xp_to_skill, change_stance, current_stance, get_active_stance, finish_combat_round, game_options, game_stats, kill_target, kill_player, process_current_loot, resolve_spell_cast, roll_gem_drop, selected_stance, tickrate, translate, use_stamina } from "../main.js";
 import { get_hit_chance } from "../misc.js";
 import { do_onhit_animation, do_onstart_animation, do_effect_animation, fill_fighter_divs, remove_onhit_animation, update_attack_bar, update_displayed_health_of_fighter } from "../ui/combat_display.js";
 import { get_nemesis_damage_multiplier } from "../regression.js";
+import { pick_combat_spell, get_spell_power, tick_spell_cooldowns } from "../magic.js";
 
 let maximum_time_correction = 10;
 
@@ -210,18 +211,28 @@ class Combat {
                 count = 0;
                 let leveled = false;
 
-                for(let i = 0; i < targets.length; i++) {
-                    this.doCombatAction({fighter_index, is_attacker, target: targets[i], attack_power, target_count: targets.length});
-                }
+                //magic (docs/magic.md): the first ready spell of the hero's loadout is cast instead of the attack
+                const spell = (fighter.tags?.main_character && !this.is_special_combat) ? pick_combat_spell(active_effects) : null;
 
-                const stance = get_active_stance();
-                if(fighter.tags?.main_character && stance.related_skill) {
-                    leveled = add_xp_to_skill({skill: skills[stance.related_skill], xp_to_add: targets.reduce((sum,enemy)=>sum+enemy.xp_value,0)/targets.length});
-                    
-                    if(leveled) {
-                        update_stance_tooltip(stance);
-                        fighter.updateStatsAndDisplay();
+                if(spell) {
+                    this.doSpellAction({fighter_index, is_attacker, spell});
+                } else {
+                    for(let i = 0; i < targets.length; i++) {
+                        this.doCombatAction({fighter_index, is_attacker, target: targets[i], attack_power, target_count: targets.length});
                     }
+
+                    const stance = get_active_stance();
+                    if(fighter.tags?.main_character && stance.related_skill) {
+                        leveled = add_xp_to_skill({skill: skills[stance.related_skill], xp_to_add: targets.reduce((sum,enemy)=>sum+enemy.xp_value,0)/targets.length});
+                        
+                        if(leveled) {
+                            update_stance_tooltip(stance);
+                            fighter.updateStatsAndDisplay();
+                        }
+                    }
+                }
+                if(fighter.tags?.main_character && !this.is_special_combat) {
+                    tick_spell_cooldowns(); //after every action of the hero, spell or attack
                 }
 
                 if((is_attacker ? this.defenders : this.attackers).filter(enemy => enemy.is_alive).length != 0) { //set next loop if there's still an enemy left;
@@ -253,6 +264,35 @@ class Combat {
     }
 
     /**
+     * @description the hero casts a spell instead of attacking: damage spells hit their targets through doCombatAction (magic damage),
+     *              then resolve_spell_cast() (main.js) takes the mana and gives the healing, the effect and the xp
+     * @param {Object} data
+     * @param {Number} data.fighter_index
+     * @param {Boolean} data.is_attacker
+     * @param {Spell} data.spell
+     */
+    doSpellAction({fighter_index, is_attacker, spell}) {
+        let xp_bonus = 0;
+        if(spell.damage) {
+            const opponents = (is_attacker ? this.defenders : this.attackers).filter(x => x.is_alive);
+            const targets = opponents.slice(-(spell.damage.target_count || 1)).reverse();
+            const spell_power = get_spell_power(spell) * spell.damage.power;
+            //school xp like weapon skills: the xp value of what it hits
+            xp_bonus = targets.reduce((sum, enemy) => sum + enemy.xp_value, 0) / Math.max(targets.length, 1);
+            for(let i = 0; i < targets.length; i++) {
+                this.doCombatAction({fighter_index, is_attacker, target: targets[i], attack_power: spell_power, target_count: targets.length, spell});
+                if(this.is_ended) {
+                    break;
+                }
+            }
+        }
+        resolve_spell_cast({spell, in_combat: true, xp_bonus});
+        if(spell.heal) {
+            update_displayed_health_of_fighter({fighter_index, is_attacker});
+        }
+    }
+
+    /**
      * @description performs a combat action, launched for a singular opponent (in fight against multiple with multi-target stance, gets launched separately for each target)
      * @param {Object} data
      * @param {Number} data.fighter_index
@@ -260,8 +300,9 @@ class Combat {
      * @param {Object} data.target
      * @param {Number} data.attack_power
      * @param {Number} data.target_count only used for xp calculations (if applicable)
+     * @param {Spell} [data.spell] a damage spell of the hero: one hit of magic damage, never evaded or blocked, no weapon xp
      */
-    doCombatAction({fighter_index, is_attacker, target, attack_power, target_count}) {
+    doCombatAction({fighter_index, is_attacker, target, attack_power, target_count, spell = null}) {
 
         const fighters = is_attacker ? this.attackers : this.defenders;
         const fighter = fighters[fighter_index];
@@ -326,14 +367,17 @@ class Combat {
 
         let partially_blocked = false; //only used for combat info in message log
 
-        for(let i = 0; i < fighter.getFullStats().attack_count; i++) {
+        const hit_count = spell ? 1 : fighter.getFullStats().attack_count;
+        for(let i = 0; i < hit_count; i++) {
             damages_dealt.push(Math.round(10 * damage_modifier * base_damage * (1.2 - Math.random() * 0.4))/10); //basic 20% deviation for damage
         }
 
         damages_dealt = damages_dealt.sort((a,b)=>b-a);
 
 
-        if(target.hasShield()) {
+        if(spell) {
+            //spells can't be evaded or blocked
+        } else if(target.hasShield()) {
             if(target.getFullStats().block_chance > Math.random()) {//BLOCKED THE ATTACK
 
                 if(!target.getEquipment()["off-hand"].tags["ignore_skill"]){
@@ -381,7 +425,7 @@ class Combat {
 
         //if this point is reached, attack has successfully struck its target, possibly partially blocked on the way
 
-        if(!this.is_special_combat && fighter.tags.main_character) {
+        if(!this.is_special_combat && fighter.tags.main_character && !spell) {
             const weapon = fighter.getEquipment().weapon;
             const skill_id = weapon ? weapon_type_to_skill[weapon.weapon_type] : "Unarmed";
             add_xp_to_skill({skill: skills[skill_id], xp_to_add: target.xp_value*target_count_xp_modifier});
@@ -408,7 +452,8 @@ class Combat {
             game_stats.strongest_hit = damages_dealt[0];
         }
 
-        let {damage_taken, fainted} = target.takeDamage({damage_values: damages_dealt, defense_modifier, give_skill_xp: (!this.is_special_combat && target.tags.main_character)});
+        let {damage_taken, fainted} = target.takeDamage({damage_values: damages_dealt, defense_modifier, give_skill_xp: (!this.is_special_combat && target.tags.main_character),
+                                                         damage_type: spell ? "magic" : "physical"});
 
         let msg = target.on_damaged(fighter);
         if (msg) {
@@ -434,20 +479,21 @@ class Combat {
         }
 
         const hit_count_msg = damages_dealt.length > 1?` x${damages_dealt.length}`:"";
+        const by_spell_msg = spell ? ` by ${translate(spell.name)}` : "";
         const condt = (!this.is_special_combat && target.tags.main_character);
         if(critted) {
             if(partially_blocked) {
-                log_message(target.name + " partially blocked, was critically hit" + hit_count_msg + " for " + Math.ceil(10*damage_taken)/10 + " dmg", condt?"hero_attacked_critically":"enemy_attacked_critically");
+                log_message(target.name + " partially blocked, was critically hit" + hit_count_msg + by_spell_msg + " for " + Math.ceil(10*damage_taken)/10 + " dmg", condt?"hero_attacked_critically":"enemy_attacked_critically");
             } 
             else {
-                log_message(target.name + " was critically hit" + hit_count_msg + " for " + Math.ceil(10*damage_taken)/10 + " dmg", condt?"hero_attacked_critically":"enemy_attacked_critically");
+                log_message(target.name + " was critically hit" + hit_count_msg + by_spell_msg + " for " + Math.ceil(10*damage_taken)/10 + " dmg", condt?"hero_attacked_critically":"enemy_attacked_critically");
             }
         } else {
             if(partially_blocked) {
-                log_message(target.name + " partially blocked, was hit" + hit_count_msg + " for " + Math.ceil(10*damage_taken)/10 + " dmg", condt?"hero_attacked":"enemy_attacked");
+                log_message(target.name + " partially blocked, was hit" + hit_count_msg + by_spell_msg + " for " + Math.ceil(10*damage_taken)/10 + " dmg", condt?"hero_attacked":"enemy_attacked");
             }
             else {
-                log_message(target.name + " was hit" + hit_count_msg + " for " + Math.ceil(10*damage_taken)/10 + " dmg", condt?"hero_attacked":"enemy_attacked");
+                log_message(target.name + " was hit" + hit_count_msg + by_spell_msg + " for " + Math.ceil(10*damage_taken)/10 + " dmg", condt?"hero_attacked":"enemy_attacked");
             }
         }
 

@@ -109,9 +109,11 @@ import { end_activity_animation,
          update_bestiary_entry_name,
          update_displayed_guilds,
          update_displayed_contracts,
+         update_displayed_mana,
+         update_displayed_spells,
         } from "./display.js";
 import { update_displayed_fighters_stats, update_displayed_health_of_fighter, } from "./ui/combat_display.js";
-import { compare_game_version, crafting_tags_to_skills, get_component_name, is_a_older_than_b, get_item_mapping, random_range, skill_consumable_tags, rtp, write_availability_status, npc_key_mapping } from "./misc.js";
+import { compare_game_version, crafting_tags_to_skills, get_component_name, is_a_older_than_b, get_item_mapping, random_range, skill_consumable_tags, rtp, write_availability_status, npc_key_mapping, format_working_time } from "./misc.js";
 import { stances } from "./combat_stances.js";
 import { recipes, get_recipe_xp_value, get_component_stats } from "./crafting_recipes.js";
 import { game_version, get_game_version } from "./game_version.js";
@@ -152,6 +154,9 @@ import { property_upgrade_state, get_property_upgrade_effects, get_property_upgr
 import { property_upgrades } from "./data/property_upgrades.js";
 import { garden_state, is_garden_available, get_plant_obstacle, plant_crop, tick_garden, harvest_plot, dig_up_plot, load_garden_state } from "./garden.js";
 import { get_crop_by_seed } from "./data/garden.js";
+import { magic_state, is_awakened, get_mana_regeneration, get_spell_power, get_spell_effect_duration, get_spell_mana_cost, get_cast_obstacle, start_spell_cooldown,
+    reset_spell_cooldowns, awaken, learn_spell, set_loadout_slot, toggle_keep_up, get_spells_to_keep_up, get_magic_save_data, load_magic_state } from "./magic.js";
+import { spells } from "./data/spells.js";
 import NPCRegistry from "./data/npcs.js";
 import { inventories } from "./components/inventory_component.js";
 import { levels, availabilities } from "./data/component_references.js";
@@ -1803,6 +1808,35 @@ function process_rewards({rewards = {}, source_type, source_name, is_first_clear
         });
     }
 
+    if(rewards.awaken) {
+        //the awakening (magic.js): kept by regressions, saved as "magic", so giving it again on load does nothing
+        if(awaken()) {
+            character.updateStatsAndDisplay();
+            full_stats.mana = full_stats.max_mana;
+            update_displayed_mana();
+            if(inform_overall && !is_from_loading) {
+                log_message("Something that was always there opens inside you, like an eye. %HeroName% can feel mana now", "activity_unlocked");
+            }
+            update_displayed_spells();
+        }
+    }
+
+    if(rewards.spells) {
+        //known spells are saved as "magic" and kept by regressions
+        let has_learned = false;
+        rewards.spells.forEach(spell_id => {
+            if(learn_spell(spell_id)) {
+                has_learned = true;
+                if(inform_overall && !is_from_loading) {
+                    log_message(`%HeroName% learned a new spell: ${translate(spells[spell_id].name)}`, "activity_unlocked");
+                }
+            }
+        });
+        if(has_learned) {
+            update_displayed_spells();
+        }
+    }
+
     if(rewards.guilds) {
         //membership is saved on its own ("guild"), so joining again on load does nothing
         rewards.guilds.forEach(guild_id => {
@@ -2245,6 +2279,8 @@ function get_context() {
         rained_recently: has_rained_recently(),
         temperature: current_temperature,
     };
+    //for the condition magic (magic.js)
+    context.magic = {awakened: is_awakened(), known_spells: [...magic_state.known_spells]};
     //group tags of the active effects, for the condition effect_groups (e.g. no offering while a blessing is active)
     context.active_effect_groups = [...new Set(Object.keys(active_effects).flatMap(effect_key => Object.keys(effect_templates[effect_key]?.group_tags || {})))];
     context.world_events = {
@@ -2521,6 +2557,7 @@ function set_new_combat({enemies} = {}) {
 
     enemies ||= current_location.get_next_enemies();
 
+    reset_spell_cooldowns(); //cooldowns of spells last one fight (magic.js)
     current_combat = new Combat({attackers: [character], defenders: enemies});
 
     current_combat.start();
@@ -4155,6 +4192,103 @@ function add_guild_xp(guild_id, xp, {inform = true} = {}) {
 }
 
 /**
+ * the effects of a cast that aren't damage (docs/magic.md): mana, healing, the effect, xp, the "cast" event
+ * damage is dealt by the combat (models/combat.js), which calls this too
+ * @param {Object} data
+ * @param {Spell} data.spell
+ * @param {Boolean} [data.in_combat] starts the spell's cooldown, and messages go to the combat log
+ * @param {Boolean} [data.quiet] no message (spells kept up)
+ * @param {Number} [data.xp_bonus] more school xp (the xp value of the enemies a damage spell hit)
+ */
+function resolve_spell_cast({spell, in_combat = false, quiet = false, xp_bonus = 0}) {
+    const cost = get_spell_mana_cost(spell);
+    full_stats.mana = Math.max(0, full_stats.mana - cost);
+    const spell_name = translate(spell.name);
+
+    if(spell.heal) {
+        const healing = Math.round(10 * get_spell_power(spell) * spell.heal.power) / 10;
+        const missing = full_stats.max_health - full_stats.health;
+        update_health({ammount_to_restore: healing, add_xp: false});
+        if(!quiet) {
+            log_message(`%HeroName% cast ${spell_name} and recovered ${Math.round(10 * Math.min(missing, healing)) / 10} hp`, in_combat ? "hero_blocked" : "activity_finished");
+        }
+    }
+    if(spell.effect) {
+        const duration = get_spell_effect_duration(spell);
+        add_active_effect(spell.effect.id, duration);
+        if(!quiet) {
+            log_message(`%HeroName% cast ${spell_name} (${spell.effect.id}, ${format_working_time(duration)})`, in_combat ? "hero_blocked" : "activity_finished");
+        }
+    }
+
+    const has_school_leveled = add_xp_to_skill({skill: skills[spell.school], xp_to_add: spell.xp + xp_bonus});
+    const has_control_leveled = add_xp_to_skill({skill: skills["Mana control"], xp_to_add: cost * config.mana_control_xp_per_mana});
+    if(in_combat) {
+        start_spell_cooldown(spell);
+    }
+    report_game_event("cast", {spell: spell.id, school: spell.school});
+    update_displayed_mana();
+    //the "Magic" tab only when its numbers change: redrawing it on every cast would close a slot's list while it's being chosen
+    //(new slots from Spellcasting redraw it through update_displayed_mana())
+    if(has_school_leveled || has_control_leveled) {
+        update_displayed_spells();
+    }
+}
+
+/**
+ * casts a utility spell, from the "Magic" tab or to keep it up
+ * @param {String} spell_id 
+ * @param {Object} [options]
+ * @param {Boolean} [options.is_kept_up] recast because it's kept up: no message
+ * @returns {Boolean} if it was cast
+ */
+function cast_spell(spell_id, {is_kept_up = false} = {}) {
+    const spell = spells[spell_id];
+    const obstacle = get_cast_obstacle(spell_id);
+    if(!spell?.utility || obstacle) {
+        if(!is_kept_up) {
+            if(obstacle === "mana") {
+                log_message(`Not enough mana to cast ${translate(spell.name)} (${get_spell_mana_cost(spell)} needed)`);
+            } else if(spell && !spell.utility) {
+                log_message(`${translate(spell.name)} can only be cast in combat, from the spell slots`);
+            }
+        }
+        return false;
+    }
+    if(regression_state.is_in_limbo || is_sleeping) {
+        return false;
+    }
+    resolve_spell_cast({spell, quiet: is_kept_up, in_combat: false});
+    return true;
+}
+
+/**
+ * recasts the spells kept up whose effect has ended, if there's mana; not in combat zones, so they leave the mana to the loadout,
+ * and not while sleeping
+ */
+function keep_up_spells() {
+    if(!current_location || "parent_location" in current_location || is_sleeping) {
+        return;
+    }
+    get_spells_to_keep_up(active_effects).forEach(spell => cast_spell(spell.id, {is_kept_up: true}));
+}
+
+/**
+ * @param {Number} slot_index 
+ * @param {String|null} spell_id 
+ */
+function set_spell_loadout_slot(slot_index, spell_id) {
+    if(set_loadout_slot(Number(slot_index), spell_id || null)) {
+        update_displayed_spells();
+    }
+}
+
+function toggle_spell_keep_up(spell_id) {
+    toggle_keep_up(spell_id);
+    update_displayed_spells();
+}
+
+/**
  * an offering at the temple altar: the blessing of the current moon phase (active_effects.js), for config.blessing_duration × Piety,
  * Piety xp, and the count of offerings (kept through regressions) for "Devout"
  * @param {Number} tier 1 a lesser blessing, 2 a greater one
@@ -4185,7 +4319,7 @@ function grant_blessing({tier = 1} = {}) {
  */
 function get_guild_exam_rank(guild_id) {
     const member = character.getGuildMemberComponent();
-    if(!guilds[guild_id] || !member.belongsToGuild({guild_id})) {
+    if(!guilds[guild_id]?.has_exams || !member.belongsToGuild({guild_id})) {
         return undefined;
     }
     const next = member.getGuildRank({guild_id}) + 1;
@@ -5035,6 +5169,11 @@ function catch_up_finished_textlines() {
     if(guard_lines["quick"].isFinished() && guard_lines["heavy"].isFinished() && !guard_lines["wide"].isUnlocked()) {
         guard_lines["wide"].setUnlocked();
     }
+    //the priestess's line that opens the Mages' guild (magic, docs/magic.md) came after "fate", which older saves may have picked already
+    const priest_lines = dialogues["temple priest"].textlines;
+    if(priest_lines["fate"].isFinished() && !priest_lines["fate 3"].isUnlocked() && !priest_lines["fate 3"].isFinished()) {
+        priest_lines["fate 3"].setUnlocked();
+    }
 }
 
 /**
@@ -5297,6 +5436,7 @@ function create_save() {
         save_data.contracts = contract_state;
         save_data.property_upgrades = property_upgrade_state;
         save_data.garden = garden_state;
+        save_data.magic = get_magic_save_data();
         save_data.picked_textlines = Object.keys(picked_textlines);
         save_data.world_events = {
             noticed: Object.keys(world_event_state.noticed), 
@@ -5315,6 +5455,7 @@ function create_save() {
                                 },
                                 hp_to_full: full_stats.max_health - full_stats.health,
                                 stamina_to_full: full_stats.max_stamina - full_stats.stamina,
+                                mana_to_full: full_stats.max_mana - full_stats.mana,
                                 reputation: character.reputation,
                             };
         //stats don't get saved, they will be recalculated upon loading
@@ -5683,6 +5824,8 @@ function load(save_data) {
         load_property_upgrades(save_data.property_upgrades);
         //crops in the gardens (missing in older saves: none)
         load_garden_state(save_data.garden);
+        //the awakening and spells (missing in older saves: not awakened); the stat bonuses come with the stat update below
+        load_magic_state(save_data.magic);
         //tiers reached before: their unlocks are given again, without their messages and items (same as item count rewards)
         (save_data.claimed_reputation_tiers || []).forEach(tier_id => {
             const tier = get_reputation_tier_entry(tier_id);
@@ -7347,6 +7490,11 @@ function load(save_data) {
         }
 
         character.updateStatsAndDisplay();
+        //mana, once max_mana includes the awakening (missing in older saves: a full bar)
+        const mana_to_full = save_data.character.mana_to_full;
+        full_stats.mana = (typeof mana_to_full === "number" && mana_to_full >= 0) ? Math.max(0, full_stats.max_mana - mana_to_full) : full_stats.max_mana;
+        update_displayed_mana();
+        update_displayed_spells();
         update_displayed_character_inventory();
 
         update_all_displayed_skills_xp_gain();
@@ -8094,12 +8242,18 @@ function update() {
         if(full_stats.stamina_regeneration_percent) {
             full_stats.stamina += full_stats.max_stamina * full_stats.stamina_regeneration_percent/100;
         }
-        //mana regen
-        if(full_stats.mana_regeneration_flat) {
-            full_stats.mana += full_stats.mana_regeneration_flat
-        }
-        if(full_stats.mana_regeneration_percent) {
-            full_stats.mana += full_stats.max_mana * full_stats.mana_regeneration_percent/100;
+        //mana regen (magic.js): more while meditating or sleeping, none before the awakening
+        if(is_awakened()) {
+            const mana_before = full_stats.mana;
+            full_stats.mana = Math.max(0, Math.min(full_stats.max_mana, full_stats.mana + get_mana_regeneration({
+                is_meditating: current_activity?.activity_name === "meditating",
+                is_sleeping,
+                location_id: current_location?.id,
+            })));
+            if(full_stats.mana !== mana_before) {
+                update_displayed_mana();
+            }
+            keep_up_spells();
         }
 
         if(full_stats.stamina > full_stats.max_stamina) {
@@ -8179,6 +8333,8 @@ function run() {
     catch_up_memories();
     catch_up_finished_textlines();
     update_displayed_guilds();
+    update_displayed_mana();
+    update_displayed_spells();
     grant_regression_achievements();
     if(regression_state.is_in_limbo) {
         open_limbo();
@@ -8215,6 +8371,9 @@ window.set_anchor_here = set_anchor_here;
 window.release_current_anchor = release_current_anchor;
 window.buy_property = buy_property;
 window.take_contract = take_contract;
+window.cast_spell = cast_spell;
+window.set_spell_loadout_slot = set_spell_loadout_slot;
+window.toggle_spell_keep_up = toggle_spell_keep_up;
 window.refuse_commission = refuse_commission;
 window.abandon_contract = abandon_contract;
 window.hand_in_contract = hand_in_contract;
@@ -8754,5 +8913,6 @@ export {
     get_limbo_imprint_choices,
     get_location_boards, get_contract_description, get_contract_rewards, get_guild_exam_rank, get_board_place_name,
     report_game_event,
+    resolve_spell_cast,
     translate
 };

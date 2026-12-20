@@ -500,6 +500,9 @@ const dialogues = {
                               +"might help you weather it.",
     "temple priest fate 2": "Is there anyone in the temple I could ask for a proper fate reading?",
     "temple priest fate 2 answ": "No, not currently.",
+    "temple priest fate 3": "And outside the temple?",
+    "temple priest fate 3 answ": "*[She hesitates]* There is someone... The Mages' guild, the grey tower across the square. Their magus reads threads of fate the way we read prayers, "
+                                +"though they'd never call it that. They're not very fond of visitors, but tell them I sent you. A fate like yours will interest them.",
     //ALTARS (interactables, work in progress)
     "altar1 description": "One of the altars along the temple's curved wall",
     "altar 1 look": "Take a closer look at the altar",
@@ -853,6 +856,39 @@ const dialogues = {
     "guild exam X": "I'd like to take the exam for rank X",
     "guild exam X answ": "*She puts down her quill* The guild master wants to test you in person. Nobody has passed this one in years.",
 
+    //MAGUS (MAGES' GUILD)
+    "magus description": "The head of the Mages' guild sits behind a desk buried under scrolls, in robes the colour of ash. "
+                        +"Their eyes keep following something in the air that nobody else seems to see.",
+    "magus hello": "Hello. Is this the Mages' guild?",
+    "magus hello answ": "It is, what's left of it in this town. *[The magus looks up, then freezes, staring at something just above your shoulder]* "
+                       +"...Well, well. The priestess sent you, didn't she? She told me about a thread that broke.",
+    "magus fate": "The priestess said my fate was twisted. Can you read it?",
+    "magus fate answ": "*[The magus traces something in the air with a finger, as if following a string]* Twisted is a kind word. Your thread was cut, cleanly, "
+                      +"on the day you should have died. And then it was tied back together by something that doesn't spin threads, but turns them back. "
+                      +"*[Their gaze drops to the cracked hourglass at your belt]* That, I'd wager. I've only read about such things. "
+                      +"Whatever it is, it left a crack in you as well, and mana leaks through cracks. If you want to know whether you can use it, sit in the circle.",
+    "magus magic": "Could I learn magic?",
+    "magus magic answ": "Anyone can learn the words. Few can feel what the words move. Before I teach you anything, you'll have to feel mana on your own: "
+                       +"sit in the circle over there and listen. If you can't keep your mind still for a few hours, you'll hear nothing, so learn to meditate first.",
+    "magus circle": "What should I do in the circle?",
+    "magus circle answ": "Sit, breathe, and stop thinking. The circle gathers what little mana drifts through the tower. A calm mind feels it, like a draught in a closed room; "
+                        +"a restless one only gets a sore back. Once you've felt it, come back and I'll open the way for you. For 5 silver: chalk, candles and silver dust aren't free.",
+    "magus awaken": "I felt it. Please awaken me. [5 silver]",
+    "magus awaken answ": "*[The magus has you kneel in the circle, presses a cold hand to your forehead and speaks a single word]* ...There. Open your eyes. "
+                        +"That faint pressure behind them is your mana. It isn't much yet, but it grows as you use it. I've taught you five simple spells: "
+                        +"Spark and Mend you'll cast on your own in a fight, Ward when danger is close, and Warmth and Light are for the road. Welcome to the guild, novice.",
+    "magus recognise": "I'd like to join the guild.",
+    "magus recognise answ": "*[The magus looks at you, then at the air around you, and frowns]* Your mana is already open. Someone awakened you, and yet nobody here did... "
+                           +"*[Their eyes stop on the cracked hourglass at your belt]* Ah. Someone you haven't met yet, then. Or someone you met in a life that didn't happen. "
+                           +"Very well: no test and no fee. Welcome to the guild, novice.",
+    "magus spells": "How do I get better at magic?",
+    "magus spells answ": "Cast. Every spell trains its school: Elementalism, Mending or Warding. Every drop of mana you spend trains your control over it, and your pool grows with it. "
+                        +"Mana comes back on its own, faster when you meditate or sleep, and faster still where it runs thick, like old caves. "
+                        +"Pick the spells you want ready in a fight; the others you can cast whenever you like, or keep up for as long as your mana lasts.",
+    "magus grimoire": "Do you have something I could read? [1 silver]",
+    "magus grimoire answ": "*[The magus pulls a thin, battered book from a shelf]* A novice's grimoire. Every apprentice copies one. "
+                          +"Read it carefully and you'll learn a sixth spell, Clarity, which helps with studying. One silver, which is the price of the paper.",
+
     };
 
 const misc_texts = {
@@ -1033,6 +1069,16 @@ const stats = {
     "max_stamina long": "stamina",
     "max_mana": "mp",
     "max_mana long": "mana",
+    "mana": "mp",
+    "mana long": "mana",
+    "mana_regeneration_flat": "mp regen",
+    "mana_regeneration_flat long": "mana regen",
+    "mana_regeneration_percent": "mp % regen",
+    "mana_regeneration_percent long": "mana % regen",
+    "mana_efficiency": "mana efficiency",
+    "mana_efficiency long": "mana efficiency",
+    "magic_resistance": "magic res",
+    "magic_resistance long": "magic resistance",
     "agility": "agl",
     "agility long": "agility",
     "dexterity": "dex",
@@ -1413,6 +1459,18 @@ const achievements = {
     "omen contractor desc": "Hand in {%param(0)%} contracts or commissions",
     "omen vengeance name": "Omen of vengeance",
     "omen vengeance desc": "Avenge yourself: kill a {%param(0)%}, your nemesis",
+    "spell spark name": "Spark",
+    "spell spark desc": "A snapping bolt of raw mana that strikes the last enemy standing. Cast on its own in a fight, from the spell slots.",
+    "spell mend name": "Mend",
+    "spell mend desc": "Closes cuts and soothes bruises. In a fight, it's cast once your health falls low; outside of one, whenever you like.",
+    "spell ward name": "Ward",
+    "spell ward desc": "Wraps you in a thin shell of mana that hardens your defense and turns away hostile magic. In a fight, it's cast while it isn't up.",
+    "spell warmth name": "Warmth",
+    "spell warmth desc": "A small fire inside your chest that keeps the cold at bay.",
+    "spell light name": "Light",
+    "spell light desc": "A pale floating light that helps you see in the dark.",
+    "spell clarity name": "Clarity",
+    "spell clarity desc": "Clears the mind, so that reading and meditation bear more fruit.",
 }
 
 const english = {...dialogues, ...racial, ...ui, ...stats, ...skills, ...bio, ...misc_texts, ...locations, ...location_types, ...achievements};

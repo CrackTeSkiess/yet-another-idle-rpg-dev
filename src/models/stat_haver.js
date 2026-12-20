@@ -17,11 +17,12 @@ class StatHaver {
             stamina_regeneration_flat: data.stamina_regeneration_flat ?? 0, //in combat
             stamina_regeneration_percent: data.stamina_regeneration_percent ?? 0, //in combat
             stamina_efficiency: data.stamina_efficiency || 1,
-            max_mana: data.max_mana ?? 0, //currently useless
-            mana: data.mana ?? 0, //currently useless
-            mana_regeneration_flat: data.mana_regeneration_flat ?? 0, //in combat //currently useless
-            mana_regeneration_percent: data.mana_regeneration_percent ?? 0, //in combat //currently useless
-            mana_efficiency: data.mana_efficiency ?? 1, //currently useless
+            max_mana: data.max_mana ?? 0, //0 until the awakening (magic.js), which adds it through the "magic" source
+            mana: data.mana ?? 0,
+            mana_regeneration_flat: data.mana_regeneration_flat ?? 0, //per minute, everywhere (update() in main.js)
+            mana_regeneration_percent: data.mana_regeneration_percent ?? 0,
+            mana_efficiency: data.mana_efficiency ?? 1, //divides the mana cost of spells
+            magic_resistance: data.magic_resistance ?? 0, //reduces magic damage, as defense reduces physical damage
             strength: data.strength ?? 12,
             agility: data.agility ?? 8,
             dexterity: data.dexterity ?? 10,
@@ -60,6 +61,7 @@ class StatHaver {
                 achievements: {},
                 soul_upgrades: {},
                 gems: {},
+                magic: {}, //the awakening and the Meditation bonus once awakened (magic.js)
             },
             multiplier: {
                 race: {},
@@ -74,6 +76,7 @@ class StatHaver {
                 achievements: {},
                 soul_upgrades: {},
                 gems: {},
+                magic: {},
             },
         };
     }

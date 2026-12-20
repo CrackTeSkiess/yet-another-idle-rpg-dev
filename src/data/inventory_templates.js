@@ -19,10 +19,10 @@ const item_conditions = { //key: conditions, for easier assignment
         }
     },
     swamp_quest_not_done: {
-        quests_not_finished: ["In Times of Need"],
+        quests_not_completed: ["In Times of Need"],
     },
     swamp_quest_done: {
-        quests_finished: ["In Times of Need"],
+        quests_completed: ["In Times of Need"],
     },
     registered_adventurer: {
         flags: ["is_registered_adventurer"],

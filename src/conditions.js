@@ -18,6 +18,7 @@
             number: Number, //how much money to require
             remove: Boolean //if should be removed from inventory (false -> its kept)
         }
+        (or money: Number, the same as {number}; display conditions are written so, and were never checked before get_money_condition())
         stats: [
             "stat_id": Number //required stat
         ],
@@ -161,14 +162,42 @@
                 event_id: String|[String],
             },
         }
+
+        magic: { //the hero's magic (magic.js); context.magic: {awakened, known_spells}
+            awakened: Boolean, //awakened (true) or not (false)
+            knows_spells: [String], //knows all these spells
+        }
     }
 */
+
+//keys that process_conditions() reads; any other key is ignored, so the verifier reports it
+const condition_keys = [
+    "money", "stats", "skills", "hero_level", "items_by_id", "items_by_tag", "items_by_material_type", "tools_by_slot",
+    "location_clears", "quests_completed", "quests_not_completed", "season", "moon_phase", "day_of_week", "hours", "weather",
+    "flags", "relative_height", "universal_height", "race", "not_race", "race_type", "effect_groups", "reputation",
+    "guild_ranks", "guild_exam", "regression", "world_events", "magic",
+];
 
 /**
      * Analyzes passed conditions, returns their status (0 or 1 if single element array, fuzzy value if two element array)
      * @param {Object} context for any data for conditions to be checked against (do not import anything in conditions.js)
      * @param {Object} condition 
     **/
+/**
+ * @param {Number|Object|undefined} money a money condition: {number, remove}, or just the number
+ * @returns {Number|undefined} the money it asks for
+ * (display conditions written as money: Number used to be read as money.number, undefined, so they never hid anything)
+ */
+function get_money_condition(money) {
+    if(typeof money === "number") {
+        return money;
+    }
+    if(typeof money?.number === "number") {
+        return money.number;
+    }
+    return undefined;
+}
+
 const process_conditions = (conditions, context) => {
     const character = context.character;
 
@@ -183,11 +212,13 @@ const process_conditions = (conditions, context) => {
     }
 
     //check money
-    if(conditions[0].money && character.money < conditions[0].money.number) {
+    const min_money = get_money_condition(conditions[0].money);
+    const max_money = get_money_condition(conditions[1]?.money);
+    if(min_money !== undefined && character.money < min_money) {
         met = 0;
         return met;
-    } else if(conditions[1]?.money && conditions[1].money.number > conditions[0].money.number && character.money < conditions[1].money.number) {
-        met *= (1 + character.money - conditions[0].money.number)/(conditions[1].money.number - conditions[0].money.number);
+    } else if(max_money !== undefined && max_money > (min_money || 0) && character.money < max_money) {
+        met *= (1 + character.money - (min_money || 0))/(max_money - (min_money || 0));
     }
 
     if(!met) {
@@ -496,6 +527,17 @@ const process_conditions = (conditions, context) => {
         });
     }
 
+    if(conditions[0].magic) {
+        //context.magic: {awakened, known_spells} (magic.js); a context without it is not awakened
+        const magic = context.magic || {awakened: false, known_spells: []};
+        if(typeof conditions[0].magic.awakened === "boolean" && magic.awakened !== conditions[0].magic.awakened) {
+            met = 0;
+        }
+        if((conditions[0].magic.knows_spells || []).some(spell_id => !magic.known_spells.includes(spell_id))) {
+            met = 0;
+        }
+    }
+
     if(conditions[0].effect_groups) {
         //context.active_effect_groups: group tags of the active effects
         const groups = context.active_effect_groups || [];
@@ -612,4 +654,4 @@ const is_hour_in_range = (hour, {from, to}) => {
     }
 }
 
-export {process_conditions, is_value_allowed, is_hour_in_range, is_regression_condition_met, is_world_event_condition_met};
+export {process_conditions, get_money_condition, condition_keys, is_value_allowed, is_hour_in_range, is_regression_condition_met, is_world_event_condition_met};

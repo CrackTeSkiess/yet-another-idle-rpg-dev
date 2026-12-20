@@ -419,10 +419,15 @@ class CombatZone extends BaseLocation {
                     intuition: Math.round(enemy.stats.intuition * (base - Math.random() * vary)),
                     attack_speed: Math.round(enemy.stats.attack_speed * (base - Math.random() * vary) * 100) / 100,
                     attack_count: Math.round((enemy.stats.attack_count || 1) * (base - Math.random() * vary)),
-                    defense: Math.round(enemy.stats.defense * (base - Math.random() * vary))
+                    defense: Math.round(enemy.stats.defense * (base - Math.random() * vary)),
+                    //an enemy without its own magic resistance gets its share of the varied defense (Enemy constructor)
+                    magic_resistance: enemy.has_own_magic_resistance ? Math.round(enemy.stats.magic_resistance * (base - Math.random() * vary)) : undefined,
                 };
             } else {
                 stats = {...enemy.stats, attack_count: enemy.stats.attack_count || 1};
+                if(!enemy.has_own_magic_resistance) {
+                    delete stats.magic_resistance; //computed again from the defense, after soul pressure
+                }
             }
 
             //soul pressure: monsters above what the hero's soul withstands are stronger; challenges (story fights) are left as they are

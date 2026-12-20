@@ -32,6 +32,12 @@ const stat_names = {  //can be removed once everything is moved to translations
     "unarmed_power": "unarmed base dmg",
     "armor_penetration": "armor pen",
     "defense": "defense",
+    "max_mana": "mana",
+    "mana": "mana",
+    "mana_regeneration_flat": "mana regen",
+    "mana_regeneration_percent": "mana % regen",
+    "mana_efficiency": "mana efficiency",
+    "magic_resistance": "magic resistance",
 };
 
 const task_type_names = {
