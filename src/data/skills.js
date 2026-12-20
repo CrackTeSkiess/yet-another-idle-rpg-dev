@@ -5,6 +5,8 @@ import { config } from "../config.js";
 import { get_crafting_quality_caps } from "../crafting_recipes.js";
 import { Skill } from "../models/skill.js";
 import { availabilities } from "./component_references.js";
+import { spells } from "./spells.js";
+import { get_spell_duration_multiplier } from "../magic.js";
 
 availabilities["skill"] = {};
 
@@ -1241,6 +1243,90 @@ Multiplies AP with daggers by ${Math.round((character.getTotalSkillCoefficient({
                                     return `Multiplies damage dealt with staffs by ${Math.round(character.getTotalSkillCoefficient({skill_id:"Staffs",scaling_type:"multiplicative"})*1000)/1000}`;
                                 },
                                 max_level_coefficient: 8});
+})();
+
+//magic (docs/magic.md, magic.js): they gain xp by casting, so they appear once the hero is awakened and casts
+(function(){
+    const spell_count = (school) => Object.values(spells).filter(spell => spell.school === school).length;
+
+    skills["Spellcasting"] = new Skill({
+        skill_id: "Spellcasting",
+        names: {0: "Spellcasting", 15: "Spellweaving"},
+        description: "Knowledge of all schools of magic",
+        category: "Magic",
+        get_effect_description: function() {
+            return `Increases xp gains of all schools of magic of level lower than this, x${this.parent_multiplier} per level of difference.
+One more spell slot at level ${config.spell_slots_spellcasting_level}`;
+        },
+    });
+    skills["Elementalism"] = new Skill({
+        skill_id: "Elementalism",
+        parent_skill: "Spellcasting",
+        names: {0: "Elementalism"},
+        category: "Magic",
+        description: "Calling on fire, frost and lightning",
+        get_effect_description: () => {
+            return `Multiplies the power of Elementalism spells by ${Math.round(character.getTotalSkillCoefficient({skill_id: "Elementalism", scaling_type: "multiplicative"})*1000)/1000} (${spell_count("Elementalism")} spells)`;
+        },
+        max_level_coefficient: 8,
+    });
+    skills["Mending"] = new Skill({
+        skill_id: "Mending",
+        parent_skill: "Spellcasting",
+        names: {0: "Mending"},
+        category: "Magic",
+        description: "Closing wounds and soothing the body",
+        get_effect_description: () => {
+            return `Multiplies the power of Mending spells by ${Math.round(character.getTotalSkillCoefficient({skill_id: "Mending", scaling_type: "multiplicative"})*1000)/1000} (${spell_count("Mending")} spells)`;
+        },
+        max_level_coefficient: 8,
+    });
+    skills["Warding"] = new Skill({
+        skill_id: "Warding",
+        parent_skill: "Spellcasting",
+        names: {0: "Warding"},
+        category: "Magic",
+        description: "Shields of force against blows, spells and weather",
+        get_effect_description: () => {
+            return `Multiplies the duration of Warding spells by ${Math.round(get_spell_duration_multiplier("Warding")*1000)/1000} (${spell_count("Warding")} spells)`;
+        },
+        max_level_coefficient: 8,
+    });
+    skills["Chronomancy"] = new Skill({
+        skill_id: "Chronomancy",
+        parent_skill: "Spellcasting",
+        names: {0: "Chronomancy"},
+        category: "Magic",
+        description: "Bending the flow of time, as only one who has turned it back can",
+        get_effect_description: () => {
+            return `Multiplies the power of Chronomancy spells by ${Math.round(character.getTotalSkillCoefficient({skill_id: "Chronomancy", scaling_type: "multiplicative"})*1000)/1000} (${spell_count("Chronomancy")} spells)`;
+        },
+        max_level_coefficient: 8,
+    });
+    skills["Mana control"] = new Skill({
+        skill_id: "Mana control",
+        names: {0: "Mana control"},
+        category: "Magic",
+        description: "Drawing on your mana without wasting it",
+        base_xp_cost: 40,
+        max_level: 40,
+        get_effect_description: () => {
+            return `Gains xp for each point of mana spent`;
+        },
+        milestones: {
+            1: {stats: {max_mana: {flat: 5}}},
+            3: {stats: {mana_efficiency: {multiplier: 1.05}}},
+            5: {stats: {max_mana: {flat: 10}}},
+            8: {stats: {mana_efficiency: {multiplier: 1.05}}},
+            10: {stats: {max_mana: {multiplier: 1.1}}},
+            12: {stats: {max_mana: {flat: 15}}},
+            15: {stats: {mana_efficiency: {multiplier: 1.05}, max_mana: {multiplier: 1.1}}},
+            20: {stats: {max_mana: {flat: 20}, mana_efficiency: {multiplier: 1.05}}},
+            25: {stats: {max_mana: {multiplier: 1.1}}},
+            30: {stats: {mana_efficiency: {multiplier: 1.1}, max_mana: {flat: 30}}},
+            40: {stats: {max_mana: {multiplier: 1.2}, mana_efficiency: {multiplier: 1.1}}},
+        },
+    });
 })();
 
 //work related

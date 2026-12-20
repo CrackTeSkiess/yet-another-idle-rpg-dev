@@ -39,6 +39,7 @@ import { seasons } from "./game_time.js";
 import { get_salvage_obstacle, get_salvage_result } from "./salvage.js";
 import { property_upgrades } from "./data/property_upgrades.js";
 import { crops, gardens } from "./data/garden.js";
+import { spells, cast_conditions } from "./data/spells.js";
 
 const trc = 1000000; //time rounding precision
 
@@ -162,6 +163,28 @@ function verify_time_conditions(conditions) {
                 }
             });
         });
+        if(condition.magic) {
+            Object.keys(condition.magic).forEach(key => {
+                if(!["awakened", "knows_spells"].includes(key)) {
+                    issues.push(`unknown magic condition "${key}" (should be awakened or knows_spells)`);
+                }
+            });
+            if("awakened" in condition.magic && typeof condition.magic.awakened !== "boolean") {
+                issues.push(`magic awakened should be true or false, not "${condition.magic.awakened}"`);
+            }
+            if("knows_spells" in condition.magic) {
+                if(!Array.isArray(condition.magic.knows_spells)) {
+                    issues.push(`magic knows_spells should be an array of spell ids`);
+                } else {
+                    condition.magic.knows_spells.filter(spell_id => !spells[spell_id]).forEach(spell_id => {
+                        issues.push(`non-existent spell "${spell_id}" in magic knows_spells`);
+                    });
+                }
+            }
+        }
+        if("money" in condition && !(typeof condition.money === "number" || typeof condition.money?.number === "number")) {
+            issues.push(`money should be a number or {number, remove}, got ${JSON.stringify(condition.money)}`);
+        }
         if(condition.world_events) {
             Object.keys(condition.world_events).forEach(key => {
                 if(!["active", "inactive", "witnessed", "not_witnessed", "outcomes"].includes(key)) {
@@ -1962,6 +1985,97 @@ function Verify_Game_Objects() {
     }
 
     start_time = performance.now();
+    let spell_results = [0,0];
+    console.log("Began verifying spells.");
+    const magic_issue = (message) => {
+        console.error(message);
+        spell_results[1]++;
+    };
+    Object.keys(spells).forEach(spell_id => {
+        const spell = spells[spell_id];
+        spell_results[0]++;
+        if(spell.id !== spell_id) {
+            magic_issue(`Spell "${spell_id}" has a wrong id "${spell.id}"`);
+        }
+        if(skills[spell.school]?.category !== "Magic" || skills[spell.school]?.is_parent) {
+            magic_issue(`Spell "${spell_id}" has a school "${spell.school}" that isn't a skill of the category "Magic"`);
+        }
+        if(!spell.combat && !spell.utility) {
+            magic_issue(`Spell "${spell_id}" is neither a combat nor a utility spell`);
+        }
+        if(!(typeof spell.mana_cost === "number" && spell.mana_cost > 0)) {
+            magic_issue(`Spell "${spell_id}" should cost more than 0 mana, not "${spell.mana_cost}"`);
+        }
+        if(!(Number.isInteger(spell.cooldown) && spell.cooldown >= 0)) {
+            magic_issue(`Spell "${spell_id}" has a wrong cooldown "${spell.cooldown}" (a whole number of hero actions)`);
+        }
+        if(!Object.values(cast_conditions).includes(spell.cast_condition)) {
+            magic_issue(`Spell "${spell_id}" has an unknown cast condition "${spell.cast_condition}"`);
+        }
+        if(!spell.damage && !spell.heal && !spell.effect) {
+            magic_issue(`Spell "${spell_id}" does nothing (no damage, heal or effect)`);
+        }
+        if(spell.damage && (!(spell.damage.power > 0) || !(Number.isInteger(spell.damage.target_count ?? 1) && (spell.damage.target_count ?? 1) >= 1) || !spell.combat)) {
+            magic_issue(`Spell "${spell_id}" has wrong damage ${JSON.stringify(spell.damage)} (power above 0, a whole target count, and only in combat)`);
+        }
+        if(spell.heal && !(spell.heal.power > 0)) {
+            magic_issue(`Spell "${spell_id}" has a wrong heal power "${spell.heal.power}"`);
+        }
+        if(spell.effect && (!effect_templates[spell.effect.id] || !(spell.effect.duration > 0))) {
+            magic_issue(`Spell "${spell_id}" gives a non-existent effect "${spell.effect.id}" or for no time (${spell.effect.duration})`);
+        }
+        if(spell.cast_condition === cast_conditions.effect_inactive && !spell.effect) {
+            magic_issue(`Spell "${spell_id}" waits for its effect to end, but has none`);
+        }
+        if(spell.cast_condition === cast_conditions.health_below && !spell.heal) {
+            magic_issue(`Spell "${spell_id}" is cast when the hero is hurt, but doesn't heal`);
+        }
+        [spell.name, spell.description].filter(key => !translations[language]?.[key]).forEach(key => {
+            magic_issue(`Spell "${spell_id}" has a missing translation "${key}"`);
+        });
+        if(!(typeof spell.xp === "number" && spell.xp >= 0)) {
+            magic_issue(`Spell "${spell_id}" has a wrong xp "${spell.xp}"`);
+        }
+    });
+    Object.keys(book_stats).forEach(book_id => {
+        (book_stats[book_id].rewards?.spells || []).filter(spell_id => !spells[spell_id]).forEach(spell_id => {
+            magic_issue(`Book "${book_id}" teaches a non-existent spell "${spell_id}"`);
+        });
+    });
+    if(!(Number.isInteger(config.spell_slots_base) && config.spell_slots_base >= 1 && Number.isInteger(config.spell_slots_max) && config.spell_slots_max >= config.spell_slots_base)) {
+        magic_issue(`config.spell_slots_base should be a whole number of at least 1, and config.spell_slots_max at least as much`);
+    }
+    if(!(config.awakened_magic > 0 && config.awakened_max_mana > 0 && config.unfocused_spell_power > 0 && config.heal_cast_threshold > 0 && config.heal_cast_threshold <= 1)) {
+        magic_issue(`config.awakened_magic, awakened_max_mana and unfocused_spell_power should be above 0, and heal_cast_threshold from 0 to 1`);
+    }
+    if(!(config.enemy_magic_resistance_share >= 0)) {
+        magic_issue(`config.enemy_magic_resistance_share should be at least 0`);
+    }
+    (config.mana_rich_locations || []).filter(location_id => !locations[location_id]).forEach(location_id => {
+        magic_issue(`config.mana_rich_locations has a non-existent location "${location_id}"`);
+    });
+    Object.keys(guilds).forEach(guild_id => {
+        const ranks = guilds[guild_id].spell_slot_ranks || [];
+        ranks.filter(rank => !(Number.isInteger(rank) && rank >= 0 && rank < guilds[guild_id].rank_names.length)).forEach(rank => {
+            magic_issue(`Guild "${guild_id}" gives a spell slot at a rank "${rank}" outside of its ranks`);
+        });
+    });
+    Object.keys(enemy_templates).forEach(enemy_id => {
+        const value = enemy_templates[enemy_id].stats.magic_resistance;
+        if(!(typeof value === "number" && value >= 0)) {
+            magic_issue(`Enemy "${enemy_id}" has a wrong magic resistance "${value}"`);
+        }
+    });
+    results[0] += spell_results[0];
+    results[1] += spell_results[1];
+    end_time = performance.now();
+    if(spell_results[1] > 0) {
+        console.log(`Finished verifying magic in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound ${spell_results[1]} issues`);
+    } else {
+        console.log(`Finished verifying ${spell_results[0]} spells in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
+    }
+
+    start_time = performance.now();
     let translation_results = [0,0];
     Object.values(translations_for_verifier).forEach(translation_category => {
         const unique_keys = {};
@@ -2079,6 +2193,21 @@ function verify_rewards(rewards, source_type, source_key, subsource_key) {
                         is_correct = false;
                     }
                 });
+            } else if(reward_type === "spells") {
+                if(!Array.isArray(rewards_to_process[i][reward_type])) {
+                    console.error(create_reward_error_message(source_type, source_key, subsource_key) + `spells should be an array of spell ids`);
+                    is_correct = false;
+                } else {
+                    rewards_to_process[i][reward_type].filter(spell_id => !spells[spell_id]).forEach(spell_id => {
+                        console.error(create_reward_error_message(source_type, source_key, subsource_key) + `non-existent spell '${spell_id}'`);
+                        is_correct = false;
+                    });
+                }
+            } else if(reward_type === "awaken") {
+                if(rewards_to_process[i][reward_type] !== true) {
+                    console.error(create_reward_error_message(source_type, source_key, subsource_key) + `awaken should be true`);
+                    is_correct = false;
+                }
             } else if(reward_type === "blessing") {
                 if(![1, 2].includes(rewards_to_process[i][reward_type]?.tier)) {
                     console.error(create_reward_error_message(source_type, source_key, subsource_key) + `blessing tier should be 1 (lesser) or 2 (greater)`);

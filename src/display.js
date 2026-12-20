@@ -66,6 +66,9 @@ import { property_upgrades } from "./data/property_upgrades.js";
 import { is_garden_available, get_garden_plots, get_plot_progress, get_plot_time_left, get_plant_obstacle } from "./garden.js";
 import { crops } from "./data/garden.js";
 import { get_market_demand, get_market_rush, is_item_in_market_rush, get_next_market_rushes } from "./data/market_demand.js";
+import { magic_state, is_awakened, knows_spell, get_spell_slots, get_spell_power, get_spell_mana_cost, get_spell_effect_duration, get_mana_regen_multiplier,
+    get_meditation_mana_regen, get_focus_power, get_school_multiplier } from "./magic.js";
+import { spells } from "./data/spells.js";
 let activity_anim; //for the activity and gameAction animation interval
 
 let location_choice_divs = {}; //for dropdowns
@@ -116,6 +119,12 @@ const health_tooltip_div = document.getElementById("character_health_tooltip");
 const current_stamina_value_div = document.getElementById("character_stamina_value");
 const current_stamina_bar = document.getElementById("character_stamina_bar_current");
 const stamina_tooltip_div = document.getElementById("character_stamina_tooltip");
+
+//character mana display (magic.js): hidden until the awakening
+const character_mana_div = document.getElementById("character_mana_div");
+const current_mana_value_div = document.getElementById("character_mana_value");
+const current_mana_bar = document.getElementById("character_mana_bar_current");
+const mana_tooltip_div = document.getElementById("character_mana_tooltip");
 
 //character xp display
 const character_xp_div = document.getElementById("character_xp_div");
@@ -209,7 +218,8 @@ const stats_divs = {strength: document.getElementById("strength_slot"), agility:
                     magic: document.getElementById("magic_slot"), 
                     attack_speed: document.getElementById("attack_speed_slot"), attack_power: document.getElementById("attack_power_slot"), 
                     defense: document.getElementById("defense_slot"), crit_rate: document.getElementById("crit_rate_slot"), 
-                    crit_multiplier: document.getElementById("crit_multiplier_slot")
+                    crit_multiplier: document.getElementById("crit_multiplier_slot"),
+                    magic_resistance: document.getElementById("magic_resistance_slot"),
                     };
 
 const other_combat_divs = {attack_points: document.getElementById("hit_chance_slot"), defensive_action: document.getElementById("defensive_action_slot"),
@@ -2876,7 +2886,9 @@ function update_displayed_guilds() {
                           + `<span class="data_entry_value">rank ${get_guild_rank_name(guild_id, rank)}</span></div>`);
         let progress_name;
         let progress_value;
-        if(is_max) {
+        if(!guilds[guild_id].has_exams) {
+            return; //no exams yet: nothing to show beyond the rank
+        } else if(is_max) {
             progress_name = "Guild xp (highest rank)";
             progress_value = format_number(xp);
         } else if(exam !== undefined) {
@@ -4377,6 +4389,142 @@ function update_displayed_stamina() { //call it when eating, resting or fighting
 }
 
 /**
+ * the mana bar (magic.js): hidden before the awakening; the "Magic" tab's mana line too
+ */
+function update_displayed_mana() {
+    if(!character_mana_div) {
+        return;
+    }
+    const awakened = is_awakened();
+    character_mana_div.style.visibility = awakened ? "visible" : "hidden";
+    if(!awakened) {
+        return;
+    }
+    const full_stats = character.getFullStats();
+    const regen = character.getManaRegenerationTotal();
+    current_mana_value_div.innerText = Math.floor(full_stats.mana) + "/" + Math.round(full_stats.max_mana)
+        + (regen > 0 ? " (+" + expo({number: regen, precision: 2}) + "/min) " : " ")
+        + "mana";
+    current_mana_bar.style.width = (full_stats.max_mana > 0 ? full_stats.mana*100/full_stats.max_mana : 0).toString() + "%";
+
+    const tab_mana = document.getElementById("magic_mana_value");
+    if(tab_mana) {
+        tab_mana.innerText = `${Math.floor(full_stats.mana)}/${Math.round(full_stats.max_mana)}`;
+    }
+    //slots can change with Spellcasting or the guild rank: redraw the loadout then
+    if(magic_list_div && Number(magic_list_div.dataset.slots || 0) !== get_spell_slots()) {
+        update_displayed_spells();
+    }
+}
+
+/**
+ * mana bar tooltip: max mana, efficiency, regeneration and its multipliers
+ */
+function update_mana_bar_tooltip() {
+    if(!mana_tooltip_div || !is_awakened()) {
+        return;
+    }
+    const full_stats = character.getFullStats();
+    let html_content = "<b>Max mana:</b> " + Math.round(full_stats.max_mana) + "<br>";
+    html_content += create_stat_breakdown("max_mana");
+    html_content += "<br>------------------------<br><b>Mana efficiency:</b> " + Math.round(100*full_stats.mana_efficiency)/100 + "<br>";
+    html_content += create_stat_breakdown("mana_efficiency");
+    html_content += "<br>------------------------<br><b>Mana regen:</b> " + Math.round(100*character.getManaRegenerationTotal())/100 + " per minute<br>";
+    html_content += `(${Math.round(100*full_stats.mana_regeneration_percent)/100}% of the max mana, + ${Math.round(100*full_stats.mana_regeneration_flat)/100} flat, of which ${get_meditation_mana_regen()} from Meditation)`;
+    html_content += `<br>×${get_mana_regen_multiplier({is_meditating: true})} while meditating (×${get_mana_regen_multiplier({is_meditating: true, location_id: config.mana_rich_locations[0]})} where the magical energy is strong), ×${get_mana_regen_multiplier({is_sleeping: true})} while sleeping`;
+    set_HTML(mana_tooltip_div, html_content);
+}
+
+const magic_list_div = document.getElementById("magic_list");
+
+/**
+ * @param {Spell} spell 
+ * @returns {String} a short line of what the spell does, with the hero's current numbers
+ */
+function get_spell_effect_text(spell) {
+    const parts = [];
+    if(spell.damage) {
+        const targets = spell.damage.target_count > 1 ? `, up to ${spell.damage.target_count} targets` : "";
+        parts.push(`${Math.round(10 * get_spell_power(spell) * spell.damage.power)/10} magic damage${targets}`);
+    }
+    if(spell.heal) {
+        parts.push(`heals ${Math.round(10 * get_spell_power(spell) * spell.heal.power)/10} hp`);
+    }
+    if(spell.effect) {
+        parts.push(`${spell.effect.id} for ${format_working_time(get_spell_effect_duration(spell))}`);
+    }
+    return parts.join(", ");
+}
+
+const spell_cast_condition_texts = {
+    always: "whenever ready",
+    health_below: () => `below ${Math.round(100*config.heal_cast_threshold)}% health`,
+    effect_inactive: "when its effect isn't active",
+    has_debuff: "when a harmful effect is active",
+};
+
+/**
+ * the "Magic" tab (next to the stances): mana, the loadout of combat spells, and the known spells by school with [cast] and "keep up"
+ * redrawn on changes (awakening, a new spell, the loadout, keep up, the number of slots), not on every cast
+ */
+function update_displayed_spells() {
+    if(!magic_list_div) {
+        return;
+    }
+    clear_HTML_content(magic_list_div);
+    if(!is_awakened()) {
+        magic_list_div.dataset.slots = 0;
+        insert_HTML(magic_list_div, `<div class="magic_info">You can't feel any mana. Perhaps someone in town knows more about it.</div>`);
+        return;
+    }
+    const full_stats = character.getFullStats();
+    const slots = get_spell_slots();
+    magic_list_div.dataset.slots = slots;
+
+    const known = magic_state.known_spells.map(spell_id => spells[spell_id]).filter(spell => spell);
+    const combat_spells = known.filter(spell => spell.combat);
+
+    let html = `<div class="magic_info">Mana: <span id="magic_mana_value">${Math.floor(full_stats.mana)}/${Math.round(full_stats.max_mana)}</span>`
+             + ` — spell power ×${Math.round(100 * full_stats.magic / 10 * get_focus_power())/100} (magic ${Math.round(10*full_stats.magic)/10})</div>`;
+    html += `<div class="magic_section_header">Spell slots (${slots})</div>`
+          + `<div class="magic_info">In combat, the first ready spell of the slots, in order, is cast instead of an attack</div>`
+          + `<div class="spell_loadout">`;
+    for(let i = 0; i < slots; i++) {
+        const current = magic_state.loadout[i] || "";
+        html += `<select class="spell_slot_select" data-spell_slot="${i}" onchange="set_spell_loadout_slot(${i}, this.value)">`
+              + `<option value=""${current ? "" : " selected"}>${i+1}. (empty)</option>`;
+        combat_spells.forEach(spell => {
+            html += `<option value="${spell.id}"${spell.id === current ? " selected" : ""}>${i+1}. ${translate(spell.name)}</option>`;
+        });
+        html += `</select>`;
+    }
+    html += `</div>`;
+
+    const schools = [...new Set(known.map(spell => spell.school))];
+    schools.forEach(school => {
+        html += `<div class="magic_section_header">${skills[school].names[0]} (×${Math.round(100*get_school_multiplier(school))/100})</div>`;
+        known.filter(spell => spell.school === school).forEach(spell => {
+            const kinds = [spell.combat ? "combat" : null, spell.utility ? "utility" : null].filter(x => x).join(", ");
+            const condition = typeof spell_cast_condition_texts[spell.cast_condition] === "function" ? spell_cast_condition_texts[spell.cast_condition]() : spell_cast_condition_texts[spell.cast_condition];
+            let controls = "";
+            if(spell.utility) {
+                controls += `<span class="spell_cast_button" onclick="cast_spell('${spell.id}')">[cast]</span>`;
+            }
+            if(spell.canBeKeptUp()) {
+                controls += `<label class="spell_keep_up"><input type="checkbox" data-spell_keep_up="${spell.id}" onclick="toggle_spell_keep_up('${spell.id}')"${magic_state.keep_up[spell.id] ? " checked" : ""}> keep up</label>`;
+            }
+            html += `<div class="spell_entry" data-spell="${spell.id}">`
+                  + `<div class="spell_entry_line"><span class="spell_name">${translate(spell.name)}</span>`
+                  + `<span class="spell_cost">${get_spell_mana_cost(spell)} mana${spell.cooldown ? `, every ${spell.cooldown} actions` : ""}</span>${controls}</div>`
+                  + `<div class="spell_entry_details">${get_spell_effect_text(spell)} (${kinds}${spell.combat ? `; ${condition}` : ""})</div>`
+                  + `<div class="spell_entry_description">${translate(spell.description)}</div>`
+                  + `</div>`;
+        });
+    });
+    insert_HTML(magic_list_div, html);
+}
+
+/**
  * updates displayed stats and their breakdowns (including health and stamina)
  */
 function update_displayed_stats() {
@@ -4464,6 +4612,7 @@ function update_stat_description(stat) {
 function update_bar_tooltips(){
     update_health_bar_tooltip();
     update_stamina_bar_tooltip();
+    update_mana_bar_tooltip();
     update_xp_bar_tooltip();
 }
 
@@ -7949,6 +8098,8 @@ function is_element_above_x(element, x) {
 }
 
 export {
+    update_displayed_mana,
+    update_displayed_spells,
     get_enemy_name_html,
     get_article,
     update_bestiary_entry_name,

@@ -666,6 +666,57 @@ effect_templates["Spark of Inspiration"] = new ActiveEffect({
     affected_by_travel: false,
 });
 
+//spells (data/spells.js): given by casting, their duration grows with the school's level
+(()=>{
+    effect_templates["Ward"] = new ActiveEffect({
+        name: "Ward",
+        description: "A thin shell of force that dulls blows and spells alike",
+        effects: {
+            stats: {
+                defense: {multiplier: 1.15},
+                magic_resistance: {flat: 10},
+            }
+        },
+        group_tags: {ward: 1},
+        tags: {"buff": true, "spell": true},
+    });
+    effect_templates["Warmth"] = new ActiveEffect({
+        name: "Warmth",
+        description: "A small flame kept alive inside you",
+        effects: {
+            stats: {
+                cold_tolerance: {flat: 6},
+            }
+        },
+        group_tags: {warmth: 1},
+        tags: {"buff": true, "spell": true},
+    });
+    effect_templates["Magic light"] = new ActiveEffect({
+        name: "Magic light",
+        description: "A pale light that follows you around",
+        effects: {
+            bonus_skill_levels: {
+                "Night vision": 3,
+            }
+        },
+        group_tags: {magic_light: 1},
+        tags: {"buff": true, "spell": true},
+    });
+    effect_templates["Clarity"] = new ActiveEffect({
+        name: "Clarity",
+        description: "Your thoughts are sharp and calm",
+        effects: {
+            xp_multipliers: {
+                Literacy: 1.1,
+                Meditation: 1.1,
+            }
+        },
+        group_tags: {clarity: 1},
+        tags: {"buff": true, "spell": true},
+        affected_by_travel: false,
+    });
+})();
+
 Object.keys(effect_templates).forEach(effect_key => {
     effect_templates[effect_key].id = effect_key;
 });

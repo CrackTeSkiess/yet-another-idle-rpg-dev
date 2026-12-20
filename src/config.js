@@ -132,6 +132,24 @@ const config = {
     piety_xp_per_offering: 25, //per offering, ×2 for a greater one (a gem or a trophy)
     saints_book_donation: 1000, //1 silver to the priestess for "Lives of the saints" (data/dialogues.js; its textline says "1 silver")
     devout_offerings: 30, //offerings in all lives for the achievement "Devout"
+    //magic (docs/magic.md, src/magic.js, spells in data/spells.js)
+    awakened_magic: 10, //magic of an awakened hero, before the race's multiplier (spell power is magic/10 × focus power × school)
+    awakened_max_mana: 30, //max mana of an awakened hero, before the race's multiplier
+    mana_regen_percent: 0.5, //% of the max mana regenerated each minute once awakened
+    meditation_mana_multiplier: 6, //mana regeneration while meditating
+    mana_rich_locations: ["Nearby cave"], //where meditating doubles that again (the wolf rats' magical energy)
+    sleeping_mana_multiplier: 3, //mana regeneration while sleeping
+    meditation_mana_regen_per_level: 0.02, //flat mana per minute per level of Meditation, once awakened
+    enemy_magic_resistance_share: 0.3, //magic resistance of an enemy without its own value: this share of its defense
+    unfocused_spell_power: 15, //focus power without a focus in hand (no focus exists before M3): about an iron weapon
+    heal_cast_threshold: 0.6, //a healing spell in the loadout is cast below this share of max health
+    spell_slots_base: 1, //spells in the combat loadout
+    spell_slots_spellcasting_level: 10, //one more slot at this level of Spellcasting
+    spell_slots_max: 4,
+    mana_control_xp_per_mana: 0.5, //Mana control xp per point of mana spent
+    awakening_fee: 5000, //5 silver paid to the magus for the awakening, as much as registering at the Adventurers' guild
+    novice_grimoire_price: 1000, //1 silver for the magus's "Novice's grimoire" (teaches Clarity)
+    awakening_meditation_level: 5, //Meditation needed for the test in the circle
 };
 
 

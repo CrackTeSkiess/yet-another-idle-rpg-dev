@@ -488,7 +488,11 @@ class Person{
      * @param {*}
      * @returns [actual damage taken; Boolean if target should faint] 
      */
-    takeDamage({damage_values, can_faint = true, give_skill_xp = true, defense_modifier = 0}) {
+    /**
+     * @param {String} [damage_type] "physical" (reduced by defense + defense_modifier) or "magic" (reduced by magic_resistance, docs/magic.md)
+     * @param {Boolean} [ignore_resistance] magic damage that ignores magic resistance
+     */
+    takeDamage({damage_values, can_faint = true, give_skill_xp = true, defense_modifier = 0, damage_type = "physical", ignore_resistance = false}) {
 
         //TODO: move this to levelable, only make a shortcut in Person?
 
@@ -503,11 +507,15 @@ class Person{
         const levelable = this.getLevelableComponent();
         let fainted;
     
+        //the same rule for both types: what goes through the protection, at least 5% of the damage
+        const protection = damage_type === "magic"
+            ? (ignore_resistance ? 0 : (levelable.stats.full.magic_resistance || 0))
+            : levelable.stats.full.defense + defense_modifier;
         damage_values = damage_values.map(val => {
             if(val < 1) {
                 return Math.max(Math.ceil(10*val)/10, 0);
             } else {
-                return Math.ceil(10*Math.max(val - (levelable.stats.full.defense + defense_modifier), val*0.05, 1))/10;
+                return Math.ceil(10*Math.max(val - protection, val*0.05, 1))/10;
             }
         });
         const damage_taken = damage_values.reduce((a,b)=>a+b);
@@ -692,6 +700,7 @@ class Person{
         const inventory = this.getItems();
         const initial_block_strength = levelable.stats.full.block_strength;
 
+        this.addMagicBonus();
         this.addLocationPenalties();
         const skills_needing_display_update = this.#updateStats();
 
@@ -711,9 +720,7 @@ class Person{
         this.updateDisplayedHealth();
         this.updateDisplayedStamina();
         this.updateDisplayedStaminaEfficiency();
-        
-        
-        //update_displayed_mana();
+        this.updateDisplayedMana();
 
         //update display of shields if the changes affected block strength
         if(this.is_inventory_viewable) {
@@ -737,6 +744,10 @@ class Person{
         //
     }
 
+    addMagicBonus() {
+        //only the hero has magic for now (Hero, magic.js)
+    }
+
     updateDisplayedInventory() {
 
     }
@@ -755,6 +766,10 @@ class Person{
 
     updateDisplayedStamina() {
         //(
+    }
+
+    updateDisplayedMana() {
+        //
     }
 
     updateDisplayedStaminaEfficiency() {

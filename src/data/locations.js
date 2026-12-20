@@ -1760,12 +1760,18 @@ There's another gate on the wall in front of you, but you have a strange feeling
         static_temperature: 20,
     });
     locations["Mages guild"] = new SafeLocation({
+        //magic (docs/magic.md): opened by the priestess's "fate 3" line; the magus awakens heroes who pass the test in the circle
         connected_locations: [{location: locations["Town square"], travel_time: 4}],
-        description: `A nekomimi café in the center of town. Multiple catboys and catgirls are busy with a mix of work and silliness, sometimes properly serving drinks and snacks and sometimes just acting the way their four legged equivalents tend to do.`,
+        description: `A narrow tower of grey stone across the square, older than the houses around it. Shelves of books climb every wall, a faint smell of ozone hangs in the air, and a circle of silver is set into the floor of the main hall.`,
         name: "Mages guild",
         is_unlocked: false,
+        npcs: ["magus"],
         getBackgroundNoises: function() {
             let noises = [
+                "...no, the other way around, or it will blow up again...",
+                "Has anyone seen my familiar?",
+                "Quiet, please. Some of us are trying to read.",
+                "*a page turns somewhere high above*",
             ];
             return noises;
         },
@@ -4474,6 +4480,36 @@ You almost muster the courage to venture in, but hesitate at the last moment`],
                 locations: [{ location: "Motherwood" }],
                 move_to: { location: "Motherwood" },
                 skill_xp: { Perception: 2000, },
+            },
+        }),
+    };
+
+    locations["Mages guild"].actions = {
+        //the magus's test (dialogues.js, "magus"): can the hero feel mana? Meditation is what it takes
+        "sit in the circle": new GameAction({
+            action_id: "sit in the circle",
+            starting_text: "Sit in the silver circle and try to feel the mana, as the magus taught you",
+            description: "The magus says those who can feel mana see the circle glow. A calm mind helps",
+            action_text: "Sitting still in the circle, eyes closed",
+            success_text: "After a long while, a faint warmth spreads under your palms. When you open your eyes, the silver circle glows. The magus nods: you can be awakened",
+            failure_texts: {
+                conditional_loss: ["Hours pass, and you feel nothing but your legs going numb. The magus suggests learning to quiet your mind first (Meditation)"],
+            },
+            display_conditions: {
+                magic: {awakened: false},
+            },
+            success_conditions: [
+                {
+                    skills: {
+                        "Meditation": config.awakening_meditation_level,
+                    },
+                },
+            ],
+            is_unlocked: false,
+            attempt_duration: 180,
+            success_chances: [1],
+            rewards: {
+                textlines: [{dialogue: "magus", lines: ["awaken"]}],
             },
         }),
     };

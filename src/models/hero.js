@@ -2,7 +2,7 @@
 
 import { equipments } from "../components/equipment_component.js";
 import { inventories } from "../components/inventory_component.js";
-import { update_displayed_character_inventory, update_displayed_equipment, update_displayed_health, update_displayed_item_log, update_displayed_location_types, update_displayed_skill_level, update_displayed_stamina, update_displayed_stamina_efficiency, update_displayed_stats } from "../display.js";
+import { update_displayed_character_inventory, update_displayed_equipment, update_displayed_health, update_displayed_item_log, update_displayed_location_types, update_displayed_skill_level, update_displayed_stamina, update_displayed_stamina_efficiency, update_displayed_stats, update_displayed_mana } from "../display.js";
 import { is_night } from "../game_time.js";
 import { getItemFromKey, item_log, item_templates } from "../items.js";
 import { current_location, get_active_stance, favourite_consumables, favourite_items, remove_consumable_from_favourites, remove_item_from_favourites } from "../main.js";
@@ -11,6 +11,7 @@ import { skills } from "../data/skills.js";
 import { levels, bios } from "../data/component_references.js";
 import { Person } from "./person.js";
 import { guild_members, GuildMemberComponent } from "../components/guild_member_component.js";
+import { get_magic_stat_bonus } from "../magic.js";
 
 class Hero extends Person {
 
@@ -76,6 +77,16 @@ class Hero extends Person {
         levelable.stats.multiplier.soul_upgrades = {};
         levelable.xp_bonuses.multiplier.soul_upgrades = {};
         bonuses.forEach(bonus => levelable.addBonus({...bonus, name: "soul_upgrades"}));
+    }
+
+    /**
+     * replaces the "magic" stat source: the awakening's magic, mana and regeneration (magic.js), nothing before it
+     */
+    addMagicBonus() {
+        const levelable = this.getLevelableComponent();
+        levelable.stats.flat.magic = {};
+        levelable.stats.multiplier.magic = {};
+        levelable.addBonus({stats: get_magic_stat_bonus(), name: "magic"});
     }
 
     addActiveEffectBonus(active_effects) {
@@ -348,6 +359,10 @@ class Hero extends Person {
 
     updateDisplayedStaminaEfficiency() {
         update_displayed_stamina_efficiency();
+    }
+
+    updateDisplayedMana() {
+        update_displayed_mana();
     }
 }
 

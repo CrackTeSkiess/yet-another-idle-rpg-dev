@@ -1016,6 +1016,8 @@ const kept_save_keys = [
     "total_crits_taken", "total_hits_done", "total_hits_taken", "strongest_hit", "gathered_materials", "altar_offerings",
     //knowledge
     "books", "enemy_killcount", "item_log", "picked_textlines", "claimed_item_count_rewards",
+    //the awakening, known spells, the loadout and spells kept up (magic.js): magic belongs to the soul; mana is full on waking up
+    "magic",
     //preferences
     "language", "options", "message_filters", "skill_list_state", "skill_category_order", "are_finished_quests_hidden",
     "favourite_consumables", "favourite_items", "favourite_locations", "faved_stances",
@@ -1070,6 +1072,7 @@ function build_regressed_save({fresh, previous, hero_id, property_ids = [], path
             save.character[key] = structuredClone(previous.character[key]);
         }
     });
+    save.character.mana_to_full = 0; //the hero wakes up with full mana, even at an anchor
 
     save.global_flags ||= {};
     save.global_flags.is_hero_created = previous.global_flags?.is_hero_created ?? save.global_flags.is_hero_created;

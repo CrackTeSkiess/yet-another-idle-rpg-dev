@@ -341,6 +341,66 @@ Each phase is one pull request with its tests, docs and changelog.
 | M4 | The world: magic resistance on magical creatures, enemy casters, combat modifiers on enemies, weather modifiers, Chronomancy (Stillness, Echo, Borrowed moment, Unravel) gated by regression and the Hollow of ages, the bestiary. | Needs the engine and the gear to be tested against |
 | M5 | Balance: the combat script with reference builds, tuning of `config.js`, the soul model re-run, docs. | Last, with everything in place |
 
+## Done (M1)
+
+- **State** (`src/magic.js`): `magic_state = {awakened, known_spells, loadout, keep_up}`, saved as `magic`, with the mana as
+  `character.mana_to_full` beside `stamina_to_full`. Older saves have neither: not awakened, a full (empty) bar. A regression keeps
+  `magic` (`kept_save_keys`) and writes `mana_to_full = 0`, so the hero wakes up with a full bar. Cooldowns (`spell_cooldowns`) aren't
+  saved: they are emptied when a fight starts (`set_new_combat`).
+- **Stats.** An awakened hero gets the stat source `magic` (`Hero.addMagicBonus()`, on every stat update): `config.awakened_magic`
+  magic, `config.awakened_max_mana` mana, `config.mana_regen_percent` of the bar per minute, and `config.meditation_mana_regen_per_level`
+  flat per Meditation level. Races multiply them as before. `update()` regenerates mana × `get_mana_regen_multiplier()`: ×6 while
+  meditating, ×2 more in `config.mana_rich_locations` (the Nearby cave, as a whole), ×3 while sleeping. The mana bar is hidden
+  (`visibility`, it keeps its place) until the awakening; its tooltip has the breakdown and the regeneration.
+- **Magic damage.** `takeDamage({damage_type: "magic", ignore_resistance})` (Person and Enemy) uses `magic_resistance` instead of
+  defense, same rule. Enemies without their own value get `round(defense × config.enemy_magic_resistance_share)` (0.3) in their
+  constructor; `get_next_enemies()` recomputes it after the stat variation and the soul pressure, unless the template has its own
+  (`has_own_magic_resistance`). The hero's is a new stat (base 0), in its own row of the stats panel (the rows are 3 px lower so
+  that eight fit where seven were).
+- **Spells** (`src/data/spells.js`): `Spell {id, name, description, school, combat, utility, mana_cost, cooldown, cast_condition,
+  damage, heal, effect, xp}`. `kind` became two booleans, because Mend and Ward are both. The six first spells are in the table above;
+  Ward is also a utility spell, and Light is an Elementalism spell. Their effects are in `active_effects.js` ("Ward", "Warmth", "Magic
+  light", "Clarity", tagged `buff` and `spell`). Not yet: `required`, `cleanse`, `enemy_effect`, weather modifiers, `unlocks.spells`.
+- **Casting.** In `Combat.doAttackLoop`, the hero (not in special combats) casts `pick_combat_spell()` instead of attacking:
+  `doSpellAction()` hits the last opponents still standing (`target_count`) through `doCombatAction({spell})`: one hit, never evaded or
+  blocked, can crit, no weapon xp, the log says "by <spell>". Then `resolve_spell_cast()` (main.js) takes the mana, heals, gives the
+  effect (duration × the school coefficient^(1/3), ×2 at max), the school xp (`spell.xp` + the targets' xp value), Mana control xp
+  (`config.mana_control_xp_per_mana` per mana) and reports `cast`. Cooldowns go down after each hero action, attack or spell.
+  `cast_spell(id)` casts a utility spell (not in the limbo, not while sleeping); `keep_up_spells()` recasts the ones kept up from
+  `update()`, outside combat zones and sleep.
+- **Spell power** = `magic / 10 × get_focus_power() × the school coefficient` (×8 at max, like weapon skills).
+  **Deviation:** `awakened_magic` is 10, not 6, and `config.unfocused_spell_power` is 15, not 1: with 1, Spark did 1.6 damage. With 15,
+  Spark (power 1.6) deals 24 before resistance, every other action, which with an attack in between is about what a starting hero
+  does with an iron weapon. M3's foci replace the unfocused value; M5 tunes both.
+- **Slots.** `get_spell_slots()`: `config.spell_slots_base` (1), +1 at Spellcasting `config.spell_slots_spellcasting_level` (10), +1 at
+  each of the Mages' guild's `spell_slot_ranks` (Apprentice and Adept, reachable with M2's exams), up to `config.spell_slots_max` (4).
+  A new combat spell goes into a free slot; putting a spell in another slot swaps the two.
+- **Skills** (`data/skills.js`): "Spellcasting" (category "Magic", parent; Spellweaving from 15), its children Elementalism, Mending,
+  Warding and Chronomancy (no spell yet), and "Mana control" (milestones: max mana flat and ×, mana efficiency). They are unlocked from
+  the start and hidden until they have xp, rather than unlocked by the awakening.
+- **UI deviation:** the spells are in the existing "Magic" tab next to the stances (it was empty), not in a journal tab, and the slots
+  are selects at the top of that tab rather than a row next to the stance selector. Before the awakening, the tab says the hero
+  feels no mana.
+- **Content.** The priestess's "fate" now also unlocks "fate 3" (saves past "fate" get it from `catch_up_finished_textlines()`), which
+  opens the "Mages guild" (new description and noises) with the magus. "hello" leads to "fate" (the reading: the cut thread, the
+  hourglass) and "magic"; both open the location action "sit in the circle" (3 h, Meditation `config.awakening_meditation_level` (5),
+  otherwise a conditional loss). Passing it unlocks "awaken" (`config.awakening_fee`, 5 silver): `rewards.awaken`, the five spells and
+  `guilds: ["Mages"]`. Then "spells" (how to train) and "grimoire" (`config.novice_grimoire_price`, the "Novice's grimoire", a book
+  whose `rewards.spells` teach Clarity). **Deviation:** no "Fate reading" memory: a hero awakened in an earlier life gets the magus's
+  "recognise" line instead (condition `magic: {awakened: true}`), which joins the guild for free and locks the circle. The
+  Adventurers' route and the memories come with M2.
+- **The Mages guild** has no exams yet: `has_exams: false` (`get_guild_exam_rank()` returns nothing for it, and the journal's guild tab
+  shows no progress toward an exam). The Adventurers' guild has `has_exams: true`.
+- **New rewards:** `awaken: true`, `spells: [id]`. **New condition:** `magic: {awakened: Boolean, knows_spells: [id]}`
+  (`context.magic`). The verifier checks both, every spell (school of category Magic and not a parent, kind, costs, cooldown, cast
+  condition and what it needs, powers, effects, translations), the grimoires, the magic config, the guilds' `spell_slot_ranks`, and
+  every enemy's magic resistance.
+- **Fixed on the way:** a money condition written `money: 5000` (the gate guard's fee, the priestess's ritual and her book of saints)
+  was read as `money.number`, undefined, so it never hid the line. `get_money_condition()` (conditions.js) reads both forms.
+- Test: `t_magicA` in the harness (59 checks: the whole path from the priestess, the circle with and without Meditation, the fee,
+  the grimoire, casting outside and in combat, Mend and Ward conditions, keep up, enemies' resistance, save and load, regression,
+  the recognise line, the catch-up of "fate 3", a save without magic).
+
 ## Later
 
 - **Enchanting:** imbuing a weapon with an element, which adds magic damage to hits for mana. Gems cover equipment bonuses

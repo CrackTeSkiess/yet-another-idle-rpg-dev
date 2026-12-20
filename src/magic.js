@@ -1,0 +1,372 @@
+"use strict";
+
+/*
+    magic (docs/magic.md; spells in data/spells.js)
+
+    magic_state, saved as "magic" (older saves have none: not awakened):
+        awakened: set by the reward awaken (the magus, data/dialogues.js); kept by a regression, as it belongs to the soul
+        known_spells: [spell ids], learned with rewards.spells; kept by a regression, like recipes
+        loadout: [spell ids], the combat spells in order of priority, of which get_spell_slots() count; kept
+        keep_up: {spell id: true}, utility spells recast outside combat zones when their effect has ended; kept
+    spell_cooldowns: spell id -> hero actions left before it can be cast again; not saved, emptied when a fight starts
+
+    an awakened hero gets the "magic" stat source (get_magic_stat_bonus(), applied by Hero.addMagicBonus() on every stat update):
+    config.awakened_magic, awakened_max_mana, the mana regeneration and Meditation's share of it; races multiply magic and mana as before
+    mana regenerates in update() (main.js), × get_mana_regen_multiplier() while meditating or sleeping
+
+    spell power = (magic / 10) × focus power (config.unfocused_spell_power until foci exist, M3) × the school skill's coefficient
+    the casting itself is in main.js (cast_spell(), resolve_spell_cast()) and models/combat.js (a spell instead of an attack)
+*/
+
+import { config } from "./config.js";
+import { character } from "./data/character.js";
+import { skills } from "./data/skills.js";
+import { spells, cast_conditions } from "./data/spells.js";
+import { guilds } from "./data/guilds.js";
+
+const magic_state = {
+    awakened: false,
+    known_spells: [],
+    loadout: [],
+    keep_up: {},
+};
+
+const spell_cooldowns = {};
+
+const mages_guild_id = "Mages";
+
+function is_awakened() {
+    return magic_state.awakened;
+}
+
+function knows_spell(spell_id) {
+    return magic_state.known_spells.includes(spell_id);
+}
+
+/**
+ * @returns {Object} {stat: {flat}} of the "magic" stat source: nothing before the awakening
+ */
+function get_magic_stat_bonus() {
+    if(!magic_state.awakened) {
+        return {};
+    }
+    return {
+        magic: {flat: config.awakened_magic},
+        max_mana: {flat: config.awakened_max_mana},
+        mana_regeneration_percent: {flat: config.mana_regen_percent},
+        mana_regeneration_flat: {flat: get_meditation_mana_regen()},
+    };
+}
+
+/**
+ * @returns {Number} mana per minute that Meditation adds once awakened
+ */
+function get_meditation_mana_regen() {
+    if(!skills["Meditation"]) {
+        return 0;
+    }
+    return Math.round(1000 * config.meditation_mana_regen_per_level * Math.min(skills["Meditation"].max_level, character.getTotalSkillLevel("Meditation"))) / 1000;
+}
+
+/**
+ * @param {Object} data
+ * @param {Boolean} data.is_meditating
+ * @param {Boolean} data.is_sleeping
+ * @param {String} data.location_id
+ * @returns {Number} multiplier to the mana regeneration
+ */
+function get_mana_regen_multiplier({is_meditating = false, is_sleeping = false, location_id} = {}) {
+    let multiplier = 1;
+    if(is_meditating) {
+        multiplier *= config.meditation_mana_multiplier;
+        if(config.mana_rich_locations.includes(location_id)) {
+            multiplier *= 2;
+        }
+    }
+    if(is_sleeping) {
+        multiplier *= config.sleeping_mana_multiplier;
+    }
+    return multiplier;
+}
+
+/**
+ * @returns {Number} mana regenerated per minute, see get_mana_regen_multiplier()
+ */
+function get_mana_regeneration(context = {}) {
+    if(!magic_state.awakened) {
+        return 0;
+    }
+    return character.getManaRegenerationTotal() * get_mana_regen_multiplier(context);
+}
+
+/**
+ * @returns {Number} the power of a focus in hand: none exist yet (M3), so the unfocused value
+ */
+function get_focus_power() {
+    return config.unfocused_spell_power;
+}
+
+/**
+ * @param {String} school skill id
+ * @returns {Number} the school skill's coefficient (×8 at max level, like weapon skills)
+ */
+function get_school_multiplier(school) {
+    return character.getTotalSkillCoefficient({skill_id: school, scaling_type: "multiplicative"});
+}
+
+/**
+ * @param {String} school
+ * @returns {Number} multiplier to the duration of the school's effects (×2 at max level)
+ */
+function get_spell_duration_multiplier(school) {
+    return get_school_multiplier(school) ** (1/3);
+}
+
+/**
+ * @param {Spell} spell
+ * @returns {Number} the spell's power before its own power: (magic / 10) × focus × school
+ */
+function get_spell_power(spell) {
+    return (character.getFullStats().magic / 10) * get_focus_power() * get_school_multiplier(spell.school);
+}
+
+/**
+ * @param {Spell} spell
+ * @returns {Number} minutes the spell's effect lasts
+ */
+function get_spell_effect_duration(spell) {
+    if(!spell.effect) {
+        return 0;
+    }
+    return Math.round(spell.effect.duration * get_spell_duration_multiplier(spell.school));
+}
+
+/**
+ * @param {Spell} spell
+ * @returns {Number} mana the spell costs, after mana efficiency
+ */
+function get_spell_mana_cost(spell) {
+    return Math.round(10 * spell.mana_cost / (character.getFullStats().mana_efficiency || 1)) / 10;
+}
+
+/**
+ * @returns {Number} spells of the loadout that count: config.spell_slots_base, + Spellcasting, + the Mages' guild ranks
+ */
+function get_spell_slots() {
+    let slots = config.spell_slots_base;
+    if(skills["Spellcasting"] && character.getTotalSkillLevel("Spellcasting") >= config.spell_slots_spellcasting_level) {
+        slots++;
+    }
+    const rank = character.getGuildMemberComponent().getGuildRank({guild_id: mages_guild_id});
+    (guilds[mages_guild_id]?.spell_slot_ranks || []).forEach(slot_rank => {
+        if(rank >= slot_rank) {
+            slots++;
+        }
+    });
+    return Math.min(slots, config.spell_slots_max);
+}
+
+/**
+ * @param {Spell} spell
+ * @param {Object} active_effects the hero's (main.js)
+ * @returns {Boolean} if its cast condition allows the loadout to cast it now
+ */
+function is_cast_condition_met(spell, active_effects = {}) {
+    const stats = character.getFullStats();
+    switch(spell.cast_condition) {
+        case cast_conditions.health_below:
+            return stats.health < stats.max_health * config.heal_cast_threshold;
+        case cast_conditions.effect_inactive:
+            return !active_effects[spell.effect?.id];
+        case cast_conditions.has_debuff:
+            return Object.values(active_effects).some(effect => effect.tags?.debuff);
+        default:
+            return true;
+    }
+}
+
+/**
+ * @param {String} spell_id
+ * @returns {String|null} why the spell can't be cast now (mana, cooldown), or null
+ */
+function get_cast_obstacle(spell_id) {
+    const spell = spells[spell_id];
+    if(!magic_state.awakened) {
+        return "not awakened";
+    }
+    if(!spell || !knows_spell(spell_id)) {
+        return "unknown spell";
+    }
+    if((spell_cooldowns[spell_id] || 0) > 0) {
+        return "cooldown";
+    }
+    if(character.getFullStats().mana < get_spell_mana_cost(spell)) {
+        return "mana";
+    }
+    return null;
+}
+
+/**
+ * @param {Object} active_effects the hero's
+ * @returns {Spell|null} the first spell of the loadout that is known, ready, affordable and whose condition is met
+ */
+function pick_combat_spell(active_effects = {}) {
+    if(!magic_state.awakened) {
+        return null;
+    }
+    const loadout = magic_state.loadout.slice(0, get_spell_slots());
+    for(let i = 0; i < loadout.length; i++) {
+        const spell = spells[loadout[i]];
+        if(!spell?.combat || get_cast_obstacle(spell.id)) {
+            continue;
+        }
+        if(!is_cast_condition_met(spell, active_effects)) {
+            continue;
+        }
+        return spell;
+    }
+    return null;
+}
+
+function start_spell_cooldown(spell) {
+    if(spell.cooldown > 0) {
+        spell_cooldowns[spell.id] = spell.cooldown;
+    }
+}
+
+/**
+ * called after each action of the hero in combat (an attack or a spell)
+ */
+function tick_spell_cooldowns() {
+    Object.keys(spell_cooldowns).forEach(spell_id => {
+        spell_cooldowns[spell_id]--;
+        if(spell_cooldowns[spell_id] <= 0) {
+            delete spell_cooldowns[spell_id];
+        }
+    });
+}
+
+function reset_spell_cooldowns() {
+    Object.keys(spell_cooldowns).forEach(spell_id => delete spell_cooldowns[spell_id]);
+}
+
+/**
+ * @returns {Boolean} if the hero wasn't awakened before
+ */
+function awaken() {
+    if(magic_state.awakened) {
+        return false;
+    }
+    magic_state.awakened = true;
+    return true;
+}
+
+/**
+ * @param {String} spell_id
+ * @returns {Boolean} if it's a new spell; a new combat spell goes into a free slot of the loadout
+ */
+function learn_spell(spell_id) {
+    if(!spells[spell_id] || knows_spell(spell_id)) {
+        return false;
+    }
+    magic_state.known_spells.push(spell_id);
+    if(spells[spell_id].combat && magic_state.loadout.length < get_spell_slots()) {
+        magic_state.loadout.push(spell_id);
+    }
+    return true;
+}
+
+/**
+ * @param {Number} slot_index
+ * @param {String|null} spell_id a known combat spell, or null to empty the slot
+ * @returns {Boolean} if the loadout changed
+ */
+function set_loadout_slot(slot_index, spell_id) {
+    if(slot_index < 0 || slot_index >= get_spell_slots()) {
+        return false;
+    }
+    if(spell_id !== null && (!spells[spell_id]?.combat || !knows_spell(spell_id))) {
+        return false;
+    }
+    const loadout = magic_state.loadout.slice(0, get_spell_slots());
+    if(spell_id === null) {
+        if(slot_index >= loadout.length) {
+            return false;
+        }
+        loadout.splice(slot_index, 1);
+    } else {
+        const previous_index = loadout.indexOf(spell_id);
+        if(previous_index !== -1) {
+            //a spell is in one slot at most: swap the two
+            loadout[previous_index] = loadout[slot_index];
+        }
+        if(slot_index >= loadout.length) {
+            loadout.push(spell_id);
+        } else {
+            loadout[slot_index] = spell_id;
+        }
+    }
+    magic_state.loadout = loadout.filter(id => id);
+    return true;
+}
+
+/**
+ * @param {String} spell_id
+ * @returns {Boolean} the new state
+ */
+function toggle_keep_up(spell_id) {
+    if(!spells[spell_id]?.canBeKeptUp() || !knows_spell(spell_id)) {
+        return false;
+    }
+    if(magic_state.keep_up[spell_id]) {
+        delete magic_state.keep_up[spell_id];
+        return false;
+    } else {
+        magic_state.keep_up[spell_id] = true;
+        return true;
+    }
+}
+
+/**
+ * @param {Object} active_effects the hero's
+ * @returns {Array<Spell>} spells kept up whose effect has ended and that can be cast now
+ */
+function get_spells_to_keep_up(active_effects = {}) {
+    if(!magic_state.awakened) {
+        return [];
+    }
+    return Object.keys(magic_state.keep_up)
+        .map(spell_id => spells[spell_id])
+        .filter(spell => spell?.canBeKeptUp() && !active_effects[spell.effect.id] && !get_cast_obstacle(spell.id));
+}
+
+function get_magic_save_data() {
+    return {
+        awakened: magic_state.awakened,
+        known_spells: [...magic_state.known_spells],
+        loadout: [...magic_state.loadout],
+        keep_up: {...magic_state.keep_up},
+    };
+}
+
+/**
+ * @param {Object} data the save's "magic" (none in older saves: not awakened)
+ */
+function load_magic_state(data) {
+    magic_state.awakened = !!data?.awakened;
+    magic_state.known_spells = (data?.known_spells || []).filter(spell_id => spells[spell_id]);
+    magic_state.loadout = (data?.loadout || []).filter(spell_id => spells[spell_id]?.combat && magic_state.known_spells.includes(spell_id));
+    magic_state.keep_up = {};
+    Object.keys(data?.keep_up || {}).forEach(spell_id => {
+        if(spells[spell_id]?.canBeKeptUp() && magic_state.known_spells.includes(spell_id)) {
+            magic_state.keep_up[spell_id] = true;
+        }
+    });
+    reset_spell_cooldowns();
+}
+
+export { magic_state, spell_cooldowns, mages_guild_id, is_awakened, knows_spell, get_magic_stat_bonus, get_meditation_mana_regen,
+    get_mana_regen_multiplier, get_mana_regeneration, get_focus_power, get_school_multiplier, get_spell_duration_multiplier,
+    get_spell_power, get_spell_effect_duration, get_spell_mana_cost, get_spell_slots, is_cast_condition_met, get_cast_obstacle,
+    pick_combat_spell, start_spell_cooldown, tick_spell_cooldowns, reset_spell_cooldowns, awaken, learn_spell, set_loadout_slot,
+    toggle_keep_up, get_spells_to_keep_up, get_magic_save_data, load_magic_state };

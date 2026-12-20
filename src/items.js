@@ -1624,6 +1624,20 @@ book_stats["Lives of the saints"] = new BookData({
     },
 });
 
+book_stats["Novice's grimoire"] = new BookData({
+    //sold by the magus once awakened (data/dialogues.js); teaches Clarity (data/spells.js), again on every load, and the spell is kept by a regression
+    required_time: 240,
+    literacy_xp_rate: 3,
+    bonuses: {
+        xp_multipliers: {
+            Spellcasting: 1.1,
+        },
+    },
+    rewards: {
+        spells: ["Clarity"],
+    },
+});
+
 book_stats["Hunter's notes on guardians"] = new BookData({
     required_time: 360,
     literacy_xp_rate: 4,
@@ -1745,6 +1759,12 @@ book_stats["Hunter's notes on guardians"] = new BookData({
         description: "The lives of those the temple honours, and the prayers each of them was known for",
         value: 500,
         additional_description: "Blessings of the altar last 10% longer",
+    });
+    item_templates["Novice's grimoire"] = new Book({
+        name: "Novice's grimoire",
+        description: "A thin handwritten book of exercises for those who just started to feel mana, with the margins full of notes from past students",
+        value: 1000,
+        additional_description: "Teaches the spell Clarity, and Spellcasting xp is 10% higher",
     });
     item_templates["Hunter's notes on guardians"] = new Book({
         name: "Hunter's notes on guardians",

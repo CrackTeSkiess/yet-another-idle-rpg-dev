@@ -1700,13 +1700,24 @@ const dialogues = {};
                 locks_lines: ["fate"],
                 rewards: new Rewards({
                     achievements: ["Twisted fate"],
-                    textlines: [{dialogue: "temple priest", lines: ["fate 2"]}],
+                    textlines: [{dialogue: "temple priest", lines: ["fate 2", "fate 3"]}],
                 }),
             }),
             "fate 2": new Textline({
                 name: "temple priest fate 2",
                 text: "temple priest fate 2 answ",
                 is_unlocked: false,
+            }),
+            "fate 3": new Textline({
+                //magic (docs/magic.md): the priestess sends the hero to the magus of the Mages' guild, which opens it
+                //(saves that went past "fate" before this line existed get it from catch_up_finished_textlines() in main.js)
+                name: "temple priest fate 3",
+                text: "temple priest fate 3 answ",
+                is_unlocked: false,
+                rewards: new Rewards({
+                    locations: [{location: "Mages guild"}],
+                }),
+                locks_lines: ["fate 3"],
             }),
         },
         actions: {
@@ -3070,6 +3081,113 @@ const dialogues = {};
             }),
         },
         description: "guild receptionist description",
+    });
+
+    dialogues["magus"] = new DialogueComponent({
+        //the head of the Mages' guild (docs/magic.md): reads fate, tests whether the hero can feel mana ("sit in the circle", a location
+        //action of the Mages guild) and awakens them for a fee; a hero awakened in a past life (magic is kept) is recognised and joins for free
+        name: "magus",
+        description: "magus description",
+        textlines: {
+            "hello": new Textline({
+                name: "magus hello",
+                text: "magus hello answ",
+                display_conditions: {
+                    magic: {awakened: false},
+                },
+                rewards: {
+                    textlines: [{dialogue: "magus", lines: ["fate", "magic"]}],
+                },
+                locks_lines: ["hello"],
+            }),
+            "recognise": new Textline({
+                //already awakened (in a past life): no test, no fee, the guild takes the hero in as a novice
+                name: "magus recognise",
+                text: "magus recognise answ",
+                display_conditions: {
+                    magic: {awakened: true},
+                },
+                rewards: {
+                    guilds: ["Mages"],
+                    textlines: [{dialogue: "magus", lines: ["spells", "grimoire"]}],
+                    locks: {
+                        actions: [{location: "Mages guild", action: "sit in the circle"}],
+                    },
+                },
+                locks_lines: ["recognise", "hello", "fate", "magic", "circle", "awaken"],
+            }),
+            "fate": new Textline({
+                name: "magus fate",
+                text: "magus fate answ",
+                is_unlocked: false,
+                rewards: {
+                    actions: [{location: "Mages guild", action: "sit in the circle"}],
+                    textlines: [{dialogue: "magus", lines: ["circle"]}],
+                },
+                locks_lines: ["fate"],
+            }),
+            "magic": new Textline({
+                name: "magus magic",
+                text: "magus magic answ",
+                is_unlocked: false,
+                rewards: {
+                    actions: [{location: "Mages guild", action: "sit in the circle"}],
+                    textlines: [{dialogue: "magus", lines: ["circle"]}],
+                },
+            }),
+            "circle": new Textline({
+                name: "magus circle",
+                text: "magus circle answ",
+                is_unlocked: false,
+            }),
+            "awaken": new Textline({
+                //unlocked by passing the test in the circle; the fee is taken by start_textline() (main.js)
+                name: "magus awaken",
+                text: "magus awaken answ",
+                is_unlocked: false,
+                display_conditions: {
+                    money: config.awakening_fee,
+                    magic: {awakened: false},
+                },
+                start_conditions: {
+                    money: {
+                        number: config.awakening_fee,
+                        remove: true,
+                    },
+                },
+                rewards: {
+                    awaken: true,
+                    spells: ["Spark", "Mend", "Ward", "Warmth", "Light"],
+                    guilds: ["Mages"],
+                    textlines: [{dialogue: "magus", lines: ["spells", "grimoire"]}],
+                },
+                locks_lines: ["awaken", "circle", "recognise"],
+            }),
+            "spells": new Textline({
+                name: "magus spells",
+                text: "magus spells answ",
+                is_unlocked: false,
+            }),
+            "grimoire": new Textline({
+                //a novice's grimoire: reading it teaches Clarity (items.js, book_stats)
+                name: "magus grimoire",
+                text: "magus grimoire answ",
+                is_unlocked: false,
+                display_conditions: {
+                    money: config.novice_grimoire_price,
+                },
+                start_conditions: {
+                    money: {
+                        number: config.novice_grimoire_price,
+                        remove: true,
+                    },
+                },
+                rewards: {
+                    items: ["Novice's grimoire"],
+                },
+                locks_lines: ["grimoire"],
+            }),
+        },
     });
 })();
 

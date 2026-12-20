@@ -144,6 +144,12 @@ class Rewards {
         //{ tier: Number } //the temple altar's blessing of the current moon phase (1 lesser, 2 greater, see grant_blessing in main.js)
         //with Piety xp; not replayed on load
 
+        this.awaken = data.awaken;
+        //Boolean // the awakening (magic.js): magic, mana and spells; kept by regressions
+
+        this.spells = data.spells;
+        //[String], spell keys (see data/spells.js) the hero learns; kept by regressions
+
         this.locks = data.locks;
         /*
         {
@@ -200,7 +206,7 @@ const reward_keys = [
     "housing", "items", "locations", "locks", "messages", "money", "move_to", "npcs",
     "quest_progress", "quests", "recipes", "reputation", "skill_xp", "skills", "stances",
     "textlines", "traders", "xp", "active_effects", "progress_timer", "achievements", "memories",
-    "guilds", "guild_rank", "guild_xp", "blessing",
+    "guilds", "guild_rank", "guild_xp", "blessing", "awaken", "spells",
 ];
 const special_keys = ["required_clear_count", "chance"];
 const lock_keys = ["actions", "locations", "npcs", "quests", "textlines"];

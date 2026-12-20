@@ -63,7 +63,7 @@ help.html           in-game help page
 changelog.html      player-facing changelog (collapsible sections per version)
 docs/               design notes (materials.md: materials by monster class and their sources; crafting.md: their recipes and stations;
                     zones.md: the class C to S zones added for the last sources; gameplay.md: the plan of the next
-                    gameplay improvements; magic.md: the plan of magic, in phases M1 to M5)
+                    gameplay improvements; magic.md: the plan of magic, in phases M1 to M5, and what M1 did)
 build.js            esbuild bundling + version string rewrite in index.html
 locales/english.js  all translatable text (dialogues, UI, skills, locations, achievements...)
 resources/          fonts, images, HackTimer (keeps timers running in background tabs)
@@ -80,12 +80,12 @@ src/
   trade.js, market_saturation.js, weather.js, game_time.js, pathfinding.js, races.js,
   reputation.js, character_creation.js, particles.js, misc.js, regression.js, balance_model.js,
   contracts.js (contract engine), salvage.js (taking equipment apart), properties.js (home upgrades),
-  garden.js (garden plots and crops)
+  garden.js (garden plots and crops), magic.js (mana, spells, casting state)
   data/             content definitions and registries: locations, dialogues, skills, npcs,
                     traders, inventory_templates, interactables, achievements, guilds,
                     storage, character, component_references, soul_upgrades, monster_classes,
                     loop_challenges, memories, omens, world_events, gems, contracts,
-                    market_demand, property_upgrades, garden
+                    market_demand, property_upgrades, garden, spells
   models/           classes: Location types, Person/Hero/NPC, Interactable, Skill, Combat,
                     GameAction/DialogueAction, Achievement, StatHaver, TradeItem, Story
   components/       composable parts: availability, dialogue, inventory, equipment,
@@ -462,6 +462,22 @@ src/
   `getValueOfMultiple()` apply it; buying prices (`is_selling: false`, the trader's items) move half as much. Pass `is_selling`
   wherever a trader's price is shown. The memory "Market rushes" (given by the "Atlas of markets") lists the next rushes in the limbo's
   chronicle and shows another region's rush in the trade window.
+- **Magic** (`src/magic.js`, spells in `src/data/spells.js`, plan and "Done (M1)" in `docs/magic.md`): `magic_state` (`awakened`,
+  `known_spells`, `loadout`, `keep_up`) is saved as `magic`, the mana as `character.mana_to_full`; a regression keeps `magic` and fills
+  the mana. An awakened hero gets the stat source `magic` (`Hero.addMagicBonus()`, from `get_magic_stat_bonus()`); `update()` regenerates
+  mana (`get_mana_regeneration()`: ×6 meditating, ×2 in `config.mana_rich_locations`, ×3 asleep) and calls `keep_up_spells()`. The mana
+  bar is hidden until the awakening. In combat, `Combat.doAttackLoop` casts `pick_combat_spell()` (the first spell of the first
+  `get_spell_slots()` of the loadout that is off cooldown, affordable and whose `cast_condition` holds) instead of the hero's attack,
+  through `doSpellAction()` → `doCombatAction({spell})` (one hit, `damage_type: "magic"`, never evaded or blocked) and
+  `resolve_spell_cast()` (main.js: mana, heal, effect, xp, the `cast` event, cooldown). `cast_spell(id)` casts a utility spell.
+  `takeDamage({damage_type})` uses `magic_resistance` for magic; an enemy without its own gets `config.enemy_magic_resistance_share` ×
+  its defense (also after the stat variation and soul pressure in `get_next_enemies()`). Spell power is `magic / 10 ×
+  get_focus_power() × the school coefficient`. Skills: "Spellcasting" (parent, category "Magic") with Elementalism, Mending, Warding,
+  Chronomancy, and "Mana control". Rewards `awaken: true` and `spells: [id]`; condition `magic: {awakened, knows_spells}`
+  (`context.magic`). The priestess's "fate 3" opens the "Mages guild"; its magus ("magus" dialogue) awakens the hero after the location
+  action "sit in the circle" (Meditation 5) for `config.awakening_fee`, or recognises one awakened in an earlier life. The Mages' guild
+  has `has_exams: false` until M2 (a guild's exams are only offered when `has_exams`), and `spell_slot_ranks`. The spells are in the
+  "Magic" tab next to the stances (`update_displayed_spells()`). The verifier checks spells, rewards, conditions and the magic config.
 - **Inline HTML handlers**: `index.html` and the generated HTML call functions through `window.*`
   assignments at the bottom of `main.js`. A function used from markup must be exported there.
 - **Save / load** (`create_save` / `load` in `main.js`): JSON in localStorage. The keys are
@@ -524,6 +540,9 @@ src/
 - **Textlines that cost money**: a money start condition with `remove` was never taken (`canBeStarted()` removes nothing, and a
   textline's `start_conditions` written as `[{...}]` is wrapped once more by the availability, so it wasn't even checked).
   `start_textline()` takes it now; write a textline's `start_conditions` as an object.
+- **Money display conditions**: content writes them `money: 5000` (and start/success conditions `money: {number, remove}`), but
+  `process_conditions()` read `money.number`, so the short form never hid anything (the gate guard's fee, the priestess's ritual).
+  `get_money_condition()` reads both forms now, and the verifier rejects any other.
 - **Unknown condition keys**: the swampland trader's two stocks used `quests_finished` / `quests_not_finished`, which conditions
   don't read (`quests_completed` / `quests_not_completed`), so both stocks were always sold. The verifier now reports unknown keys.
 - **Dialogue actions**: `finish_game_action()` passed `dialogue_source` to `get_game_action_result()`, which looked the action up by a

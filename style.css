@@ -1079,7 +1079,7 @@ input[type=checkbox], input[type=radio] {
 	display: block;
 }
 
-#character_health_tooltip, #character_stamina_tooltip, #character_xp_tooltip {
+#character_health_tooltip, #character_stamina_tooltip, #character_xp_tooltip, #character_mana_tooltip {
 	display: none;
 	background-color: var(--tooltip_background_color);
 	border-radius: 10px;
@@ -1095,7 +1095,8 @@ input[type=checkbox], input[type=radio] {
 	border: 1px solid white;
 }
 
-#character_health_div:hover #character_health_tooltip, #character_stamina_div:hover #character_stamina_tooltip, #character_xp_div:hover #character_xp_tooltip {
+#character_health_div:hover #character_health_tooltip, #character_stamina_div:hover #character_stamina_tooltip, #character_xp_div:hover #character_xp_tooltip,
+#character_mana_div:hover #character_mana_tooltip {
 	display: block;
 }
 
@@ -1183,6 +1184,7 @@ input[type=checkbox], input[type=radio] {
 
 #magic_list_div {
 	display: none;
+	overflow-y: scroll;
 }
 
 #stance_list_div {
@@ -2320,6 +2322,12 @@ i {
 #character_stats_div {
 	width: 350px;
 	margin: auto;
+}
+/* eight rows of stats since magic resistance (docs/magic.md) in the room of seven: the active effects are positioned below them */
+#character_stats_div .stat_slot_div {
+	height: 18px;
+	line-height: 18px;
+	padding-top: 1px;
 }
 
 #character_control_div {
@@ -3857,4 +3865,61 @@ i {
 	margin-top: 5px;
 	font-style: italic;
 	color: #9a8350;
+}
+
+/* magic (docs/magic.md): the "Magic" tab next to the stances */
+#character_mana_div {
+	visibility: hidden; /* until the awakening; keeps its place, as the bars' values are positioned absolutely */
+}
+#magic_list {
+	padding: 2px 4px;
+	text-align: left;
+}
+.magic_info {
+	margin: 3px 0;
+}
+.magic_section_header {
+	margin-top: 8px;
+	border-bottom: 1px dotted gray;
+	font-weight: bold;
+}
+.spell_loadout {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	margin: 4px 0;
+}
+.spell_slot_select {
+	background-color: var(--background_color, black);
+	color: inherit;
+	border: 1px solid gray;
+}
+.spell_entry {
+	border-bottom: 1px solid #444;
+	padding: 3px 0;
+}
+.spell_entry_line {
+	display: flex;
+	gap: 8px;
+	align-items: baseline;
+}
+.spell_name {
+	font-weight: bold;
+}
+.spell_cost, .spell_entry_details, .spell_entry_description {
+	font-size: 0.9em;
+}
+.spell_entry_description {
+	color: #aaa;
+	font-style: italic;
+}
+.spell_cast_button {
+	cursor: pointer;
+}
+.spell_cast_button:hover {
+	background-color: var(--active_button_color);
+}
+.spell_keep_up {
+	font-size: 0.9em;
+	cursor: pointer;
 }

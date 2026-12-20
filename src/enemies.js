@@ -63,8 +63,13 @@ class Enemy {
         this.description = description; //try to keep it short
         this.xp_value = xp_value;
         this.stats = stats;
-        //only magic & defense can be 0 in stats, other things will cause issues
+        //only magic, defense and magic_resistance can be 0 in stats, other things will cause issues
         this.stats.max_health = stats.health;
+        //magic resistance (docs/magic.md): a share of the defense, unless the template has its own
+        this.has_own_magic_resistance = typeof stats.magic_resistance === "number";
+        if(!this.has_own_magic_resistance) {
+            this.stats.magic_resistance = Math.round((stats.defense || 0) * config.enemy_magic_resistance_share);
+        }
         this.loot_list = loot_list;
         this.tags = {};
 
@@ -135,7 +140,11 @@ class Enemy {
      * @param {*}
      * @returns [actual damage taken; Boolean if target should faint] 
      */
-    takeDamage({damage_values, can_faint = true, defense_modifier = 0}) {
+    /**
+     * @param {String} [damage_type] "physical" (reduced by defense + defense_modifier) or "magic" (reduced by magic_resistance, docs/magic.md)
+     * @param {Boolean} [ignore_resistance] magic damage that ignores magic resistance
+     */
+    takeDamage({damage_values, can_faint = true, defense_modifier = 0, damage_type = "physical", ignore_resistance = false}) {
 
         //TODO: move this to levelable, only make a shortcut in Person?
 
@@ -150,11 +159,15 @@ class Enemy {
         const levelable = this.getLevelableComponent();
         let fainted;
     
+        //the same rule for both types: what goes through the protection, at least 5% of the damage
+        const protection = damage_type === "magic"
+            ? (ignore_resistance ? 0 : (levelable.stats.full.magic_resistance || 0))
+            : levelable.stats.full.defense + defense_modifier;
         damage_values = damage_values.map(val => {
             if(val < 1) {
                 return Math.max(Math.ceil(10*val)/10, 0);
             } else {
-                return Math.ceil(10*Math.max(val - (levelable.stats.full.defense + defense_modifier), val*0.05, 1))/10;
+                return Math.ceil(10*Math.max(val - protection, val*0.05, 1))/10;
             }
         });
         const damage_taken = damage_values.reduce((a,b)=>a+b);
