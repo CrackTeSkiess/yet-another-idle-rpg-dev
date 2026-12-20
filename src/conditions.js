@@ -164,6 +164,14 @@
     }
 */
 
+//keys that process_conditions() reads; any other key is ignored, so the verifier reports it
+const condition_keys = [
+    "money", "stats", "skills", "hero_level", "items_by_id", "items_by_tag", "items_by_material_type", "tools_by_slot",
+    "location_clears", "quests_completed", "quests_not_completed", "season", "moon_phase", "day_of_week", "hours", "weather",
+    "flags", "relative_height", "universal_height", "race", "not_race", "race_type", "effect_groups", "reputation",
+    "guild_ranks", "guild_exam", "regression", "world_events",
+];
+
 /**
      * Analyzes passed conditions, returns their status (0 or 1 if single element array, fuzzy value if two element array)
      * @param {Object} context for any data for conditions to be checked against (do not import anything in conditions.js)
@@ -612,4 +620,4 @@ const is_hour_in_range = (hour, {from, to}) => {
     }
 }
 
-export {process_conditions, is_value_allowed, is_hour_in_range, is_regression_condition_met, is_world_event_condition_met};
+export {process_conditions, condition_keys, is_value_allowed, is_hour_in_range, is_regression_condition_met, is_world_event_condition_met};

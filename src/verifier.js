@@ -24,6 +24,7 @@ import { soul_upgrades } from "./data/soul_upgrades.js";
 import { monster_classes, get_class_by_id } from "./data/monster_classes.js";
 import { loop_challenges, challenge_rules } from "./data/loop_challenges.js";
 import { availabilities } from "./data/component_references.js";
+import { condition_keys } from "./conditions.js";
 import { config } from "./config.js";
 import { regression_achievement_checks } from "./regression.js";
 import { memories } from "./data/memories.js";
@@ -45,12 +46,18 @@ const valid_moon_phases = ["Full", "Waning", "New", "Waxing"];
 const valid_days_of_week = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 /**
- * checks values of time-based condition keys (moon_phase, day_of_week, hours), of regression conditions and of world event conditions
+ * checks that every condition key is one that process_conditions() reads (it ignores the others), and the values of time-based
+ * condition keys (moon_phase, day_of_week, hours), of regression conditions and of world event conditions
  * @param {Array} conditions in the usual format (see conditions.js)
  * @returns {Array} list of issue descriptions, empty if everything is fine
  */
 function verify_time_conditions(conditions) {
     const issues = [];
+    conditions.forEach(condition => {
+        Object.keys(condition).filter(key => !condition_keys.includes(key)).forEach(key => {
+            issues.push(`an unknown condition "${key}" (ignored, see condition_keys in conditions.js)`);
+        });
+    });
     conditions.forEach(condition => {
         [["moon_phase", valid_moon_phases], ["day_of_week", valid_days_of_week]].forEach(([condition_key, valid_values]) => {
             if(!condition[condition_key]) {
@@ -568,6 +575,18 @@ function Verify_Game_Objects() {
             console.error(`Trader "${key}" uses non-existent inventory template "${traders[key].inventory_template}"`);
         } else {
             for(let i = 0; i < template.length; i++) {
+                //trade item groups and items aren't in availabilities, so their conditions are checked here
+                [template[i], ...template[i].items].forEach((trade_entry, entry_index) => {
+                    const availability = trade_entry.getAvailabilityComponent();
+                    ["display_conditions", "start_conditions"].forEach(conditions_key => {
+                        const conditions = [availability[conditions_key] || []].flat(Infinity).filter(condition => condition && typeof condition === "object");
+                        verify_time_conditions(conditions).forEach(issue => {
+                            has_issue = true;
+                            const entry_name = entry_index === 0 ? `group ${i}` : `item "${trade_entry.item_name}" of group ${i}`;
+                            console.error(`Inventory template "${traders[key].inventory_template}": ${entry_name} has ${issue} in its ${conditions_key}`);
+                        });
+                    });
+                });
                 for(let j = 0; j < template[i].items.length; j++) {
                     if(!item_templates[template[i].items[j].item_name]) {
                         has_issue = true;

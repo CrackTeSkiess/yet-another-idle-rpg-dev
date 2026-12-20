@@ -109,7 +109,8 @@ src/
   `availability_havers`. Shared lookup tables (`availabilities`, `talkables`, `levels`, `bios`)
   live in `src/data/component_references.js` and are filled when objects are registered.
 - **Conditions** take a context object: call `get_context()` and pass its *result*, not the function
-  (`canBeDisplayed(get_context())`).
+  (`canBeDisplayed(get_context())`). `process_conditions()` ignores keys it doesn't know: they are listed in `condition_keys`
+  (`conditions.js`, add a new key there), and the verifier reports any other key, in availabilities and in traders' stock.
 - **Rewards** go through `process_rewards({rewards, source_type, source_name, ...})` in `main.js`.
   A single shape covers items, money, XP, unlocks (locations, textlines, activities, actions, recipes),
   flags, and more. Delayed rewards go through `prepare_delayed_rewards` / `tick_delayed_rewards`.
@@ -523,6 +524,8 @@ src/
 - **Textlines that cost money**: a money start condition with `remove` was never taken (`canBeStarted()` removes nothing, and a
   textline's `start_conditions` written as `[{...}]` is wrapped once more by the availability, so it wasn't even checked).
   `start_textline()` takes it now; write a textline's `start_conditions` as an object.
+- **Unknown condition keys**: the swampland trader's two stocks used `quests_finished` / `quests_not_finished`, which conditions
+  don't read (`quests_completed` / `quests_not_completed`), so both stocks were always sold. The verifier now reports unknown keys.
 - **Dialogue actions**: `finish_game_action()` passed `dialogue_source` to `get_game_action_result()`, which looked the action up by a
   `dialogue_key` it never got, so every dialogue action that met its conditions threw (the gate guard's fee did nothing). It now
   passes the action itself. In tests, start a dialogue action by clicking its `[data-location_action]` element.
