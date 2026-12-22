@@ -267,6 +267,28 @@ const achievements = {};
         }
     });
 
+    //ranks of the Mages' guild (its exams, data/locations.js)
+    achievements["Rank Magus"] = new Achievement({
+        name: "achievement rank magus name",
+        description: "achievement rank magus desc",
+        title: "achievement rank magus title",
+        bonuses: {
+            xp_multipliers: {
+                Spellcasting: 1.05,
+            }
+        }
+    });
+    achievements["Rank Archmagus"] = new Achievement({
+        name: "achievement rank archmagus name",
+        description: "achievement rank archmagus desc",
+        title: "achievement rank archmagus title",
+        bonuses: {
+            xp_multipliers: {
+                all_skill: 1.03,
+            }
+        }
+    });
+
     //zone guardians (class C to S, see their ChallengeZones in data/locations.js)
     achievements["Horned elder"] = new Achievement({
         name: "achievement horned elder name",

@@ -636,6 +636,10 @@ class Person{
 
             if(stat === "block_chance") {
                 stat_sum = config.base_block_chance + Math.round(this.getTotalLevelBonus("Shield blocking") * 10000)/10000;
+                //plus flat bonuses (the spell Bulwark's effect, active_effects.js); nothing else gives one
+                Object.values(levelable.stats.flat).forEach(piece => {
+                    stat_sum += (piece[stat] || 0);
+                });
             } else if(stat === "attack_points") {
                 stat_sum = Math.sqrt(levelable.stats.full.intuition) * levelable.stats.full.dexterity * this.getTotalSkillCoefficient({scaling_type: "multiplicative", skill_id:"Combat"});
             } else if(stat === "evasion_points") {

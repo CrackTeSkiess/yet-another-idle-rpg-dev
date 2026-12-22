@@ -1268,6 +1268,10 @@ One more spell slot at level ${config.spell_slots_spellcasting_level}`;
         get_effect_description: () => {
             return `Multiplies the power of Elementalism spells by ${Math.round(character.getTotalSkillCoefficient({skill_id: "Elementalism", scaling_type: "multiplicative"})*1000)/1000} (${spell_count("Elementalism")} spells)`;
         },
+        milestones: {
+            10: {unlocks: {spells: ["Frost lance"]}},
+            40: {unlocks: {spells: ["Starfall"]}}, //cast only with the memory "Falling star" (data/spells.js)
+        },
         max_level_coefficient: 8,
     });
     skills["Mending"] = new Skill({
@@ -1279,6 +1283,9 @@ One more spell slot at level ${config.spell_slots_spellcasting_level}`;
         get_effect_description: () => {
             return `Multiplies the power of Mending spells by ${Math.round(character.getTotalSkillCoefficient({skill_id: "Mending", scaling_type: "multiplicative"})*1000)/1000} (${spell_count("Mending")} spells)`;
         },
+        milestones: {
+            10: {unlocks: {spells: ["Purge"]}},
+        },
         max_level_coefficient: 8,
     });
     skills["Warding"] = new Skill({
@@ -1289,6 +1296,9 @@ One more spell slot at level ${config.spell_slots_spellcasting_level}`;
         description: "Shields of force against blows, spells and weather",
         get_effect_description: () => {
             return `Multiplies the duration of Warding spells by ${Math.round(get_spell_duration_multiplier("Warding")*1000)/1000} (${spell_count("Warding")} spells)`;
+        },
+        milestones: {
+            15: {unlocks: {spells: ["Bulwark"]}},
         },
         max_level_coefficient: 8,
     });

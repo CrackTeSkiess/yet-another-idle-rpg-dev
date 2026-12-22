@@ -40,6 +40,7 @@ import { get_salvage_obstacle, get_salvage_result } from "./salvage.js";
 import { property_upgrades } from "./data/property_upgrades.js";
 import { crops, gardens } from "./data/garden.js";
 import { spells, cast_conditions } from "./data/spells.js";
+import { stat_names } from "./misc.js";
 
 const trc = 1000000; //time rounding precision
 
@@ -300,7 +301,7 @@ function Verify_Game_Objects() {
                     } else {
                         if(milestone_reward_type_key === "unlocks"){
                             Object.keys(milestone[milestone_reward_type_key]).forEach(unlock_key => {
-                                if(unlock_key !== "skills" && unlock_key !== "recipes" && unlock_key !== "quests" && unlock_key !== "stances") {
+                                if(unlock_key !== "skills" && unlock_key !== "recipes" && unlock_key !== "quests" && unlock_key !== "stances" && unlock_key !== "spells") {
                                     console.error(`Skill "${key}" has a milestone reward in form of unlocking "${unlock_key}" which is not supported`);
                                     has_issue = true;
                                 }
@@ -308,6 +309,12 @@ function Verify_Game_Objects() {
                             (milestone.unlocks.stances || []).forEach(stance_id => {
                                 if(!stances[stance_id]) {
                                     console.error(`Skill "${key}" has a milestone unlocking a non-existent stance "${stance_id}"`);
+                                    has_issue = true;
+                                }
+                            });
+                            (milestone.unlocks.spells || []).forEach(spell_id => {
+                                if(!spells[spell_id]) {
+                                    console.error(`Skill "${key}" has a milestone unlocking a non-existent spell "${spell_id}"`);
                                     has_issue = true;
                                 }
                             });
@@ -818,6 +825,45 @@ function Verify_Game_Objects() {
         console.log(`Finished verifying interactables in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound issue in ${interactable_results[1]} out of ${interactable_results[0]}`);
     } else {
         console.log(`Finished verifying ${interactable_results[0]} interactables in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
+    }
+
+    //stats of active effects: real stats (or block_chance, kept apart from the other stats in person.js) with a name for the tooltip
+    //(create_effect_tooltip() in display.js reads stat_names)
+    start_time = performance.now();
+    let effect_results = [0,0];
+    console.log("Began verifying active effects.");
+    Object.keys(effect_templates).forEach(effect_id => {
+        const effect = effect_templates[effect_id];
+        let has_issue = false;
+        if(effect.id !== effect_id) {
+            has_issue = true;
+            console.error(`Id mismatch: effect "${effect_id}" - "${effect.id}"`);
+        }
+        Object.keys(effect.effects?.stats || {}).forEach(stat => {
+            if(character.getBaseStats()[stat] === undefined && stat !== "block_chance") {
+                has_issue = true;
+                console.error(`Effect "${effect_id}" has a non-existent stat "${stat}"`);
+            } else if(!stat_names[stat]) {
+                has_issue = true;
+                console.error(`Effect "${effect_id}" has the stat "${stat}", which has no name in stat_names (misc.js)`);
+            }
+            Object.keys(effect.effects.stats[stat] || {}).forEach(stat_type => {
+                if(stat_type !== "multiplier" && stat_type !== "flat") {
+                    has_issue = true;
+                    console.error(`Effect "${effect_id}" has a non-existent stat type "${stat_type}" for "${stat}" (should be 'multiplier' or 'flat')`);
+                }
+            });
+        });
+        effect_results[0]++;
+        effect_results[1] += has_issue;
+        results[0]++;
+        results[1] += has_issue;
+    });
+    end_time = performance.now();
+    if(effect_results[1] > 0) {
+        console.log(`Finished verifying active effects in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound issue in ${effect_results[1]} out of ${effect_results[0]}`);
+    } else {
+        console.log(`Finished verifying ${effect_results[0]} active effects in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
     }
 
     start_time = performance.now();
@@ -1504,6 +1550,10 @@ function Verify_Game_Objects() {
             console.error(`${where} has an unknown kind "${template.kind}" (should be one of ${contract_kinds.join(", ")})`);
             has_issue = true;
         } else if(template.kind === "kill") {
+            if(template.target?.by_spell !== undefined && typeof template.target.by_spell !== "boolean") {
+                console.error(`${where} has a target.by_spell that isn't true or false`);
+                has_issue = true;
+            }
             if(!Array.isArray(template.target?.enemies) || !template.target.enemies.length) {
                 console.error(`${where} is a kill contract without target.enemies`);
                 has_issue = true;
@@ -2012,11 +2062,44 @@ function Verify_Game_Objects() {
         if(!Object.values(cast_conditions).includes(spell.cast_condition)) {
             magic_issue(`Spell "${spell_id}" has an unknown cast condition "${spell.cast_condition}"`);
         }
-        if(!spell.damage && !spell.heal && !spell.effect) {
-            magic_issue(`Spell "${spell_id}" does nothing (no damage, heal or effect)`);
+        if(!spell.damage && !spell.heal && !spell.effect && !spell.cleanse && !spell.heals_wounds) {
+            magic_issue(`Spell "${spell_id}" does nothing (no damage, heal, effect, cleanse or wounds closed)`);
         }
-        if(spell.damage && (!(spell.damage.power > 0) || !(Number.isInteger(spell.damage.target_count ?? 1) && (spell.damage.target_count ?? 1) >= 1) || !spell.combat)) {
-            magic_issue(`Spell "${spell_id}" has wrong damage ${JSON.stringify(spell.damage)} (power above 0, a whole target count, and only in combat)`);
+        if(spell.damage && (!(spell.damage.power > 0) || !(Number.isInteger(spell.damage.target_count ?? 1) && (spell.damage.target_count ?? 1) >= 1) || !spell.combat
+                            || (spell.damage.all_targets !== undefined && typeof spell.damage.all_targets !== "boolean"))) {
+            magic_issue(`Spell "${spell_id}" has wrong damage ${JSON.stringify(spell.damage)} (power above 0, a whole target count or all_targets, and only in combat)`);
+        }
+        (spell.damage?.modifiers || []).forEach((modifier, index) => {
+            if(!modifier || typeof modifier.conditions !== "object" || !(modifier.multiplier > 0) || !translations[language]?.[modifier.text]) {
+                magic_issue(`Spell "${spell_id}" has a wrong damage modifier ${index} (conditions, a multiplier above 0 and a translated text)`);
+                return;
+            }
+            verify_time_conditions([modifier.conditions]).forEach(issue => magic_issue(`Spell "${spell_id}" has ${issue} in its damage modifier ${index}`));
+        });
+        if(spell.required) {
+            if(typeof spell.required !== "object" || Array.isArray(spell.required)) {
+                magic_issue(`Spell "${spell_id}" has required conditions that aren't one condition object`);
+            } else {
+                verify_time_conditions([spell.required]).forEach(issue => magic_issue(`Spell "${spell_id}" has ${issue} in its required conditions`));
+            }
+            if(!translations[language]?.[spell.required_text]) {
+                magic_issue(`Spell "${spell_id}" has required conditions, but no translated required_text ("${spell.required_text}")`);
+            }
+        }
+        if(typeof spell.drains_mana !== "boolean" || typeof spell.cleanse !== "boolean") {
+            magic_issue(`Spell "${spell_id}" should have drains_mana and cleanse as true or false`);
+        }
+        if(!(Number.isInteger(spell.recast_minutes) && spell.recast_minutes >= 0) || (spell.recast_minutes > 0 && spell.combat)) {
+            magic_issue(`Spell "${spell_id}" has a wrong recast_minutes "${spell.recast_minutes}" (a whole number, only for spells that aren't combat spells)`);
+        }
+        if(!(Number.isInteger(spell.heals_wounds) && spell.heals_wounds >= 0) || (spell.heals_wounds > 0 && spell.combat)) {
+            magic_issue(`Spell "${spell_id}" has a wrong heals_wounds "${spell.heals_wounds}" (a whole number, only for spells that aren't combat spells)`);
+        }
+        if(spell.cast_condition === cast_conditions.has_debuff && !spell.cleanse) {
+            magic_issue(`Spell "${spell_id}" is cast when a harmful effect is on the hero, but doesn't cleanse it`);
+        }
+        if(spell.cleanse && spell.combat && spell.cast_condition !== cast_conditions.has_debuff) {
+            magic_issue(`Spell "${spell_id}" cleanses in combat, but isn't waiting for a harmful effect (cast condition "has_debuff")`);
         }
         if(spell.heal && !(spell.heal.power > 0)) {
             magic_issue(`Spell "${spell_id}" has a wrong heal power "${spell.heal.power}"`);
@@ -2055,6 +2138,9 @@ function Verify_Game_Objects() {
         magic_issue(`config.mana_rich_locations has a non-existent location "${location_id}"`);
     });
     Object.keys(guilds).forEach(guild_id => {
+        if(guilds[guild_id].has_exams && !memories[guilds[guild_id].exam_memory]) {
+            magic_issue(`Guild "${guild_id}" has exams, but its exam_memory "${guilds[guild_id].exam_memory}" isn't a memory`);
+        }
         const ranks = guilds[guild_id].spell_slot_ranks || [];
         ranks.filter(rank => !(Number.isInteger(rank) && rank >= 0 && rank < guilds[guild_id].rank_names.length)).forEach(rank => {
             magic_issue(`Guild "${guild_id}" gives a spell slot at a rank "${rank}" outside of its ranks`);

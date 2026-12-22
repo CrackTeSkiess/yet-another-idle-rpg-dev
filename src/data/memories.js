@@ -65,6 +65,21 @@ memories["Guild exams"] = new Memory({
     description: "memory guild exams desc",
 });
 
+//magic (docs/magic.md)
+memories["Fate reading"] = new Memory({
+    //from the magus's reading of the hero's fate (the "fate" textline); in a later life, the magus remembers the thread ("remember" textline)
+    //and an unawakened hero skips the test in the circle; the way to the Mages' guild is remembered too (a Town square action)
+    name: "memory fate reading name",
+    description: "memory fate reading desc",
+});
+
+memories["Mages' trials"] = new Memory({
+    //from the first exam of the Mages' guild passed; its exams up to the highest rank reached in any loop can be taken without the guild xp
+    //(the guild's exam_memory, data/guilds.js)
+    name: "memory mages trials name",
+    description: "memory mages trials desc",
+});
+
 //world events (data/world_events.js): noticing one gives its memory, and the chronicle then shows when and where it comes
 memories["Falling star"] = new Memory({
     name: "memory falling star name",

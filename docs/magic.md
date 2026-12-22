@@ -335,8 +335,8 @@ Each phase is one pull request with its tests, docs and changelog.
 
 | Phase | Content | Why this order |
 |---|---|---|
-| M1 | The engine: awakening state, mana (regeneration, bar, save), the magic damage type and `magic_resistance` (default share), `Spell` and `spells.js`, casting in combat (a spell instead of an attack) and outside (keep up), loadout and "Spells" tab, `rewards.spells`, skills (Spellcasting, four schools, Mana control), verifier, regression. Content: the Mages guild opened by the priestess, the magus, the test and the awakening, the six first spells (Spark, Mend, Ward, Warmth, Light, and Clarity from the guild). Help page. | Everything else builds on it; playable from the first PR |
-| M2 | The Mages guild: ranks, exams, contract board, library of grimoires, the Adventurers' route, "Fate reading" and "Mages' trials" memories, the other Elementalism, Mending and Warding spells, the `cast` omen. | Content on the M1 engine, like phase B of the gameplay plan |
+| M1 (done) | The engine: awakening state, mana (regeneration, bar, save), the magic damage type and `magic_resistance` (default share), `Spell` and `spells.js`, casting in combat (a spell instead of an attack) and outside (keep up), loadout and "Spells" tab, `rewards.spells`, skills (Spellcasting, four schools, Mana control), verifier, regression. Content: the Mages guild opened by the priestess, the magus, the test and the awakening, the six first spells (Spark, Mend, Ward, Warmth, Light, and Clarity from the guild). Help page. | Everything else builds on it; playable from the first PR |
+| M2 (done) | The Mages guild: ranks, exams, contract board, library of grimoires, the Adventurers' route, "Fate reading" and "Mages' trials" memories, the other Elementalism, Mending and Warding spells, the `cast` omen. | Content on the M1 engine, like phase B of the gameplay plan |
 | M3 | Equipment: focus components from gems, wands and staffs (Weapon combinations, names, stats), the guild's workshop, mana tonics (Alchemy), silver jewelry with magic resistance, the "Channeling" stance, the "Soul magic" and "Soul reservoir" attributes. | Gear multiplies the numbers: after the spells exist |
 | M4 | The world: magic resistance on magical creatures, enemy casters, combat modifiers on enemies, weather modifiers, Chronomancy (Stillness, Echo, Borrowed moment, Unravel) gated by regression and the Hollow of ages, the bestiary. | Needs the engine and the gear to be tested against |
 | M5 | Balance: the combat script with reference builds, tuning of `config.js`, the soul model re-run, docs. | Last, with everything in place |
@@ -400,6 +400,69 @@ Each phase is one pull request with its tests, docs and changelog.
 - Test: `t_magicA` in the harness (59 checks: the whole path from the priestess, the circle with and without Meditation, the fee,
   the grimoire, casting outside and in combat, Mend and Ward conditions, keep up, enemies' resistance, save and load, regression,
   the recognise line, the catch-up of "fate 3", a save without magic).
+
+## Done (M2)
+
+- **Spell engine.** `Spell` got `drains_mana`, `recast_minutes`, `required` + `required_text`, `heals_wounds` and `cleanse`, and
+  `damage` got `all_targets` and `modifiers`. `magic.js` checks conditions through `set_magic_context_provider()` (main.js gives it
+  `get_context()`; conditions.js imports nothing, so magic.js can't call `get_context()` itself).
+  - `required`: one condition object (conditions.js) besides knowing the spell. `get_cast_obstacle()` returns `"requirements"` first; the
+    loadout skips such a spell, and the "Magic" tab greys it out with its `required_text`. Starfall needs the memory "Falling star",
+    Close wound Mending 40.
+  - **Deviation:** the weather modifiers came with M2, not M4: `damage.modifiers: [{conditions, multiplier, text}]` reuse the `weather`
+    condition, so they read the same rain and temperature as everything else. `get_spell_damage()` = spell power × power × the
+    modifiers met (`get_active_spell_modifiers()`); the tab lists them and marks the ones met "(now)".
+  - Several targets: `target_count` takes the last opponents still standing, as before; `all_targets` takes all of them (Firestorm).
+    The school xp is the targets' average xp value, as for weapon attacks.
+  - `cleanse` removes the hero's active effects tagged `debuff`, with the cast condition `has_debuff`. Purge is also a utility spell
+    (out of combat, a poison lasts); outside combat, a cleanse-only spell isn't cast when there's nothing to remove.
+  - `heals_wounds` closes wounds (`heal_wounds()`, regression.js); such a spell isn't cast without a wound. `drains_mana` takes all the
+    mana, `mana_cost` being the least it needs (`get_spell_mana_spent()`). `recast_minutes` (utility spells only) is a wait in game
+    minutes: `magic_state.recasts`, saved in `magic` (so kept by a regression, as the rest of `magic`), ticked by `update()`. The tab is
+    redrawn when the wait starts or ends, and its countdown is updated every minute (`update_displayed_spell_recasts()`).
+  - School milestones teach spells: `unlocks: {spells: [...]}` (models/skill.js), replayed on load like the other milestone unlocks.
+  - `kill_target({by_spell})`: the combat passes the spell that killed, and the `kill` event carries it. A kill contract with
+    `target.by_spell` only counts those ("with spells" in its description).
+- **The nine spells** of the table, with these deviations: Bulwark is block chance +0.15 and block strength ×1.25, so it only helps
+  with a shield (`Person` now adds flat bonuses to `block_chance`, which it computed apart from the other stats, and `stat_names` got
+  its name: the effect's tooltip threw without it); Aegis is in a group of its own (`aegis`), so it adds to Ward; Renewal is +1% health
+  per minute. Effects "Renewal", "Bulwark" and "Aegis" are tagged `buff` and `spell`. Sources: milestones (Frost lance at Elementalism
+  10, Starfall at 40, Purge at Mending 10, Bulwark at Warding 15) and five grimoires in the library (books whose `rewards.spells` teach
+  them, ×1.1 xp to their school while read): renewal (Apprentice), storms (Journeyman), the aegis (Adept), fire and mending flesh
+  (Magus).
+- **The Mages' guild** (`has_exams: true`, `xp_scaling` 4 as the Adventurers', `contract_slot_ranks: [3]`, `spell_slot_ranks: [1, 3]`):
+  - **Exams:** "Mages' exam (Apprentice)" … "(Archmagus)", `ChallengeZone`s off the Mages guild, opened by the magus's "exam <rank>"
+    lines while the hero can take them (condition `guild_exam`). **Deviation:** the opponents are constructs made for spells rather than
+    examiners: an animated armour (defense 150, magic resistance 2), a warded duelist (evasive), three conjured wisps (evasive), a tower
+    golem and a bound construct (plated, with real magic resistance). They aren't in the bestiary. Magus and Archmagus give
+    achievements with titles ("Rank Magus": Spellcasting xp ×1.05; "Rank Archmagus": all skills ×1.03).
+  - **`exam_memory`** per guild (`data/guilds.js`): the memory its exams give and that `get_guild_exam_rank()` reads; "Guild exams" for
+    the Adventurers, "Mages' trials" for the mages. **Deviation:** no free registration with it: the awakening is the registration, and
+    a hero awakened in an earlier life is already recognised for free (M1).
+  - **Contract board** "Mages' guild" (weekly, three offers, one more per rank, Town reputation): three templates per rank, a kill by
+    spell, a gathering and a delivery (wolf rats, moonpetal, amethysts, silver ingots, dragonflies, almiraj, basilisks, aeon weavers…).
+    No craft contract until M3 has something to craft.
+  - **Library:** the NPC "mages' librarian" (a trader, members only), whose stock grows with the rank (`guild_ranks` item conditions).
+    **Deviation:** an NPC rather than a part of the magus. The location got `market_region: "Town"` for its prices.
+- **The Adventurers' route:** the receptionist's "mages" line (rank E) opens the Mages guild, once.
+- **Memories.** "Fate reading", given by the magus's "fate" (which locks the shortcut in the same life): in a later life, an unawakened
+  hero gets the magus's "remember" line, which skips the circle and goes straight to "awaken" (the fee is still asked). **Deviation:**
+  it also gives the Town square action "find the grey tower" (10 min), so that the hero doesn't need the priestess or the guild to find
+  the tower again.
+- The magus's **"guild"** line (ranks, exams, board, library), unlocked by the awakening and by "recognise"; saves past either get it
+  from `catch_up_finished_textlines()`.
+- **The "Arcana" omen:** 250 casts (event `cast`, utility spells and those kept up included), only drawn for an awakened hero
+  (`context.awakened` in the omen context).
+- **Verifier:** milestone spells, `by_spell`, the new spell fields (modifiers with a translated text, `required` with its text,
+  booleans and integers, recasts and wound healing only on utility spells, cleanse and `has_debuff` together), `exam_memory`, and now
+  the stats of every active effect (a real stat, with a name in `stat_names`).
+- Test: `t_magicB` in the harness (63 checks: the receptionist's route, Fate reading, milestones, Starfall's requirement, weather
+  modifiers, one, three and all targets, kills by spell for contracts, Purge, Close wound and its saved wait, the three effects, the
+  Apprentice exam fought with Spark, the library and the board by rank, the Arcana omen, the catch-up of the "guild" line, and a later
+  life that finds the tower and the magus again from the memories).
+- **Found on the way, not fixed:** the cap on single skill xp gains (`config.skill_xp_gains_cap`) is never applied:
+  `levelable_component.js` compares `typeof skillXP.xp_to_next_lvl === Number` (the constructor, not the string `"number"`). Fixing it
+  changes how fast every skill grows, so it's left for a decision of its own.
 
 ## Later
 

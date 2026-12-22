@@ -3020,6 +3020,18 @@ const dialogues = {};
                 is_unlocked: false,
                 text: "guild contracts answ",
             }),
+            "mages": new Textline({
+                //magic (docs/magic.md): the other way to the Mages' guild, for heroes who never had their fate read by the priestess
+                name: "guild mages",
+                text: "guild mages answ",
+                display_conditions: {
+                    guild_ranks: {Adventurer: 1},
+                },
+                rewards: {
+                    locations: [{location: "Mages guild"}],
+                },
+                locks_lines: ["mages"],
+            }),
             "remember": new Textline({
                 //for a hero who passed a guild exam in a past loop: registered for free, without the level
                 name: "guild remember",
@@ -3083,9 +3095,25 @@ const dialogues = {};
         description: "guild receptionist description",
     });
 
+    //exams of the Mages' guild (data/guilds.js): shown while the hero can take the exam to that rank, opens the exam's fight (locations.js)
+    const mages_exam_textlines = {};
+    ["Apprentice", "Journeyman", "Adept", "Magus", "Archmagus"].forEach((rank_name, index) => {
+        mages_exam_textlines[`exam ${rank_name}`] = new Textline({
+            name: `magus exam ${rank_name}`,
+            text: `magus exam ${rank_name} answ`,
+            display_conditions: {
+                guild_exam: {Mages: index + 1},
+            },
+            rewards: {
+                locations: [{location: `Mages' exam (${rank_name})`}],
+            },
+        });
+    });
+
     dialogues["magus"] = new DialogueComponent({
         //the head of the Mages' guild (docs/magic.md): reads fate, tests whether the hero can feel mana ("sit in the circle", a location
-        //action of the Mages guild) and awakens them for a fee; a hero awakened in a past life (magic is kept) is recognised and joins for free
+        //action of the Mages guild) and awakens them for a fee; a hero awakened in a past life (magic is kept) is recognised and joins for free;
+        //an unawakened hero whose fate they read in a past life (memory "Fate reading") skips the test; members take their exams here
         name: "magus",
         description: "magus description",
         textlines: {
@@ -3109,22 +3137,40 @@ const dialogues = {};
                 },
                 rewards: {
                     guilds: ["Mages"],
-                    textlines: [{dialogue: "magus", lines: ["spells", "grimoire"]}],
+                    textlines: [{dialogue: "magus", lines: ["spells", "grimoire", "guild"]}],
                     locks: {
                         actions: [{location: "Mages guild", action: "sit in the circle"}],
                     },
                 },
-                locks_lines: ["recognise", "hello", "fate", "magic", "circle", "awaken"],
+                locks_lines: ["recognise", "hello", "fate", "magic", "circle", "awaken", "remember"],
+            }),
+            "remember": new Textline({
+                //not awakened, but the magus read the hero's fate in a past life: no test in the circle, straight to the awakening
+                name: "magus remember",
+                text: "magus remember answ",
+                display_conditions: {
+                    magic: {awakened: false},
+                    regression: {memories: {all: ["Fate reading"]}},
+                },
+                rewards: {
+                    textlines: [{dialogue: "magus", lines: ["awaken"]}],
+                    locks: {
+                        actions: [{location: "Mages guild", action: "sit in the circle"}],
+                    },
+                },
+                locks_lines: ["remember", "hello", "fate", "magic", "circle"],
             }),
             "fate": new Textline({
+                //the reading gives the memory "Fate reading" (data/memories.js); it locks the shortcut of later lives
                 name: "magus fate",
                 text: "magus fate answ",
                 is_unlocked: false,
                 rewards: {
                     actions: [{location: "Mages guild", action: "sit in the circle"}],
                     textlines: [{dialogue: "magus", lines: ["circle"]}],
+                    memories: ["Fate reading"],
                 },
-                locks_lines: ["fate"],
+                locks_lines: ["fate", "remember"],
             }),
             "magic": new Textline({
                 name: "magus magic",
@@ -3159,9 +3205,9 @@ const dialogues = {};
                     awaken: true,
                     spells: ["Spark", "Mend", "Ward", "Warmth", "Light"],
                     guilds: ["Mages"],
-                    textlines: [{dialogue: "magus", lines: ["spells", "grimoire"]}],
+                    textlines: [{dialogue: "magus", lines: ["spells", "grimoire", "guild"]}],
                 },
-                locks_lines: ["awaken", "circle", "recognise"],
+                locks_lines: ["awaken", "circle", "recognise", "remember"],
             }),
             "spells": new Textline({
                 name: "magus spells",
@@ -3187,6 +3233,13 @@ const dialogues = {};
                 },
                 locks_lines: ["grimoire"],
             }),
+            "guild": new Textline({
+                //ranks, exams, the board and the library (saves past the awakening get it from catch_up_finished_textlines() in main.js)
+                name: "magus guild",
+                text: "magus guild answ",
+                is_unlocked: false,
+            }),
+            ...mages_exam_textlines,
         },
     });
 })();

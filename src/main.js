@@ -110,7 +110,7 @@ import { end_activity_animation,
          update_displayed_guilds,
          update_displayed_contracts,
          update_displayed_mana,
-         update_displayed_spells,
+         update_displayed_spells, update_displayed_spell_recasts,
         } from "./display.js";
 import { update_displayed_fighters_stats, update_displayed_health_of_fighter, } from "./ui/combat_display.js";
 import { compare_game_version, crafting_tags_to_skills, get_component_name, is_a_older_than_b, get_item_mapping, random_range, skill_consumable_tags, rtp, write_availability_status, npc_key_mapping, format_working_time } from "./misc.js";
@@ -154,8 +154,9 @@ import { property_upgrade_state, get_property_upgrade_effects, get_property_upgr
 import { property_upgrades } from "./data/property_upgrades.js";
 import { garden_state, is_garden_available, get_plant_obstacle, plant_crop, tick_garden, harvest_plot, dig_up_plot, load_garden_state } from "./garden.js";
 import { get_crop_by_seed } from "./data/garden.js";
-import { magic_state, is_awakened, get_mana_regeneration, get_spell_power, get_spell_effect_duration, get_spell_mana_cost, get_cast_obstacle, start_spell_cooldown,
-    reset_spell_cooldowns, awaken, learn_spell, set_loadout_slot, toggle_keep_up, get_spells_to_keep_up, get_magic_save_data, load_magic_state } from "./magic.js";
+import { magic_state, set_magic_context_provider, is_awakened, get_mana_regeneration, get_spell_power, get_spell_effect_duration, get_spell_mana_cost,
+    get_spell_mana_spent, get_cast_obstacle, has_debuff, start_spell_cooldown, reset_spell_cooldowns, start_spell_recast, tick_spell_recasts, awaken,
+    learn_spell, set_loadout_slot, toggle_keep_up, get_spells_to_keep_up, get_magic_save_data, load_magic_state } from "./magic.js";
 import { spells } from "./data/spells.js";
 import NPCRegistry from "./data/npcs.js";
 import { inventories } from "./components/inventory_component.js";
@@ -2291,6 +2292,15 @@ function get_context() {
     return context;
 }
 
+//magic.js checks spells' required conditions and damage modifiers (the weather) against it; null before the game is ready
+set_magic_context_provider(() => {
+    try {
+        return get_context();
+    } catch(error) {
+        return null;
+    }
+});
+
 /**
  * @param {Object} context context without its world_events part, for the events' own conditions
  * @returns {Array} ids of the world events happening now
@@ -2665,7 +2675,7 @@ function apply_challenge_rules() {
  * @param {Enemy} enemy 
  * @return {Boolean} if that was the last of an enemy group
  */
-function kill_target({target_index, fighter_index, is_target_an_attacker, do_quest_events = true, is_special_combat}) {
+function kill_target({target_index, fighter_index, is_target_an_attacker, do_quest_events = true, is_special_combat, by_spell = null}) {
     //target is the one getting killed, fighter is the one attacking the target
     const target = is_target_an_attacker ? current_combat.attackers[target_index] : current_combat.defenders[target_index];
     const fighter = is_target_an_attacker ? current_combat.defenders[fighter_index] : current_combat.attackers[fighter_index];
@@ -2680,7 +2690,9 @@ function kill_target({target_index, fighter_index, is_target_an_attacker, do_que
 
     if(fighter.tags.main_character && target.add_to_bestiary && !is_target_an_attacker && !is_special_combat) {
         add_loop_souls(get_souls_for_kill({rank: target.rank, lifetime_kills: enemy_killcount[target.name] || 0}));
-        report_game_event("kill", {class_index: get_monster_class(target.rank).index, enemy: target.name, soul_pressure: target.soul_pressure || 0}, {update_display: false});
+        //by_spell: the id of the spell that dealt the killing blow, if any (contracts that ask for kills by spells, data/contracts.js)
+        report_game_event("kill", {class_index: get_monster_class(target.rank).index, enemy: target.name, soul_pressure: target.soul_pressure || 0, by_spell},
+                          {update_display: false});
         //the kind of monster that killed the hero at their last death: the first one killed since avenges them
         const vengeance = avenge_nemesis(target.name, get_soul_value(target.rank));
         if(vengeance) {
@@ -4201,9 +4213,30 @@ function add_guild_xp(guild_id, xp, {inform = true} = {}) {
  * @param {Number} [data.xp_bonus] more school xp (the xp value of the enemies a damage spell hit)
  */
 function resolve_spell_cast({spell, in_combat = false, quiet = false, xp_bonus = 0}) {
-    const cost = get_spell_mana_cost(spell);
+    const cost = get_spell_mana_spent(spell);
     full_stats.mana = Math.max(0, full_stats.mana - cost);
     const spell_name = translate(spell.name);
+
+    if(spell.cleanse) {
+        //removes the harmful effects (tagged "debuff": poisons, bleeding...)
+        const removed = Object.keys(active_effects).filter(effect_id => active_effects[effect_id].tags?.debuff);
+        removed.forEach(effect_id => delete active_effects[effect_id]);
+        if(removed.length) {
+            character.addActiveEffectBonus(active_effects);
+            character.updateStatsAndDisplay();
+            update_displayed_effects();
+        }
+        if(!quiet) {
+            log_message(`%HeroName% cast ${spell_name}` + (removed.length ? ` and was cleansed of ${removed.join(", ")}` : ""), in_combat ? "hero_blocked" : "activity_finished");
+        }
+    }
+    if(spell.heals_wounds) {
+        const healed = heal_wounds(spell.heals_wounds);
+        if(!quiet) {
+            log_message(`%HeroName% cast ${spell_name}: ${healed > 1 ? healed + " wounds closed" : (healed ? "a wound closed" : "no wound to close")}`, "activity_unlocked");
+        }
+        update_displayed_souls();
+    }
 
     if(spell.heal) {
         const healing = Math.round(10 * get_spell_power(spell) * spell.heal.power) / 10;
@@ -4225,12 +4258,15 @@ function resolve_spell_cast({spell, in_combat = false, quiet = false, xp_bonus =
     const has_control_leveled = add_xp_to_skill({skill: skills["Mana control"], xp_to_add: cost * config.mana_control_xp_per_mana});
     if(in_combat) {
         start_spell_cooldown(spell);
+    } else {
+        start_spell_recast(spell);
     }
+    const has_recast_started = !in_combat && spell.recast_minutes > 0;
     report_game_event("cast", {spell: spell.id, school: spell.school});
     update_displayed_mana();
     //the "Magic" tab only when its numbers change: redrawing it on every cast would close a slot's list while it's being chosen
-    //(new slots from Spellcasting redraw it through update_displayed_mana())
-    if(has_school_leveled || has_control_leveled) {
+    //(new slots from Spellcasting redraw it through update_displayed_mana()), and the wait of a once-a-day spell
+    if(has_school_leveled || has_control_leveled || has_recast_started) {
         update_displayed_spells();
     }
 }
@@ -4244,13 +4280,26 @@ function resolve_spell_cast({spell, in_combat = false, quiet = false, xp_bonus =
  */
 function cast_spell(spell_id, {is_kept_up = false} = {}) {
     const spell = spells[spell_id];
-    const obstacle = get_cast_obstacle(spell_id);
+    let obstacle = get_cast_obstacle(spell_id);
+    if(!obstacle && spell?.heals_wounds && wound_state.wounds === 0) {
+        obstacle = "no wounds";
+    } else if(!obstacle && spell?.cleanse && !spell.heal && !spell.effect && !has_debuff(active_effects)) {
+        obstacle = "no debuff";
+    }
     if(!spell?.utility || obstacle) {
-        if(!is_kept_up) {
+        if(!is_kept_up && spell) {
             if(obstacle === "mana") {
                 log_message(`Not enough mana to cast ${translate(spell.name)} (${get_spell_mana_cost(spell)} needed)`);
-            } else if(spell && !spell.utility) {
+            } else if(!spell.utility) {
                 log_message(`${translate(spell.name)} can only be cast in combat, from the spell slots`);
+            } else if(obstacle === "requirements") {
+                log_message(`${translate(spell.name)}: ${translate(spell.required_text)}`);
+            } else if(obstacle === "recast") {
+                log_message(`${translate(spell.name)} can't be cast again yet (${format_working_time(magic_state.recasts[spell_id])})`);
+            } else if(obstacle === "no wounds") {
+                log_message(`%HeroName% has no wound for ${translate(spell.name)} to close`);
+            } else if(obstacle === "no debuff") {
+                log_message(`Nothing for ${translate(spell.name)} to cleanse`);
             }
         }
         return false;
@@ -4315,7 +4364,8 @@ function grant_blessing({tier = 1} = {}) {
 /**
  * @param {String} guild_id
  * @returns {Number|undefined} the rank whose exam the hero can take now: the one above theirs, once they have its guild xp, or
- *                             right away if they remember the exams ("Guild exams") and reached that rank in a past life
+ *                             right away if they remember the guild's exams (its exam_memory: "Guild exams", "Mages' trials") and
+ *                             reached that rank in a past life
  */
 function get_guild_exam_rank(guild_id) {
     const member = character.getGuildMemberComponent();
@@ -4329,7 +4379,8 @@ function get_guild_exam_rank(guild_id) {
     if(member.getGuildXP({guild_id}) >= get_guild_xp_for_rank(guild_id, next)) {
         return next;
     }
-    if(regression_state.memories?.["Guild exams"] && next <= (regression_state.highest_guild_ranks?.[guild_id] ?? 0)) {
+    const exam_memory = guilds[guild_id].exam_memory;
+    if(exam_memory && regression_state.memories?.[exam_memory] && next <= (regression_state.highest_guild_ranks?.[guild_id] ?? 0)) {
         return next;
     }
     return undefined;
@@ -4370,7 +4421,7 @@ function get_contract_description(contract) {
     const template = contract_templates[contract.template_id];
     const quality = contract.min_quality ? ` of ${contract.min_quality}% quality or better` : "";
     if(template.kind === "kill") {
-        return `Kill ${contract.count} × ${template.target.enemies.join(" / ")}`;
+        return `Kill ${contract.count} × ${template.target.enemies.join(" / ")}${template.target.by_spell ? " with spells" : ""}`;
     } else if(template.kind === "gather") {
         return `Gather ${contract.count} × ${template.target.item}`;
     } else if(template.kind === "craft") {
@@ -4772,7 +4823,7 @@ function get_omen_known_enemies() {
  * @param {Number} index 
  */
 function reroll_loop_omen(index) {
-    if(reroll_omen(index, {known_enemies: get_omen_known_enemies()})) {
+    if(reroll_omen(index, {known_enemies: get_omen_known_enemies(), awakened: is_awakened()})) {
         update_limbo_screen();
         update_displayed_souls();
     }
@@ -4885,7 +4936,7 @@ function regress({cause = "hourglass", location_id = null, killer = null} = {}) 
     record_character_level(character.getCurrentLvl());
     close_loop({cause, character_level: character.getCurrentLvl(), playtime: game_stats.total_playtime, kills: game_stats.total_kills, location_id, killer,
                 skill_levels: get_skill_levels_by_category()});
-    draw_omens({known_enemies: get_omen_known_enemies()});
+    draw_omens({known_enemies: get_omen_known_enemies(), awakened: is_awakened()});
     const save = create_save();
     if(!save) {
         //create_save() already reported the problem; don't leave the souls half-moved
@@ -5173,6 +5224,11 @@ function catch_up_finished_textlines() {
     const priest_lines = dialogues["temple priest"].textlines;
     if(priest_lines["fate"].isFinished() && !priest_lines["fate 3"].isUnlocked() && !priest_lines["fate 3"].isFinished()) {
         priest_lines["fate 3"].setUnlocked();
+    }
+    //the magus's line about the guild (M2) came after the awakening and the recognition, which saves from M1 may have picked already
+    const magus_lines = dialogues["magus"].textlines;
+    if((magus_lines["awaken"].isFinished() || magus_lines["recognise"].isFinished()) && !magus_lines["guild"].isUnlocked() && !magus_lines["guild"].isFinished()) {
+        magus_lines["guild"].setUnlocked();
     }
 }
 
@@ -8252,6 +8308,12 @@ function update() {
             })));
             if(full_stats.mana !== mana_before) {
                 update_displayed_mana();
+            }
+            //a once-a-day spell (Close wound): the tab is redrawn when its wait ends, otherwise only the countdown changes
+            if(tick_spell_recasts(1).length) {
+                update_displayed_spells();
+            } else if(Object.keys(magic_state.recasts).length) {
+                update_displayed_spell_recasts();
             }
             keep_up_spells();
         }

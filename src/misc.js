@@ -23,6 +23,7 @@ const stat_names = {  //can be removed once everything is moved to translations
     "stamina_efficiency": "stamina efficiency",
     "intuition": "int",
     "block_strength": "shield strength",
+    "block_chance": "block chance",
     "hit_chance": "hit chance",
     "evasion": "EP",
     "evasion_points": "EP",

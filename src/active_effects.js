@@ -715,6 +715,44 @@ effect_templates["Spark of Inspiration"] = new ActiveEffect({
         tags: {"buff": true, "spell": true},
         affected_by_travel: false,
     });
+    //M2 spells (data/spells.js)
+    effect_templates["Renewal"] = new ActiveEffect({
+        name: "Renewal",
+        description: "A slow warmth that knits flesh back together",
+        effects: {
+            stats: {
+                health_regeneration_percent: {flat: 1},
+            }
+        },
+        group_tags: {renewal: 1},
+        tags: {"buff": true, "spell": true},
+    });
+    effect_templates["Bulwark"] = new ActiveEffect({
+        //block chance only matters with a shield (flat bonuses to it are added in Person, models/person.js)
+        name: "Bulwark",
+        description: "Your shield seems to move on its own to meet every blow",
+        effects: {
+            stats: {
+                block_chance: {flat: 0.15},
+                block_strength: {multiplier: 1.25},
+            }
+        },
+        group_tags: {bulwark: 1},
+        tags: {"buff": true, "spell": true},
+    });
+    effect_templates["Aegis"] = new ActiveEffect({
+        //a group of its own: it adds to Ward
+        name: "Aegis",
+        description: "A dome of force, heavy enough that you can feel its weight",
+        effects: {
+            stats: {
+                defense: {multiplier: 1.3},
+                magic_resistance: {multiplier: 1.3},
+            }
+        },
+        group_tags: {aegis: 1},
+        tags: {"buff": true, "spell": true},
+    });
 })();
 
 Object.keys(effect_templates).forEach(effect_key => {

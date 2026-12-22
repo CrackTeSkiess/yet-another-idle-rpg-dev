@@ -11,7 +11,7 @@
       handed in to that artisan, a gift
 
     a template's kind says how it's done:
-    - kill: kill target.enemies (enemy_templates keys), outside of story fights
+    - kill: kill target.enemies (enemy_templates keys), outside of story fights; with target.by_spell, only kills by a spell's last blow count
     - gather: gather target.item by a gathering activity (not loot)
     - craft: craft target.item
     - deliver: hand in target.item at the board, at min_quality or better (only items with a quality have one); handing in takes
@@ -80,7 +80,7 @@ class ContractTemplate {
             return false;
         }
         if(this.kind === "kill") {
-            return this.target.enemies.includes(details.enemy);
+            return this.target.enemies.includes(details.enemy) && (!this.target.by_spell || !!details.by_spell);
         }
         return details.item_id === this.target.item;
     }
@@ -108,6 +108,19 @@ function add_template(data) {
         offer_count: 4,
         offers_per_rank: 1,
         conditions: {guild_ranks: {Adventurer: 0}},
+    }));
+
+    add_board(new ContractBoard({
+        //magic (docs/magic.md): for members of the Mages' guild, who join with the awakening
+        id: "Mages' guild",
+        name: "board mages",
+        location_id: "Mages guild",
+        guild_id: "Mages",
+        region: "Town",
+        refresh: "weekly",
+        offer_count: 3,
+        offers_per_rank: 1,
+        conditions: {guild_ranks: {Mages: 0}},
     }));
 
     add_board(new ContractBoard({
@@ -215,6 +228,40 @@ function add_template(data) {
     ];
     const reputation_by_rank = [2, 2, 3, 5, 5, 8, 8];
     guild_contracts.forEach(data => add_template({...data, board: guild, reputation: {Town: reputation_by_rank[data.rank]}}));
+})();
+
+//mages' guild: magical creatures killed by spells, magic reagents and amethysts (the gem of the late school, Chronomancy), by rank
+//(Novice 0, Apprentice 1, Journeyman 2, Adept 3, Magus 4, Archmagus 5); same guild xp scale as the adventurers' (exams: 100 × 4^(r-1))
+(function(){
+    const guild = "Mages' guild";
+    const mages_contracts = [
+        //Novice: the cave's wolf rats, which feed on natural magical energy
+        {id: "mages rats", rank: 0, kind: "kill", target: {enemies: ["Starving wolf rat", "Wolf rat", "Elite wolf rat"], by_spell: true}, count: [15, 30], per_unit: {money: 10, guild_xp: 1}},
+        {id: "mages golmoon", rank: 0, kind: "gather", target: {item: "Golmoon leaf"}, count: [15, 30], per_unit: {money: 12, guild_xp: 1}},
+        {id: "mages cracked amethysts", rank: 0, kind: "deliver", target: {item: "Cracked amethyst"}, count: [2, 4], per_unit: {money: 60, guild_xp: 6}},
+        //Apprentice
+        {id: "mages elite rats", rank: 1, kind: "kill", target: {enemies: ["Elite wolf rat"], by_spell: true}, count: [20, 40], per_unit: {money: 20, guild_xp: 3}},
+        {id: "mages moonpetal", rank: 1, kind: "gather", target: {item: "Moonpetal"}, count: [3, 6], per_unit: {money: 100, guild_xp: 15}},
+        {id: "mages cloudy amethysts", rank: 1, kind: "deliver", target: {item: "Cloudy amethyst"}, count: [2, 4], per_unit: {money: 200, guild_xp: 20}},
+        //Journeyman
+        {id: "mages dragonflies", rank: 2, kind: "kill", target: {enemies: ["Huge dragonfly", "Dragonfly queen"], by_spell: true}, count: [10, 20], per_unit: {money: 150, guild_xp: 25}},
+        {id: "mages silver", rank: 2, kind: "deliver", target: {item: "Silver ingot"}, count: [5, 10], per_unit: {money: 150, guild_xp: 20}},
+        {id: "mages clear amethysts", rank: 2, kind: "deliver", target: {item: "Clear amethyst"}, count: [2, 4], per_unit: {money: 600, guild_xp: 60}},
+        //Adept
+        {id: "mages almiraj", rank: 3, kind: "kill", target: {enemies: ["Almiraj"], by_spell: true}, count: [8, 15], per_unit: {money: 250, guild_xp: 80}},
+        {id: "mages adept moonpetal", rank: 3, kind: "gather", target: {item: "Moonpetal"}, count: [10, 20], per_unit: {money: 150, guild_xp: 50}},
+        {id: "mages polished amethysts", rank: 3, kind: "deliver", target: {item: "Polished amethyst"}, count: [1, 3], per_unit: {money: 2000, guild_xp: 200}},
+        //Magus: the writhing tunnel's wall rats, and the swamp's frogs
+        {id: "mages wall rats", rank: 4, kind: "kill", target: {enemies: ["Wall rat"], by_spell: true}, count: [12, 24], per_unit: {money: 700, guild_xp: 250}},
+        {id: "mages frogs", rank: 4, kind: "kill", target: {enemies: ["Frog"], by_spell: true}, count: [6, 12], per_unit: {money: 1100, guild_xp: 300}},
+        {id: "mages brilliant amethysts", rank: 4, kind: "deliver", target: {item: "Brilliant amethyst"}, count: [1, 2], per_unit: {money: 6000, guild_xp: 800}},
+        //Archmagus
+        {id: "mages basilisks", rank: 5, kind: "kill", target: {enemies: ["Basilisk", "Catoblepas"], by_spell: true}, count: [4, 8], per_unit: {money: 6000, guild_xp: 3000}},
+        {id: "mages weavers", rank: 5, kind: "kill", target: {enemies: ["Aeon weaver", "Nightmane"], by_spell: true}, count: [3, 6], per_unit: {money: 8000, guild_xp: 4000}},
+        {id: "mages radiant amethysts", rank: 5, kind: "deliver", target: {item: "Radiant amethyst"}, count: [1, 2], per_unit: {money: 20000, guild_xp: 2500}},
+    ];
+    const reputation_by_rank = [2, 2, 3, 5, 5, 8];
+    mages_contracts.forEach(data => add_template({...data, board: guild, reputation: {Town: reputation_by_rank[data.rank]}}));
 })();
 
 //artisans' commissions: one item (or a few) at a quality, paid 1.5 to 2 × its value at that quality; skills make sure it can be made

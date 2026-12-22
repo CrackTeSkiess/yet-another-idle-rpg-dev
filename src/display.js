@@ -67,7 +67,7 @@ import { is_garden_available, get_garden_plots, get_plot_progress, get_plot_time
 import { crops } from "./data/garden.js";
 import { get_market_demand, get_market_rush, is_item_in_market_rush, get_next_market_rushes } from "./data/market_demand.js";
 import { magic_state, is_awakened, knows_spell, get_spell_slots, get_spell_power, get_spell_mana_cost, get_spell_effect_duration, get_mana_regen_multiplier,
-    get_meditation_mana_regen, get_focus_power, get_school_multiplier } from "./magic.js";
+    get_meditation_mana_regen, get_focus_power, get_school_multiplier, get_spell_damage, get_active_spell_modifiers, are_spell_requirements_met } from "./magic.js";
 import { spells } from "./data/spells.js";
 let activity_anim; //for the activity and gameAction animation interval
 
@@ -4444,16 +4444,46 @@ const magic_list_div = document.getElementById("magic_list");
 function get_spell_effect_text(spell) {
     const parts = [];
     if(spell.damage) {
-        const targets = spell.damage.target_count > 1 ? `, up to ${spell.damage.target_count} targets` : "";
-        parts.push(`${Math.round(10 * get_spell_power(spell) * spell.damage.power)/10} magic damage${targets}`);
+        const targets = spell.damage.all_targets ? ", all targets" : (spell.damage.target_count > 1 ? `, up to ${spell.damage.target_count} targets` : "");
+        //the damage now, with the modifiers met where the hero is (the weather); every modifier is listed, the active ones marked
+        const active = get_active_spell_modifiers(spell);
+        const modifiers = (spell.damage.modifiers || []).map(modifier => {
+            const is_active = active.includes(modifier);
+            return `<span class="spell_modifier${is_active ? " spell_modifier_active" : ""}">${translate(modifier.text)}${is_active ? " (now)" : ""}</span>`;
+        });
+        parts.push(`${Math.round(10 * get_spell_damage(spell))/10} magic damage${targets}` + (modifiers.length ? ` [${modifiers.join(", ")}]` : ""));
     }
     if(spell.heal) {
         parts.push(`heals ${Math.round(10 * get_spell_power(spell) * spell.heal.power)/10} hp`);
+    }
+    if(spell.cleanse) {
+        parts.push("removes harmful effects");
+    }
+    if(spell.heals_wounds) {
+        parts.push(spell.heals_wounds > 1 ? `closes ${spell.heals_wounds} wounds` : "closes a wound");
     }
     if(spell.effect) {
         parts.push(`${spell.effect.id} for ${format_working_time(get_spell_effect_duration(spell))}`);
     }
     return parts.join(", ");
+}
+
+/**
+ * @param {Spell} spell
+ * @returns {String} its mana cost, cooldown and recast delay, for the "Magic" tab
+ */
+function get_spell_cost_text(spell) {
+    let text = spell.drains_mana ? `all the mana (at least ${get_spell_mana_cost(spell)})` : `${get_spell_mana_cost(spell)} mana`;
+    if(spell.cooldown) {
+        text += `, every ${spell.cooldown} actions`;
+    }
+    if(spell.recast_minutes) {
+        text += `, once every ${format_working_time(spell.recast_minutes)}`;
+        if(magic_state.recasts[spell.id]) {
+            text += ` <span class="spell_recast" data-spell_recast="${spell.id}">(again in ${format_working_time(magic_state.recasts[spell.id])})</span>`;
+        }
+    }
+    return text;
 }
 
 const spell_cast_condition_texts = {
@@ -4513,15 +4543,31 @@ function update_displayed_spells() {
             if(spell.canBeKeptUp()) {
                 controls += `<label class="spell_keep_up"><input type="checkbox" data-spell_keep_up="${spell.id}" onclick="toggle_spell_keep_up('${spell.id}')"${magic_state.keep_up[spell.id] ? " checked" : ""}> keep up</label>`;
             }
-            html += `<div class="spell_entry" data-spell="${spell.id}">`
+            //what it still needs, besides being known (data/spells.js, required)
+            const missing = are_spell_requirements_met(spell) ? "" : `<div class="spell_entry_required">${translate(spell.required_text)}</div>`;
+            html += `<div class="spell_entry${missing ? " spell_entry_unusable" : ""}" data-spell="${spell.id}">`
                   + `<div class="spell_entry_line"><span class="spell_name">${translate(spell.name)}</span>`
-                  + `<span class="spell_cost">${get_spell_mana_cost(spell)} mana${spell.cooldown ? `, every ${spell.cooldown} actions` : ""}</span>${controls}</div>`
+                  + `<span class="spell_cost">${get_spell_cost_text(spell)}</span>${controls}</div>`
                   + `<div class="spell_entry_details">${get_spell_effect_text(spell)} (${kinds}${spell.combat ? `; ${condition}` : ""})</div>`
+                  + missing
                   + `<div class="spell_entry_description">${translate(spell.description)}</div>`
                   + `</div>`;
         });
     });
     insert_HTML(magic_list_div, html);
+}
+
+/**
+ * updates the wait before a once-a-day spell (Close wound) can be cast again, in the "Magic" tab, without redrawing it (main.js calls it every
+ * minute while a spell waits; the tab is redrawn when the wait starts or ends)
+ */
+function update_displayed_spell_recasts() {
+    magic_list_div?.querySelectorAll("[data-spell_recast]").forEach(span => {
+        const minutes = magic_state.recasts[span.dataset.spell_recast];
+        if(minutes > 0) {
+            span.textContent = `(again in ${format_working_time(minutes)})`;
+        }
+    });
 }
 
 /**
@@ -8099,7 +8145,7 @@ function is_element_above_x(element, x) {
 
 export {
     update_displayed_mana,
-    update_displayed_spells,
+    update_displayed_spells, update_displayed_spell_recasts,
     get_enemy_name_html,
     get_article,
     update_bestiary_entry_name,

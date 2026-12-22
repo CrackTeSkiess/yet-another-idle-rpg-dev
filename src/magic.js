@@ -8,6 +8,7 @@
         known_spells: [spell ids], learned with rewards.spells; kept by a regression, like recipes
         loadout: [spell ids], the combat spells in order of priority, of which get_spell_slots() count; kept
         keep_up: {spell id: true}, utility spells recast outside combat zones when their effect has ended; kept
+        recasts: {spell id: minutes left}, utility spells with recast_minutes that can't be cast again yet (ticked by update()); kept
     spell_cooldowns: spell id -> hero actions left before it can be cast again; not saved, emptied when a fight starts
 
     an awakened hero gets the "magic" stat source (get_magic_stat_bonus(), applied by Hero.addMagicBonus() on every stat update):
@@ -16,6 +17,9 @@
 
     spell power = (magic / 10) × focus power (config.unfocused_spell_power until foci exist, M3) × the school skill's coefficient
     the casting itself is in main.js (cast_spell(), resolve_spell_cast()) and models/combat.js (a spell instead of an attack)
+
+    a spell's required conditions and its damage modifiers (the weather) are checked against get_context() (main.js), which main.js
+    passes in with set_magic_context_provider(), as this file can't import main.js
 */
 
 import { config } from "./config.js";
@@ -23,15 +27,38 @@ import { character } from "./data/character.js";
 import { skills } from "./data/skills.js";
 import { spells, cast_conditions } from "./data/spells.js";
 import { guilds } from "./data/guilds.js";
+import { process_conditions } from "./conditions.js";
 
 const magic_state = {
     awakened: false,
     known_spells: [],
     loadout: [],
     keep_up: {},
+    recasts: {},
 };
 
 const spell_cooldowns = {};
+
+let get_magic_context = () => null;
+
+/**
+ * @param {Function} provider () => the context of conditions (get_context() in main.js)
+ */
+function set_magic_context_provider(provider) {
+    get_magic_context = provider;
+}
+
+/**
+ * @param {Object} conditions one condition object
+ * @returns {Boolean} if they're met now (false without a context)
+ */
+function are_conditions_met(conditions) {
+    const context = get_magic_context();
+    if(!context) {
+        return false;
+    }
+    return process_conditions([conditions], context) >= 1;
+}
 
 const mages_guild_id = "Mages";
 
@@ -132,6 +159,41 @@ function get_spell_power(spell) {
 
 /**
  * @param {Spell} spell
+ * @returns {Array} the damage modifiers whose conditions are met now (the weather where the hero is)
+ */
+function get_active_spell_modifiers(spell) {
+    return (spell.damage?.modifiers || []).filter(modifier => are_conditions_met(modifier.conditions));
+}
+
+/**
+ * @param {Spell} spell
+ * @returns {Number} the product of its active damage modifiers
+ */
+function get_spell_damage_multiplier(spell) {
+    return get_active_spell_modifiers(spell).reduce((product, modifier) => product * modifier.multiplier, 1);
+}
+
+/**
+ * @param {Spell} spell
+ * @returns {Number} damage of one hit before the target's magic resistance (and the crit and the ±20% of every hit)
+ */
+function get_spell_damage(spell) {
+    if(!spell.damage) {
+        return 0;
+    }
+    return get_spell_power(spell) * spell.damage.power * get_spell_damage_multiplier(spell);
+}
+
+/**
+ * @param {Spell} spell
+ * @returns {Boolean} if its required conditions, besides knowing it, are met
+ */
+function are_spell_requirements_met(spell) {
+    return !spell.required || are_conditions_met(spell.required);
+}
+
+/**
+ * @param {Spell} spell
  * @returns {Number} minutes the spell's effect lasts
  */
 function get_spell_effect_duration(spell) {
@@ -143,10 +205,19 @@ function get_spell_effect_duration(spell) {
 
 /**
  * @param {Spell} spell
- * @returns {Number} mana the spell costs, after mana efficiency
+ * @returns {Number} mana the spell costs, after mana efficiency; for a spell that drains the mana, the least it needs
  */
 function get_spell_mana_cost(spell) {
     return Math.round(10 * spell.mana_cost / (character.getFullStats().mana_efficiency || 1)) / 10;
+}
+
+/**
+ * @param {Spell} spell
+ * @returns {Number} mana a cast takes now: its cost, or all the mana for a spell that drains it
+ */
+function get_spell_mana_spent(spell) {
+    const cost = get_spell_mana_cost(spell);
+    return spell.drains_mana ? Math.max(cost, character.getFullStats().mana) : cost;
 }
 
 /**
@@ -179,15 +250,23 @@ function is_cast_condition_met(spell, active_effects = {}) {
         case cast_conditions.effect_inactive:
             return !active_effects[spell.effect?.id];
         case cast_conditions.has_debuff:
-            return Object.values(active_effects).some(effect => effect.tags?.debuff);
+            return has_debuff(active_effects);
         default:
             return true;
     }
 }
 
 /**
+ * @param {Object} active_effects the hero's
+ * @returns {Boolean} if one of them is tagged "debuff"
+ */
+function has_debuff(active_effects = {}) {
+    return Object.values(active_effects).some(effect => effect.tags?.debuff);
+}
+
+/**
  * @param {String} spell_id
- * @returns {String|null} why the spell can't be cast now (mana, cooldown), or null
+ * @returns {String|null} why the spell can't be cast now ("requirements", "cooldown", "recast", "mana"), or null
  */
 function get_cast_obstacle(spell_id) {
     const spell = spells[spell_id];
@@ -197,8 +276,14 @@ function get_cast_obstacle(spell_id) {
     if(!spell || !knows_spell(spell_id)) {
         return "unknown spell";
     }
+    if(!are_spell_requirements_met(spell)) {
+        return "requirements";
+    }
     if((spell_cooldowns[spell_id] || 0) > 0) {
         return "cooldown";
+    }
+    if((magic_state.recasts[spell_id] || 0) > 0) {
+        return "recast";
     }
     if(character.getFullStats().mana < get_spell_mana_cost(spell)) {
         return "mana";
@@ -248,6 +333,30 @@ function tick_spell_cooldowns() {
 
 function reset_spell_cooldowns() {
     Object.keys(spell_cooldowns).forEach(spell_id => delete spell_cooldowns[spell_id]);
+}
+
+/**
+ * @param {Spell} spell a utility spell just cast
+ */
+function start_spell_recast(spell) {
+    if(spell.recast_minutes > 0) {
+        magic_state.recasts[spell.id] = spell.recast_minutes;
+    }
+}
+
+/**
+ * @param {Number} minutes in-game minutes passed (update() in main.js)
+ */
+function tick_spell_recasts(minutes = 1) {
+    const ended = [];
+    Object.keys(magic_state.recasts).forEach(spell_id => {
+        magic_state.recasts[spell_id] -= minutes;
+        if(magic_state.recasts[spell_id] <= 0) {
+            delete magic_state.recasts[spell_id];
+            ended.push(spell_id);
+        }
+    });
+    return ended;
 }
 
 /**
@@ -346,11 +455,12 @@ function get_magic_save_data() {
         known_spells: [...magic_state.known_spells],
         loadout: [...magic_state.loadout],
         keep_up: {...magic_state.keep_up},
+        recasts: {...magic_state.recasts},
     };
 }
 
 /**
- * @param {Object} data the save's "magic" (none in older saves: not awakened)
+ * @param {Object} data the save's "magic" (none in older saves: not awakened; none from before M2: no recasts)
  */
 function load_magic_state(data) {
     magic_state.awakened = !!data?.awakened;
@@ -362,11 +472,19 @@ function load_magic_state(data) {
             magic_state.keep_up[spell_id] = true;
         }
     });
+    magic_state.recasts = {};
+    Object.keys(data?.recasts || {}).forEach(spell_id => {
+        if(spells[spell_id] && data.recasts[spell_id] > 0) {
+            magic_state.recasts[spell_id] = Math.min(data.recasts[spell_id], spells[spell_id].recast_minutes || 0);
+        }
+    });
     reset_spell_cooldowns();
 }
 
-export { magic_state, spell_cooldowns, mages_guild_id, is_awakened, knows_spell, get_magic_stat_bonus, get_meditation_mana_regen,
-    get_mana_regen_multiplier, get_mana_regeneration, get_focus_power, get_school_multiplier, get_spell_duration_multiplier,
-    get_spell_power, get_spell_effect_duration, get_spell_mana_cost, get_spell_slots, is_cast_condition_met, get_cast_obstacle,
-    pick_combat_spell, start_spell_cooldown, tick_spell_cooldowns, reset_spell_cooldowns, awaken, learn_spell, set_loadout_slot,
-    toggle_keep_up, get_spells_to_keep_up, get_magic_save_data, load_magic_state };
+export { magic_state, spell_cooldowns, mages_guild_id, set_magic_context_provider, is_awakened, knows_spell, get_magic_stat_bonus,
+    get_meditation_mana_regen, get_mana_regen_multiplier, get_mana_regeneration, get_focus_power, get_school_multiplier,
+    get_spell_duration_multiplier, get_spell_power, get_active_spell_modifiers, get_spell_damage_multiplier, get_spell_damage,
+    are_spell_requirements_met, get_spell_effect_duration, get_spell_mana_cost, get_spell_mana_spent, get_spell_slots, has_debuff,
+    is_cast_condition_met, get_cast_obstacle, pick_combat_spell, start_spell_cooldown, tick_spell_cooldowns, reset_spell_cooldowns,
+    start_spell_recast, tick_spell_recasts, awaken, learn_spell, set_loadout_slot, toggle_keep_up, get_spells_to_keep_up,
+    get_magic_save_data, load_magic_state };
