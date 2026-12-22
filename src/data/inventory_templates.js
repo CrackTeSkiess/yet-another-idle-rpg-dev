@@ -35,6 +35,11 @@ const item_conditions = { //key: conditions, for easier assignment
     gardeners_calendar_read: {
         flags: ["has_gardeners_calendar"], //set by the book's rewards (items.js), replayed on load
     },
+    //ranks of the Mages' guild (data/guilds.js), for its library
+    mages_apprentice: {guild_ranks: {Mages: 1}},
+    mages_journeyman: {guild_ranks: {Mages: 2}},
+    mages_adept: {guild_ranks: {Mages: 3}},
+    mages_magus: {guild_ranks: {Mages: 4}},
 }
 
 const inventory_templates = {};
@@ -657,6 +662,43 @@ inventory_templates["Alchemist"] =
         items: [
             new TradeItem({item_name: "Silver thistle", count: [120,200]}),
             new TradeItem({item_name: "Potent healing powder", count: [40,80]}),
+        ],
+    }),
+]
+
+//the library of the Mages' guild (its librarian, data/npcs.js): grimoires by guild rank (items.js), and some reagents
+inventory_templates["Mages' library"] = 
+[
+    new TradeItemGroup({
+        items: [
+            new TradeItem({item_name: "Novice's grimoire", count: [1]}),
+            new TradeItem({item_name: "Golmoon leaf", count: [20,40]}),
+        ],
+    }),
+    new TradeItemGroup({
+        start_conditions: item_conditions.mages_apprentice,
+        items: [
+            new TradeItem({item_name: "Grimoire of renewal", count: [1]}),
+            new TradeItem({item_name: "Moonpetal", count: [2,4], chance: 0.5}),
+        ],
+    }),
+    new TradeItemGroup({
+        start_conditions: item_conditions.mages_journeyman,
+        items: [
+            new TradeItem({item_name: "Grimoire of storms", count: [1]}),
+        ],
+    }),
+    new TradeItemGroup({
+        start_conditions: item_conditions.mages_adept,
+        items: [
+            new TradeItem({item_name: "Grimoire of the aegis", count: [1]}),
+        ],
+    }),
+    new TradeItemGroup({
+        start_conditions: item_conditions.mages_magus,
+        items: [
+            new TradeItem({item_name: "Grimoire of fire", count: [1]}),
+            new TradeItem({item_name: "Grimoire of mending flesh", count: [1]}),
         ],
     }),
 ]

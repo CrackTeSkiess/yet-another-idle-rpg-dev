@@ -10,7 +10,7 @@ import { active_effects, add_xp_to_character, add_xp_to_skill, change_stance, cu
 import { get_hit_chance } from "../misc.js";
 import { do_onhit_animation, do_onstart_animation, do_effect_animation, fill_fighter_divs, remove_onhit_animation, update_attack_bar, update_displayed_health_of_fighter } from "../ui/combat_display.js";
 import { get_nemesis_damage_multiplier } from "../regression.js";
-import { pick_combat_spell, get_spell_power, tick_spell_cooldowns } from "../magic.js";
+import { pick_combat_spell, get_spell_damage, tick_spell_cooldowns } from "../magic.js";
 
 let maximum_time_correction = 10;
 
@@ -275,8 +275,10 @@ class Combat {
         let xp_bonus = 0;
         if(spell.damage) {
             const opponents = (is_attacker ? this.defenders : this.attackers).filter(x => x.is_alive);
-            const targets = opponents.slice(-(spell.damage.target_count || 1)).reverse();
-            const spell_power = get_spell_power(spell) * spell.damage.power;
+            //the last ones still standing, as weapon attacks do, or all of them (Firestorm)
+            const targets = (spell.damage.all_targets ? opponents : opponents.slice(-(spell.damage.target_count || 1))).reverse();
+            //spell power × power × the modifiers met now (the weather, see data/spells.js)
+            const spell_power = get_spell_damage(spell);
             //school xp like weapon skills: the xp value of what it hits
             xp_bonus = targets.reduce((sum, enemy) => sum + enemy.xp_value, 0) / Math.max(targets.length, 1);
             for(let i = 0; i < targets.length; i++) {
@@ -534,7 +536,7 @@ class Combat {
                     }
                 }
                 
-                kill_target({fighter_index, target_index, is_target_an_attacker: !is_attacker});
+                kill_target({fighter_index, target_index, is_target_an_attacker: !is_attacker, by_spell: spell?.id});
                 this.clearAttackLoop({fighter_index: target_index, is_attacker: !is_attacker});
             }
         } else {

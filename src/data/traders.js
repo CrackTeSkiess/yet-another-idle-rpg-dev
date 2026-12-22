@@ -75,6 +75,14 @@ const traders = {};
         is_unlocked: true,
         profit_margin: 20,
     });
+    traders["mages library"] = new TraderComponent({
+        //the Mages' guild library (docs/magic.md): members only, grimoires by rank
+        inventory_template: "Mages' library",
+        is_unlocked: true,
+        trade_text: "Browse the guild's library",
+        profit_margin: 2,
+        display_conditions: {guild_ranks: {Mages: 0}},
+    });
     traders["town alchemist"] = new TraderComponent({
         inventory_template: "Alchemist",
         is_unlocked: true,

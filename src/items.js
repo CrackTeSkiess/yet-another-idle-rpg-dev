@@ -1638,6 +1638,74 @@ book_stats["Novice's grimoire"] = new BookData({
     },
 });
 
+//grimoires of the Mages' guild library (data/inventory_templates.js, "Mages' library"), sold from a guild rank; each teaches a spell
+//(again on every load, and the spell is kept by a regression) and speeds up its school
+book_stats["Grimoire of renewal"] = new BookData({
+    //Apprentice
+    required_time: 480,
+    literacy_xp_rate: 4,
+    bonuses: {
+        xp_multipliers: {
+            Mending: 1.1,
+        },
+    },
+    rewards: {
+        spells: ["Renewal"],
+    },
+});
+book_stats["Grimoire of storms"] = new BookData({
+    //Journeyman
+    required_time: 720,
+    literacy_xp_rate: 5,
+    bonuses: {
+        xp_multipliers: {
+            Elementalism: 1.1,
+        },
+    },
+    rewards: {
+        spells: ["Chain lightning"],
+    },
+});
+book_stats["Grimoire of the aegis"] = new BookData({
+    //Adept
+    required_time: 960,
+    literacy_xp_rate: 6,
+    bonuses: {
+        xp_multipliers: {
+            Warding: 1.1,
+        },
+    },
+    rewards: {
+        spells: ["Aegis"],
+    },
+});
+book_stats["Grimoire of fire"] = new BookData({
+    //Magus
+    required_time: 1200,
+    literacy_xp_rate: 7,
+    bonuses: {
+        xp_multipliers: {
+            Elementalism: 1.1,
+        },
+    },
+    rewards: {
+        spells: ["Firestorm"],
+    },
+});
+book_stats["Grimoire of mending flesh"] = new BookData({
+    //Magus
+    required_time: 1200,
+    literacy_xp_rate: 7,
+    bonuses: {
+        xp_multipliers: {
+            Mending: 1.1,
+        },
+    },
+    rewards: {
+        spells: ["Close wound"],
+    },
+});
+
 book_stats["Hunter's notes on guardians"] = new BookData({
     required_time: 360,
     literacy_xp_rate: 4,
@@ -1765,6 +1833,37 @@ book_stats["Hunter's notes on guardians"] = new BookData({
         description: "A thin handwritten book of exercises for those who just started to feel mana, with the margins full of notes from past students",
         value: 1000,
         additional_description: "Teaches the spell Clarity, and Spellcasting xp is 10% higher",
+    });
+    //grimoires of the Mages' guild library (book_stats above)
+    item_templates["Grimoire of renewal"] = new Book({
+        name: "Grimoire of renewal",
+        description: "A neat copy of an old healer's notes, on how to keep mending a body long after the spell is spoken",
+        value: 3000,
+        additional_description: "Teaches the spell Renewal, and Mending xp is 10% higher",
+    });
+    item_templates["Grimoire of storms"] = new Book({
+        name: "Grimoire of storms",
+        description: "Its pages smell of rain, and the diagrams of lightning seem to flicker when you look away",
+        value: 8000,
+        additional_description: "Teaches the spell Chain lightning, and Elementalism xp is 10% higher",
+    });
+    item_templates["Grimoire of the aegis"] = new Book({
+        name: "Grimoire of the aegis",
+        description: "A heavy book bound in iron, about shields that need no arm to hold them",
+        value: 20000,
+        additional_description: "Teaches the spell Aegis, and Warding xp is 10% higher",
+    });
+    item_templates["Grimoire of fire"] = new Book({
+        name: "Grimoire of fire",
+        description: "The edges of its pages are scorched, and the guild keeps it in a box of stone",
+        value: 50000,
+        additional_description: "Teaches the spell Firestorm, and Elementalism xp is 10% higher",
+    });
+    item_templates["Grimoire of mending flesh"] = new Book({
+        name: "Grimoire of mending flesh",
+        description: "A surgeon-mage's life's work, on closing what should take weeks to heal, and on what it costs",
+        value: 50000,
+        additional_description: "Teaches the spell Close wound, and Mending xp is 10% higher",
     });
     item_templates["Hunter's notes on guardians"] = new Book({
         name: "Hunter's notes on guardians",

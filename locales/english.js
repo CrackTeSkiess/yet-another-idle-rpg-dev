@@ -855,6 +855,9 @@ const dialogues = {
     "guild exam A answ": "Rank A... Very few get this far. One of our elite will meet you in the yard. Please come back in one piece.",
     "guild exam X": "I'd like to take the exam for rank X",
     "guild exam X answ": "*She puts down her quill* The guild master wants to test you in person. Nobody has passed this one in years.",
+    "guild mages": "Are there other guilds in town?",
+    "guild mages answ": "A few. The Mages' guild is in the grey tower across the square. They asked us to send them anyone who, how did they put it, "
+                       +"\"walks with an unusual thread\". *She glances at the cracked hourglass at your belt* I'd say that's you. Ask for the magus.",
 
     //MAGUS (MAGES' GUILD)
     "magus description": "The head of the Mages' guild sits behind a desk buried under scrolls, in robes the colour of ash. "
@@ -888,6 +891,27 @@ const dialogues = {
     "magus grimoire": "Do you have something I could read? [1 silver]",
     "magus grimoire answ": "*[The magus pulls a thin, battered book from a shelf]* A novice's grimoire. Every apprentice copies one. "
                           +"Read it carefully and you'll learn a sixth spell, Clarity, which helps with studying. One silver, which is the price of the paper.",
+    "magus remember": "We've met before, haven't we?",
+    "magus remember answ": "*[The magus squints at the air above your shoulder, then goes pale]* That thread. Cut, and tied back... I have read it before. "
+                          +"Not in this life, I think. Then you know what I'd tell you, and I won't make you sit in the circle again: the crack is there, "
+                          +"and mana leaks through it. Five silver, and I'll open the way.",
+    "magus guild": "How does the guild work?",
+    "magus guild answ": "Members rise from novice to apprentice, journeyman, adept, magus and, for the rare few, archmagus. The notice board by the door "
+                       +"has work for those who want to rise: creatures that feed on mana, to be put down with spells, never steel, and reagents "
+                       +"and amethysts for our research. When you've done enough, come to me for your exam: our trials are made for those who fight with "
+                       +"spells, and a sword won't get you far in them. Apprentices and adepts can hold one more spell ready, and the librarian upstairs "
+                       +"sells copies of our grimoires to those of the right rank.",
+    "magus exam Apprentice": "I'd like to take the exam for apprentice",
+    "magus exam Apprentice answ": "Then go down to the trial hall. An old suit of armour waits there, animated for the purpose. Steel barely scratches it; magic doesn't care.",
+    "magus exam Journeyman": "I'd like to take the exam for journeyman",
+    "magus exam Journeyman answ": "Your opponent is a duelist of ours, quick enough to step aside from any blade. A spell, though, can't be dodged.",
+    "magus exam Adept": "I'd like to take the exam for adept",
+    "magus exam Adept answ": "For adepts, I'll conjure wisps: three of them, all at once, and too quick to hit one by one. Think of something that hits them all.",
+    "magus exam Magus": "I'd like to take the exam for magus",
+    "magus exam Magus answ": "A golem of the tower's own stone. It has stood since the guild was founded, and no weapon has ever dented it. Bring all your mana.",
+    "magus exam Archmagus": "I'd like to take the exam for archmagus",
+    "magus exam Archmagus answ": "*[The magus is silent for a long time]* There is a construct in the cellar that the founders bound and never dared to wake. "
+                                +"If you can unmake it, there is nothing left for this guild to teach you.",
 
     };
 
@@ -1217,6 +1241,10 @@ const achievements = {
     "memory tribe customs desc": "The Snake Fang Tribe greets strangers with a trident. You know how to greet their chief without being taken for an intruder.",
     "memory guild exams name": "Guild exams",
     "memory guild exams desc": "You know how the Adventurers' guild works and how its exams go. The receptionist registers you for free, and you can take the exams up to the highest rank you ever reached without the guild experience.",
+    "memory fate reading name": "Fate reading",
+    "memory fate reading desc": "The magus of the Mages' guild read your thread: cut, then tied again by something that turns time back. You know the way to the grey tower, and the magus will remember the thread.",
+    "memory mages trials name": "Mages' trials",
+    "memory mages trials desc": "You know how the Mages' guild tests its members. You can take its exams up to the highest rank you ever reached without the guild experience.",
     "memory altar offering name": "The temple altar",
     "memory altar offering desc": "You made an offering at the temple's altars, and the gods answered. The priestess recognises the warmth of the altars on your soul and lets you make offerings right away.",
     "achievement devout name": "Devout",
@@ -1233,6 +1261,12 @@ const achievements = {
     "achievement rank x name": "Rank X",
     "achievement rank x desc": "Passed the exam for rank X of the Adventurers' guild, set by the guild master in person",
     "achievement rank x title": "the Unrivalled",
+    "achievement rank magus name": "Magus",
+    "achievement rank magus desc": "Passed the exam for the rank of magus of the Mages' guild",
+    "achievement rank magus title": "the Magus",
+    "achievement rank archmagus name": "Archmagus",
+    "achievement rank archmagus desc": "Passed the last exam of the Mages' guild, against the construct its founders never dared to wake",
+    "achievement rank archmagus title": "the Archmagus",
     "achievement horned elder name": "Horned elder",
     "achievement horned elder desc": "Defeated the horned elder of the alpine meadow, the guardian of class C",
     "achievement horned elder title": "the Swift",
@@ -1246,6 +1280,7 @@ const achievements = {
     "achievement first weaver desc": "Defeated the first weaver in the depths of the Hollow of ages, the guardian of class S",
     "achievement first weaver title": "the Timeless",
     "board guild": "The guild's contract board",
+    "board mages": "The mages' notice board",
     "board old craftsman": "The old craftsman's commissions",
     "board swampland tanner": "The tanner's commissions",
     "board town smith": "The smith's commissions",
@@ -1457,6 +1492,8 @@ const achievements = {
     "omen defiance desc": "Slay {%param(0)%} monsters that press on your soul",
     "omen contractor name": "Omen of the contractor",
     "omen contractor desc": "Hand in {%param(0)%} contracts or commissions",
+    "omen arcana name": "Omen of the arcane",
+    "omen arcana desc": "Cast {%param(0)%} spells",
     "omen vengeance name": "Omen of vengeance",
     "omen vengeance desc": "Avenge yourself: kill a {%param(0)%}, your nemesis",
     "spell spark name": "Spark",
@@ -1471,6 +1508,29 @@ const achievements = {
     "spell light desc": "A pale floating light that helps you see in the dark.",
     "spell clarity name": "Clarity",
     "spell clarity desc": "Clears the mind, so that reading and meditation bear more fruit.",
+    "spell frost lance name": "Frost lance",
+    "spell frost lance desc": "A shard of ice hurled at the last enemy standing. It bites harder when the air is already freezing.",
+    "spell chain lightning name": "Chain lightning",
+    "spell chain lightning desc": "A bolt that jumps from one enemy to the next, up to three of them. Rain helps it along.",
+    "spell firestorm name": "Firestorm",
+    "spell firestorm desc": "A wall of flame that sweeps over every enemy at once. Rain smothers part of it.",
+    "spell starfall name": "Starfall",
+    "spell starfall desc": "You remember the falling star, and call a sliver of it down on a single enemy.",
+    "spell starfall required": "Needs the memory of a falling star, seen with your own eyes",
+    "spell purge name": "Purge",
+    "spell purge desc": "Burns poison and other harmful effects out of your body. In a fight, it's cast while one of them is on you.",
+    "spell renewal name": "Renewal",
+    "spell renewal desc": "A slow warmth that heals a little of your health every minute, for a while.",
+    "spell close wound name": "Close wound",
+    "spell close wound desc": "Pours all your mana into one of your wounds and closes it, as a full night's sleep would. Once a day at most.",
+    "spell close wound required": "Needs Mending 40 to cast",
+    "spell bulwark name": "Bulwark",
+    "spell bulwark desc": "Guides your shield to meet the blows: more and stronger blocks, if you carry a shield. In a fight, it's cast while it isn't up.",
+    "spell aegis name": "Aegis",
+    "spell aegis desc": "A heavy dome of force that hardens your defense and your resistance to magic, on top of a ward. In a fight, it's cast while it isn't up.",
+    "spell modifier frost": "×1.25 at 0 °C or below",
+    "spell modifier rain": "×1.25 in rain",
+    "spell modifier rain weak": "×0.75 in rain",
 }
 
 const english = {...dialogues, ...racial, ...ui, ...stats, ...skills, ...bio, ...misc_texts, ...locations, ...location_types, ...achievements};

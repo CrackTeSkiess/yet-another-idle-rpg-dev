@@ -445,6 +445,7 @@ function get_omen_context(context = {}) {
         lingering: regression_state.lingering_souls ? {location_id: regression_state.lingering_souls.location_id} : null,
         nemesis: regression_state.nemesis ? {enemy: regression_state.nemesis.enemy} : null,
         known_enemies: [],
+        awakened: false, //given by main.js (magic.js)
         ...context,
     };
 }

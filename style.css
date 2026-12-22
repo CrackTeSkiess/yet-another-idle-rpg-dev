@@ -3923,3 +3923,16 @@ i {
 	font-size: 0.9em;
 	cursor: pointer;
 }
+.spell_entry_unusable .spell_name {
+	color: #888;
+}
+.spell_entry_required {
+	font-size: 0.9em;
+	color: #d88;
+}
+.spell_modifier {
+	color: #999;
+}
+.spell_modifier_active {
+	color: #8cf;
+}

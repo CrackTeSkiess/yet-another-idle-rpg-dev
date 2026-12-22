@@ -1765,7 +1765,8 @@ There's another gate on the wall in front of you, but you have a strange feeling
         description: `A narrow tower of grey stone across the square, older than the houses around it. Shelves of books climb every wall, a faint smell of ozone hangs in the air, and a circle of silver is set into the floor of the main hall.`,
         name: "Mages guild",
         is_unlocked: false,
-        npcs: ["magus"],
+        npcs: ["magus", "magesLibrarian"],
+        market_region: "Town", //for the library
         getBackgroundNoises: function() {
             let noises = [
                 "...no, the other way around, or it will blow up again...",
@@ -1821,6 +1822,42 @@ There's another gate on the wall in front of you, but you have a strange feeling
             unlock_text: `You can now take the exam for rank ${name} in the Adventurers' guild`,
         });
         locations["Adventurers' guild"].connected_locations.push({location: locations[id], custom_text: `Take the exam for rank ${name}`, travel_time: 0});
+    });
+
+    //rank exams of the Mages' guild (data/guilds.js, docs/magic.md): opened by the magus once the hero can take them; the opponents are
+    //made for spells (enemies.js); each passed exam raises the rank and gives the memory "Mages' trials" (the guild's exam_memory)
+    [
+        {rank: 1, name: "Apprentice", enemies: ["Animated armour"], group: [1, 1],
+         description: "An old suit of armour stands in the middle of the trial hall, empty, and yet it turns its helm towards you"},
+        {rank: 2, name: "Journeyman", enemies: ["Warded duelist"], group: [1, 1],
+         description: "A lean duelist of the guild bows, then waits for you, light on their feet"},
+        {rank: 3, name: "Adept", enemies: ["Conjured wisp"], group: [3, 3],
+         description: "Three wisps of blue fire drift up from the floor of the trial hall, too quick to follow with the eye"},
+        {rank: 4, name: "Magus", enemies: ["Tower golem"], group: [1, 1],
+         description: "A golem of grey stone steps out of the wall of the trial hall, as old as the tower itself",
+         rewards: {achievements: ["Rank Magus"]}},
+        {rank: 5, name: "Archmagus", enemies: ["Bound construct"], group: [1, 1],
+         description: "In the cellar, chains of silver fall away from a construct as tall as the ceiling, and it begins to move",
+         rewards: {achievements: ["Rank Archmagus"]}},
+    ].forEach(({rank, name, enemies, group, description, rewards = {}}) => {
+        const id = `Mages' exam (${name})`;
+        locations[id] = new ChallengeZone({
+            description,
+            enemy_count: 1,
+            enemies_list: enemies,
+            enemy_group_size: group,
+            is_unlocked: false,
+            name: id,
+            leave_text: "Withdraw from the trial",
+            parent_location: locations["Mages guild"],
+            repeatable_reward: {
+                guild_rank: {Mages: rank},
+                memories: ["Mages' trials"],
+                ...rewards,
+            },
+            unlock_text: `You can now take the exam for the rank of ${name.toLowerCase()} in the Mages' guild`,
+        });
+        locations["Mages guild"].connected_locations.push({location: locations[id], custom_text: `Take the exam for the rank of ${name.toLowerCase()}`, travel_time: 0});
     });
 
     locations["Temple district"] = new SafeLocation({
@@ -4971,6 +5008,22 @@ You almost muster the courage to venture in, but hesitate at the last moment`],
             conditional_loss: ["You don't understand the riddles, let alone their answers"],
             success_conditions: [{stats: {intuition: 20}}, {stats: {intuition: 60}}],
             rewards: {money: 1000, items: ["Cloudy sapphire"]},
+        }),
+        "find the grey tower": new GameAction({
+            //magic (docs/magic.md): a hero whose fate the magus read in a past life (memory "Fate reading") remembers the way to the Mages' guild
+            action_id: "find the grey tower",
+            starting_text: "Look for the grey tower you remember",
+            description: "You remember a narrow tower of grey stone somewhere across the square, and a magus who read your fate in it",
+            action_text: "Walking around the square",
+            success_text: "There it is, between two taller houses, exactly as you remember it. Nobody else seems to notice it",
+            is_unlocked: true,
+            repeatable: false,
+            display_conditions: {regression: {memories: {all: ["Fate reading"]}}},
+            attempt_duration: 10,
+            success_chances: [1],
+            rewards: {
+                locations: [{location: "Mages guild"}],
+            },
         }),
     };
 

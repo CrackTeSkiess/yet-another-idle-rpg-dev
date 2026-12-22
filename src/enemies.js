@@ -1158,6 +1158,37 @@ const enemy_abilites = {
             stats,
         });
     });
+    //opponents of the Mages' guild exams (story fights, "Mages' exam (Apprentice)" and the next ones in data/locations.js): about as strong
+    //as the monsters of a class, but made for spells: armour too thick for most weapons, too quick to be hit, or several at once;
+    //their magic resistance is set, low, rather than the usual share of the defense
+    [
+        //plated: weapons barely scratch it
+        {id: "Animated armour", rank: 3, tags: ["inanimate", "construct"], size: enemy_sizes.MEDIUM,
+         stats: {health: 220, attack: 28, agility: 10, dexterity: 40, magic: 0, intuition: 20, attack_speed: 0.7, defense: 150, magic_resistance: 2}},
+        //evasive: blades miss, spells don't
+        {id: "Warded duelist", rank: 5, tags: ["living", "human"], size: enemy_sizes.MEDIUM,
+         stats: {health: 600, attack: 60, agility: 400, dexterity: 70, magic: 0, intuition: 80, attack_speed: 1.4, defense: 40, magic_resistance: 12}},
+        //three at once, evasive
+        {id: "Conjured wisp", rank: 7, tags: ["inanimate", "construct"], size: enemy_sizes.SMALL,
+         stats: {health: 450, attack: 110, agility: 800, dexterity: 130, magic: 0, intuition: 120, attack_speed: 1.6, defense: 60, magic_resistance: 20}},
+        //plated
+        {id: "Tower golem", rank: 9, tags: ["inanimate", "construct"], size: enemy_sizes.LARGE,
+         stats: {health: 9000, attack: 650, agility: 80, dexterity: 260, magic: 0, intuition: 260, attack_speed: 0.8, defense: 1600, magic_resistance: 120}},
+        //plated and huge
+        {id: "Bound construct", rank: 11, tags: ["inanimate", "construct"], size: enemy_sizes.LARGE,
+         stats: {health: 22000, attack: 950, agility: 200, dexterity: 330, magic: 0, intuition: 330, attack_speed: 1, defense: 2600, magic_resistance: 280}},
+    ].forEach(({id, rank, tags, size, stats}) => {
+        enemy_templates[id] = new Enemy({
+            name: id,
+            description: "",
+            add_to_bestiary: false,
+            xp_value: 1,
+            rank,
+            tags,
+            size,
+            stats,
+        });
+    });
     enemy_templates["Suspicious wall"] = new Enemy({
         name: "Suspicious wall", 
         description: "", 

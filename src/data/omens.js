@@ -14,11 +14,12 @@
         lingering: souls of the last death taken back
         vengeance ({enemy}): the hero's nemesis killed (see regression.js)
         contract ({board, template_id}): a contract or a commission handed in (see contracts.js)
+        cast ({spell, school}): a spell cast, in combat or not (magic.js)
         end ({cause, kills}): the life ends, with the kills of the whole loop
     fail_event: an event that makes the omen fail for good (the "Unbroken" omen fails at the first wound)
     target: how much progress fulfils it; prepare(context) can override it and set details that the omen keeps
             (context: {soul_index, highest_level, known_enemies: [{name, class_index}], lingering: {location_id} or null,
-            nemesis: {enemy} or null})
+            nemesis: {enemy} or null, awakened: Boolean})
     advance(omen, details): progress after the event
     start(omen, {character_level}): on waking up, before any event
     getParams(omen, {get_location_name}): params of the description (a translation key, like the name)
@@ -29,7 +30,7 @@
 import { config } from "../config.js";
 import { monster_classes } from "./monster_classes.js";
 
-const omen_events = ["kill", "clear", "craft", "gather", "level", "lingering", "end", "wound", "vengeance", "contract"];
+const omen_events = ["kill", "clear", "craft", "gather", "level", "lingering", "end", "wound", "vengeance", "contract", "cast"];
 
 class Omen {
     constructor({id, name, description, event, fail_event = null, target = 1, soul_bonus = 0.05, weight = 1,
@@ -184,6 +185,15 @@ omens["Contractor"] = new Omen({
     event: "contract",
     target: 3,
     isAvailable: (context) => (context.highest_level || 0) >= config.guild_registration_level,
+});
+
+omens["Arcana"] = new Omen({
+    //spells cast (magic.js), utility spells and those kept up included; only for a hero awakened to magic (it's kept by a regression)
+    name: "omen arcana name",
+    description: "omen arcana desc",
+    event: "cast",
+    target: 250,
+    isAvailable: (context) => !!context.awakened,
 });
 
 Object.keys(omens).forEach(omen_id => {

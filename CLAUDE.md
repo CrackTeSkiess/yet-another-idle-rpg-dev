@@ -462,22 +462,30 @@ src/
   `getValueOfMultiple()` apply it; buying prices (`is_selling: false`, the trader's items) move half as much. Pass `is_selling`
   wherever a trader's price is shown. The memory "Market rushes" (given by the "Atlas of markets") lists the next rushes in the limbo's
   chronicle and shows another region's rush in the trade window.
-- **Magic** (`src/magic.js`, spells in `src/data/spells.js`, plan and "Done (M1)" in `docs/magic.md`): `magic_state` (`awakened`,
-  `known_spells`, `loadout`, `keep_up`) is saved as `magic`, the mana as `character.mana_to_full`; a regression keeps `magic` and fills
-  the mana. An awakened hero gets the stat source `magic` (`Hero.addMagicBonus()`, from `get_magic_stat_bonus()`); `update()` regenerates
-  mana (`get_mana_regeneration()`: ×6 meditating, ×2 in `config.mana_rich_locations`, ×3 asleep) and calls `keep_up_spells()`. The mana
-  bar is hidden until the awakening. In combat, `Combat.doAttackLoop` casts `pick_combat_spell()` (the first spell of the first
-  `get_spell_slots()` of the loadout that is off cooldown, affordable and whose `cast_condition` holds) instead of the hero's attack,
-  through `doSpellAction()` → `doCombatAction({spell})` (one hit, `damage_type: "magic"`, never evaded or blocked) and
-  `resolve_spell_cast()` (main.js: mana, heal, effect, xp, the `cast` event, cooldown). `cast_spell(id)` casts a utility spell.
-  `takeDamage({damage_type})` uses `magic_resistance` for magic; an enemy without its own gets `config.enemy_magic_resistance_share` ×
-  its defense (also after the stat variation and soul pressure in `get_next_enemies()`). Spell power is `magic / 10 ×
-  get_focus_power() × the school coefficient`. Skills: "Spellcasting" (parent, category "Magic") with Elementalism, Mending, Warding,
-  Chronomancy, and "Mana control". Rewards `awaken: true` and `spells: [id]`; condition `magic: {awakened, knows_spells}`
-  (`context.magic`). The priestess's "fate 3" opens the "Mages guild"; its magus ("magus" dialogue) awakens the hero after the location
-  action "sit in the circle" (Meditation 5) for `config.awakening_fee`, or recognises one awakened in an earlier life. The Mages' guild
-  has `has_exams: false` until M2 (a guild's exams are only offered when `has_exams`), and `spell_slot_ranks`. The spells are in the
-  "Magic" tab next to the stances (`update_displayed_spells()`). The verifier checks spells, rewards, conditions and the magic config.
+- **Magic** (`src/magic.js`, spells in `src/data/spells.js`, plan and "Done (M1)", "Done (M2)" in `docs/magic.md`): `magic_state` (`awakened`,
+  `known_spells`, `loadout`, `keep_up`, `recasts`) is saved as `magic`, the mana as `character.mana_to_full`; a regression keeps `magic` and
+  fills the mana. An awakened hero gets the stat source `magic` (`Hero.addMagicBonus()`, from `get_magic_stat_bonus()`); `update()`
+  regenerates mana (`get_mana_regeneration()`: ×6 meditating, ×2 in `config.mana_rich_locations`, ×3 asleep), ticks `recasts` and calls
+  `keep_up_spells()`. The mana bar is hidden until the awakening. In combat, `Combat.doAttackLoop` casts `pick_combat_spell()` (the first
+  spell of the first `get_spell_slots()` of the loadout that is off cooldown, affordable, whose `required` conditions hold and whose
+  `cast_condition` holds) instead of the hero's attack, through `doSpellAction()` → `doCombatAction({spell})` (`damage_type: "magic"`, never
+  evaded or blocked; `target_count` last opponents standing, or `all_targets`) and `resolve_spell_cast()` (main.js: mana, heal, effect,
+  `cleanse` of `debuff` effects, `heals_wounds`, xp, the `cast` event, cooldown, or the `recast_minutes` wait of a utility spell).
+  `cast_spell(id)` casts a utility spell. `takeDamage({damage_type})` uses `magic_resistance` for magic; an enemy without its own gets
+  `config.enemy_magic_resistance_share` × its defense (also after the stat variation and soul pressure in `get_next_enemies()`). Spell
+  damage is `get_spell_damage()`: `magic / 10 × get_focus_power() × the school coefficient × power × the damage modifiers met`
+  (`damage.modifiers: [{conditions, multiplier, text}]`, e.g. weather). magic.js reads conditions through `set_magic_context_provider()`
+  (main.js passes `get_context`). Skills: "Spellcasting" (parent, category "Magic") with Elementalism, Mending, Warding, Chronomancy,
+  and "Mana control"; school milestones teach spells (`unlocks: {spells}`). Rewards `awaken: true` and `spells: [id]`; condition
+  `magic: {awakened, knows_spells}` (`context.magic`). The priestess's "fate 3" or the receptionist's "mages" line (rank E) opens the
+  "Mages guild"; its magus ("magus" dialogue) awakens the hero after the location action "sit in the circle" (Meditation 5) for
+  `config.awakening_fee`, recognises one awakened in an earlier life ("recognise"), or skips the circle for one whose fate was read
+  (memory "Fate reading", "remember"; the Town square action "find the grey tower" opens the guild then). The Mages' guild has exams
+  ("Mages' exam (Apprentice)" … "(Archmagus)", opened by the magus's "exam <rank>" lines), `exam_memory` "Mages' trials" (a guild's
+  `exam_memory` is what `get_guild_exam_rank()` reads), `spell_slot_ranks`, a contract board whose kill contracts count kills by spell
+  (`target.by_spell`, `kill_target({by_spell})`), and a library (the "mages' librarian", grimoires by rank). The "Arcana" omen counts
+  casts. The spells are in the "Magic" tab next to the stances (`update_displayed_spells()`; `update_displayed_spell_recasts()` updates
+  the countdown of a recast). The verifier checks spells, rewards, conditions, guilds and the magic config.
 - **Inline HTML handlers**: `index.html` and the generated HTML call functions through `window.*`
   assignments at the bottom of `main.js`. A function used from markup must be exported there.
 - **Save / load** (`create_save` / `load` in `main.js`): JSON in localStorage. The keys are
@@ -508,6 +516,11 @@ src/
   finished, so `Textline.isFinished()` returns true for either. Before that, every check of a textline's `isFinished()` failed:
   the guard's third stance was never offered, and NPC descriptions never changed. `catch_up_finished_textlines()` (startup)
   gives the third stance to saves that missed it.
+
+- **The cap on single skill xp gains is never applied** (upstream): `levelable_component.js` compares `typeof skillXP.xp_to_next_lvl ===
+  Number` (the constructor, not `"number"`), so `config.skill_xp_gains_cap` does nothing and one big gain can raise a skill many levels.
+  Fixing it changes how fast every skill grows, so it's left as is for now. In tests, to stop at a level, add the xp to the next level
+  (`getTotalXPToNextLvl() - getTotalXP()`) one level at a time.
 
 - **Import paths must match file names exactly, including case.** Upstream development happens on a
   case-insensitive filesystem, where `../models/NPC.js` happily resolves to `npc.js`. On Linux and on
