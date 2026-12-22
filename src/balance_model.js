@@ -181,7 +181,8 @@ function simulate_progression({enemies, assumptions = {}}) {
                 let cheapest = null;
                 Object.keys(soul_upgrades).forEach(id => {
                     const upgrade = soul_upgrades[id];
-                    if(upgrades[id] >= upgrade.getMaxLevel(soul_class.index)) {
+                    if(upgrade.requires_awakening || upgrades[id] >= upgrade.getMaxLevel(soul_class.index)) {
+                        //the model doesn't simulate magic, so the magic attributes aren't bought
                         return;
                     }
                     const cost = upgrade.getCost(upgrades[id]);

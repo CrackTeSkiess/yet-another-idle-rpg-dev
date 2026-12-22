@@ -8,7 +8,7 @@ const stances = {};
 availabilities["stance"] = {};
 
 //the types a Weapon can have (see the Weapon class in items.js); a stance can ask for some of them (required_weapons)
-const weapon_types = ["sword", "spear", "axe", "hammer", "dagger"];
+const weapon_types = ["sword", "spear", "axe", "hammer", "dagger", "wand", "staff"];
 
 class Stance {
 
@@ -237,6 +237,19 @@ stances["flurry"] = new Stance({
         attack_power: 0.75,
     },
     stamina_cost: 2,
+});
+
+//magic (docs/magic.md, M3): with a wand or a staff, spells cost less mana and blows come slower; unlocked by Spellcasting 10 (data/skills.js)
+stances["channeling"] = new Stance({
+    name: "Channeling",
+    id: "channeling",
+    related_skill: "Channeling",
+    required_weapons: ["wand", "staff"],
+    stat_multipliers: {
+        mana_efficiency: 1.25,
+        attack_speed: 0.8,
+    },
+    stamina_cost: 1,
 });
 
 availability_havers.push(Stance);

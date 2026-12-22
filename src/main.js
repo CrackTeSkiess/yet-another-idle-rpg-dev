@@ -123,6 +123,7 @@ import { Verify_Game_Objects } from "./verifier.js";
 import { process_conditions } from "./conditions.js";
 import { item_count_rewards, claimed_item_count_rewards } from "./data/item_count_rewards.js";
 import { get_soul_class, get_soul_value, get_monster_class, monster_classes } from "./data/monster_classes.js";
+import { soul_upgrades } from "./data/soul_upgrades.js";
 import { simulate_progression, format_progression_report } from "./balance_model.js";
 import { regression_state, get_souls_for_kill, add_loop_souls, buy_upgrade, get_upgrade_bonuses, get_kept_material, close_loop, load_regression_state, build_regressed_save,
          wound_state, add_wound, heal_wounds, is_next_defeat_deadly, add_sleep_time, reset_sleep_streak, get_anchor_cost, set_anchor, release_anchor,
@@ -3182,6 +3183,10 @@ function use_recipe(target, ammount_wanted_to_craft = 1) {
         throw new Error(`Tried to use a recipe that doesn't exist: ${category} -> ${subcategory} -> ${recipe_id}`);
     } else {
         const selected_recipe = recipes[category][subcategory][recipe_id];
+        if(!selected_recipe.isAvailableAt(current_location.id)) {
+            //a recipe of another station (station_locations, e.g. foci at the Mages' workshop): hidden here, see update_recipe_station_visibility()
+            return;
+        }
         const recipe_div = document.querySelector(`[data-crafting_category="${category}"][data-crafting_subcategory="${subcategory}"] [data-recipe_id="${recipe_id}"]`);
         let leveled = false;
         let xp_to_add;
@@ -3330,11 +3335,17 @@ function use_recipe(target, ammount_wanted_to_craft = 1) {
                 const material_1_key = material_div.dataset.item_key;
                 const {id} = JSON.parse(material_1_key);
                 const recipe_material = selected_recipe.materials.filter(x=> x.material_id===id)[0];
+                //materials the row takes besides the chosen one (e.g. a focus's setting), without quality
+                const extra_materials = (recipe_material.extra_materials || []).map(extra => ({
+                    ...extra, item_key: item_templates[extra.material_id].getInventoryKey(),
+                    held: character.getItems()[item_templates[extra.material_id].getInventoryKey()]?.count || 0,
+                }));
 
-                if(recipe_material.count <= character.getItems()[material_1_key]?.count) {
+                if(recipe_material.count <= character.getItems()[material_1_key]?.count && extra_materials.every(extra => extra.held >= extra.count)) {
 
                     const recipe_skill = skills[selected_recipe.recipe_skill];
-                    let ammount_that_can_be_crafted = Math.min(ammount_wanted_to_craft, Math.floor(character.getItems()[material_1_key].count/recipe_material.count));
+                    let ammount_that_can_be_crafted = Math.min(ammount_wanted_to_craft, Math.floor(character.getItems()[material_1_key].count/recipe_material.count),
+                                                               ...extra_materials.map(extra => Math.floor(extra.held/extra.count)));
                     let needed_xp = recipe_skill.getTotalXPToNextLvl() - recipe_skill.getTotalXP();
                     let accumulated_xp = 0;
                     let crafted_items = {};
@@ -3404,7 +3415,8 @@ function use_recipe(target, ammount_wanted_to_craft = 1) {
                     character.addToInventory(to_add);
 
                     //remove used mats
-                    character.removeFromInventory([{item_key: material_1_key, item_count: recipe_material.count*ammount_that_can_be_crafted}]);
+                    character.removeFromInventory([{item_key: material_1_key, item_count: recipe_material.count*ammount_that_can_be_crafted},
+                                                   ...extra_materials.map(extra => ({item_key: extra.item_key, item_count: extra.count*ammount_that_can_be_crafted}))]);
 
                     //update display
                     material_div.classList.remove("selected_material");
@@ -5057,7 +5069,7 @@ function release_limbo_anchor(spare_index) {
  * @param {Boolean} [options.max] buy as many levels as the stored souls allow
  */
 function buy_soul_upgrade(upgrade_id, {max = false} = {}) {
-    if(!regression_state.is_in_limbo) {
+    if(!regression_state.is_in_limbo || (soul_upgrades[upgrade_id]?.requires_awakening && !magic_state.awakened)) {
         return;
     }
     const bought = buy_upgrade(upgrade_id);
@@ -5230,6 +5242,18 @@ function catch_up_finished_textlines() {
     if((magus_lines["awaken"].isFinished() || magus_lines["recognise"].isFinished()) && !magus_lines["guild"].isUnlocked() && !magus_lines["guild"].isFinished()) {
         magus_lines["guild"].setUnlocked();
     }
+}
+
+/**
+ * the unlocks that the exams of the Mages' guild give since M3 (the Mages' workshop, the tonic recipes), for heroes who passed them before;
+ * the rank is what the exams gave, so it's read rather than the cleared exams; called on startup
+ */
+function catch_up_mages_exam_unlocks() {
+    const rank = character.getGuildMemberComponent().getGuildRank({guild_id: "Mages"});
+    Object.values(locations).filter(location => location.repeatable_reward?.guild_rank?.Mages && location.repeatable_reward.guild_rank.Mages <= rank).forEach(exam => {
+        const {locations: unlocked_locations, recipes: unlocked_recipes} = exam.repeatable_reward;
+        process_rewards({rewards: {locations: unlocked_locations, recipes: unlocked_recipes}, inform_overall: false, only_unlocks: true, is_from_loading: true});
+    });
 }
 
 /**
@@ -8394,6 +8418,7 @@ function run() {
     }
     catch_up_memories();
     catch_up_finished_textlines();
+    catch_up_mages_exam_unlocks();
     update_displayed_guilds();
     update_displayed_mana();
     update_displayed_spells();

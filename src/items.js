@@ -47,7 +47,9 @@ import AvailabilityComponent from "./components/availability_component.js";
 import { availabilities, availability_havers } from "./data/component_references.js";
 import { Rewards } from "./rewards.js";
 import { get_market_demand } from "./data/market_demand.js";
-import { gem_list, gem_tiers, get_gem_value, get_socket_category, get_socket_count, get_gem_bonus, add_gem_bonus, sort_gems } from "./data/gems.js";
+import { gem_list, gem_tiers, get_gem_value, get_socket_category, get_socket_count, get_gem_bonus, add_gem_bonus, sort_gems,
+         focus_affinities, focus_settings, get_focus_id } from "./data/gems.js";
+import { config } from "./config.js";
 
 availabilities["item"] = {};
 
@@ -411,11 +413,12 @@ class WeaponComponent extends ItemComponent {
         if(item_data.component_type !== "axe head" && item_data.component_type !== "hammer head"
         && item_data.component_type !== "short blade" && item_data.component_type !== "long blade"
         && item_data.component_type !== "short handle" && item_data.component_type !== "long handle"
-        && item_data.component_type !== "medium handle") {
+        && item_data.component_type !== "medium handle" && item_data.component_type !== "focus") {
             throw new Error(`No such weapon component type as ${item_data.component_type}`);
         }
         this.component_type = item_data.component_type;
         //"short blade", "long blade", "axe blade", "hammer blade" for heads; "short handle", "medium handle", "long handle" for handles
+        //"focus" is a head too (add_foci()): on a short handle it makes a wand, on a long one a staff (docs/magic.md)
 
 
         this.attack_value = item_data.attack_value || 0; //can skip this for weapon handles
@@ -434,6 +437,14 @@ class WeaponComponent extends ItemComponent {
         }
 
         this.name_prefix = item_data.name_prefix; //to create a name of an item, e.g. "Sharp iron" used to create spear results in "Sharp iron spear"
+
+        if(this.component_type === "focus") {
+            //a gem in its setting (add_foci()): the power it gives to spells, its gem and the school it favours, if any
+            this.focus_power = item_data.focus_power;
+            this.gem_id = item_data.gem_id;
+            this.focus_school = item_data.focus_school;
+            this.tags["focus"] = true;
+        }
 
         this.tags["weapon component"] = true;
         this.tags["component"] = true;
@@ -1045,17 +1056,69 @@ class Weapon extends Equippable {
         && item_templates[this.components.head].component_type === "long blade") {
             //short handle + long blade = sword
             this.weapon_type = "sword";
+        } else if(item_templates[this.components.handle].component_type === "short handle"
+        && item_templates[this.components.head].component_type === "focus") {
+            //short handle + focus = wand
+            this.weapon_type = "wand";
+        } else if(item_templates[this.components.handle].component_type === "long handle"
+        && item_templates[this.components.head].component_type === "focus") {
+            //long handle + focus = staff
+            this.weapon_type = "staff";
         } else {
             throw new Error(`Combination of elements of types ${item_templates[this.components.handle].component_type} and ${item_templates[this.components.head].component_type} does not exist!`);
         }
 
         this.tags["weapon"] = true;
         this.tags[this.weapon_type] = true;
+        if(this.weapon_type === "wand" || this.weapon_type === "staff") {
+            //its blows deal magic damage (combat.js), and spells cast while holding it use its focus power (magic.js)
+            this.tags["focus weapon"] = true;
+        }
         if(!this.id) {
             this.id = this.getName();
         }
 
         this.market_saturation_group = {group_key: group_key_prefix+"weapon", group_tier: this.getItemTier()-1};
+    }
+
+    /**
+     * @param {Number} [quality] another quality than its own
+     * @returns {Number} the power its focus gives to spells (magic.js), scaled by quality and rarity like the attack; 0 without a focus
+     */
+    getFocusPower(quality) {
+        const focus = item_templates[this.components.head];
+        if(!focus?.tags.focus) {
+            return 0;
+        }
+        quality = quality || this.quality;
+        const power = focus.focus_power * (quality/100) * rarity_multipliers[this.getRarity(quality)]
+                    * (this.weapon_type === "staff" ? config.staff_spell_power_multiplier : 1);
+        return Math.round(10 * power) / 10;
+    }
+
+    /**
+     * @returns {String|undefined} the school of magic its focus favours (config.focus_affinity_bonus), if any
+     */
+    getFocusSchool() {
+        return item_templates[this.components.head]?.focus_school;
+    }
+
+    /**
+     * the stats of its components, and those of its type (config.weapon_type_stats: a wand's mana efficiency, a staff's slower blows)
+     */
+    calculateStats(quality) {
+        const stats = super.calculateStats(quality);
+        const type_stats = config.weapon_type_stats[this.weapon_type] || {};
+        Object.keys(type_stats).forEach(stat => {
+            stats[stat] = stats[stat] || {};
+            if(type_stats[stat].multiplier) {
+                stats[stat].multiplier = Math.round(100 * (stats[stat].multiplier || 1) * type_stats[stat].multiplier) / 100;
+            }
+            if(type_stats[stat].flat) {
+                stats[stat].flat = Math.round(100 * ((stats[stat].flat || 0) + type_stats[stat].flat)) / 100;
+            }
+        });
+        return stats;
     }
 
     getAttack(quality){
@@ -3860,6 +3923,17 @@ function add_gear() {
 
     //amulets:
     (function () {
+        item_templates["Silver pendant"] = new Amulet({
+            value: 180,
+            item_tier: 2,
+            use_quality: true,
+            description: "A disc of silver on a chain, engraved with a circle like the one in the Mages' guild. It turns spells aside",
+            stats: {
+                magic_resistance: {
+                    flat: 6,
+                },
+            },
+        });
         item_templates["Wool scarf"] = new Amulet({
             value: 100,
             item_tier: 2,
@@ -3996,6 +4070,18 @@ function add_gear() {
 
     //rings:
     (function(){
+        //magic (docs/magic.md): silver wards off magic
+        item_templates["Silver ring"] = new Ring({
+            value: 120,
+            item_tier: 2,
+            use_quality: true,
+            description: "A plain band of silver. Mages say silver turns spells aside, and they wear a lot of it",
+            stats: {
+                magic_resistance: {
+                    flat: 4,
+                },
+            },
+        });
         item_templates["Gold ring"] = new Ring({
             value: 400,
             item_tier: 3,
@@ -4896,6 +4982,22 @@ function add_gear() {
         tags: {"medicine": true},
     });
 
+    //mana tonics (M3, docs/magic.md): their recipes come with the exams of apprentice and adept of the Mages' guild
+    item_templates["Moonpetal tonic"] = new UsableItem({
+        name: "Moonpetal tonic",
+        description: "A pale blue tonic that tastes of night air. For an hour, mana flows back into you faster",
+        value: 160,
+        effects: [{effect: "Mana flow", duration: 60}],
+        recovery_chances: {"Glass phial": 0.75},
+    });
+    item_templates["Everbloom tonic"] = new UsableItem({
+        name: "Everbloom tonic",
+        description: "A shimmering tonic made from a flower that never wilts. For an hour and a half, mana floods back into you",
+        value: 450,
+        effects: [{effect: "Mana surge", duration: 90}],
+        recovery_chances: {"Glass bottle": 0.6},
+    });
+
     item_templates["Serum"] = new UsableItem({
         name: "Serum",
         description: "A conconction made from a monster's poison, used to reverse its effects",
@@ -5139,6 +5241,35 @@ function add_gems() {
     });
 }
 
+/**
+ * one focus per gem (data/gems.js focus_affinities, focus_settings; docs/magic.md): a weapon head that makes a wand or a staff
+ * its tier is the gem's; its attack is config.focus_attack_share of a long blade of that tier, its focus power config.focus_power_by_tier
+ */
+function add_foci() {
+    Object.keys(gem_list).forEach(gem_id => {
+        const {type_id, tier_index} = gem_list[gem_id];
+        const tier = tier_index + 1;
+        const blades = Object.values(item_templates).filter(item => item.component_type === "long blade" && item.component_tier === tier);
+        const blade_attack = blades.reduce((sum, blade) => sum + blade.attack_value, 0) / (blades.length || 1);
+        const affinity = focus_affinities[type_id] || {};
+        const setting = focus_settings[tier_index];
+        const id = get_focus_id(gem_id);
+        item_templates[id] = new WeaponComponent({
+            name: id,
+            description: `A ${gem_id.toLowerCase()} set in ${setting.material_id.replace(" ingot", "").toLowerCase()}. It gathers mana for the spells of whoever holds it: on a short handle, it makes a wand; on a long one, a staff.`,
+            component_type: "focus",
+            component_tier: tier,
+            attack_value: Math.round(10 * config.focus_attack_share * blade_attack) / 10,
+            component_stats: affinity.stats ? affinity.stats(tier_index) : {},
+            name_prefix: gem_id,
+            focus_power: config.focus_power_by_tier[tier_index],
+            focus_school: affinity.school,
+            gem_id,
+            value: Math.round(1.3 * (get_gem_value(tier_index) + (item_templates[setting.material_id]?.value || 0) * setting.count)),
+        });
+    });
+}
+
 //setup ids
 function setup_ids() {
     Object.keys(item_templates).forEach(id => {
@@ -5159,6 +5290,7 @@ add_gear_components();
 crafting_component_manager.fill_components();
 add_gear();
 add_gems();
+add_foci();
 setup_ids();
 
 availability_havers.push(Item);

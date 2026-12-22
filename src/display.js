@@ -67,7 +67,7 @@ import { is_garden_available, get_garden_plots, get_plot_progress, get_plot_time
 import { crops } from "./data/garden.js";
 import { get_market_demand, get_market_rush, is_item_in_market_rush, get_next_market_rushes } from "./data/market_demand.js";
 import { magic_state, is_awakened, knows_spell, get_spell_slots, get_spell_power, get_spell_mana_cost, get_spell_effect_duration, get_mana_regen_multiplier,
-    get_meditation_mana_regen, get_focus_power, get_school_multiplier, get_spell_damage, get_active_spell_modifiers, are_spell_requirements_met } from "./magic.js";
+    get_meditation_mana_regen, get_focus_power, get_school_multiplier, get_spell_damage, get_active_spell_modifiers, are_spell_requirements_met, get_spell_combat_effect_actions } from "./magic.js";
 import { spells } from "./data/spells.js";
 let activity_anim; //for the activity and gameAction animation interval
 
@@ -695,6 +695,17 @@ function get_market_demand_note(item, region) {
     return note;
 }
 
+/**
+ * @param {String} [school] the school a focus favours (data/gems.js focus_affinities)
+ * @returns {String} a line of a tooltip about it, empty if none
+ */
+function get_focus_affinity_text(school) {
+    if(!school) {
+        return "";
+    }
+    return `<br>Affinity: ${school} spells (+${Math.round(100 * config.focus_affinity_bonus)}% power)`;
+}
+
 function create_item_tooltip_content({item, options={}, is_trade = false}) {
     let item_tooltip = "";
 
@@ -758,6 +769,9 @@ function create_item_tooltip_content({item, options={}, is_trade = false}) {
             if(item.getAttack) {
                 item_tooltip += 
                     `<br><br>Attack: ${round(item.getAttack(options.quality[0]))} - ${round(item.getAttack(options.quality[1]))}`;
+                if(item.tags["focus weapon"]) {
+                    item_tooltip += `<br>Focus power: ${item.getFocusPower(options.quality[0])} - ${item.getFocusPower(options.quality[1])}` + get_focus_affinity_text(item.getFocusSchool());
+                }
             } else if(item.getDefense) { 
                 item_tooltip += 
                     `<br><br>Defense: ${round(item.getDefense(options.quality[0]))} - ${round(item.getDefense(options.quality[1]))}`;
@@ -786,6 +800,9 @@ function create_item_tooltip_content({item, options={}, is_trade = false}) {
             if(item.getAttack) {
                 item_tooltip += 
                     `<br><br>Attack: ${Math.round(10*item.getAttack())/10}`;
+                if(item.tags["focus weapon"]) {
+                    item_tooltip += `<br>Focus power: ${item.getFocusPower()}` + get_focus_affinity_text(item.getFocusSchool());
+                }
             } else if(item.getDefense) { 
                 item_tooltip += 
                 `<br><br>Defense: ${Math.round(10*item.getDefense())/10}`;
@@ -847,6 +864,9 @@ function create_item_tooltip_content({item, options={}, is_trade = false}) {
         }
         if(item?.attack_multiplier && item.attack_multiplier !== 1) {
             item_tooltip += `<br>Size-specific attack power: x${item.attack_multiplier}`;
+        }
+        if(item.tags.focus) {
+            item_tooltip += `<br>Focus power: ${item.focus_power}` + get_focus_affinity_text(item.focus_school);
         }
         if(item?.defense_value) {
             item_tooltip += `<br>Defense: +${item.defense_value}`;
@@ -3563,6 +3583,28 @@ function open_crafting_window() {
     }
 
     update_displayed_crafting_recipes();
+    update_recipe_station_visibility();
+}
+
+/**
+ * hides the recipes that only some stations have (station_locations, e.g. foci at the Mages' workshop) when elsewhere
+ * @param {Object} [only] {category, subcategory, recipe_id} to update just that one
+ */
+function update_recipe_station_visibility(only) {
+    Object.keys(recipes).forEach(category => {
+        Object.keys(recipes[category]).forEach(subcategory => {
+            Object.keys(recipes[category][subcategory]).forEach(recipe_id => {
+                const recipe = recipes[category][subcategory][recipe_id];
+                if(!recipe.station_locations || (only && (only.category !== category || only.subcategory !== subcategory || only.recipe_id !== recipe_id))) {
+                    return;
+                }
+                const recipe_div = crafting_pages[category]?.[subcategory]?.querySelector(`[data-recipe_id="${recipe_id}"]`);
+                if(recipe_div) {
+                    recipe_div.style.display = recipe.isAvailableAt(current_location?.id) ? "" : "none";
+                }
+            });
+        });
+    });
 }
 
 function close_crafting_window() {
@@ -3854,6 +3896,9 @@ function add_crafting_recipe_to_display({ category, subcategory, recipe_id }) {
     }
 
     get_recipe_page(category, subcategory).appendChild(recipe_div);
+    if(recipe.station_locations) {
+        update_recipe_station_visibility({category, subcategory, recipe_id});
+    }
 }
 
 function create_craft_amount_buttons() {
@@ -4041,12 +4086,16 @@ function create_recipe_tooltip_content({category, subcategory, recipe_id, materi
         let name = obscure_name_to_type(material.material_id);
 
         //TODO maybe allow material type?
-        tooltip += `Material required:<br>`;
+        tooltip += `Material${material.extra_materials?.length ? "s" : ""} required:<br>`;
         if(character.getItems()[item_templates[material.material_id].getInventoryKey()]?.count >= material.count) {
             tooltip += `<span style="color:lime"><b>${name} x${character.getItems()[item_templates[material.material_id].getInventoryKey()]?.count || 0}/${material.count}</b></span><br>`;
         } else {
             tooltip += `<span style="color:red"><b>${name} x${character.getItems()[item_templates[material.material_id].getInventoryKey()]?.count || 0}/${material.count}</b></span><br>`;
         }
+        (material.extra_materials || []).forEach(extra => {
+            const held = character.getItems()[item_templates[extra.material_id].getInventoryKey()]?.count || 0;
+            tooltip += `<span style="color:${held >= extra.count ? "lime" : "red"}"><b>${obscure_name_to_type(extra.material_id)} x${held}/${extra.count}</b></span><br>`;
+        });
 
         const result_tier = item_templates[material.result_id].component_tier ?? item_templates[material.result_id].item_tier;
         const quality_range = recipe.get_quality_range(station_tier - result_tier);
@@ -4217,7 +4266,11 @@ function update_displayed_material_choice({category, subcategory, recipe_id, ref
         item_div.classList.add("selectable_material");
         item_div.dataset.item_key = item_templates[material_recipe.material_id].getInventoryKey();
 
-        if(material_recipe.count <= material.count) {
+        //materials the row takes besides this one (e.g. a focus's setting)
+        const has_extra_materials = (material_recipe.extra_materials || []).every(extra =>
+            (character.getItems()[item_templates[extra.material_id].getInventoryKey()]?.count || 0) >= extra.count);
+
+        if(material_recipe.count <= material.count && has_extra_materials) {
             item_div.addEventListener("click", (event)=>{
                 item_div.classList.add("selected_material");
                 if(event.target.classList.contains("selectable_material")) {
@@ -4451,7 +4504,8 @@ function get_spell_effect_text(spell) {
             const is_active = active.includes(modifier);
             return `<span class="spell_modifier${is_active ? " spell_modifier_active" : ""}">${translate(modifier.text)}${is_active ? " (now)" : ""}</span>`;
         });
-        parts.push(`${Math.round(10 * get_spell_damage(spell))/10} magic damage${targets}` + (modifiers.length ? ` [${modifiers.join(", ")}]` : ""));
+        parts.push(`${Math.round(10 * get_spell_damage(spell))/10} magic damage${spell.damage.ignores_resistance ? " (ignores magic resistance)" : ""}${targets}`
+                   + (modifiers.length ? ` [${modifiers.join(", ")}]` : ""));
     }
     if(spell.heal) {
         parts.push(`heals ${Math.round(10 * get_spell_power(spell) * spell.heal.power)/10} hp`);
@@ -4465,7 +4519,27 @@ function get_spell_effect_text(spell) {
     if(spell.effect) {
         parts.push(`${spell.effect.id} for ${format_working_time(get_spell_effect_duration(spell))}`);
     }
+    if(spell.enemy_effect) {
+        const targets = spell.enemy_effect.all_targets ? "every enemy" : (spell.enemy_effect.target_count > 1 ? `up to ${spell.enemy_effect.target_count} enemies` : "the last enemy standing");
+        parts.push(`${describe_combat_modifier_stats(spell.enemy_effect.stats)} on ${targets}, for ${get_spell_combat_effect_actions(spell, spell.enemy_effect)} of its attacks`);
+    }
+    if(spell.caster_effect) {
+        parts.push(`${describe_combat_modifier_stats(spell.caster_effect.stats)} for your next ${get_spell_combat_effect_actions(spell, spell.caster_effect)} actions`);
+    }
     return parts.join(", ");
+}
+
+/**
+ * @param {Object} stats the stats of a spell's enemy_effect or caster_effect ({attack_speed: {multiplier}, attack_count: {flat}, ...})
+ * @returns {String} e.g. "attack speed ×0.8", "+1 hit per attack"
+ */
+function describe_combat_modifier_stats(stats) {
+    return Object.keys(stats).map(stat => {
+        if(stat === "attack_count") {
+            return `+${stats[stat].flat} hit${stats[stat].flat > 1 ? "s" : ""} per attack`;
+        }
+        return `${stat_names[stat] || stat.replace("_", " ")} ×${stats[stat].multiplier}`;
+    }).join(", ");
 }
 
 /**
@@ -4793,6 +4867,11 @@ function create_stat_breakdown(stat) {
             html_string +=  `<br>${capitalize_first_letter(stat_type.replace("_"," "))}: ${sign}${Math.round(100*stats.flat[stat_type][stat])/100}`;
         }
     });
+
+    if(stat === "magic_resistance" && stats.armor_magic_resistance) {
+        //the share of the defense that also counts against magic (Person, config.armor_magic_resistance_share)
+        html_string += `<br>Armour (${Math.round(100*config.armor_magic_resistance_share)}% of the defense): +${Math.round(100*stats.armor_magic_resistance)/100}`;
+    }
 
     Object.keys(stats.multiplier).forEach(stat_type => {
         if(stats.multiplier[stat_type][stat] && stats.multiplier[stat_type][stat] !== 1) {
@@ -6183,10 +6262,28 @@ function create_bestiary_entry_tooltip(enemy_name) {
     const stat_line_4 = document.createElement("div");
     stat_line_4.classList.add("grid_container");
     stat_line_4.append(create_bestiary_stat_entry(enemy, "AP"), create_bestiary_stat_entry(enemy, "EP"));
+
+    //magic (docs/magic.md, M4): its magic resistance, and the kind of its blows
+    const stat_line_6 = document.createElement("div");
+    stat_line_6.classList.add("grid_container");
+    stat_line_6.append(create_bestiary_stat_entry(enemy, "Magic resistance"), create_bestiary_stat_entry(enemy, "Blows"));
     
     tooltip_stats.appendChild(stat_line_0);
     tooltip_stats.appendChild(stat_line_2);
     tooltip_stats.appendChild(stat_line_4);
+    tooltip_stats.appendChild(stat_line_6);
+    if(!enemy.has_own_magic_resistance) {
+        const default_note = document.createElement("div");
+        default_note.classList.add("bestiary_magic_note");
+        default_note.innerText = `(its magic resistance is ${Math.round(100*config.enemy_magic_resistance_share)}% of its defense)`;
+        tooltip_stats.appendChild(default_note);
+    }
+    if(enemy.attack_damage_type === "magic") {
+        const caster_note = document.createElement("div");
+        caster_note.classList.add("bestiary_magic_note");
+        caster_note.innerText = "Its blows are magic: your magic resistance stops them, not your defense";
+        tooltip_stats.appendChild(caster_note);
+    }
 
     const tooltip_drops = document.createElement("div"); //enemy drops
     tooltip_drops.classList.add("loot_slots_div");
@@ -6314,6 +6411,16 @@ function create_bestiary_stat_entry(enemy, stat_name) {
             if(enemy.stats.attack_count > 1) {
                 stat_value_div.innerText += `x${enemy.stats.attack_count}`;
             }
+            stat_entry.append(stat_name_div, stat_value_div);
+        break;
+        case "Magic resistance":
+            stat_name_div.innerText = "Magic res.:";
+            stat_value_div.innerText = `${enemy.stats.magic_resistance}`;
+            stat_entry.append(stat_name_div, stat_value_div);
+        break;
+        case "Blows":
+            stat_name_div.innerText = "Blows:";
+            stat_value_div.innerText = enemy.attack_damage_type === "magic" ? "magic ✦" : "physical";
             stat_entry.append(stat_name_div, stat_value_div);
         break;
         case "Attack speed":
@@ -7612,7 +7719,8 @@ function update_limbo_screen() {
     attribute_title.textContent = "Attributes";
     attribute_title.title = "Flat bonuses to your basic stats, with no limit: each level costs 15% more than the one before";
     attribute_list.appendChild(attribute_title);
-    Object.keys(soul_upgrades).filter(upgrade_id => soul_upgrades[upgrade_id].category === "attribute").forEach(upgrade_id => {
+    Object.keys(soul_upgrades).filter(upgrade_id => soul_upgrades[upgrade_id].category === "attribute"
+                                    && (!soul_upgrades[upgrade_id].requires_awakening || magic_state.awakened)).forEach(upgrade_id => {
         const upgrade = soul_upgrades[upgrade_id];
         const level = get_upgrade_level(upgrade_id);
         const cost = get_upgrade_cost(upgrade_id);

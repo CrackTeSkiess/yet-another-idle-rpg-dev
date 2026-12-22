@@ -214,8 +214,8 @@ The first numbers are a starting point; M5 tunes them.
 | Aegis | Warding | combat | 30 | – | Effect: defense ×1.3, magic resistance ×1.3 for 10 min | Grimoire (Adept) |
 | Light | Elementalism | utility | 4 | – | Effect: +3 levels of Night vision for 60 min | Awakening |
 | Clarity | Mending | utility | 10 | – | Effect: xp ×1.1 for Literacy and Meditation for 60 min | Grimoire (Novice) |
-| Stillness | Chronomancy | combat | 14 | 5 | Enemy: attack speed ×0.8 for 5 of its attacks | Fate reading, after one regression |
-| Echo | Chronomancy | combat | 20 | 6 | Effect: attack count +1 for 3 actions | Chronomancy 15 |
+| Stillness | Chronomancy | combat | 14 | 5 | Enemy: attack speed ×0.8 for 5 of its attacks (× the duration multiplier) | Fate reading, after one regression |
+| Echo | Chronomancy | combat | 20 | 6 | The hero: one more hit per weapon attack for 3 actions (× the duration multiplier) | Chronomancy 15 |
 | Borrowed moment | Chronomancy | utility | 40 | – | Effect: attack speed ×1.15 for 15 min | Chronomancy 30 |
 | Unravel | Chronomancy | combat | 45 | 8 | 4 power, ignores magic resistance | Memory "The first weaver" |
 
@@ -337,8 +337,8 @@ Each phase is one pull request with its tests, docs and changelog.
 |---|---|---|
 | M1 (done) | The engine: awakening state, mana (regeneration, bar, save), the magic damage type and `magic_resistance` (default share), `Spell` and `spells.js`, casting in combat (a spell instead of an attack) and outside (keep up), loadout and "Spells" tab, `rewards.spells`, skills (Spellcasting, four schools, Mana control), verifier, regression. Content: the Mages guild opened by the priestess, the magus, the test and the awakening, the six first spells (Spark, Mend, Ward, Warmth, Light, and Clarity from the guild). Help page. | Everything else builds on it; playable from the first PR |
 | M2 (done) | The Mages guild: ranks, exams, contract board, library of grimoires, the Adventurers' route, "Fate reading" and "Mages' trials" memories, the other Elementalism, Mending and Warding spells, the `cast` omen. | Content on the M1 engine, like phase B of the gameplay plan |
-| M3 | Equipment: focus components from gems, wands and staffs (Weapon combinations, names, stats), the guild's workshop, mana tonics (Alchemy), silver jewelry with magic resistance, the "Channeling" stance, the "Soul magic" and "Soul reservoir" attributes. | Gear multiplies the numbers: after the spells exist |
-| M4 | The world: magic resistance on magical creatures, enemy casters, combat modifiers on enemies, weather modifiers, Chronomancy (Stillness, Echo, Borrowed moment, Unravel) gated by regression and the Hollow of ages, the bestiary. | Needs the engine and the gear to be tested against |
+| M3 (done) | Equipment: focus components from gems, wands and staffs (Weapon combinations, names, stats), the guild's workshop, mana tonics (Alchemy), silver jewelry with magic resistance, the "Channeling" stance, the "Soul magic" and "Soul reservoir" attributes. | Gear multiplies the numbers: after the spells exist |
+| M4 (done) | The world: magic resistance on magical creatures, enemy casters, combat modifiers on enemies, weather modifiers, Chronomancy (Stillness, Echo, Borrowed moment, Unravel) gated by regression and the Hollow of ages, the bestiary. | Needs the engine and the gear to be tested against |
 | M5 | Balance: the combat script with reference builds, tuning of `config.js`, the soul model re-run, docs. | Last, with everything in place |
 
 ## Done (M1)
@@ -463,6 +463,115 @@ Each phase is one pull request with its tests, docs and changelog.
 - **Found on the way, not fixed:** the cap on single skill xp gains (`config.skill_xp_gains_cap`) is never applied:
   `levelable_component.js` compares `typeof skillXP.xp_to_next_lvl === Number` (the constructor, not the string `"number"`). Fixing it
   changes how fast every skill grows, so it's left for a decision of its own.
+
+## Done (M3)
+
+- **Foci** (`add_foci()` in items.js, after `add_gems()`): 42 `WeaponComponent`s of `component_type: "focus"`, "Cracked ruby focus" …
+  "Aeonic amethyst focus" (`get_focus_id(gem_id)`, gems.js), tag `focus`. The component tier is the gem's tier + 1, so the monster
+  class. `focus_power` comes from `config.focus_power_by_tier` (18, 22, 27, 34, 42, 56, 72); `attack_value` is
+  `config.focus_attack_share` (0.6) × the average long blade of that tier; the value is 1.3 × (the gem + its setting).
+  - **Affinities** (`focus_affinities`, gems.js): ruby Elementalism, emerald Mending, diamond Warding, amethyst Chronomancy
+    (`focus_school`: spells of that school get ×(1 + `config.focus_affinity_bonus`), 0.2); sapphire gives `mana_efficiency` (×1.06 at
+    the first tier, +0.02 per tier), topaz `mana_regeneration_flat` (0.05 × `gem_tier_multiplier`^tier), as `component_stats`.
+  - **Recipe:** `crafting_recipes.components["Focus"]` (Crafting), one row per gem, built from `gem_list`. **New mechanism:** a component
+    row takes `extra_materials: [{material_id, count}]`, here the setting (`focus_settings`: a silver ingot for classes F and E, two for D
+    and C, two gold ingots for B, one meteoric iron ingot for A, one aeonite ingot for S). `use_recipe()` checks
+    them, caps the amount by them and takes them; the material choice greys a row out without them and its tooltip lists them.
+  - **The guild's workshop.** **New mechanism:** a recipe takes `station_locations` (`Recipe.isAvailableAt(location_id)`): elsewhere,
+    `use_recipe()` refuses it and the crafting window hides it (`update_recipe_station_visibility()`). The focus recipe and the
+    wand and staff recipes are only made at the "Mages' workshop", a location off the Mages guild (1 min), opened by the Apprentice exam.
+    Its crafting and alchemy tiers follow the hero's Mages rank (`get_mages_workshop_tier()`: `config.mages_workshop_base_tier` (2) +
+    the rank, up to 7), through getters on the station's tiers. **Deviation:** the plan only said "at the guild's workshop"; the wand
+    and staff recipes are bound to it too, so a focus is never assembled at a station that can't make it.
+- **Wands and staffs.** `Weapon` recognises a focus head: on a short handle, `weapon_type: "wand"`; on a long one, `"staff"` (tag
+  `focus weapon`, names "Polished ruby wand", "Aeonic amethyst staff"). `crafting_recipes.equipment["Wand"]` and `["Staff"]`.
+  - `getFocusPower(quality)`: the focus power × quality / 100 × the rarity multiplier, ×`config.staff_spell_power_multiplier` (1.25)
+    for a staff. `get_focus_power()` (magic.js) reads the weapon in hand (`get_held_focus_weapon()`), otherwise
+    `config.unfocused_spell_power` (15); `get_focus_affinity_multiplier(school)` reads its school. Spell power = `magic / 10 ×
+    get_focus_power() × the school coefficient × the affinity`.
+  - `Weapon.calculateStats()` adds `config.weapon_type_stats[weapon_type]`: a wand ×1.15 `mana_efficiency`, a staff ×0.85 attack speed.
+  - **Magic blows:** the hero's attacks with a wand or staff deal `damage_type: "magic"` (combat.js), against magic resistance. The
+    Wands and Staffs skills already existed (`weapon_type_to_skill`); their descriptions say so now.
+  - Tooltips show the focus power (its range in the crafting window) and the affinity, for foci and for the weapons.
+- **Mana tonics** (Alchemy, locked): "Moonpetal tonic" (2 moonpetals and a glass phial, level 16–26, the Apprentice exam) gives "Mana
+  flow" (+0.6 mana per minute, 60 min); "Everbloom tonic" (an everbloom, a moonpetal and a glass bottle, 40–50, the Adept exam) gives
+  "Mana surge" (+2, 90 min). Both have `group_tags.mana_tonic` (1 and 2), so the surge replaces the flow. They're brewed at the
+  workshop's alchemy station or any other of the right tier.
+- **Silver.** **Fixed on the way:** the "Silver ingot" smelting recipe was commented out upstream, so M2's "mages silver" contract
+  (deliver silver ingots) could never be fulfilled. It is back (locked, level 7–17), unlocked by holding 10 silver ore (item count reward
+  "silver ore hoard", which also unlocks the ring recipes), and the library sells silver ingots from the Apprentice rank. The Ring and
+  Amulet recipes got silver rows: "Silver ring" (2 ingots, +4 `magic_resistance`) and "Silver pendant" (3 ingots, +6).
+- **The "Channeling" stance** (`combat_stances.js`, skill "Channeling" under Stance mastery): `required_weapons: ["wand", "staff"]`,
+  ×1.25 mana efficiency, ×0.8 attack speed. Spellcasting's milestone 10 unlocks it (`unlocks: {stances}`).
+- **Soul attributes:** "Soul magic" (+1 magic per level, 300 souls) and "Soul reservoir" (+5 max mana per level). **New field:**
+  `SoulUpgrade.requires_awakening`: the limbo only lists them for an awakened hero, `buy_soul_upgrade()` refuses them otherwise, and the
+  balance model leaves them out (it doesn't simulate magic).
+- **Older saves:** `catch_up_mages_exam_unlocks()` (startup) replays the location and recipe unlocks of the Mages exams up to the hero's
+  rank, so a hero who passed them before M3 gets the workshop and the tonics.
+- **Verifier:** the focus config (`focus_power_by_tier` as long as the tiers, the shares and multipliers), `weapon_type_stats` (real
+  weapon types, real stats), a weapon skill for every weapon type, each gem's focus (id, tier, power, attack, school, stats), a wand
+  and a staff built from every focus, `station_locations` (a location with a station of that category), `extra_materials` (real items,
+  no quality, a whole count) and no item that lowers magic resistance.
+- Test: `t_magicC` in the harness (40 checks: the foci and their numbers, wands and staffs, the workshop and its tier by rank, the focus
+  recipe refused and hidden elsewhere, the setting taken and required, focus power and affinity in spell power, mana efficiency, magic
+  blows, Channeling and its fallback without a wand, a staff, both tonics, silver ingots, ring and pendant, save and load, the catch-up,
+  the soul attributes hidden and refused before the awakening). `t_magic_verifier` has eleven more injected errors.
+
+## Done (M4)
+
+- **The hero's magic resistance takes a share of the defense.** **Deviation:** the plan didn't say how the hero would stand up to enemy
+  casters. Before M4 no enemy dealt magic damage, so the hero's magic resistance came only from Ward, Aegis and silver jewelry, and a
+  caster would have gone straight through any armour. `Person` now adds `config.armor_magic_resistance_share` (0.3) of the defense to the
+  flat magic resistance, before the multipliers (`levelable.stats.armor_magic_resistance` keeps that part): the mirror of the enemies'
+  default share (`config.enemy_magic_resistance_share`, also 0.3). The stat tooltip lists it ("Armour (30% of the defense)"). Nothing
+  that existed changes, since only the new casters deal magic damage to the hero.
+- **Enemy casters.** `Enemy` takes `attack_damage_type` (`"physical"` by default, or `"magic"`; `attack_damage_types` in enemies.js).
+  The blows of a caster deal magic damage (combat.js, `is_magic_blow`), against the hero's magic resistance. They can still be evaded and
+  blocked, like the hero's wand and staff blows: only the damage type changes. Casters and their numbers (starting points for M5):
+  - "Mana-gorged wolf rat" (new, rank 1, F): health 24, attack 4, magic resistance 6; one rat in four of the Cave depths
+    (`enemies_list` with duplicates as weights), and in the "guild rats" and "mages rats" contracts;
+  - the aeon weaver (attack 1000 → 600);
+  - the Mages' exam opponents "Conjured wisp" (110 → 66) and "Bound construct" (950 → 570).
+  A converted enemy keeps about 0.6 of its attack, as the hero's magic resistance (0.3 of the defense, plus wards) is much lower than
+  the defense.
+- **Explicit magic resistance** for magical creatures (otherwise the share of the defense): starving wolf rat 1, wolf rat 3, elite wolf
+  rat 8, elite wolf rat guardian 20, wall rat 40; starmetal scarab 1300 (more than its defense: meteoric metal disrupts magic, so mages
+  need a weapon there); nightmane 450; aeon weaver 500; the first weaver 800 and 700 unbound (its blows stay physical: the last fight,
+  balanced in phase F of `docs/gameplay.md`). The bestiary shows the magic resistance, and "(its magic resistance is 30% of its defense)"
+  for an enemy without its own.
+- **Soul pressure** multiplies `magic_resistance` too (`config.soul_pressure_multipliers.magic_resistance`, 1.2, like defense); an
+  enemy without its own gets its share of the pressured defense, as before. The verifier accepts the stat.
+- **Combat modifiers** (models/combat.js): `Combat.fighter_modifiers` maps a fighter to `[{id, stats, remaining, text}]`.
+  `addFighterModifier(fighter, {id, stats, actions, text})` adds one (the same id replaces the older one), `useFighterModifiers(fighter)`
+  combines them for the fighter's next action and uses up one action of each. `setAttackLoop()` calls it when it prepares the next
+  action: `attack_speed` divides the cooldown, `attack_power` multiplies the attack power, `attack_count` adds hits to a weapon attack
+  (`extra_hits`, passed to `doCombatAction()`). A spell takes:
+  - `enemy_effect: {stats, actions, target_count | all_targets, text}`: a modifier on the last opponents still standing, or all of them;
+  - `caster_effect: {stats, actions, text}`: a modifier on the hero.
+  The actions are multiplied by the school's duration multiplier (`get_spell_combat_effect_actions()`, magic.js), like effects. The target
+  shows the text in a popup, and the cast is logged. A spell cast while Echo is up uses up one of its actions without the extra hit.
+- **Chronomancy:** four spells, all with `required: {regression: {loops: {at_least: 1}}}` ("Only a soul that has turned back time can
+  bend it").
+  - Stillness (14 mana, cooldown 5, `enemy_effect`: attack speed ×0.8 for 5 attacks): the magus's "time" line, shown to an awakened hero
+    in a later life whose fate the magus read (memory "Fate reading"). **New condition:** `magic: {lacks_spells: [ids]}` hides the line
+    once the spell is known (known spells are kept by a regression).
+  - Echo (20 mana, cooldown 6, `caster_effect`: +1 hit per weapon attack for 3 actions): Chronomancy 15.
+  - Borrowed moment (utility, 40 mana, effect "Borrowed moment": attack speed ×1.15 for 15 minutes): Chronomancy 30.
+  - Unravel (45 mana, cooldown 8, 4 power, one target, `damage.ignores_resistance`: `takeDamage({ignore_resistance})` counts no magic
+    resistance): also needs the memory "The first weaver" (the S guardian), and the magus's "weaver" line teaches it.
+  The Chronomancy skill's description adds the duration multiplier. The Magic tab describes the new parts ("attack speed ×0.8 on the
+  last enemy standing, for 7 of its attacks", "+1 hit per attack for your next 4 actions", "(ignores magic resistance)").
+- **Weather modifiers** were done in M2 (`damage.modifiers`).
+- **Verifier:** `attack_damage_type` of every enemy; a spell's `enemy_effect` and `caster_effect` (only on combat spells, a whole number
+  of actions above 0, a translated text, `attack_speed` and `attack_power` multipliers or an `attack_count` flat, targets only on an
+  `enemy_effect`); `damage.ignores_resistance` true or false; a spell that only has a combat modifier does something;
+  `config.armor_magic_resistance_share` from 0 to 1; `magic_resistance` among the pressured stats; `magic.lacks_spells` like
+  `knows_spells`.
+- The soul model doesn't change: `balance_report()` still gives about 3240 h for an S-class soul with the new F monster.
+- Test: `t_magicD` in the harness (40 checks: the data, the armour share with Ward and Aegis and its tooltip line, magic and physical blows
+  in combat, the damage against magic resistance and defense, soul pressure on magic resistance, the magus's two lines and their
+  conditions, the milestones, the modifier engine, `setAttackLoop()` with Stillness and Echo, the extra hits, Stillness, Echo and Unravel
+  cast in a fight, Borrowed moment, the Magic tab, the bestiary, save and load). `t_magic_verifier` has ten more injected errors.
 
 ## Later
 

@@ -166,6 +166,7 @@
         magic: { //the hero's magic (magic.js); context.magic: {awakened, known_spells}
             awakened: Boolean, //awakened (true) or not (false)
             knows_spells: [String], //knows all these spells
+            lacks_spells: [String], //knows none of these spells (e.g. a line that teaches one, hidden once it's known)
         }
     }
 */
@@ -534,6 +535,9 @@ const process_conditions = (conditions, context) => {
             met = 0;
         }
         if((conditions[0].magic.knows_spells || []).some(spell_id => !magic.known_spells.includes(spell_id))) {
+            met = 0;
+        }
+        if((conditions[0].magic.lacks_spells || []).some(spell_id => magic.known_spells.includes(spell_id))) {
             met = 0;
         }
     }

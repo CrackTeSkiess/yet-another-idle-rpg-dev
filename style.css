@@ -3867,6 +3867,11 @@ i {
 	color: #9a8350;
 }
 
+.bestiary_magic_note {
+	font-size: 0.9em;
+	color: #8fa8d8;
+}
+
 /* magic (docs/magic.md): the "Magic" tab next to the stances */
 #character_mana_div {
 	visibility: hidden; /* until the awakening; keeps its place, as the bars' values are positioned absolutely */

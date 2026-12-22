@@ -175,7 +175,7 @@ function add_template(data) {
     const guild = "Adventurers' guild";
     const guild_contracts = [
         //F
-        {id: "guild rats", rank: 0, kind: "kill", target: {enemies: ["Starving wolf rat", "Wolf rat", "Elite wolf rat"]}, count: [20, 40], per_unit: {money: 8, guild_xp: 1}},
+        {id: "guild rats", rank: 0, kind: "kill", target: {enemies: ["Starving wolf rat", "Wolf rat", "Mana-gorged wolf rat", "Elite wolf rat"]}, count: [20, 40], per_unit: {money: 8, guild_xp: 1}},
         {id: "guild wolves", rank: 0, kind: "kill", target: {enemies: ["Starving wolf", "Young wolf", "Wolf"]}, count: [10, 20], per_unit: {money: 25, guild_xp: 2}},
         {id: "guild rough wood", rank: 0, kind: "gather", target: {item: "Rough wood log"}, count: [20, 40], per_unit: {money: 6, guild_xp: 1}},
         {id: "guild poor ore", rank: 0, kind: "gather", target: {item: "Low quality iron ore"}, count: [20, 40], per_unit: {money: 6, guild_xp: 1}},
@@ -236,7 +236,7 @@ function add_template(data) {
     const guild = "Mages' guild";
     const mages_contracts = [
         //Novice: the cave's wolf rats, which feed on natural magical energy
-        {id: "mages rats", rank: 0, kind: "kill", target: {enemies: ["Starving wolf rat", "Wolf rat", "Elite wolf rat"], by_spell: true}, count: [15, 30], per_unit: {money: 10, guild_xp: 1}},
+        {id: "mages rats", rank: 0, kind: "kill", target: {enemies: ["Starving wolf rat", "Wolf rat", "Mana-gorged wolf rat", "Elite wolf rat"], by_spell: true}, count: [15, 30], per_unit: {money: 10, guild_xp: 1}},
         {id: "mages golmoon", rank: 0, kind: "gather", target: {item: "Golmoon leaf"}, count: [15, 30], per_unit: {money: 12, guild_xp: 1}},
         {id: "mages cracked amethysts", rank: 0, kind: "deliver", target: {item: "Cracked amethyst"}, count: [2, 4], per_unit: {money: 60, guild_xp: 6}},
         //Apprentice

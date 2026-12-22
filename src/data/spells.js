@@ -16,11 +16,16 @@
               what it needs, shown while it isn't met
     damage: {power, target_count, all_targets, modifiers}: magic damage, spell power × power, reduced by the target's magic_resistance;
             target_count opponents (the last ones still standing), or all of them; modifiers: [{conditions, multiplier, text}], applied
-            when their conditions are met (e.g. the weather, as in the weather condition), text being a translation key
+            when their conditions are met (e.g. the weather, as in the weather condition), text being a translation key; ignores_resistance:
+            magic resistance doesn't reduce it (Unravel)
     heal: {power}: health restored, spell power × power
     heals_wounds: wounds it closes (regression.js), only cast when there is one
     cleanse: removes the hero's active effects tagged "debuff"
     effect: {id, duration}: an effect_templates id given to the hero, duration (minutes) × the school's duration multiplier
+    enemy_effect: {stats, actions, target_count, all_targets, text}: combat only, a modifier on its targets (the last ones still standing, or
+            all of them) for their next actions in this fight (models/combat.js, addFighterModifier()); stats: attack_speed and attack_power
+            ({multiplier}), attack_count ({flat}); actions × the school's duration multiplier; text: a translation key shown on the target
+    caster_effect: {stats, actions, text}: the same on the hero, for their next actions (Echo: attack_count adds hits to weapon attacks)
     xp: school xp per cast (a damage spell also gives the xp value of the enemies it hits, like weapon skills)
     name and description are translation keys
 */
@@ -35,7 +40,7 @@ const cast_conditions = {
 class Spell {
     constructor({id, name, description, school, combat = false, utility = false, mana_cost, drains_mana = false, cooldown = 0, recast_minutes = 0,
                  cast_condition = cast_conditions.always, required = null, required_text = null, damage = null, heal = null, heals_wounds = 0,
-                 cleanse = false, effect = null, xp = 1}) {
+                 cleanse = false, effect = null, enemy_effect = null, caster_effect = null, xp = 1}) {
         this.id = id;
         this.name = name;
         this.description = description;
@@ -54,6 +59,8 @@ class Spell {
         this.heals_wounds = heals_wounds;
         this.cleanse = cleanse;
         this.effect = effect;
+        this.enemy_effect = enemy_effect;
+        this.caster_effect = caster_effect;
         this.xp = xp;
     }
 
@@ -247,6 +254,63 @@ spells["Aegis"] = new Spell({
     cast_condition: cast_conditions.effect_inactive,
     effect: {id: "Aegis", duration: 10},
     xp: 8,
+});
+
+//Chronomancy (M4, docs/magic.md): only a hero who has turned back time can bend it, so every spell needs a regression
+
+spells["Stillness"] = new Spell({
+    //the magus's "time" line, in a later life, for a hero whose fate was read (memory "Fate reading")
+    name: "spell stillness name",
+    description: "spell stillness desc",
+    school: "Chronomancy",
+    combat: true,
+    mana_cost: 14,
+    cooldown: 5,
+    required: {regression: {loops: {at_least: 1}}},
+    required_text: "spell chronomancy required",
+    enemy_effect: {stats: {attack_speed: {multiplier: 0.8}}, actions: 5, target_count: 1, text: "spell effect slowed"},
+    xp: 4,
+});
+
+spells["Echo"] = new Spell({
+    //Chronomancy 15; the extra hit goes to weapon attacks (wand and staff blows too), not to spells
+    name: "spell echo name",
+    description: "spell echo desc",
+    school: "Chronomancy",
+    combat: true,
+    mana_cost: 20,
+    cooldown: 6,
+    required: {regression: {loops: {at_least: 1}}},
+    required_text: "spell chronomancy required",
+    caster_effect: {stats: {attack_count: {flat: 1}}, actions: 3, text: "spell effect echo"},
+    xp: 5,
+});
+
+spells["Borrowed moment"] = new Spell({
+    //Chronomancy 30
+    name: "spell borrowed moment name",
+    description: "spell borrowed moment desc",
+    school: "Chronomancy",
+    utility: true,
+    mana_cost: 40,
+    required: {regression: {loops: {at_least: 1}}},
+    required_text: "spell chronomancy required",
+    effect: {id: "Borrowed moment", duration: 15},
+    xp: 8,
+});
+
+spells["Unravel"] = new Spell({
+    //the magus's "weaver" line, for a hero who defeated the first weaver (memory "The first weaver", the S guardian)
+    name: "spell unravel name",
+    description: "spell unravel desc",
+    school: "Chronomancy",
+    combat: true,
+    mana_cost: 45,
+    cooldown: 8,
+    required: {regression: {loops: {at_least: 1}, memories: {all: ["The first weaver"]}}},
+    required_text: "spell unravel required",
+    damage: {power: 4, target_count: 1, ignores_resistance: true},
+    xp: 12,
 });
 
 Object.keys(spells).forEach(spell_id => {

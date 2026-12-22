@@ -87,6 +87,42 @@ const gem_types = {
     },
 };
 
+/*
+    foci (docs/magic.md, M3): a gem in a setting, made at the Mages' workshop (crafting_recipes.js) and turned into a wand (on a short handle)
+    or a staff (on a long handle); add_foci() in items.js makes one focus template per gem, named "<gem> focus" (e.g. "Cracked ruby focus")
+    - its tier is the gem's, so the monster class; its focus power is config.focus_power_by_tier, its attack config.focus_attack_share
+      of a long blade of the same tier
+    - school: spells of that school get config.focus_affinity_bonus more power while it's held (magic.js); stats: the focus's own
+      component stats, scaled by the tier
+    - setting: the metal its recipe takes besides the gem, by tier (silver up to class C, gold for B, meteoric iron for A, aeonite for S)
+*/
+const focus_affinities = {
+    ruby: {school: "Elementalism"},
+    emerald: {school: "Mending"},
+    diamond: {school: "Warding"},
+    amethyst: {school: "Chronomancy"},
+    sapphire: {stats: (tier_index) => ({mana_efficiency: {multiplier: Math.round(100 * (1.06 + 0.02 * tier_index)) / 100}})},
+    topaz: {stats: (tier_index) => ({mana_regeneration_flat: {flat: Math.round(100 * 0.05 * config.gem_tier_multiplier ** tier_index) / 100}})},
+};
+
+const focus_settings = [
+    {material_id: "Silver ingot", count: 1},
+    {material_id: "Silver ingot", count: 1},
+    {material_id: "Silver ingot", count: 2},
+    {material_id: "Silver ingot", count: 2},
+    {material_id: "Gold ingot", count: 2},
+    {material_id: "Meteoric iron ingot", count: 1},
+    {material_id: "Aeonite ingot", count: 1},
+];
+
+/**
+ * @param {String} gem_id
+ * @returns {String} id of the focus made from that gem
+ */
+function get_focus_id(gem_id) {
+    return `${gem_id} focus`;
+}
+
 const socket_categories = ["weapon", "armor", "shield", "jewelry"];
 const armor_slots = ["head", "torso", "arms", "legs", "feet", "cape"];
 
@@ -246,5 +282,5 @@ function get_random_gem_id(tier_index) {
 export {
     gem_tiers, gem_types, gem_list, socket_categories,
     get_gem_id, get_gem_value, get_next_gem_id, get_socket_category, get_socket_count,
-    get_gem_bonus, add_gem_bonus, sort_gems, get_random_gem_id,
+    get_gem_bonus, add_gem_bonus, sort_gems, get_random_gem_id, focus_affinities, focus_settings, get_focus_id,
 };

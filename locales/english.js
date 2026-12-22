@@ -901,6 +901,15 @@ const dialogues = {
                        +"and amethysts for our research. When you've done enough, come to me for your exam: our trials are made for those who fight with "
                        +"spells, and a sword won't get you far in them. Apprentices and adepts can hold one more spell ready, and the librarian upstairs "
                        +"sells copies of our grimoires to those of the right rank.",
+    "magus time": "My thread was cut and tied back. Does that change what I can do with mana?",
+    "magus time answ": "*[The magus is quiet for a long while, eyes on the knot in your thread]* It does. Time runs past everyone like a river, "
+                      +"and nobody can touch the water. But you've been carried back upstream once already, and the current knows you now. "
+                      +"There is an old school, chronomancy, that the guild teaches only in books, because nobody could ever cast it. Let me show you "
+                      +"the simplest of its spells: thicken the moment around one enemy, and its blows come slower. Practise it, and the rest of the school will open to you.",
+    "magus weaver": "I fought the first weaver, in the hollow of ages. It pulled at time like thread.",
+    "magus weaver answ": "*[The magus sets down everything in hand]* Then the old accounts were true, and you lived... and turned back to tell it. "
+                        +"What it did was no spell of ours: it unravelled the moment itself, and what is unravelled can't be warded. You saw it done, "
+                        +"and your thread remembers. Let me help you find the motion again. Few in this guild could survive casting it; you might.",
     "magus exam Apprentice": "I'd like to take the exam for apprentice",
     "magus exam Apprentice answ": "Then go down to the trial hall. An old suit of armour waits there, animated for the purpose. Steel barely scratches it; magic doesn't care.",
     "magus exam Journeyman": "I'd like to take the exam for journeyman",
@@ -1458,6 +1467,10 @@ const achievements = {
     "soul upgrade max_stamina desc": "The weariness of past lives no longer weighs on this one",
     "soul upgrade defense name": "Guard",
     "soul upgrade defense desc": "Old scars on your soul harden the skin of the new body",
+    "soul upgrade magic name": "Magic",
+    "soul upgrade magic desc": "The spells of past lives still echo in your soul, and the mana answers them more readily",
+    "soul upgrade max_mana name": "Reservoir",
+    "soul upgrade max_mana desc": "Your soul has learned to hold more mana than any one body could",
 
     "loop challenge unarmoured name": "Unarmoured",
     "loop challenge unarmoured desc": "No armour, no clothes and no shield: the head, torso, arms, legs, feet, cape and off-hand slots stay empty",
@@ -1531,6 +1544,18 @@ const achievements = {
     "spell modifier frost": "×1.25 at 0 °C or below",
     "spell modifier rain": "×1.25 in rain",
     "spell modifier rain weak": "×0.75 in rain",
+    "spell stillness name": "Stillness",
+    "spell stillness desc": "Thickens the moment around the last enemy standing, so that its next blows come slower. Cast on its own in a fight, from the spell slots.",
+    "spell echo name": "Echo",
+    "spell echo desc": "Each of your next few attacks lands twice: once now, once a heartbeat later, as if time repeated itself.",
+    "spell borrowed moment name": "Borrowed moment",
+    "spell borrowed moment desc": "Takes a little time from later and spends it now: you strike faster for a while.",
+    "spell unravel name": "Unravel",
+    "spell unravel desc": "Pulls apart the thread of an enemy's moment, as the first weaver did, and no ward or hide stops it.",
+    "spell chronomancy required": "Only a soul that has turned back time can bend it",
+    "spell unravel required": "Needs the memory of the first weaver, and a soul that has turned back time",
+    "spell effect slowed": "Slowed",
+    "spell effect echo": "Echo",
 }
 
 const english = {...dialogues, ...racial, ...ui, ...stats, ...skills, ...bio, ...misc_texts, ...locations, ...location_types, ...achievements};

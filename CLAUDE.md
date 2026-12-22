@@ -462,7 +462,7 @@ src/
   `getValueOfMultiple()` apply it; buying prices (`is_selling: false`, the trader's items) move half as much. Pass `is_selling`
   wherever a trader's price is shown. The memory "Market rushes" (given by the "Atlas of markets") lists the next rushes in the limbo's
   chronicle and shows another region's rush in the trade window.
-- **Magic** (`src/magic.js`, spells in `src/data/spells.js`, plan and "Done (M1)", "Done (M2)" in `docs/magic.md`): `magic_state` (`awakened`,
+- **Magic** (`src/magic.js`, spells in `src/data/spells.js`, plan and "Done (M1)" to "Done (M4)" in `docs/magic.md`): `magic_state` (`awakened`,
   `known_spells`, `loadout`, `keep_up`, `recasts`) is saved as `magic`, the mana as `character.mana_to_full`; a regression keeps `magic` and
   fills the mana. An awakened hero gets the stat source `magic` (`Hero.addMagicBonus()`, from `get_magic_stat_bonus()`); `update()`
   regenerates mana (`get_mana_regeneration()`: ×6 meditating, ×2 in `config.mana_rich_locations`, ×3 asleep), ticks `recasts` and calls
@@ -477,7 +477,7 @@ src/
   (`damage.modifiers: [{conditions, multiplier, text}]`, e.g. weather). magic.js reads conditions through `set_magic_context_provider()`
   (main.js passes `get_context`). Skills: "Spellcasting" (parent, category "Magic") with Elementalism, Mending, Warding, Chronomancy,
   and "Mana control"; school milestones teach spells (`unlocks: {spells}`). Rewards `awaken: true` and `spells: [id]`; condition
-  `magic: {awakened, knows_spells}` (`context.magic`). The priestess's "fate 3" or the receptionist's "mages" line (rank E) opens the
+  `magic: {awakened, knows_spells, lacks_spells}` (`context.magic`). The priestess's "fate 3" or the receptionist's "mages" line (rank E) opens the
   "Mages guild"; its magus ("magus" dialogue) awakens the hero after the location action "sit in the circle" (Meditation 5) for
   `config.awakening_fee`, recognises one awakened in an earlier life ("recognise"), or skips the circle for one whose fate was read
   (memory "Fate reading", "remember"; the Town square action "find the grey tower" opens the guild then). The Mages' guild has exams
@@ -485,7 +485,25 @@ src/
   `exam_memory` is what `get_guild_exam_rank()` reads), `spell_slot_ranks`, a contract board whose kill contracts count kills by spell
   (`target.by_spell`, `kill_target({by_spell})`), and a library (the "mages' librarian", grimoires by rank). The "Arcana" omen counts
   casts. The spells are in the "Magic" tab next to the stances (`update_displayed_spells()`; `update_displayed_spell_recasts()` updates
-  the countdown of a recast). The verifier checks spells, rewards, conditions, guilds and the magic config.
+  the countdown of a recast). M3, equipment: a focus (`add_foci()` in items.js, one per gem, `focus_affinities` and `focus_settings` in
+  `gems.js`) is a `WeaponComponent` of type `focus`; on a short handle it makes a wand, on a long one a staff (`Weapon.weapon_type`,
+  `getFocusPower()`, `config.weapon_type_stats`). `get_focus_power()` reads the weapon in hand (`config.unfocused_spell_power` without
+  one), and spells of the focus's school get ×(1 + `config.focus_affinity_bonus`). The hero's blows with a wand or staff deal magic damage.
+  Foci, wands and staffs are made only at the "Mages' workshop" (opened by the Apprentice exam, tiers `get_mages_workshop_tier()`, from the
+  Mages rank): a recipe's `station_locations` (`isAvailableAt()`) binds it to locations, and a component row's `extra_materials` (the
+  setting) are taken with its material. Mana tonics, silver ring and pendant (`magic_resistance`; the silver ingot recipe is unlocked by
+  holding 10 silver ore), the "Channeling" stance (wand or staff, Spellcasting 10) and the soul attributes "Soul magic" and "Soul
+  reservoir" (`requires_awakening`). `catch_up_mages_exam_unlocks()` (startup) replays the exams' unlocks for older saves.
+  M4, the world: the hero's magic resistance adds `config.armor_magic_resistance_share` of the defense before the multipliers (`Person`,
+  `stats.armor_magic_resistance`). An enemy with `attack_damage_type: "magic"` (a caster: the mana-gorged wolf rat of the Cave depths,
+  the aeon weaver, two exam opponents) deals magic blows, still evadable and blockable. Magical creatures have their own `magic_resistance`,
+  which soul pressure multiplies. `Combat.addFighterModifier()` / `useFighterModifiers()` keep per-fighter modifiers counted in actions,
+  applied by `setAttackLoop()` (`attack_speed`, `attack_power`, `attack_count` as `extra_hits`); a spell's `enemy_effect` and `caster_effect`
+  add them (actions × the duration multiplier, `get_spell_combat_effect_actions()`), and `damage.ignores_resistance` skips magic resistance
+  (`takeDamage({ignore_resistance})`). Chronomancy (Stillness, Echo, Borrowed moment, Unravel) needs a regression (`required`); the magus's
+  "time" (memory "Fate reading") and "weaver" (memory "The first weaver") lines and the Chronomancy milestones 15 and 30 teach it.
+  The verifier checks spells, rewards, conditions, guilds, the magic config, foci, wands and staffs, station locations, extra materials,
+  enemies' `attack_damage_type`, and spells' combat modifiers.
 - **Inline HTML handlers**: `index.html` and the generated HTML call functions through `window.*`
   assignments at the bottom of `main.js`. A function used from markup must be exported there.
 - **Save / load** (`create_save` / `load` in `main.js`): JSON in localStorage. The keys are
