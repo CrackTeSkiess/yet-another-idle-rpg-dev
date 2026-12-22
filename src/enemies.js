@@ -977,8 +977,9 @@ const enemy_abilites = {
         rank: 9,
         size: enemy_sizes.MEDIUM,
         tags: ["living", "insect"],
-        //meteoric metal disrupts magic: more magic resistance than defense, so a mage needs a weapon here
-        stats: {health: 9000, attack: 650, agility: 150, dexterity: 280, intuition: 200, magic: 0, attack_speed: 1, defense: 1100, magic_resistance: 1300},
+        //meteoric metal disrupts magic: about three times as much magic resistance as defense, so a mage needs a weapon here
+        //(a mage kills it at about half the speed of a weapon user, combat_balance.js)
+        stats: {health: 9000, attack: 650, agility: 150, dexterity: 280, intuition: 200, magic: 0, attack_speed: 1, defense: 1100, magic_resistance: 3400},
         loot_list: [
             {item_name: "Meteoric iron ore", chance: 0.03},
         ],

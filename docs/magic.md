@@ -339,7 +339,7 @@ Each phase is one pull request with its tests, docs and changelog.
 | M2 (done) | The Mages guild: ranks, exams, contract board, library of grimoires, the Adventurers' route, "Fate reading" and "Mages' trials" memories, the other Elementalism, Mending and Warding spells, the `cast` omen. | Content on the M1 engine, like phase B of the gameplay plan |
 | M3 (done) | Equipment: focus components from gems, wands and staffs (Weapon combinations, names, stats), the guild's workshop, mana tonics (Alchemy), silver jewelry with magic resistance, the "Channeling" stance, the "Soul magic" and "Soul reservoir" attributes. | Gear multiplies the numbers: after the spells exist |
 | M4 (done) | The world: magic resistance on magical creatures, enemy casters, combat modifiers on enemies, weather modifiers, Chronomancy (Stillness, Echo, Borrowed moment, Unravel) gated by regression and the Hollow of ages, the bestiary. | Needs the engine and the gear to be tested against |
-| M5 | Balance: the combat script with reference builds, tuning of `config.js`, the soul model re-run, docs. | Last, with everything in place |
+| M5 (done) | Balance: the combat script with reference builds, tuning of `config.js`, the soul model re-run, docs. | Last, with everything in place |
 
 ## Done (M1)
 
@@ -572,6 +572,85 @@ Each phase is one pull request with its tests, docs and changelog.
   in combat, the damage against magic resistance and defense, soul pressure on magic resistance, the magus's two lines and their
   conditions, the milestones, the modifier engine, `setAttackLoop()` with Stillness and Echo, the extra hits, Stillness, Echo and Unravel
   cast in a fight, Borrowed moment, the Magic tab, the bestiary, save and load). `t_magic_verifier` has ten more injected errors.
+
+## Done (M5)
+
+- **The combat balance model** (`src/combat_balance.js`, pure: it runs in the page and in node). **Deviation:** the plan put the script
+  in the test harness; it is in the game instead, like `balance_model.js`, so that it reads the live content.
+  `get_combat_balance_data()` (main.js) gathers the farmable enemies of the combat zones (guardians marked), the average sword (long
+  blade + short handle), wand (focus + short handle) and staff (focus + long handle) of each tier at 100% quality, the skills' stat
+  milestones and coefficients, the base stats, the awakening, the spells and the healing consumables. `magic_balance_report(assumptions)`
+  in the dev console prints the report and returns the result. The model:
+  - finds the **frontier** of each class: the share of their max level at which every skill a hero trains stands when a sword of the
+    class's tier kills the median enemy of the class in 10 hits (the guardian check of phase F); the hero's level at each class is an
+    assumption (3, 8, 12, 16, 20, 24, 28);
+  - builds four heroes at that share: "weapon" (a sword, Swords and the common skills), "wand" and "staff" (the class's loadout cast when
+    off cooldown and affordable, blows of the focus weapon otherwise; the school, Wands or Staffs, Spellcasting and Mana control too),
+    and "hybrid" (a sword and the same spells without a focus);
+  - computes the stats as `Person` does (base + flats of the milestones and levels, × the coefficients of `skill_stat_multipliers`,
+    a new table in `data/skills.js` that `Person.addAllSkillLevelBonus()` now reads too), the damage of a hit as max(power × u −
+    protection, 5%) for u in [0.8, 1.2] with the base crit, the mana per action, and 600 actions from a full bar;
+  - sorts the enemies: heavily armoured (defense at least 2 × the class's median, magic resistance under half of it), magic-resistant
+    (magic resistance at least 2 × the median defense), average otherwise; ratios are geometric means per kind;
+  - checks the goals from E (F is level 3, before the awakening): damage for the wand and the staff, the hybrid's average (0.95–1.3:
+    it adds spells to a weapon user), the bar and the spell rate of the wand in the middle game (D to B), and Mend against the potion
+    of the class from E to C.
+  The model leaves out equipment bonuses, stances, gems, effects and soul upgrades on both sides, and fights one enemy at a time; with
+  `group_size` above 1, Chain lightning and Firestorm count their targets.
+- **Before M5**, 5 of the 62 checks held: magic stayed at 10 while strength grew with the body's skills (12 → 241 at half the max
+  levels), so from class C on a mage dealt 0.01 to 0.4 × the damage of a weapon user, and a bar was 4 to 10 spells.
+- **Magic grows like strength.** **Deviation:** the plan only had flat sources (the awakening, Soul magic, amethysts).
+  - `skill_stat_multipliers.magic`: Spellcasting (coefficient 1 → 4), Mana control (1 → 2) and Meditation (2, already intuition's) multiply
+    magic; their descriptions say so.
+  - Milestones add flat magic: Spellcasting +1/2/2/3/4/4/5 at 3, 8, 15, 25, 35, 45, 55; each school +1/1/2/2/3 at 3, 10, 20, 35, 50 (all four,
+    so no school is a worse pick); Mana control +1/1/2/2/3 at 2, 6, 12, 22, 32; Meditation +1/1/2/3 at 3, 10, 20, 30.
+  - Once awakened, the hero's levels give as much magic as they gave intuition (`get_level_magic()` in magic.js, read from the levelable's
+    `stats.flat.level`).
+  - Before the awakening, magic stays 0 whatever the milestones (`Person`, when the "magic" source is empty).
+- **Wand and staff blows use magic** (decision 3, which M3 had left on strength): `Person` takes magic instead of strength for a weapon
+  with the "focus weapon" tag, and strength before the awakening.
+- **Without a focus**, the focus power is `config.unfocused_spell_power_share` (0.5) of a focus of the tier of the weapon in hand, tier
+  1 unarmed (`get_unfocused_spell_power()`; it replaces the flat `unfocused_spell_power`, 15), so a hybrid's spells keep up with the tiers.
+- **Numbers** (all in `config.js` unless noted):
+  - `focus_power_by_tier` [18, 22, 27, 34, 42, 56, 72] → [7, 12, 18, 44, 58, 94, 150]: solved so that the wand matches the sword against
+    average enemies at each class; the steep rise follows the weapons' attack from D on;
+  - `staff_spell_power_multiplier` 1.25 → 1.15 and the staff's attack speed ×0.85 → ×0.75: a staff hits harder per spell and per blow, less
+    often; with the wand's ×1.15 mana efficiency, both stay within 0.98–1.1 of the sword;
+  - mana: `awakened_max_mana` 30 → 60, a new flat `awakened_mana_regen` (1.3 per minute, so in combat too), `meditation_mana_regen_per_level`
+    0.02 → 0.03; Mana control's +15 at 12 becomes +10, and its ×1.1 moves from 15 to 18, so the bar stays under 12 spells at B;
+  - combat spell costs (data/spells.js): Spark 6 → 11, Frost lance 10 → 15, Chain lightning 18 → 27, Firestorm 35 → 50, Purge 12 → 18,
+    Stillness 14 → 20, Echo 20 → 30, Unravel 45 → 65 (Starfall stays 60); Mend 8 → 9 with a cooldown of 2 instead of 3; the utility spells
+    keep their costs, as the regeneration pays for them outside combat;
+  - `enemy_magic_resistance_share` 0.3 → 0.15, so heavily armoured enemies reach 1.5 ×; the starmetal scarab's magic resistance 1300 →
+    3400 (three times its defense), so a mage kills it at about half a weapon user's speed. The hero's `armor_magic_resistance_share`
+    stays 0.3: the casters' attacks were set against it in M4;
+  - "Soul magic" costs 200 like the other attributes (300 before), since skills now multiply magic as they multiply strength.
+- **Result** (`magic_balance_report()`, 38 of 38 checks), caster / weapon user:
+
+  | Class | Wand avg / armoured / resistant | Staff avg / armoured / resistant | Hybrid avg | Actions per spell | Bar (spells) | Mend / potion |
+  |---|---|---|---|---|---|---|
+  | E | 0.98 / - / - | 1.09 / - / - | 1.00 | 4.7 | 8.6 | 0.81 |
+  | D | 1.01 / 1.89 / - | 1.02 / 1.99 / - | 1.03 | 4.8 | 8.7 | 1.07 |
+  | C | 1.01 / 1.52 / - | 0.99 / 1.53 / - | 1.08 | 5.0 | 8.7 | 0.89 |
+  | B | 1.00 / - / - | 0.99 / - / - | 1.09 | 4.3 | 11.4 | (1.54) |
+  | A | 1.00 / 1.65 / 0.55 | 0.99 / 1.66 / 0.58 | 1.11 | 4.5 | 11.1 | (1.95) |
+  | S | 1.00 / - / - | 1.03 / - / - | 1.15 | 4.7 | 11.2 | (2.20) |
+
+  A dash: no enemy of that kind at that class. Guardians are listed per enemy but don't set the frontier (the colossus: 1.7 ×).
+- **Checked against the game:** a harness probe gives a hero the model's skill levels and level at D, C and A, equips the matching
+  weapons and reads the real stats: magic, max mana, regeneration, mana efficiency, blow power and spell power are within 2–5% of the
+  model (the staff's speed and blows differ by the handle picked, the model averaging all of them).
+- **Left as is:** Mend outheals the potent healing potion 1.5 to 2.2 × from B on, because no healing potion is made above Alchemy 30
+  (the Everbloom tonic heals less per minute): a healing potion for classes B to S is content for later. The soul model doesn't change
+  (`balance_report()`: about 3240 h for an S-class soul, 539 h for the first S kill).
+- **Saves:** nothing new is saved; an awakened hero gets the new numbers on load.
+- **Verifier:** `unfocused_spell_power_share` above 0 and at most 1, `awakened_mana_regen`, `mana_regen_percent` and
+  `meditation_mana_regen_per_level` at least 0, `staff_spell_power_multiplier` above 0, and every stat and skill of
+  `skill_stat_multipliers`.
+- Test: `t_magicE` in the harness (35 checks: the config and data, magic before and after the awakening with levels and milestones,
+  mana and regeneration, focus power unarmed, with a sword, a wand and a staff, blows from magic, the descriptions, every goal of the
+  model and the dev console command, a group with Chain lightning, the real stats of a class A wand user against the model, save and
+  load). `t_magic_verifier` has five more injected errors; `t_magicA` and `t_magicD` follow the new numbers.
 
 ## Later
 

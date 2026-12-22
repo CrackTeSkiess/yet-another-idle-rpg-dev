@@ -12,11 +12,14 @@
     spell_cooldowns: spell id -> hero actions left before it can be cast again; not saved, emptied when a fight starts
 
     an awakened hero gets the "magic" stat source (get_magic_stat_bonus(), applied by Hero.addMagicBonus() on every stat update):
-    config.awakened_magic, awakened_max_mana, the mana regeneration and Meditation's share of it; races multiply magic and mana as before
+    config.awakened_magic and as much magic as the hero's levels gave intuition (get_level_magic(), M5), awakened_max_mana, the mana
+    regeneration (a share of the max mana, config.awakened_mana_regen and Meditation's share); races multiply magic and mana as before;
+    Spellcasting, Mana control and Meditation multiply magic (skill_stat_multipliers, data/skills.js), and milestones add to it
     mana regenerates in update() (main.js), × get_mana_regen_multiplier() while meditating or sleeping
 
     spell power = (magic / 10) × focus power × the school skill's coefficient × the focus's affinity: the focus power is that of the wand
-    or staff in hand (Weapon.getFocusPower(), M3), config.unfocused_spell_power without one
+    or staff in hand (Weapon.getFocusPower(), M3), without one config.unfocused_spell_power_share of a focus of the held weapon's tier
+    (get_focus_power()); the numbers come from the combat balance model (combat_balance.js, M5)
     the casting itself is in main.js (cast_spell(), resolve_spell_cast()) and models/combat.js (a spell instead of an attack)
 
     a spell's required conditions and its damage modifiers (the weather) are checked against get_context() (main.js), which main.js
@@ -79,11 +82,18 @@ function get_magic_stat_bonus() {
         return {};
     }
     return {
-        magic: {flat: config.awakened_magic},
+        magic: {flat: config.awakened_magic + get_level_magic()},
         max_mana: {flat: config.awakened_max_mana},
         mana_regeneration_percent: {flat: config.mana_regen_percent},
-        mana_regeneration_flat: {flat: get_meditation_mana_regen()},
+        mana_regeneration_flat: {flat: Math.round(1000 * (config.awakened_mana_regen + get_meditation_mana_regen())) / 1000},
     };
+}
+
+/**
+ * @returns {Number} magic that the hero's levels give once awakened: as much as they gave intuition (LevelableComponent.getLevelBonus())
+ */
+function get_level_magic() {
+    return character.getLevelableComponent?.()?.stats?.flat?.level?.intuition || 0;
 }
 
 /**
@@ -136,10 +146,25 @@ function get_held_focus_weapon() {
 }
 
 /**
- * @returns {Number} the focus power of the wand or staff in hand (its focus's tier, quality and rarity), config.unfocused_spell_power without one
+ * @returns {Number} the focus power of the wand or staff in hand (its focus's tier, quality and rarity); without one,
+ * config.unfocused_spell_power_share of a focus of the tier of the weapon in hand (tier 1 unarmed): a hero who fights with a sword
+ * still channels through the metal they trust
  */
 function get_focus_power() {
-    return get_held_focus_weapon()?.getFocusPower() || config.unfocused_spell_power;
+    const focus_weapon = get_held_focus_weapon();
+    if(focus_weapon) {
+        return focus_weapon.getFocusPower();
+    }
+    return get_unfocused_spell_power(character.getEquipment?.()?.weapon);
+}
+
+/**
+ * @param {Object} [weapon] the weapon in hand, if any
+ * @returns {Number} focus power without a focus: config.unfocused_spell_power_share of config.focus_power_by_tier at the weapon's tier
+ */
+function get_unfocused_spell_power(weapon) {
+    const tier = Math.max(1, Math.min(config.focus_power_by_tier.length, weapon?.getItemTier?.() || 1));
+    return Math.round(10 * config.unfocused_spell_power_share * config.focus_power_by_tier[tier - 1]) / 10;
 }
 
 /**
@@ -508,7 +533,7 @@ function load_magic_state(data) {
 }
 
 export { magic_state, spell_cooldowns, mages_guild_id, set_magic_context_provider, is_awakened, knows_spell, get_magic_stat_bonus,
-    get_meditation_mana_regen, get_mana_regen_multiplier, get_mana_regeneration, get_focus_power, get_school_multiplier,
+    get_meditation_mana_regen, get_mana_regen_multiplier, get_mana_regeneration, get_focus_power, get_unfocused_spell_power, get_level_magic, get_school_multiplier,
     get_held_focus_weapon, get_focus_affinity_multiplier,
     get_spell_duration_multiplier, get_spell_power, get_active_spell_modifiers, get_spell_damage_multiplier, get_spell_damage,
     are_spell_requirements_met, get_spell_effect_duration, get_spell_combat_effect_actions, get_spell_mana_cost, get_spell_mana_spent, get_spell_slots, has_debuff,
