@@ -669,8 +669,15 @@ class Person{
             }
         });
 
-        
-        if(equipment.weapon != null) { 
+        //against magic, armour still counts, for a share (docs/magic.md, M4): config.armor_magic_resistance_share of the defense is added
+        //to the magic resistance, before its multipliers (Aegis); kept apart for the stat's breakdown (create_stat_breakdown() in display.js)
+        if(levelable.stats.full.magic_resistance !== undefined) {
+            const armor_part = Math.round(100 * Math.max(0, levelable.stats.full.defense || 0) * config.armor_magic_resistance_share) / 100;
+            levelable.stats.armor_magic_resistance = armor_part;
+            levelable.stats.full.magic_resistance = (levelable.stats.total_flat.magic_resistance + armor_part) * levelable.stats.total_multiplier.magic_resistance;
+        }
+
+        if(equipment.weapon != null) {
             //has weapon
             levelable.stats.full.attack_power = (levelable.stats.full.strength/10) * equipment.weapon.getAttack() * levelable.stats.total_multiplier.attack_power;
         } else {

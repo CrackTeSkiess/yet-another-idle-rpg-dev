@@ -656,7 +656,8 @@ const favourite_locations = {};
         description: "It's dark. And full of rats", 
         enemy_count: 40,
         types: [{type: "narrow", stage: 1,  xp_gain: 3}, {type: "dark", stage: 2, xp_gain: 3}],
-        enemies_list: ["Wolf rat"],
+        //one rat in four gorged itself on the cave's mana, and bites with it (magic blows, docs/magic.md M4)
+        enemies_list: ["Wolf rat", "Wolf rat", "Wolf rat", "Mana-gorged wolf rat"],
         enemy_group_size: [5,8],
         enemy_stat_variation: 0.2,
         is_unlocked: false, 

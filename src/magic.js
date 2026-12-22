@@ -222,6 +222,15 @@ function get_spell_effect_duration(spell) {
 
 /**
  * @param {Spell} spell
+ * @param {Object} effect its enemy_effect or caster_effect ({stats, actions, text})
+ * @returns {Number} the actions the modifier lasts in the fight: its actions × the school's duration multiplier, like effects
+ */
+function get_spell_combat_effect_actions(spell, effect) {
+    return Math.max(1, Math.round(effect.actions * get_spell_duration_multiplier(spell.school)));
+}
+
+/**
+ * @param {Spell} spell
  * @returns {Number} mana the spell costs, after mana efficiency; for a spell that drains the mana, the least it needs
  */
 function get_spell_mana_cost(spell) {
@@ -502,7 +511,7 @@ export { magic_state, spell_cooldowns, mages_guild_id, set_magic_context_provide
     get_meditation_mana_regen, get_mana_regen_multiplier, get_mana_regeneration, get_focus_power, get_school_multiplier,
     get_held_focus_weapon, get_focus_affinity_multiplier,
     get_spell_duration_multiplier, get_spell_power, get_active_spell_modifiers, get_spell_damage_multiplier, get_spell_damage,
-    are_spell_requirements_met, get_spell_effect_duration, get_spell_mana_cost, get_spell_mana_spent, get_spell_slots, has_debuff,
+    are_spell_requirements_met, get_spell_effect_duration, get_spell_combat_effect_actions, get_spell_mana_cost, get_spell_mana_spent, get_spell_slots, has_debuff,
     is_cast_condition_met, get_cast_obstacle, pick_combat_spell, start_spell_cooldown, tick_spell_cooldowns, reset_spell_cooldowns,
     start_spell_recast, tick_spell_recasts, awaken, learn_spell, set_loadout_slot, toggle_keep_up, get_spells_to_keep_up,
     get_magic_save_data, load_magic_state };

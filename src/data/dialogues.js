@@ -3113,7 +3113,8 @@ const dialogues = {};
     dialogues["magus"] = new DialogueComponent({
         //the head of the Mages' guild (docs/magic.md): reads fate, tests whether the hero can feel mana ("sit in the circle", a location
         //action of the Mages guild) and awakens them for a fee; a hero awakened in a past life (magic is kept) is recognised and joins for free;
-        //an unawakened hero whose fate they read in a past life (memory "Fate reading") skips the test; members take their exams here
+        //an unawakened hero whose fate they read in a past life (memory "Fate reading") skips the test; members take their exams here;
+        //after a regression, they teach Chronomancy ("time", "weaver")
         name: "magus",
         description: "magus description",
         textlines: {
@@ -3238,6 +3239,31 @@ const dialogues = {};
                 name: "magus guild",
                 text: "magus guild answ",
                 is_unlocked: false,
+            }),
+            "time": new Textline({
+                //Chronomancy (M4, docs/magic.md): a hero awakened, whose fate the magus read, and who has turned back time, learns Stillness;
+                //hidden once it's known (known spells are kept by a regression)
+                name: "magus time",
+                text: "magus time answ",
+                display_conditions: {
+                    magic: {awakened: true, lacks_spells: ["Stillness"]},
+                    regression: {loops: {at_least: 1}, memories: {all: ["Fate reading"]}},
+                },
+                rewards: {
+                    spells: ["Stillness"],
+                },
+            }),
+            "weaver": new Textline({
+                //a hero who defeated the first weaver (memory "The first weaver", the S guardian) learns Unravel, once they've turned back time
+                name: "magus weaver",
+                text: "magus weaver answ",
+                display_conditions: {
+                    magic: {awakened: true, lacks_spells: ["Unravel"]},
+                    regression: {loops: {at_least: 1}, memories: {all: ["The first weaver"]}},
+                },
+                rewards: {
+                    spells: ["Unravel"],
+                },
             }),
             ...mages_exam_textlines,
         },

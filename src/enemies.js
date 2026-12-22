@@ -34,6 +34,9 @@ Object.keys(droprate_modifier_skills_for_tags).forEach(tag => {
 //used for updating display of bestiary when item is first obtained; autofilled
 const droplist = {};
 
+//damage types of enemy blows (Enemy.attack_damage_type); the hero's spells and wand or staff blows are "magic" too
+const attack_damage_types = ["physical", "magic"];
+
 class Enemy {
 
     #levelable;
@@ -55,6 +58,7 @@ class Enemy {
         on_death = (attacker) => { },
         memory_note, //{memory, text}: a translation key shown in the bestiary once the memory is remembered (see data/memories.js)
         book_note, //{book, text}: a translation key shown in the bestiary once the book is read (items.js, book_stats)
+        attack_damage_type = "physical", //"magic": its blows are reduced by the hero's magic resistance instead of defense (casters, docs/magic.md M4)
     }) {
                     
         this.name = name;
@@ -102,6 +106,7 @@ class Enemy {
 
         this.memory_note = memory_note;
         this.book_note = book_note;
+        this.attack_damage_type = attack_damage_type;
     }
 
     init() {
@@ -398,7 +403,7 @@ const enemy_abilites = {
         rank: 1,
         size: "small",
         tags: ["living", "beast", "wolf rat"],
-        stats: {health: 20, attack: 4, agility: 5, dexterity: 4, magic: 0, intuition: 5, attack_speed: .8, defense: 0},
+        stats: {health: 20, attack: 4, agility: 5, dexterity: 4, magic: 0, intuition: 5, attack_speed: .8, defense: 0, magic_resistance: 1},
         loot_list: [
             {item_name: "Rat tail", chance: 0.04},
             {item_name: "Rat fang", chance: 0.04},
@@ -413,7 +418,7 @@ const enemy_abilites = {
         rank: 1,
         size: "small",
         tags: ["living", "beast", "wolf rat"],
-        stats: {health: 30, attack: 6, agility: 6, dexterity: 5, intuition: 6, magic: 0, attack_speed: 1, defense: 1},
+        stats: {health: 30, attack: 6, agility: 6, dexterity: 5, intuition: 6, magic: 0, attack_speed: 1, defense: 1, magic_resistance: 3},
         loot_list: [
             {item_name: "Rat tail", chance: 0.04},
             {item_name: "Rat fang", chance: 0.04},
@@ -427,11 +432,28 @@ const enemy_abilites = {
         rank: 2,
         size: enemy_sizes.SMALL,
         tags: ["living", "beast", "wolf rat"],
-        stats: {health: 80, attack: 32, agility: 30, dexterity: 24, intuition: 24, magic: 0, attack_speed: 1.5, defense: 8},
+        stats: {health: 80, attack: 32, agility: 30, dexterity: 24, intuition: 24, magic: 0, attack_speed: 1.5, defense: 8, magic_resistance: 8},
         loot_list: [
             {item_name: "Rat tail", chance: 0.04},
             {item_name: "Rat fang", chance: 0.04},
             {item_name: "Rat pelt", chance: 0.02},
+        ]
+    });
+    enemy_templates["Mana-gorged wolf rat"] = new Enemy({
+        //a caster (docs/magic.md, M4): its blows are magic, against the hero's magic resistance (a share of the defense, and wards);
+        //one in four rats of the cave depths
+        name: "Mana-gorged wolf rat",
+        description: "A wolf rat that gorged itself on the mana pooled in the depths of the cave. Its fur crackles with sparks, and its bite burns like one",
+        xp_value: 2,
+        rank: 1,
+        size: "small",
+        tags: ["living", "beast", "wolf rat"],
+        stats: {health: 24, attack: 4, agility: 6, dexterity: 5, intuition: 7, magic: 0, attack_speed: 1, defense: 0, magic_resistance: 6},
+        attack_damage_type: "magic",
+        loot_list: [
+            {item_name: "Rat tail", chance: 0.04},
+            {item_name: "Rat fang", chance: 0.04},
+            {item_name: "Rat pelt", chance: 0.01},
         ]
     });
     enemy_templates["Elite wolf rat guardian"] = new Enemy({
@@ -441,7 +463,7 @@ const enemy_abilites = {
         rank: 4,
         size: enemy_sizes.MEDIUM,
         tags: ["living", "beast", "wolf rat", "monster"],
-        stats: {health: 600, attack: 60, agility: 50, dexterity: 50, intuition: 50, magic: 0, attack_speed: 1.2, defense: 30},
+        stats: {health: 600, attack: 60, agility: 50, dexterity: 50, intuition: 50, magic: 0, attack_speed: 1.2, defense: 30, magic_resistance: 20},
         loot_list: [
             {item_name: "Rat tail", chance: 0.04},
             {item_name: "Rat fang", chance: 0.04},
@@ -456,7 +478,7 @@ const enemy_abilites = {
         rank: 8,
         size: enemy_sizes.LARGE,
         tags: ["living", "beast", "wolf rat", "monster", "eldritch"],
-        stats: {health: 4000, attack: 100, agility: 2, dexterity: 120, intuition: 200, magic: 0, attack_speed: 2, attack_count: 4, defense: 20},
+        stats: {health: 4000, attack: 100, agility: 2, dexterity: 120, intuition: 200, magic: 0, attack_speed: 2, attack_count: 4, defense: 20, magic_resistance: 40},
         loot_list: [
             {item_name: "Rat tail", chance: 0.08},
             {item_name: "Rat fang", chance: 0.08},
@@ -955,7 +977,8 @@ const enemy_abilites = {
         rank: 9,
         size: enemy_sizes.MEDIUM,
         tags: ["living", "insect"],
-        stats: {health: 9000, attack: 650, agility: 150, dexterity: 280, intuition: 200, magic: 0, attack_speed: 1, defense: 1100},
+        //meteoric metal disrupts magic: more magic resistance than defense, so a mage needs a weapon here
+        stats: {health: 9000, attack: 650, agility: 150, dexterity: 280, intuition: 200, magic: 0, attack_speed: 1, defense: 1100, magic_resistance: 1300},
         loot_list: [
             {item_name: "Meteoric iron ore", chance: 0.03},
         ],
@@ -982,7 +1005,8 @@ const enemy_abilites = {
         rank: 12,
         size: enemy_sizes.LARGE,
         tags: ["living", "beast"],
-        stats: {health: 26000, attack: 1100, agility: 450, dexterity: 450, intuition: 380, magic: 0, attack_speed: 1.4, defense: 650},
+        //the shadow it carries swallows part of any spell
+        stats: {health: 26000, attack: 1100, agility: 450, dexterity: 450, intuition: 380, magic: 0, attack_speed: 1.4, defense: 650, magic_resistance: 450},
         loot_list: [
             {item_name: "Monster bone", chance: 0.03},
             {item_name: "Nightmane pelt", chance: 0.03},
@@ -991,12 +1015,14 @@ const enemy_abilites = {
 
     enemy_templates["Aeon weaver"] = new Enemy({
         name: "Aeon weaver",
-        description: "A spider as large as a cart, spinning webs that neither age nor rot. Its bite numbs the limbs of its prey until they can barely move",
+        description: "A spider as large as a cart, spinning webs that neither age nor rot. Its threads lash out through time itself, which no armour stops, and its bite numbs the limbs of its prey until they can barely move",
         xp_value: 400,
         rank: 12,
         size: enemy_sizes.LARGE,
         tags: ["living", "insect"],
-        stats: {health: 22000, attack: 1000, agility: 380, dexterity: 560, intuition: 420, magic: 0, attack_speed: 1.8, defense: 750},
+        //a caster (M4): about 0.6 of its old physical attack, against the hero's magic resistance
+        stats: {health: 22000, attack: 600, agility: 380, dexterity: 560, intuition: 420, magic: 0, attack_speed: 1.8, defense: 750, magic_resistance: 500},
+        attack_damage_type: "magic",
         loot_list: [
             {item_name: "Aeon silk", chance: 0.03},
             {item_name: "Aeon crystal", chance: 0.002},
@@ -1077,7 +1103,8 @@ const enemy_abilites = {
         rank: 13,
         size: enemy_sizes.LARGE,
         tags: ["living", "insect", "guardian"],
-        stats: {health: 35200, attack: 1600, agility: 610, dexterity: 900, intuition: 670, magic: 0, attack_speed: 1.8, defense: 1200},
+        //its blows stay physical (the last fight, balanced in phase F of docs/gameplay.md), but time-spun silk turns spells aside
+        stats: {health: 35200, attack: 1600, agility: 610, dexterity: 900, intuition: 670, magic: 0, attack_speed: 1.8, defense: 1200, magic_resistance: 800},
         loot_list: [
             {item_name: "Aeon silk", chance: 1},
         ],
@@ -1100,7 +1127,7 @@ const enemy_abilites = {
         rank: 13,
         size: enemy_sizes.LARGE,
         tags: ["living", "insect", "guardian"],
-        stats: {health: 25000, attack: 1800, agility: 700, dexterity: 950, intuition: 700, magic: 0, attack_speed: 2.2, defense: 1000},
+        stats: {health: 25000, attack: 1800, agility: 700, dexterity: 950, intuition: 700, magic: 0, attack_speed: 2.2, defense: 1000, magic_resistance: 700},
         loot_list: [
             {item_name: "Aeon crystal", chance: 1},
         ],
@@ -1168,16 +1195,16 @@ const enemy_abilites = {
         //evasive: blades miss, spells don't
         {id: "Warded duelist", rank: 5, tags: ["living", "human"], size: enemy_sizes.MEDIUM,
          stats: {health: 600, attack: 60, agility: 400, dexterity: 70, magic: 0, intuition: 80, attack_speed: 1.4, defense: 40, magic_resistance: 12}},
-        //three at once, evasive
-        {id: "Conjured wisp", rank: 7, tags: ["inanimate", "construct"], size: enemy_sizes.SMALL,
-         stats: {health: 450, attack: 110, agility: 800, dexterity: 130, magic: 0, intuition: 120, attack_speed: 1.6, defense: 60, magic_resistance: 20}},
+        //three at once, evasive, and their fire is magic (M4: a reason for wards)
+        {id: "Conjured wisp", rank: 7, tags: ["inanimate", "construct"], size: enemy_sizes.SMALL, attack_damage_type: "magic",
+         stats: {health: 450, attack: 66, agility: 800, dexterity: 130, magic: 0, intuition: 120, attack_speed: 1.6, defense: 60, magic_resistance: 20}},
         //plated
         {id: "Tower golem", rank: 9, tags: ["inanimate", "construct"], size: enemy_sizes.LARGE,
          stats: {health: 9000, attack: 650, agility: 80, dexterity: 260, magic: 0, intuition: 260, attack_speed: 0.8, defense: 1600, magic_resistance: 120}},
-        //plated and huge
-        {id: "Bound construct", rank: 11, tags: ["inanimate", "construct"], size: enemy_sizes.LARGE,
-         stats: {health: 22000, attack: 950, agility: 200, dexterity: 330, magic: 0, intuition: 330, attack_speed: 1, defense: 2600, magic_resistance: 280}},
-    ].forEach(({id, rank, tags, size, stats}) => {
+        //plated and huge, and it strikes with the magic that binds it
+        {id: "Bound construct", rank: 11, tags: ["inanimate", "construct"], size: enemy_sizes.LARGE, attack_damage_type: "magic",
+         stats: {health: 22000, attack: 570, agility: 200, dexterity: 330, magic: 0, intuition: 330, attack_speed: 1, defense: 2600, magic_resistance: 280}},
+    ].forEach(({id, rank, tags, size, stats, attack_damage_type}) => {
         enemy_templates[id] = new Enemy({
             name: id,
             description: "",
@@ -1187,6 +1214,7 @@ const enemy_abilites = {
             tags,
             size,
             stats,
+            attack_damage_type,
         });
     });
     enemy_templates["Suspicious wall"] = new Enemy({
@@ -1272,4 +1300,4 @@ Object.keys(enemy_templates).forEach(enemy_key => {
 });
 
 
-export {Enemy, enemy_templates, enemy_killcount, tags_for_droprate_modifier_skills, enemy_tag_to_skill_mapping, droplist};
+export {Enemy, enemy_templates, enemy_killcount, tags_for_droprate_modifier_skills, enemy_tag_to_skill_mapping, droplist, attack_damage_types};

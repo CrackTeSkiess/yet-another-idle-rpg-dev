@@ -776,6 +776,18 @@ effect_templates["Spark of Inspiration"] = new ActiveEffect({
         group_tags: {aegis: 1},
         tags: {"buff": true, "spell": true},
     });
+    effect_templates["Borrowed moment"] = new ActiveEffect({
+        //Chronomancy (M4); time borrowed now will be missed later, but not in this life
+        name: "Borrowed moment",
+        description: "The world seems to move a little slower than you do",
+        effects: {
+            stats: {
+                attack_speed: {multiplier: 1.15},
+            }
+        },
+        group_tags: {borrowed_moment: 1},
+        tags: {"buff": true, "spell": true},
+    });
 })();
 
 Object.keys(effect_templates).forEach(effect_key => {

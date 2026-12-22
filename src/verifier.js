@@ -2,7 +2,7 @@ import { effect_templates, blessing_effects } from "./active_effects.js";
 import { activities } from "./activities.js";
 import { character } from "./data/character.js";
 import { dialogues } from "./data/dialogues.js";
-import { enemy_templates } from "./enemies.js";
+import { enemy_templates, attack_damage_types } from "./enemies.js";
 import { item_templates, book_stats, book_effect_kinds, Weapon } from "./items.js";
 import { locations } from "./data/locations.js";
 import { skills, skill_categories, weapon_type_to_skill } from "./data/skills.js";
@@ -166,22 +166,22 @@ function verify_time_conditions(conditions) {
         });
         if(condition.magic) {
             Object.keys(condition.magic).forEach(key => {
-                if(!["awakened", "knows_spells"].includes(key)) {
-                    issues.push(`unknown magic condition "${key}" (should be awakened or knows_spells)`);
+                if(!["awakened", "knows_spells", "lacks_spells"].includes(key)) {
+                    issues.push(`unknown magic condition "${key}" (should be awakened, knows_spells or lacks_spells)`);
                 }
             });
             if("awakened" in condition.magic && typeof condition.magic.awakened !== "boolean") {
                 issues.push(`magic awakened should be true or false, not "${condition.magic.awakened}"`);
             }
-            if("knows_spells" in condition.magic) {
-                if(!Array.isArray(condition.magic.knows_spells)) {
-                    issues.push(`magic knows_spells should be an array of spell ids`);
+            ["knows_spells", "lacks_spells"].filter(key => key in condition.magic).forEach(key => {
+                if(!Array.isArray(condition.magic[key])) {
+                    issues.push(`magic ${key} should be an array of spell ids`);
                 } else {
-                    condition.magic.knows_spells.filter(spell_id => !spells[spell_id]).forEach(spell_id => {
-                        issues.push(`non-existent spell "${spell_id}" in magic knows_spells`);
+                    condition.magic[key].filter(spell_id => !spells[spell_id]).forEach(spell_id => {
+                        issues.push(`non-existent spell "${spell_id}" in magic ${key}`);
                     });
                 }
-            }
+            });
         }
         if("money" in condition && !(typeof condition.money === "number" || typeof condition.money?.number === "number")) {
             issues.push(`money should be a number or {number, remove}, got ${JSON.stringify(condition.money)}`);
@@ -1767,7 +1767,7 @@ function Verify_Game_Objects() {
         results[1]++;
     }
     Object.keys(config.soul_pressure_multipliers).forEach(stat => {
-        if(!["health", "attack", "defense", "agility", "dexterity", "magic", "intuition", "attack_speed"].includes(stat) || !(config.soul_pressure_multipliers[stat] >= 1)) {
+        if(!["health", "attack", "defense", "agility", "dexterity", "magic", "intuition", "attack_speed", "magic_resistance"].includes(stat) || !(config.soul_pressure_multipliers[stat] >= 1)) {
             console.error(`config.soul_pressure_multipliers has an invalid entry "${stat}": ${config.soul_pressure_multipliers[stat]} (it takes enemy stats with a multiplier of at least 1)`);
             results[1]++;
         }
@@ -2084,9 +2084,45 @@ function Verify_Game_Objects() {
         if(!Object.values(cast_conditions).includes(spell.cast_condition)) {
             magic_issue(`Spell "${spell_id}" has an unknown cast condition "${spell.cast_condition}"`);
         }
-        if(!spell.damage && !spell.heal && !spell.effect && !spell.cleanse && !spell.heals_wounds) {
-            magic_issue(`Spell "${spell_id}" does nothing (no damage, heal, effect, cleanse or wounds closed)`);
+        if(!spell.damage && !spell.heal && !spell.effect && !spell.cleanse && !spell.heals_wounds && !spell.enemy_effect && !spell.caster_effect) {
+            magic_issue(`Spell "${spell_id}" does nothing (no damage, heal, effect, combat modifier, cleanse or wounds closed)`);
         }
+        if(spell.damage && spell.damage.ignores_resistance !== undefined && typeof spell.damage.ignores_resistance !== "boolean") {
+            magic_issue(`Spell "${spell_id}" should have damage.ignores_resistance as true or false`);
+        }
+        //combat modifiers (M4): on the enemies (enemy_effect) or on the hero (caster_effect), for a number of their actions
+        [["enemy_effect", spell.enemy_effect], ["caster_effect", spell.caster_effect]].filter(([, effect]) => effect).forEach(([key, effect]) => {
+            if(!spell.combat) {
+                magic_issue(`Spell "${spell_id}" has a ${key}, but isn't a combat spell`);
+            }
+            if(!(Number.isInteger(effect.actions) && effect.actions > 0)) {
+                magic_issue(`Spell "${spell_id}" has a ${key} that lasts a wrong number of actions "${effect.actions}" (a whole number above 0)`);
+            }
+            if(!translations[language]?.[effect.text]) {
+                magic_issue(`Spell "${spell_id}" has a ${key} without a translated text ("${effect.text}")`);
+            }
+            if(typeof effect.stats !== "object" || !effect.stats || Object.keys(effect.stats).length === 0) {
+                magic_issue(`Spell "${spell_id}" has a ${key} that changes no stat`);
+            } else {
+                Object.keys(effect.stats).forEach(stat => {
+                    const change = effect.stats[stat];
+                    const is_valid = stat === "attack_count" ? (Number.isInteger(change?.flat) && change.flat > 0 && Object.keys(change).length === 1)
+                                   : ["attack_speed", "attack_power"].includes(stat) ? (change?.multiplier > 0 && Object.keys(change).length === 1)
+                                   : false;
+                    if(!is_valid) {
+                        magic_issue(`Spell "${spell_id}" has a wrong ${key} stat "${stat}": ${JSON.stringify(change)} `
+                                    + `(attack_speed or attack_power with a multiplier above 0, attack_count with a whole flat above 0)`);
+                    }
+                });
+            }
+            if(key === "caster_effect" && (effect.target_count !== undefined || effect.all_targets !== undefined)) {
+                magic_issue(`Spell "${spell_id}" has a caster_effect with targets (it's only on the hero)`);
+            }
+            if(key === "enemy_effect" && (!(Number.isInteger(effect.target_count ?? 1) && (effect.target_count ?? 1) >= 1)
+                                           || (effect.all_targets !== undefined && typeof effect.all_targets !== "boolean"))) {
+                magic_issue(`Spell "${spell_id}" has an enemy_effect with a wrong target_count or all_targets`);
+            }
+        });
         if(spell.damage && (!(spell.damage.power > 0) || !(Number.isInteger(spell.damage.target_count ?? 1) && (spell.damage.target_count ?? 1) >= 1) || !spell.combat
                             || (spell.damage.all_targets !== undefined && typeof spell.damage.all_targets !== "boolean"))) {
             magic_issue(`Spell "${spell_id}" has wrong damage ${JSON.stringify(spell.damage)} (power above 0, a whole target count or all_targets, and only in combat)`);
@@ -2156,6 +2192,14 @@ function Verify_Game_Objects() {
     if(!(config.enemy_magic_resistance_share >= 0)) {
         magic_issue(`config.enemy_magic_resistance_share should be at least 0`);
     }
+    if(!(config.armor_magic_resistance_share >= 0 && config.armor_magic_resistance_share <= 1)) {
+        magic_issue(`config.armor_magic_resistance_share should be from 0 to 1`);
+    }
+    Object.keys(enemy_templates).forEach(enemy_id => {
+        if(!attack_damage_types.includes(enemy_templates[enemy_id].attack_damage_type)) {
+            magic_issue(`Enemy "${enemy_id}" has an unknown attack_damage_type "${enemy_templates[enemy_id].attack_damage_type}" (${attack_damage_types.join(" or ")})`);
+        }
+    });
     (config.mana_rich_locations || []).filter(location_id => !locations[location_id]).forEach(location_id => {
         magic_issue(`config.mana_rich_locations has a non-existent location "${location_id}"`);
     });

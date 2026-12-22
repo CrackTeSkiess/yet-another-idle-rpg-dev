@@ -55,7 +55,8 @@ const config = {
     //soul pressure: monsters of a class above the hero's soul class are stronger, once per class of difference;
     //monsters up to the free class never are, so a hero without souls can still go through that part of the game
     soul_pressure_free_class: "C",
-    soul_pressure_multipliers: {health: 1.5, attack: 1.3, defense: 1.2, agility: 1.1, dexterity: 1.1},
+    soul_pressure_multipliers: {health: 1.5, attack: 1.3, defense: 1.2, agility: 1.1, dexterity: 1.1, magic_resistance: 1.2},
+    //(an enemy without its own magic resistance gets its share of the pressured defense instead, models/location.js)
     //losing consciousness in combat gives a wound; losing it again with max_wounds wounds is death, which triggers a regression
     max_wounds: 2,
     wound_healing_sleep_minutes: 480, //uninterrupted sleep in a bed (in game minutes) that heals all wounds
@@ -141,6 +142,7 @@ const config = {
     sleeping_mana_multiplier: 3, //mana regeneration while sleeping
     meditation_mana_regen_per_level: 0.02, //flat mana per minute per level of Meditation, once awakened
     enemy_magic_resistance_share: 0.3, //magic resistance of an enemy without its own value: this share of its defense
+    armor_magic_resistance_share: 0.3, //the hero's defense also counts for this share against magic damage, on top of their magic resistance (M4)
     unfocused_spell_power: 15, //focus power without a wand or staff in hand: about an iron weapon
     //foci, wands and staffs (M3, items.js add_foci(), magic.js get_focus_power()): a focus is made from a gem, so its tier is the gem's
     focus_power_by_tier: [18, 22, 27, 34, 42, 56, 72], //focus power of a focus of each tier (F to S) at 100% quality, before its rarity

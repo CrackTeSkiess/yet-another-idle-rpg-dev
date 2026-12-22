@@ -1323,7 +1323,12 @@ One more spell slot at level ${config.spell_slots_spellcasting_level}`;
         category: "Magic",
         description: "Bending the flow of time, as only one who has turned it back can",
         get_effect_description: () => {
-            return `Multiplies the power of Chronomancy spells by ${Math.round(character.getTotalSkillCoefficient({skill_id: "Chronomancy", scaling_type: "multiplicative"})*1000)/1000} (${spell_count("Chronomancy")} spells)`;
+            return `Multiplies the power of Chronomancy spells by ${Math.round(character.getTotalSkillCoefficient({skill_id: "Chronomancy", scaling_type: "multiplicative"})*1000)/1000}`
+                   +` and the length of their effects by ${Math.round(get_spell_duration_multiplier("Chronomancy")*1000)/1000} (${spell_count("Chronomancy")} spells)`;
+        },
+        milestones: {
+            15: {unlocks: {spells: ["Echo"]}},
+            30: {unlocks: {spells: ["Borrowed moment"]}},
         },
         max_level_coefficient: 8,
     });

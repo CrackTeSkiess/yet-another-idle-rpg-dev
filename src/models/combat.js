@@ -10,7 +10,7 @@ import { active_effects, add_xp_to_character, add_xp_to_skill, change_stance, cu
 import { get_hit_chance } from "../misc.js";
 import { do_onhit_animation, do_onstart_animation, do_effect_animation, fill_fighter_divs, remove_onhit_animation, update_attack_bar, update_displayed_health_of_fighter } from "../ui/combat_display.js";
 import { get_nemesis_damage_multiplier } from "../regression.js";
-import { pick_combat_spell, get_spell_damage, tick_spell_cooldowns } from "../magic.js";
+import { pick_combat_spell, get_spell_damage, tick_spell_cooldowns, get_spell_combat_effect_actions } from "../magic.js";
 
 let maximum_time_correction = 10;
 
@@ -48,6 +48,57 @@ class Combat {
         this.is_special_combat = is_special_combat ?? false;
         this.show_stance_controls = show_stance_controls ?? !this.is_special_combat;
         this.is_ended = false;
+        //temporary modifiers on fighters, counted in their actions (docs/magic.md, M4): fighter => [{id, stats, remaining, text}]
+        this.fighter_modifiers = new Map();
+    }
+
+    /**
+     * adds a temporary modifier to a fighter, for its next actions in this fight: a spell's enemy_effect on its targets (Stillness) or its
+     * caster_effect on the hero (Echo); one with the same id replaces the older one instead of stacking
+     * @param {Object} fighter
+     * @param {Object} modifier
+     * @param {String} modifier.id the spell's id
+     * @param {Object} modifier.stats {attack_speed: {multiplier}, attack_power: {multiplier}, attack_count: {flat}}
+     * @param {Number} modifier.actions how many of the fighter's actions it lasts
+     * @param {String} [modifier.text] a translation key, shown above the fighter
+     */
+    addFighterModifier(fighter, {id, stats, actions, text}) {
+        const list = (this.fighter_modifiers.get(fighter) || []).filter(modifier => modifier.id !== id);
+        list.push({id, stats, remaining: actions, text});
+        this.fighter_modifiers.set(fighter, list);
+    }
+
+    /**
+     * @param {Object} fighter
+     * @returns {Array} its current modifiers ({id, stats, remaining, text})
+     */
+    getFighterModifiers(fighter) {
+        return this.fighter_modifiers.get(fighter) || [];
+    }
+
+    /**
+     * the modifiers of a fighter for its next action, which uses up one action of each; called when its next action is prepared (setAttackLoop)
+     * @param {Object} fighter
+     * @returns {{attack_speed: Number, attack_power: Number, attack_count: Number}} the multipliers, and the hits added to a weapon attack
+     */
+    useFighterModifiers(fighter) {
+        const result = {attack_speed: 1, attack_power: 1, attack_count: 0};
+        const list = this.fighter_modifiers.get(fighter);
+        if(!list?.length) {
+            return result;
+        }
+        list.forEach(modifier => {
+            Object.keys(modifier.stats).forEach(stat => {
+                if(stat === "attack_count") {
+                    result.attack_count += modifier.stats[stat].flat || 0;
+                } else {
+                    result[stat] *= modifier.stats[stat].multiplier || 1;
+                }
+            });
+            modifier.remaining--;
+        });
+        this.fighter_modifiers.set(fighter, list.filter(modifier => modifier.remaining > 0));
+        return result;
     }
 
     #setupDisplay() {
@@ -175,11 +226,17 @@ class Combat {
         }
 
         let attack_power = fighter.getAttackPower();
+
+        //temporary modifiers of this fight (Stillness slows an enemy, Echo adds a hit to the hero's attacks), see addFighterModifier()
+        const modifiers = this.useFighterModifiers(fighter);
+        actual_cooldown /= modifiers.attack_speed;
+        attack_power *= modifiers.attack_power;
+
         //do_character_attack_loop({base_cooldown, actual_cooldown, attack_power, targets, target_count});
-        this.doAttackLoop({fighter_index, is_attacker, base_cooldown, actual_cooldown, attack_power, targets, target_count, is_new: true});
+        this.doAttackLoop({fighter_index, is_attacker, base_cooldown, actual_cooldown, attack_power, targets, target_count, is_new: true, extra_hits: modifiers.attack_count});
     }
 
-    doAttackLoop({fighter_index, is_attacker, base_cooldown, actual_cooldown, attack_power, targets, target_count, is_new = false, count = 0}) {
+    doAttackLoop({fighter_index, is_attacker, base_cooldown, actual_cooldown, attack_power, targets, target_count, is_new = false, count = 0, extra_hits = 0}) {
         if(this.is_ended) { return; }
 
         const fighter = is_attacker ? this.attackers[fighter_index] : this.defenders[fighter_index];
@@ -218,7 +275,7 @@ class Combat {
                     this.doSpellAction({fighter_index, is_attacker, spell});
                 } else {
                     for(let i = 0; i < targets.length; i++) {
-                        this.doCombatAction({fighter_index, is_attacker, target: targets[i], attack_power, target_count: targets.length});
+                        this.doCombatAction({fighter_index, is_attacker, target: targets[i], attack_power, target_count: targets.length, extra_hits});
                     }
 
                     const stance = get_active_stance();
@@ -245,7 +302,7 @@ class Combat {
                     }
                 }
             } else {
-                this.doAttackLoop({fighter_index, is_attacker, base_cooldown, actual_cooldown, attack_power, targets, target_count, count, is_new: false});
+                this.doAttackLoop({fighter_index, is_attacker, base_cooldown, actual_cooldown, attack_power, targets, target_count, count, is_new: false, extra_hits});
             }
 
             if(Math.abs(fighter_data.time_variance_acumulators[fighter_index] <= maximum_time_correction/tickrate)) {
@@ -288,6 +345,28 @@ class Combat {
                 }
             }
         }
+        if(spell.enemy_effect && !this.is_ended) {
+            //a modifier on the opponents for their next attacks (Stillness), the last ones still standing or all of them
+            const opponents = is_attacker ? this.defenders : this.attackers;
+            const alive = opponents.filter(x => x.is_alive);
+            const targets = spell.enemy_effect.all_targets ? alive : alive.slice(-(spell.enemy_effect.target_count || 1));
+            const actions = get_spell_combat_effect_actions(spell, spell.enemy_effect);
+            targets.forEach(target => {
+                this.addFighterModifier(target, {id: spell.id, stats: spell.enemy_effect.stats, actions, text: spell.enemy_effect.text});
+                do_effect_animation({fighter_index: opponents.indexOf(target), is_attacker: !is_attacker, message: translate(spell.enemy_effect.text)});
+            });
+            if(targets.length) {
+                log_message(`${translate(spell.name)}: ${targets.map(target => target.name).join(", ")} (${translate(spell.enemy_effect.text).toLowerCase()}, ${actions} attacks)`, "hero_attacked");
+            }
+        }
+        if(spell.caster_effect && !this.is_ended) {
+            //a modifier on the hero for their next actions (Echo)
+            const fighter = is_attacker ? this.attackers[fighter_index] : this.defenders[fighter_index];
+            const actions = get_spell_combat_effect_actions(spell, spell.caster_effect);
+            this.addFighterModifier(fighter, {id: spell.id, stats: spell.caster_effect.stats, actions, text: spell.caster_effect.text});
+            do_effect_animation({fighter_index, is_attacker, message: translate(spell.caster_effect.text)});
+            log_message(`%HeroName% cast ${translate(spell.name)} (${translate(spell.caster_effect.text).toLowerCase()}, ${actions} actions)`, "hero_blocked");
+        }
         resolve_spell_cast({spell, in_combat: true, xp_bonus});
         if(spell.heal) {
             update_displayed_health_of_fighter({fighter_index, is_attacker});
@@ -303,8 +382,9 @@ class Combat {
      * @param {Number} data.attack_power
      * @param {Number} data.target_count only used for xp calculations (if applicable)
      * @param {Spell} [data.spell] a damage spell of the hero: one hit of magic damage, never evaded or blocked, no weapon xp
+     * @param {Number} [data.extra_hits] hits added to a weapon attack by a modifier of this fight (Echo)
      */
-    doCombatAction({fighter_index, is_attacker, target, attack_power, target_count, spell = null}) {
+    doCombatAction({fighter_index, is_attacker, target, attack_power, target_count, spell = null, extra_hits = 0}) {
 
         const fighters = is_attacker ? this.attackers : this.defenders;
         const fighter = fighters[fighter_index];
@@ -369,7 +449,7 @@ class Combat {
 
         let partially_blocked = false; //only used for combat info in message log
 
-        const hit_count = spell ? 1 : fighter.getFullStats().attack_count;
+        const hit_count = spell ? 1 : fighter.getFullStats().attack_count + extra_hits;
         for(let i = 0; i < hit_count; i++) {
             damages_dealt.push(Math.round(10 * damage_modifier * base_damage * (1.2 - Math.random() * 0.4))/10); //basic 20% deviation for damage
         }
@@ -454,10 +534,11 @@ class Combat {
             game_stats.strongest_hit = damages_dealt[0];
         }
 
-        //spells, and the blows of a wand or a staff (M3, docs/magic.md), deal magic damage: reduced by magic resistance instead of defense
-        const is_magic_blow = !!fighter.tags.main_character && !!fighter.getEquipment?.()?.weapon?.tags["focus weapon"];
+        //spells, the blows of a wand or a staff (M3, docs/magic.md) and those of enemy casters (attack_damage_type, M4) deal magic damage:
+        //reduced by magic resistance instead of defense (the hero's includes a share of the defense, see Person); Unravel ignores it
+        const is_magic_blow = fighter.tags.main_character ? !!fighter.getEquipment?.()?.weapon?.tags["focus weapon"] : fighter.attack_damage_type === "magic";
         let {damage_taken, fainted} = target.takeDamage({damage_values: damages_dealt, defense_modifier, give_skill_xp: (!this.is_special_combat && target.tags.main_character),
-                                                         damage_type: (spell || is_magic_blow) ? "magic" : "physical"});
+                                                         damage_type: (spell || is_magic_blow) ? "magic" : "physical", ignore_resistance: !!spell?.damage?.ignores_resistance});
 
         let msg = target.on_damaged(fighter);
         if (msg) {

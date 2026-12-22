@@ -67,7 +67,7 @@ import { is_garden_available, get_garden_plots, get_plot_progress, get_plot_time
 import { crops } from "./data/garden.js";
 import { get_market_demand, get_market_rush, is_item_in_market_rush, get_next_market_rushes } from "./data/market_demand.js";
 import { magic_state, is_awakened, knows_spell, get_spell_slots, get_spell_power, get_spell_mana_cost, get_spell_effect_duration, get_mana_regen_multiplier,
-    get_meditation_mana_regen, get_focus_power, get_school_multiplier, get_spell_damage, get_active_spell_modifiers, are_spell_requirements_met } from "./magic.js";
+    get_meditation_mana_regen, get_focus_power, get_school_multiplier, get_spell_damage, get_active_spell_modifiers, are_spell_requirements_met, get_spell_combat_effect_actions } from "./magic.js";
 import { spells } from "./data/spells.js";
 let activity_anim; //for the activity and gameAction animation interval
 
@@ -4504,7 +4504,8 @@ function get_spell_effect_text(spell) {
             const is_active = active.includes(modifier);
             return `<span class="spell_modifier${is_active ? " spell_modifier_active" : ""}">${translate(modifier.text)}${is_active ? " (now)" : ""}</span>`;
         });
-        parts.push(`${Math.round(10 * get_spell_damage(spell))/10} magic damage${targets}` + (modifiers.length ? ` [${modifiers.join(", ")}]` : ""));
+        parts.push(`${Math.round(10 * get_spell_damage(spell))/10} magic damage${spell.damage.ignores_resistance ? " (ignores magic resistance)" : ""}${targets}`
+                   + (modifiers.length ? ` [${modifiers.join(", ")}]` : ""));
     }
     if(spell.heal) {
         parts.push(`heals ${Math.round(10 * get_spell_power(spell) * spell.heal.power)/10} hp`);
@@ -4518,7 +4519,27 @@ function get_spell_effect_text(spell) {
     if(spell.effect) {
         parts.push(`${spell.effect.id} for ${format_working_time(get_spell_effect_duration(spell))}`);
     }
+    if(spell.enemy_effect) {
+        const targets = spell.enemy_effect.all_targets ? "every enemy" : (spell.enemy_effect.target_count > 1 ? `up to ${spell.enemy_effect.target_count} enemies` : "the last enemy standing");
+        parts.push(`${describe_combat_modifier_stats(spell.enemy_effect.stats)} on ${targets}, for ${get_spell_combat_effect_actions(spell, spell.enemy_effect)} of its attacks`);
+    }
+    if(spell.caster_effect) {
+        parts.push(`${describe_combat_modifier_stats(spell.caster_effect.stats)} for your next ${get_spell_combat_effect_actions(spell, spell.caster_effect)} actions`);
+    }
     return parts.join(", ");
+}
+
+/**
+ * @param {Object} stats the stats of a spell's enemy_effect or caster_effect ({attack_speed: {multiplier}, attack_count: {flat}, ...})
+ * @returns {String} e.g. "attack speed ×0.8", "+1 hit per attack"
+ */
+function describe_combat_modifier_stats(stats) {
+    return Object.keys(stats).map(stat => {
+        if(stat === "attack_count") {
+            return `+${stats[stat].flat} hit${stats[stat].flat > 1 ? "s" : ""} per attack`;
+        }
+        return `${stat_names[stat] || stat.replace("_", " ")} ×${stats[stat].multiplier}`;
+    }).join(", ");
 }
 
 /**
@@ -4846,6 +4867,11 @@ function create_stat_breakdown(stat) {
             html_string +=  `<br>${capitalize_first_letter(stat_type.replace("_"," "))}: ${sign}${Math.round(100*stats.flat[stat_type][stat])/100}`;
         }
     });
+
+    if(stat === "magic_resistance" && stats.armor_magic_resistance) {
+        //the share of the defense that also counts against magic (Person, config.armor_magic_resistance_share)
+        html_string += `<br>Armour (${Math.round(100*config.armor_magic_resistance_share)}% of the defense): +${Math.round(100*stats.armor_magic_resistance)/100}`;
+    }
 
     Object.keys(stats.multiplier).forEach(stat_type => {
         if(stats.multiplier[stat_type][stat] && stats.multiplier[stat_type][stat] !== 1) {
@@ -6236,10 +6262,28 @@ function create_bestiary_entry_tooltip(enemy_name) {
     const stat_line_4 = document.createElement("div");
     stat_line_4.classList.add("grid_container");
     stat_line_4.append(create_bestiary_stat_entry(enemy, "AP"), create_bestiary_stat_entry(enemy, "EP"));
+
+    //magic (docs/magic.md, M4): its magic resistance, and the kind of its blows
+    const stat_line_6 = document.createElement("div");
+    stat_line_6.classList.add("grid_container");
+    stat_line_6.append(create_bestiary_stat_entry(enemy, "Magic resistance"), create_bestiary_stat_entry(enemy, "Blows"));
     
     tooltip_stats.appendChild(stat_line_0);
     tooltip_stats.appendChild(stat_line_2);
     tooltip_stats.appendChild(stat_line_4);
+    tooltip_stats.appendChild(stat_line_6);
+    if(!enemy.has_own_magic_resistance) {
+        const default_note = document.createElement("div");
+        default_note.classList.add("bestiary_magic_note");
+        default_note.innerText = `(its magic resistance is ${Math.round(100*config.enemy_magic_resistance_share)}% of its defense)`;
+        tooltip_stats.appendChild(default_note);
+    }
+    if(enemy.attack_damage_type === "magic") {
+        const caster_note = document.createElement("div");
+        caster_note.classList.add("bestiary_magic_note");
+        caster_note.innerText = "Its blows are magic: your magic resistance stops them, not your defense";
+        tooltip_stats.appendChild(caster_note);
+    }
 
     const tooltip_drops = document.createElement("div"); //enemy drops
     tooltip_drops.classList.add("loot_slots_div");
@@ -6367,6 +6411,16 @@ function create_bestiary_stat_entry(enemy, stat_name) {
             if(enemy.stats.attack_count > 1) {
                 stat_value_div.innerText += `x${enemy.stats.attack_count}`;
             }
+            stat_entry.append(stat_name_div, stat_value_div);
+        break;
+        case "Magic resistance":
+            stat_name_div.innerText = "Magic res.:";
+            stat_value_div.innerText = `${enemy.stats.magic_resistance}`;
+            stat_entry.append(stat_name_div, stat_value_div);
+        break;
+        case "Blows":
+            stat_name_div.innerText = "Blows:";
+            stat_value_div.innerText = enemy.attack_damage_type === "magic" ? "magic ✦" : "physical";
             stat_entry.append(stat_name_div, stat_value_div);
         break;
         case "Attack speed":
