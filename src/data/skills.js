@@ -430,6 +430,17 @@ Adds ${skills["Unarmed"].getCurrentLvl()/10} base damage to unarmed attacks`;
                                 get_effect_description: ()=> {
                                     return `Improves efficiency of the "Riposte" stance`;
                                 }});
+    skills["Channeling"] = new Skill({
+                                names: {0: "Channeling"},
+                                parent_skill: "Stance mastery",
+                                description: "Letting mana flow through a wand or a staff: spells cost less, but the blows come slower",
+                                max_level_coefficient: 2,
+                                base_xp_cost: 60,
+                                category: "Stance",
+                                max_level: 30,
+                                get_effect_description: ()=> {
+                                    return `Improves efficiency of the "Channeling" stance`;
+                                }});
     skills["Long reach"] = new Skill({
                                 names: {0: "Long reach"},
                                 parent_skill: "Stance mastery",
@@ -1228,7 +1239,7 @@ Multiplies AP with daggers by ${Math.round((character.getTotalSkillCoefficient({
                                 parent_skill: "Weapon mastery",
                                 names: {0: "Wand casting"}, 
                                 category: "Weapon",
-                                description: "Ability to cast spells with magic wands, increases damage dealt", 
+                                description: "Fighting with a wand, whose blows strike with magic: increases damage dealt with it", 
                                 get_effect_description: ()=> {
                                     return `Multiplies damage dealt with wands by ${Math.round(character.getTotalSkillCoefficient({skill_id:"Wands",scaling_type:"multiplicative"})*1000)/1000}`;
                                 },
@@ -1238,7 +1249,7 @@ Multiplies AP with daggers by ${Math.round((character.getTotalSkillCoefficient({
                                 parent_skill: "Weapon mastery",
                                 names: {0: "Staff casting"}, 
                                 category: "Weapon",
-                                description: "Ability to cast spells with magic staffs, increases damage dealt", 
+                                description: "Fighting with a staff, whose blows strike with magic: increases damage dealt with it", 
                                 get_effect_description: ()=> {
                                     return `Multiplies damage dealt with staffs by ${Math.round(character.getTotalSkillCoefficient({skill_id:"Staffs",scaling_type:"multiplicative"})*1000)/1000}`;
                                 },
@@ -1257,6 +1268,9 @@ Multiplies AP with daggers by ${Math.round((character.getTotalSkillCoefficient({
         get_effect_description: function() {
             return `Increases xp gains of all schools of magic of level lower than this, x${this.parent_multiplier} per level of difference.
 One more spell slot at level ${config.spell_slots_spellcasting_level}`;
+        },
+        milestones: {
+            10: {unlocks: {stances: ["channeling"]}}, //the stance of wands and staffs (combat_stances.js)
         },
     });
     skills["Elementalism"] = new Skill({

@@ -716,6 +716,29 @@ effect_templates["Spark of Inspiration"] = new ActiveEffect({
         affected_by_travel: false,
     });
     //M2 spells (data/spells.js)
+    //mana tonics (M3, docs/magic.md): brewed by alchemy, the everbloom one wins over the moonpetal one (group_tags)
+    effect_templates["Mana flow"] = new ActiveEffect({
+        name: "Mana flow",
+        description: "Mana trickles back into you like water into a well",
+        effects: {
+            stats: {
+                mana_regeneration_flat: {flat: 0.6},
+            }
+        },
+        group_tags: {mana_tonic: 1},
+        tags: {"buff": true},
+    });
+    effect_templates["Mana surge"] = new ActiveEffect({
+        name: "Mana surge",
+        description: "Mana floods back into you, faster than you can spend it",
+        effects: {
+            stats: {
+                mana_regeneration_flat: {flat: 2},
+            }
+        },
+        group_tags: {mana_tonic: 2},
+        tags: {"buff": true},
+    });
     effect_templates["Renewal"] = new ActiveEffect({
         name: "Renewal",
         description: "A slow warmth that knits flesh back together",

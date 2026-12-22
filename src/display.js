@@ -695,6 +695,17 @@ function get_market_demand_note(item, region) {
     return note;
 }
 
+/**
+ * @param {String} [school] the school a focus favours (data/gems.js focus_affinities)
+ * @returns {String} a line of a tooltip about it, empty if none
+ */
+function get_focus_affinity_text(school) {
+    if(!school) {
+        return "";
+    }
+    return `<br>Affinity: ${school} spells (+${Math.round(100 * config.focus_affinity_bonus)}% power)`;
+}
+
 function create_item_tooltip_content({item, options={}, is_trade = false}) {
     let item_tooltip = "";
 
@@ -758,6 +769,9 @@ function create_item_tooltip_content({item, options={}, is_trade = false}) {
             if(item.getAttack) {
                 item_tooltip += 
                     `<br><br>Attack: ${round(item.getAttack(options.quality[0]))} - ${round(item.getAttack(options.quality[1]))}`;
+                if(item.tags["focus weapon"]) {
+                    item_tooltip += `<br>Focus power: ${item.getFocusPower(options.quality[0])} - ${item.getFocusPower(options.quality[1])}` + get_focus_affinity_text(item.getFocusSchool());
+                }
             } else if(item.getDefense) { 
                 item_tooltip += 
                     `<br><br>Defense: ${round(item.getDefense(options.quality[0]))} - ${round(item.getDefense(options.quality[1]))}`;
@@ -786,6 +800,9 @@ function create_item_tooltip_content({item, options={}, is_trade = false}) {
             if(item.getAttack) {
                 item_tooltip += 
                     `<br><br>Attack: ${Math.round(10*item.getAttack())/10}`;
+                if(item.tags["focus weapon"]) {
+                    item_tooltip += `<br>Focus power: ${item.getFocusPower()}` + get_focus_affinity_text(item.getFocusSchool());
+                }
             } else if(item.getDefense) { 
                 item_tooltip += 
                 `<br><br>Defense: ${Math.round(10*item.getDefense())/10}`;
@@ -847,6 +864,9 @@ function create_item_tooltip_content({item, options={}, is_trade = false}) {
         }
         if(item?.attack_multiplier && item.attack_multiplier !== 1) {
             item_tooltip += `<br>Size-specific attack power: x${item.attack_multiplier}`;
+        }
+        if(item.tags.focus) {
+            item_tooltip += `<br>Focus power: ${item.focus_power}` + get_focus_affinity_text(item.focus_school);
         }
         if(item?.defense_value) {
             item_tooltip += `<br>Defense: +${item.defense_value}`;
@@ -3563,6 +3583,28 @@ function open_crafting_window() {
     }
 
     update_displayed_crafting_recipes();
+    update_recipe_station_visibility();
+}
+
+/**
+ * hides the recipes that only some stations have (station_locations, e.g. foci at the Mages' workshop) when elsewhere
+ * @param {Object} [only] {category, subcategory, recipe_id} to update just that one
+ */
+function update_recipe_station_visibility(only) {
+    Object.keys(recipes).forEach(category => {
+        Object.keys(recipes[category]).forEach(subcategory => {
+            Object.keys(recipes[category][subcategory]).forEach(recipe_id => {
+                const recipe = recipes[category][subcategory][recipe_id];
+                if(!recipe.station_locations || (only && (only.category !== category || only.subcategory !== subcategory || only.recipe_id !== recipe_id))) {
+                    return;
+                }
+                const recipe_div = crafting_pages[category]?.[subcategory]?.querySelector(`[data-recipe_id="${recipe_id}"]`);
+                if(recipe_div) {
+                    recipe_div.style.display = recipe.isAvailableAt(current_location?.id) ? "" : "none";
+                }
+            });
+        });
+    });
 }
 
 function close_crafting_window() {
@@ -3854,6 +3896,9 @@ function add_crafting_recipe_to_display({ category, subcategory, recipe_id }) {
     }
 
     get_recipe_page(category, subcategory).appendChild(recipe_div);
+    if(recipe.station_locations) {
+        update_recipe_station_visibility({category, subcategory, recipe_id});
+    }
 }
 
 function create_craft_amount_buttons() {
@@ -4041,12 +4086,16 @@ function create_recipe_tooltip_content({category, subcategory, recipe_id, materi
         let name = obscure_name_to_type(material.material_id);
 
         //TODO maybe allow material type?
-        tooltip += `Material required:<br>`;
+        tooltip += `Material${material.extra_materials?.length ? "s" : ""} required:<br>`;
         if(character.getItems()[item_templates[material.material_id].getInventoryKey()]?.count >= material.count) {
             tooltip += `<span style="color:lime"><b>${name} x${character.getItems()[item_templates[material.material_id].getInventoryKey()]?.count || 0}/${material.count}</b></span><br>`;
         } else {
             tooltip += `<span style="color:red"><b>${name} x${character.getItems()[item_templates[material.material_id].getInventoryKey()]?.count || 0}/${material.count}</b></span><br>`;
         }
+        (material.extra_materials || []).forEach(extra => {
+            const held = character.getItems()[item_templates[extra.material_id].getInventoryKey()]?.count || 0;
+            tooltip += `<span style="color:${held >= extra.count ? "lime" : "red"}"><b>${obscure_name_to_type(extra.material_id)} x${held}/${extra.count}</b></span><br>`;
+        });
 
         const result_tier = item_templates[material.result_id].component_tier ?? item_templates[material.result_id].item_tier;
         const quality_range = recipe.get_quality_range(station_tier - result_tier);
@@ -4217,7 +4266,11 @@ function update_displayed_material_choice({category, subcategory, recipe_id, ref
         item_div.classList.add("selectable_material");
         item_div.dataset.item_key = item_templates[material_recipe.material_id].getInventoryKey();
 
-        if(material_recipe.count <= material.count) {
+        //materials the row takes besides this one (e.g. a focus's setting)
+        const has_extra_materials = (material_recipe.extra_materials || []).every(extra =>
+            (character.getItems()[item_templates[extra.material_id].getInventoryKey()]?.count || 0) >= extra.count);
+
+        if(material_recipe.count <= material.count && has_extra_materials) {
             item_div.addEventListener("click", (event)=>{
                 item_div.classList.add("selected_material");
                 if(event.target.classList.contains("selectable_material")) {
@@ -7612,7 +7665,8 @@ function update_limbo_screen() {
     attribute_title.textContent = "Attributes";
     attribute_title.title = "Flat bonuses to your basic stats, with no limit: each level costs 15% more than the one before";
     attribute_list.appendChild(attribute_title);
-    Object.keys(soul_upgrades).filter(upgrade_id => soul_upgrades[upgrade_id].category === "attribute").forEach(upgrade_id => {
+    Object.keys(soul_upgrades).filter(upgrade_id => soul_upgrades[upgrade_id].category === "attribute"
+                                    && (!soul_upgrades[upgrade_id].requires_awakening || magic_state.awakened)).forEach(upgrade_id => {
         const upgrade = soul_upgrades[upgrade_id];
         const level = get_upgrade_level(upgrade_id);
         const cost = get_upgrade_cost(upgrade_id);

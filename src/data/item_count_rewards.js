@@ -36,6 +36,15 @@ const claimed_item_count_rewards = {};
             recipes: [{category: "crafting", subcategory: "items", recipe_id: "Nettle cloth"}],
         },
     };
+    item_count_rewards["silver ore hoard"] = {
+        //magic (docs/magic.md): silver goes into the settings of foci, and into rings and pendants that ward off magic
+        item_id: "Silver ore",
+        count: 10,
+        message: "With this much silver ore, you could smelt it into ingots. Mages want silver for their foci, and it makes rings that turn spells aside",
+        rewards: {
+            recipes: [{category: "smelting", subcategory: "items", recipe_id: "Silver ingot"}, {category: "crafting", subcategory: "equipment", recipe_id: "Ring"}],
+        },
+    };
     item_count_rewards["gold ore hoard"] = {
         item_id: "Gold ore",
         count: 10,

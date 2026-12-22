@@ -1458,6 +1458,10 @@ const achievements = {
     "soul upgrade max_stamina desc": "The weariness of past lives no longer weighs on this one",
     "soul upgrade defense name": "Guard",
     "soul upgrade defense desc": "Old scars on your soul harden the skin of the new body",
+    "soul upgrade magic name": "Magic",
+    "soul upgrade magic desc": "The spells of past lives still echo in your soul, and the mana answers them more readily",
+    "soul upgrade max_mana name": "Reservoir",
+    "soul upgrade max_mana desc": "Your soul has learned to hold more mana than any one body could",
 
     "loop challenge unarmoured name": "Unarmoured",
     "loop challenge unarmoured desc": "No armour, no clothes and no shield: the head, torso, arms, legs, feet, cape and off-hand slots stay empty",

@@ -141,7 +141,17 @@ const config = {
     sleeping_mana_multiplier: 3, //mana regeneration while sleeping
     meditation_mana_regen_per_level: 0.02, //flat mana per minute per level of Meditation, once awakened
     enemy_magic_resistance_share: 0.3, //magic resistance of an enemy without its own value: this share of its defense
-    unfocused_spell_power: 15, //focus power without a focus in hand (no focus exists before M3): about an iron weapon
+    unfocused_spell_power: 15, //focus power without a wand or staff in hand: about an iron weapon
+    //foci, wands and staffs (M3, items.js add_foci(), magic.js get_focus_power()): a focus is made from a gem, so its tier is the gem's
+    focus_power_by_tier: [18, 22, 27, 34, 42, 56, 72], //focus power of a focus of each tier (F to S) at 100% quality, before its rarity
+    focus_attack_share: 0.6, //attack of a focus: this share of a long blade of the same tier (its blows deal magic damage, see combat.js)
+    focus_affinity_bonus: 0.2, //spells of a focus's school (ruby Elementalism, emerald Mending, diamond Warding, amethyst Chronomancy)
+    staff_spell_power_multiplier: 1.25, //a staff's focus power, compared to a wand with the same focus
+    weapon_type_stats: { //stats of a wand or a staff on top of those of its components
+        wand: {mana_efficiency: {multiplier: 1.15}},
+        staff: {attack_speed: {multiplier: 0.85}},
+    },
+    mages_workshop_base_tier: 2, //the Mages' workshop's crafting and alchemy tier: this + the hero's rank in the Mages' guild, at most 7
     heal_cast_threshold: 0.6, //a healing spell in the loadout is cast below this share of max health
     spell_slots_base: 1, //spells in the combat loadout
     spell_slots_spellcasting_level: 10, //one more slot at this level of Spellcasting

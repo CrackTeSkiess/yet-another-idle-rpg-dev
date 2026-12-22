@@ -680,6 +680,7 @@ inventory_templates["Mages' library"] =
         items: [
             new TradeItem({item_name: "Grimoire of renewal", count: [1]}),
             new TradeItem({item_name: "Moonpetal", count: [2,4], chance: 0.5}),
+            new TradeItem({item_name: "Silver ingot", count: [3,6]}), //for the settings of foci (M3)
         ],
     }),
     new TradeItemGroup({

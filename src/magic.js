@@ -15,7 +15,8 @@
     config.awakened_magic, awakened_max_mana, the mana regeneration and Meditation's share of it; races multiply magic and mana as before
     mana regenerates in update() (main.js), × get_mana_regen_multiplier() while meditating or sleeping
 
-    spell power = (magic / 10) × focus power (config.unfocused_spell_power until foci exist, M3) × the school skill's coefficient
+    spell power = (magic / 10) × focus power × the school skill's coefficient × the focus's affinity: the focus power is that of the wand
+    or staff in hand (Weapon.getFocusPower(), M3), config.unfocused_spell_power without one
     the casting itself is in main.js (cast_spell(), resolve_spell_cast()) and models/combat.js (a spell instead of an attack)
 
     a spell's required conditions and its damage modifiers (the weather) are checked against get_context() (main.js), which main.js
@@ -127,10 +128,26 @@ function get_mana_regeneration(context = {}) {
 }
 
 /**
- * @returns {Number} the power of a focus in hand: none exist yet (M3), so the unfocused value
+ * @returns {Object|null} the wand or staff in the hero's hand, if any
+ */
+function get_held_focus_weapon() {
+    const weapon = character.getEquipment?.()?.weapon;
+    return weapon?.tags?.["focus weapon"] ? weapon : null;
+}
+
+/**
+ * @returns {Number} the focus power of the wand or staff in hand (its focus's tier, quality and rarity), config.unfocused_spell_power without one
  */
 function get_focus_power() {
-    return config.unfocused_spell_power;
+    return get_held_focus_weapon()?.getFocusPower() || config.unfocused_spell_power;
+}
+
+/**
+ * @param {String} school skill id
+ * @returns {Number} 1 + config.focus_affinity_bonus if the focus in hand favours that school (its gem, data/gems.js focus_affinities), else 1
+ */
+function get_focus_affinity_multiplier(school) {
+    return get_held_focus_weapon()?.getFocusSchool() === school ? 1 + config.focus_affinity_bonus : 1;
 }
 
 /**
@@ -151,10 +168,10 @@ function get_spell_duration_multiplier(school) {
 
 /**
  * @param {Spell} spell
- * @returns {Number} the spell's power before its own power: (magic / 10) × focus × school
+ * @returns {Number} the spell's power before its own power: (magic / 10) × focus × school × the focus's affinity
  */
 function get_spell_power(spell) {
-    return (character.getFullStats().magic / 10) * get_focus_power() * get_school_multiplier(spell.school);
+    return (character.getFullStats().magic / 10) * get_focus_power() * get_school_multiplier(spell.school) * get_focus_affinity_multiplier(spell.school);
 }
 
 /**
@@ -483,6 +500,7 @@ function load_magic_state(data) {
 
 export { magic_state, spell_cooldowns, mages_guild_id, set_magic_context_provider, is_awakened, knows_spell, get_magic_stat_bonus,
     get_meditation_mana_regen, get_mana_regen_multiplier, get_mana_regeneration, get_focus_power, get_school_multiplier,
+    get_held_focus_weapon, get_focus_affinity_multiplier,
     get_spell_duration_multiplier, get_spell_power, get_active_spell_modifiers, get_spell_damage_multiplier, get_spell_damage,
     are_spell_requirements_met, get_spell_effect_duration, get_spell_mana_cost, get_spell_mana_spent, get_spell_slots, has_debuff,
     is_cast_condition_met, get_cast_obstacle, pick_combat_spell, start_spell_cooldown, tick_spell_cooldowns, reset_spell_cooldowns,

@@ -8,6 +8,7 @@ import { game_options } from "./main.js";
 import { availabilities, availability_havers } from "./data/component_references.js";
 import AvailabilityComponent from "./components/availability_component.js";
 import { config } from "./config.js";
+import { gem_list, focus_settings, get_focus_id } from "./data/gems.js";
 
 availabilities["recipe"] = {};
 
@@ -56,9 +57,11 @@ class Recipe {
         recipe_skill,
         scale_results = true, //only matters for recipes rewarding multiple of an item, checked in use_recipe to scale result count with skill;
                               //false will mean that recipe can only succeed or fail, true will mean it can succeed partially
+        station_locations = null, //ids of the only locations whose crafting station has it (e.g. foci: the Mages' workshop); none: all of them
     }) {
         this.name = name;
         this.id = id;
+        this.station_locations = station_locations;
 
         this.#availability = new AvailabilityComponent({is_unlocked});
         //registered in register_recipes(), as id is only known at that point
@@ -73,6 +76,14 @@ class Recipe {
 
     getAvailabilityComponent() {
         return this.#availability;
+    }
+
+    /**
+     * @param {String} location_id
+     * @returns {Boolean} whether the crafting station of that location has this recipe (see station_locations)
+     */
+    isAvailableAt(location_id) {
+        return !this.station_locations || this.station_locations.includes(location_id);
     }
 
     get_success_chance(station_tier=1) {
@@ -112,8 +123,9 @@ class ItemRecipe extends Recipe {
         recipe_level,
         recipe_skill,
         success_chance = [1,1],
+        station_locations,
     }) {
-        super({name, id, is_unlocked, recipe_type, result, getResult, recipe_level, recipe_skill});
+        super({name, id, is_unlocked, recipe_type, result, getResult, recipe_level, recipe_skill, station_locations});
         this.materials = materials;
         this.success_chance = success_chance;
         if(this.success_chance[0]==0){
@@ -148,8 +160,10 @@ class ComponentRecipe extends ItemRecipe{
         component_type,
         recipe_skill,
         item_type,
+        station_locations,
     }) {
-        super({name, id, materials, is_unlocked, recipe_type: "component", result, recipe_level: [1,1], recipe_skill, getResult: null, success_rate: [1,1]})
+        //a row of materials is {material_id, count, result_id}, and can have extra_materials: [{material_id, count}], taken too (e.g. a focus's setting)
+        super({name, id, materials, is_unlocked, recipe_type: "component", result, recipe_level: [1,1], recipe_skill, getResult: null, success_rate: [1,1], station_locations})
         this.component_type = component_type;
         this.item_type = item_type;
         this.getResult = function(material, station_tier = 1){
@@ -233,9 +247,10 @@ class EquipmentRecipe extends Recipe {
         result = null,
         recipe_skill = "Crafting",
         item_type, //Weapon/Armor/Shield
+        station_locations,
         //no recipe level, difficulty based on selected components
     }) {
-        super({name, id, is_unlocked, recipe_type: "equipment", result, getResult: null, recipe_level: [1,1], recipe_skill, success_rate: [1,1]})
+        super({name, id, is_unlocked, recipe_type: "equipment", result, getResult: null, recipe_level: [1,1], recipe_skill, success_rate: [1,1], station_locations})
         this.components = components;
         this.item_type = item_type;
         this.quality_precision = config.equipment_crafting_quality_precision;
@@ -588,6 +603,19 @@ function get_recipe_xp_value({category, subcategory, recipe_id, material_count, 
         recipe_skill: "Crafting",
     });
 
+    //magic (docs/magic.md): a gem in a setting (data/gems.js focus_settings), only at the Mages' workshop, whose tier grows with the rank
+    crafting_recipes.components["Focus"] = new ComponentRecipe({
+        name: "Focus",
+        materials: Object.keys(gem_list).map(gem_id => {
+            const setting = focus_settings[gem_list[gem_id].tier_index];
+            return {material_id: gem_id, count: 1, result_id: get_focus_id(gem_id), extra_materials: [{material_id: setting.material_id, count: setting.count}]};
+        }),
+        component_type: "focus",
+        item_type: "Component",
+        recipe_skill: "Crafting",
+        station_locations: ["Mages' workshop"],
+    });
+
     woodworking_recipes.components["Short hilt"] = new ComponentRecipe({
         name: "Short hilt",
         materials: [
@@ -930,6 +958,17 @@ function get_recipe_xp_value({category, subcategory, recipe_id, material_count, 
         components: ["long blade", "short handle"],
         item_type: "Weapon",
     });
+    //magic (docs/magic.md): a focus (made at the Mages' workshop, see "Focus" below) on a handle
+    crafting_recipes.equipment["Wand"] = new EquipmentRecipe({
+        name: "Wand",
+        components: ["focus", "short handle"],
+        item_type: "Weapon",
+    });
+    crafting_recipes.equipment["Staff"] = new EquipmentRecipe({
+        name: "Staff",
+        components: ["focus", "long handle"],
+        item_type: "Weapon",
+    });
 
     //full shields
     crafting_recipes.equipment["Shield"] = new EquipmentRecipe({
@@ -1079,6 +1118,7 @@ function get_recipe_xp_value({category, subcategory, recipe_id, material_count, 
             {material_id: "Almiraj horn", count: 2, result_id: "Almiraj horn charm"},
             {material_id: "Golden silk cloth", count: 5, result_id: "Golden silk scarf"},
             {material_id: "Aeon silk cloth", count: 5, result_id: "Aeon silk scarf"},
+            {material_id: "Silver ingot", count: 3, result_id: "Silver pendant"},
         ],
         item_type: "Amulet",
         recipe_skill: "Crafting",
@@ -1088,6 +1128,7 @@ function get_recipe_xp_value({category, subcategory, recipe_id, material_count, 
         name: "Ring",
         is_unlocked: false,
         materials: [
+            {material_id: "Silver ingot", count: 2, result_id: "Silver ring"},
             {material_id: "Gold ingot", count: 2, result_id: "Gold ring"},
         ],
         item_type: "Ring",
@@ -1376,9 +1417,10 @@ function get_recipe_xp_value({category, subcategory, recipe_id, material_count, 
         recipe_level: [5,15],
         recipe_skill: "Smelting",
     });
-    /*
+    //unlocked by holding 10 silver ore (item_count_rewards.js); silver goes into foci, rings and pendants (docs/magic.md)
     smelting_recipes.items["Silver ingot"] = new ItemRecipe({
         name: "Silver ingot",
+        is_unlocked: false,
         recipe_type: "material",
         materials: [{material_id: "Silver ore", count: 5}, {material_type: "coal", count: 1}], 
         result: {result_id: "Silver ingot", count: 1},
@@ -1386,7 +1428,6 @@ function get_recipe_xp_value({category, subcategory, recipe_id, material_count, 
         recipe_level: [7,17],
         recipe_skill: "Smelting",
     });
-    */
     smelting_recipes.items["Steel ingot (inefficient)"] = new ItemRecipe({
         name: "Steel ingot (inefficient)",
         recipe_type: "material",
@@ -2854,6 +2895,27 @@ function get_recipe_xp_value({category, subcategory, recipe_id, material_count, 
         result: {result_id: "Antidote", count: 1},
         success_chance: [0.1,1],
         recipe_level: [36,46],
+        recipe_skill: "Alchemy",
+    });
+    //mana tonics (M3, docs/magic.md): unlocked by the exams of apprentice and adept of the Mages' guild (data/locations.js)
+    alchemy_recipes.items["Moonpetal tonic"] = new ItemRecipe({
+        name: "Moonpetal tonic",
+        is_unlocked: false,
+        recipe_type: "usable",
+        materials: [{material_id: "Moonpetal", count: 2}, {material_id: "Glass phial", count: 1}],
+        result: {result_id: "Moonpetal tonic", count: 1},
+        success_chance: [0.1,1],
+        recipe_level: [16,26],
+        recipe_skill: "Alchemy",
+    });
+    alchemy_recipes.items["Everbloom tonic"] = new ItemRecipe({
+        name: "Everbloom tonic",
+        is_unlocked: false,
+        recipe_type: "usable",
+        materials: [{material_id: "Everbloom", count: 1}, {material_id: "Moonpetal", count: 1}, {material_id: "Glass bottle", count: 1}],
+        result: {result_id: "Everbloom tonic", count: 1},
+        success_chance: [0.1,1],
+        recipe_level: [40,50],
         recipe_skill: "Alchemy",
     });
     alchemy_recipes.items["Everbloom elixir"] = new ItemRecipe({

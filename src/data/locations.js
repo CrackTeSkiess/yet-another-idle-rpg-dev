@@ -1781,6 +1781,29 @@ There's another gate on the wall in front of you, but you have a strange feeling
         static_temperature: 20,
     });
 
+    locations["Mages' workshop"] = new SafeLocation({
+        //magic (docs/magic.md, M3): opened by the exam of apprentice; the only station that sets gems into foci (crafting_recipes.js "Focus")
+        connected_locations: [{location: locations["Mages guild"], custom_text: "Go back to the main hall of the [Mages guild]", travel_time: 1}],
+        description: `A cluttered room at the top of the tower, with benches covered in scorch marks, tiny tools, and drawers full of settings waiting for a gem. Members of the guild set their foci here, and brew what keeps their mana flowing. The better your rank, the better the tools they let you use.`,
+        name: "Mages' workshop",
+        is_unlocked: false,
+        crafting: new LocationCrafting({
+            use_text: "craft text generic",
+            tiers: {
+                crafting: 1,
+                alchemy: 1,
+            },
+        }),
+        is_under_roof: true,
+        is_temperature_static: true,
+        static_temperature: 20,
+    });
+    //the tiers follow the hero's rank in the Mages' guild (config.mages_workshop_base_tier + rank, at most 7)
+    ["crafting", "alchemy"].forEach(category => {
+        Object.defineProperty(locations["Mages' workshop"].crafting.tiers, category, {get: get_mages_workshop_tier, enumerable: true});
+    });
+    locations["Mages guild"].connected_locations.push({location: locations["Mages' workshop"], custom_text: "Climb up to the [Mages' workshop]", travel_time: 1});
+
     locations["Town square"].connected_locations.push(
         {location: locations["Cat cafe"], travel_time: 4},
         {location: locations["Nekomimi cafe"], travel_time: 4},
@@ -1828,11 +1851,13 @@ There's another gate on the wall in front of you, but you have a strange feeling
     //made for spells (enemies.js); each passed exam raises the rank and gives the memory "Mages' trials" (the guild's exam_memory)
     [
         {rank: 1, name: "Apprentice", enemies: ["Animated armour"], group: [1, 1],
-         description: "An old suit of armour stands in the middle of the trial hall, empty, and yet it turns its helm towards you"},
+         description: "An old suit of armour stands in the middle of the trial hall, empty, and yet it turns its helm towards you",
+         rewards: {locations: [{location: "Mages' workshop"}], recipes: [{category: "alchemy", subcategory: "items", recipe_id: "Moonpetal tonic"}]}},
         {rank: 2, name: "Journeyman", enemies: ["Warded duelist"], group: [1, 1],
          description: "A lean duelist of the guild bows, then waits for you, light on their feet"},
         {rank: 3, name: "Adept", enemies: ["Conjured wisp"], group: [3, 3],
-         description: "Three wisps of blue fire drift up from the floor of the trial hall, too quick to follow with the eye"},
+         description: "Three wisps of blue fire drift up from the floor of the trial hall, too quick to follow with the eye",
+         rewards: {recipes: [{category: "alchemy", subcategory: "items", recipe_id: "Everbloom tonic"}]}},
         {rank: 4, name: "Magus", enemies: ["Tower golem"], group: [1, 1],
          description: "A golem of grey stone steps out of the wall of the trial hall, as old as the tower itself",
          rewards: {achievements: ["Rank Magus"]}},
@@ -5055,6 +5080,15 @@ function get_properties_for_sale(location_id) {
  * @param {Object} location a property
  * @returns {Number} its price, lowered by the reputation tier reached in the region it's sold in (data/reputation_tiers.js)
  */
+/**
+ * @returns {Number} the crafting and alchemy tier of the Mages' workshop: config.mages_workshop_base_tier + the hero's rank in the Mages'
+ * guild (Apprentice 1 ... Archmagus 5), from 1 to 7
+ */
+function get_mages_workshop_tier() {
+    const rank = character.getGuildMemberComponent?.()?.getGuildRank({guild_id: "Mages"}) ?? -1;
+    return Math.max(1, Math.min(7, config.mages_workshop_base_tier + Math.max(rank, 0)));
+}
+
 function get_property_price(location) {
     const region = get_location_region(locations[location.property.sold_at]);
     return Math.round(location.property.price * (1 - get_property_discount(region)));
@@ -5075,4 +5109,4 @@ function get_location_region(location) {
     return undefined;
 }
 
-export { locations, location_types, favourite_locations, get_properties_for_sale, get_property_price, get_location_region };
+export { locations, location_types, favourite_locations, get_properties_for_sale, get_property_price, get_location_region, get_mages_workshop_tier };

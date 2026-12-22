@@ -454,8 +454,10 @@ class Combat {
             game_stats.strongest_hit = damages_dealt[0];
         }
 
+        //spells, and the blows of a wand or a staff (M3, docs/magic.md), deal magic damage: reduced by magic resistance instead of defense
+        const is_magic_blow = !!fighter.tags.main_character && !!fighter.getEquipment?.()?.weapon?.tags["focus weapon"];
         let {damage_taken, fainted} = target.takeDamage({damage_values: damages_dealt, defense_modifier, give_skill_xp: (!this.is_special_combat && target.tags.main_character),
-                                                         damage_type: spell ? "magic" : "physical"});
+                                                         damage_type: (spell || is_magic_blow) ? "magic" : "physical"});
 
         let msg = target.on_damaged(fighter);
         if (msg) {

@@ -28,9 +28,11 @@ import { get_class_by_id } from "./monster_classes.js";
 import { config } from "../config.js";
 
 class SoulUpgrade {
-    constructor({id, name, description, category = "general", max_level, base_max_level, levels_per_class = 0, required_class, base_cost, cost_scaling, getBonus, getEffectText}) {
+    constructor({id, name, description, category = "general", max_level, base_max_level, levels_per_class = 0, required_class, base_cost, cost_scaling, getBonus, getEffectText,
+                 requires_awakening = false}) {
         this.id = id;
         this.category = category; //"general" or "attribute"
+        this.requires_awakening = requires_awakening; //only shown and bought once the hero is awakened to magic (magic.js, docs/magic.md)
         this.name = name;
         this.description = description;
         this.max_level = max_level;
@@ -219,12 +221,16 @@ const soul_attributes = [
     {id: "Soul vitality", stat: "max_health", per_level: 10, label: "max health"},
     {id: "Soul stamina", stat: "max_stamina", per_level: 5, label: "max stamina"},
     {id: "Soul guard", stat: "defense", per_level: 1, label: "defense", base_cost: 300},
+    //magic (docs/magic.md, M3): shown once the hero is awakened
+    {id: "Soul magic", stat: "magic", per_level: 1, label: "magic", base_cost: 300, requires_awakening: true},
+    {id: "Soul reservoir", stat: "max_mana", per_level: 5, label: "max mana", requires_awakening: true},
 ];
 
-soul_attributes.forEach(({id, stat, per_level, label, base_cost = 200}) => {
+soul_attributes.forEach(({id, stat, per_level, label, base_cost = 200, requires_awakening = false}) => {
     soul_upgrades[id] = new SoulUpgrade({
         name: `soul upgrade ${stat} name`,
         description: `soul upgrade ${stat} desc`,
+        requires_awakening,
         category: "attribute",
         max_level: Infinity,
         base_cost,
