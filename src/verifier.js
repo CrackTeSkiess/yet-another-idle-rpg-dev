@@ -2,7 +2,7 @@ import { effect_templates, blessing_effects } from "./active_effects.js";
 import { activities } from "./activities.js";
 import { character } from "./data/character.js";
 import { dialogues } from "./data/dialogues.js";
-import { enemy_templates, attack_damage_types } from "./enemies.js";
+import { enemy_templates, attack_damage_types, enemy_families } from "./enemies.js";
 import { item_templates, book_stats, book_effect_kinds, Weapon } from "./items.js";
 import { locations } from "./data/locations.js";
 import { skills, skill_categories, weapon_type_to_skill, skill_stat_multipliers } from "./data/skills.js";
@@ -21,7 +21,7 @@ import { reputation_tiers, reputation_tier_thresholds, reputation_tier_names } f
 import { achievements } from "./data/achievements.js";
 import { playable_races } from "./races.js";
 import { soul_upgrades } from "./data/soul_upgrades.js";
-import { monster_classes, get_class_by_id } from "./data/monster_classes.js";
+import { monster_classes, get_class_by_id, ranks_per_class, max_monster_rank, get_soul_value } from "./data/monster_classes.js";
 import { loop_challenges, challenge_rules } from "./data/loop_challenges.js";
 import { availabilities } from "./data/component_references.js";
 import { condition_keys } from "./conditions.js";
@@ -551,8 +551,18 @@ function Verify_Game_Objects() {
             }
         }
 
-        if(!Number.isInteger(enemy.rank) || enemy.rank < 1) {
-            console.error(`Enemy "${key}" has an invalid rank "${enemy.rank}"; it needs a whole number of at least 1, which gives its monster class and its souls`);
+        if(!Number.isInteger(enemy.rank) || enemy.rank < 1 || enemy.rank > max_monster_rank) {
+            console.error(`Enemy "${key}" has an invalid rank "${enemy.rank}"; it needs a whole number from 1 (F−) to ${max_monster_rank} (S+), `
+                        + `which gives its monster class, its sub-tier and its souls (data/monster_classes.js)`);
+            has_issue = true;
+        }
+
+        //families (docs/bestiary.md, B1): every bestiary enemy has a known one
+        if(enemy.family !== undefined && !enemy_families[enemy.family]) {
+            console.error(`Enemy "${key}" has a non-existent family "${enemy.family}" (should be one of: ${Object.keys(enemy_families).join(", ")})`);
+            has_issue = true;
+        } else if(enemy.add_to_bestiary && !enemy.family) {
+            console.error(`Enemy "${key}" is in the bestiary but has no family (one of: ${Object.keys(enemy_families).join(", ")})`);
             has_issue = true;
         }
 
@@ -1761,7 +1771,19 @@ function Verify_Game_Objects() {
             console.error(`Monster class id "${monster_class.id}" is used more than once`);
             results[1]++;
         }
+        //three sub-tiers per class (docs/bestiary.md, B1): ranks 1-3 are F, 4-6 E ...
+        if(monster_class.min_rank !== index * ranks_per_class + 1) {
+            console.error(`Monster class "${monster_class.id}" should start at rank ${index * ranks_per_class + 1} (${ranks_per_class} sub-tiers per class)`);
+            results[1]++;
+        }
     });
+    //each rank is worth more souls than the one below
+    for(let rank = 2; rank <= max_monster_rank; rank++) {
+        if(!(get_soul_value(rank) > get_soul_value(rank - 1))) {
+            console.error(`Rank ${rank} is worth ${get_soul_value(rank)} souls, no more than rank ${rank - 1} (${get_soul_value(rank - 1)})`);
+            results[1]++;
+        }
+    }
     if(!get_class_by_id(config.soul_pressure_free_class)) {
         console.error(`config.soul_pressure_free_class "${config.soul_pressure_free_class}" is not a monster class`);
         results[1]++;

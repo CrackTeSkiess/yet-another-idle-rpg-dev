@@ -37,6 +37,22 @@ const droplist = {};
 //damage types of enemy blows (Enemy.attack_damage_type); the hero's spells and wand or staff blows are "magic" too
 const attack_damage_types = ["physical", "magic"];
 
+//families of creatures (Enemy.family, docs/bestiary.md, B1), shown in the bestiary; every bestiary enemy has one (the verifier checks it)
+const enemy_families = {
+    beast: {name: "Beast", description: "Animals of fur and fang: rats, wolves, boars, bears, goats and the like"},
+    bird: {name: "Bird", description: "Feathered creatures that strike from above"},
+    reptile: {name: "Reptile", description: "Scaled, cold-blooded creatures: snakes, lizards, turtles and their stranger cousins"},
+    insect: {name: "Insect", description: "Creatures of chitin and many legs: ants, dragonflies, scarabs, weavers and worse"},
+    aquatic: {name: "Aquatic", description: "Creatures of rivers, lakes and shores: crabs, frogs and what lurks in deep water"},
+    fabled: {name: "Fabled beast", description: "Creatures of old tales and bestiaries, half animal and half wonder"},
+    dragon: {name: "Dragon", description: "Wyrms and their kin, the oldest and proudest of beasts"},
+    human: {name: "Human", description: "People, for better or worse"},
+    eldritch: {name: "Eldritch", description: "Things that should not be, and whose mere presence unsettles the mind"},
+    construct: {name: "Construct", description: "Made, not born: animated armour, golems and stranger works"},
+    spirit: {name: "Spirit", description: "Restless shapes of wind, flame and memory"},
+    undead: {name: "Undead", description: "What died, and would not stay dead"},
+};
+
 class Enemy {
 
     #levelable;
@@ -49,6 +65,7 @@ class Enemy {
         xp_value = 1, 
         stats, 
         rank,
+        family, //one of enemy_families (docs/bestiary.md); required for bestiary enemies
         loot_list = [], 
         size = "small",
         add_to_bestiary = true,
@@ -63,7 +80,8 @@ class Enemy {
                     
         this.name = name;
         this.id = id;
-        this.rank = rank; //only for the bestiary order; higher rank => higher in display
+        this.rank = rank; //from 1 (F−) to 21 (S+): its monster class and sub-tier (data/monster_classes.js); also the bestiary's order
+        this.family = family;
         this.description = description; //try to keep it short
         this.xp_value = xp_value;
         this.stats = stats;
@@ -401,6 +419,7 @@ const enemy_abilites = {
         description: "Rat with size of a dog, starved and weakened",
         xp_value: 1,
         rank: 1,
+        family: "beast",
         size: "small",
         tags: ["living", "beast", "wolf rat"],
         stats: {health: 20, attack: 4, agility: 5, dexterity: 4, magic: 0, intuition: 5, attack_speed: .8, defense: 0, magic_resistance: 1},
@@ -416,6 +435,7 @@ const enemy_abilites = {
         description: "Rat with size of a dog",
         xp_value: 1,
         rank: 1,
+        family: "beast",
         size: "small",
         tags: ["living", "beast", "wolf rat"],
         stats: {health: 30, attack: 6, agility: 6, dexterity: 5, intuition: 6, magic: 0, attack_speed: 1, defense: 1, magic_resistance: 3},
@@ -430,6 +450,7 @@ const enemy_abilites = {
         description: "Rat with size of a dog, much more ferocious than its relatives",
         xp_value: 4,
         rank: 2,
+        family: "beast",
         size: enemy_sizes.SMALL,
         tags: ["living", "beast", "wolf rat"],
         stats: {health: 80, attack: 32, agility: 30, dexterity: 24, intuition: 24, magic: 0, attack_speed: 1.5, defense: 8, magic_resistance: 8},
@@ -445,7 +466,8 @@ const enemy_abilites = {
         name: "Mana-gorged wolf rat",
         description: "A wolf rat that gorged itself on the mana pooled in the depths of the cave. Its fur crackles with sparks, and its bite burns like one",
         xp_value: 2,
-        rank: 1,
+        rank: 2,
+        family: "beast",
         size: "small",
         tags: ["living", "beast", "wolf rat"],
         stats: {health: 24, attack: 4, agility: 6, dexterity: 5, intuition: 7, magic: 0, attack_speed: 1, defense: 0, magic_resistance: 6},
@@ -460,7 +482,8 @@ const enemy_abilites = {
         name: "Elite wolf rat guardian",
         description: "It's no longer dog-sized, but rather around the size of an average wolf, with thicker skin, longer claws and pure insanity in the eyes",
         xp_value: 15,
-        rank: 4,
+        rank: 6,
+        family: "beast",
         size: enemy_sizes.MEDIUM,
         tags: ["living", "beast", "wolf rat", "monster"],
         stats: {health: 600, attack: 60, agility: 50, dexterity: 50, intuition: 50, magic: 0, attack_speed: 1.2, defense: 30, magic_resistance: 20},
@@ -475,7 +498,8 @@ const enemy_abilites = {
         name: "Wall rat",
         description: "They don't live in the walls, they ARE the walls. Insane writhing masses of teeth, fangs, and tails, that make no logical sense. An abomination that cannot exist, and yet it does",
         xp_value: 50,
-        rank: 8,
+        rank: 13,
+        family: "eldritch",
         size: enemy_sizes.LARGE,
         tags: ["living", "beast", "wolf rat", "monster", "eldritch"],
         stats: {health: 4000, attack: 100, agility: 2, dexterity: 120, intuition: 200, magic: 0, attack_speed: 2, attack_count: 4, defense: 20, magic_resistance: 40},
@@ -488,7 +512,8 @@ const enemy_abilites = {
     enemy_templates["Starving wolf"] = new Enemy({
         name: "Starving wolf", description: "A big, wild and hungry canine", 
         xp_value: 5,
-        rank: 2,
+        rank: 3,
+        family: "beast",
         tags: ["living", "beast"],
         stats: {health: 200, attack: 22, agility: 34, dexterity: 34, intuition: 32, magic: 0, attack_speed: 1, defense: 12},
         loot_list: [
@@ -502,7 +527,8 @@ const enemy_abilites = {
         name: "Young wolf",
         description: "A small, wild canine",
         xp_value: 5,
-        rank: 2,
+        rank: 3,
+        family: "beast",
         tags: ["living", "beast"],
         stats: {health: 150, attack: 25, agility: 34, dexterity: 30, intuition: 24, magic: 0, attack_speed: 1.4, defense: 6},
         loot_list: [
@@ -516,7 +542,8 @@ const enemy_abilites = {
         name: "Wolf",
         description: "A large, wild canine",
         xp_value: 8,
-        rank: 3,
+        rank: 4,
+        family: "beast",
         tags: ["living", "beast"],
         stats: {health: 250, attack: 40, agility: 50, dexterity: 50, intuition: 40, magic: 0, attack_speed: 1.3, defense: 20},
         loot_list: [
@@ -531,7 +558,8 @@ const enemy_abilites = {
         name: "Direwolf",
         description: "A powerful wild wolf variant of unmatched ferocity",
         xp_value: 20,
-        rank: 7,
+        rank: 10,
+        family: "beast",
         tags: ["living", "beast"],
         stats: {health: 1000, attack: 160, agility: 160, dexterity: 70, intuition: 70, magic: 0, attack_speed: 1.4, defense: 30},
         loot_list: [
@@ -548,7 +576,8 @@ const enemy_abilites = {
         name: "Direwolf hunter",
         description: "A powerful wild wolf variant of unmatched ferocity, the strongest and heaviest out of all direwolves",
         xp_value: 30,
-        rank: 7,
+        rank: 11,
+        family: "beast",
         tags: ["living", "beast"],
         stats: {health: 2000, attack: 240, agility: 130, dexterity: 80, intuition: 90, magic: 0, attack_speed: 1.1, defense: 40},
         loot_list: [
@@ -565,7 +594,8 @@ const enemy_abilites = {
         name: "Boar",
         description: "A big wild creature, with thick skin and large tusks",
         xp_value: 10,
-        rank: 5,
+        rank: 7,
+        family: "beast",
         tags: ["living", "beast"],
         stats: {health: 600, attack: 50, agility: 30, dexterity: 50, intuition: 60, magic: 0, attack_speed: 1, defense: 35},
         loot_list: [
@@ -581,7 +611,8 @@ const enemy_abilites = {
         name: "Boar matriarch",
         description: "A huge boar sow, enraged by threatening her children",
         xp_value: 20,
-        rank: 6,
+        rank: 9,
+        family: "beast",
         tags: ["living", "beast"],
         stats: {health: 2400, attack: 300, agility: 80, dexterity: 500, intuition: 100, magic: 0, attack_speed: 1.5, defense: 70},
         loot_list: [
@@ -597,7 +628,8 @@ const enemy_abilites = {
         name: "Grand old boar",
         description: "An ancient, solitary boar. Giant in stature and honed by age",
         xp_value: 30,
-        rank: 7,
+        rank: 12,
+        family: "beast",
         tags: ["living", "beast"],
         stats: {health: 4800, attack: 400, agility: 100, dexterity: 600, intuition: 150, magic: 0, attack_speed: 1, defense: 105},
         loot_list: [
@@ -613,7 +645,8 @@ const enemy_abilites = {
         name: "Angry mountain goat",
         description: "It's a mountain goat and it's angry",
         xp_value: 15,
-        rank: 6,
+        rank: 8,
+        family: "beast",
         tags: ["living", "beast"],
         size: enemy_sizes.MEDIUM,
         stats: {health: 600, attack: 120, agility: 100, dexterity: 60, magic: 0, intuition: 60, attack_speed: 0.5, defense: 50},
@@ -629,7 +662,8 @@ const enemy_abilites = {
         name: "Forest bear",
         description: "A mighty and dangerous predator with thick skin, sharp teeth, and dangerous claws",
         xp_value: 60,
-        rank: 8,
+        rank: 14,
+        family: "beast",
         tags: ["living", "beast"],
         stats: {health: 6000, attack: 600, agility: 160, dexterity: 200, intuition: 200, magic: 0, attack_speed: 0.8, defense: 500},
         loot_list: [
@@ -645,7 +679,8 @@ const enemy_abilites = {
         name: "Frog",
         description: "A huge beast with muscular legs and a mouth large enough to swallow a direwolf whole",
         xp_value: 80,
-        rank: 8,
+        rank: 15,
+        family: "aquatic",
         tags: ["living", "beast"],
         stats: {health: 12000, attack: 500, agility: 250, dexterity: 300, intuition: 100, magic: 0, attack_speed: 0.8, defense: 400},
         loot_list: [
@@ -683,7 +718,8 @@ const enemy_abilites = {
         name: "Red ant swarm",
         description: "A swarm of angry red ants, each the size of a regular rat",
         xp_value: 20,
-        rank: 7,
+        rank: 10,
+        family: "insect",
         tags: ["living", "insect"],
         stats: {health: 600, attack: 4, agility: 100, dexterity: 200, intuition: 100, magic: 0, attack_speed: 1.5, attack_count: 30, defense: 10},
         size: enemy_sizes.SMALL,
@@ -699,7 +735,8 @@ const enemy_abilites = {
         name: "Red ant queen",
         description: "A red ant queen, despite her decent size she's not much of a fighter",
         xp_value: 10,
-        rank: 5,
+        rank: 7,
+        family: "insect",
         tags: ["living", "insect"],
         stats: {health: 200, attack: 20, agility: 50, dexterity: 200, intuition: 100, magic: 0, attack_speed: 0.5, defense: 20},
         size: enemy_sizes.SMALL,
@@ -709,7 +746,8 @@ const enemy_abilites = {
         name: "Huge dragonfly",
         description: "A huge, hostile dragonfly, with a nasty poisoned stinger",
         xp_value: 15,
-        rank: 6,
+        rank: 8,
+        family: "insect",
         tags: ["living", "insect"],
         stats: {health: 300, attack: 40, agility: 200, dexterity: 150, intuition: 100, magic: 0, attack_speed: 1.5, defense: 5},
         size: enemy_sizes.SMALL,
@@ -726,7 +764,8 @@ const enemy_abilites = {
         name: "Dragonfly queen",
         description: "An exceptionally huge, hostile dragonfly, with a nasty poisoned stinger",
         xp_value: 30,
-        rank: 6,
+        rank: 9,
+        family: "insect",
         tags: ["living", "insect"],
         stats: {health: 800, attack: 80, agility: 280, dexterity: 200, intuition: 100, magic: 0, attack_speed: 1.1, defense: 10},
         size: enemy_sizes.SMALL,
@@ -743,7 +782,8 @@ const enemy_abilites = {
         name: "Slums thug",
         description: "A nasty thug with shabby equipment",
         xp_value: 10,
-        rank: 5,
+        rank: 7,
+        family: "human",
         tags: ["living", "human"],
         size: enemy_sizes.MEDIUM,
         stats: {health: 500, attack: 60, agility: 60, dexterity: 60, magic: 0, intuition: 60, attack_speed: 1.7, defense: 45},
@@ -753,7 +793,8 @@ const enemy_abilites = {
         name: "River crab",
         description: "A crab the size of a small boulder",
         xp_value: 30,
-        rank: 7,
+        rank: 11,
+        family: "aquatic",
         size: enemy_sizes.SMALL,
         tags: ["living", "beast", "aquatic"],
         stats: {health: 2000, attack: 75, agility: 120, dexterity: 90, intuition: 50, magic: 0, attack_speed: 1.3, attack_count: 2, defense: 145},
@@ -767,7 +808,8 @@ const enemy_abilites = {
         name: "Stone crab",
         description: "A crab the size of a large boulder, and about as hard to crack open",
         xp_value: 50,
-        rank: 8,
+        rank: 14,
+        family: "aquatic",
         size: enemy_sizes.MEDIUM,
         tags: ["living", "beast", "aquatic"],
         stats: {health: 7000, attack: 160, agility: 180, dexterity: 160, intuition: 120, magic: 0, attack_speed: 1.7, attack_count: 2, defense: 700},
@@ -783,7 +825,8 @@ const enemy_abilites = {
         name: "Alligator",
         description: "An alligator in it's natural habitat is one of the deadliest predators in nature",
         xp_value: 150,
-        rank: 9,
+        rank: 17,
+        family: "reptile",
         size: enemy_sizes.LARGE,
         tags: ["living", "beast", "aquatic"],
         stats: {health: 16750, attack: 830, agility: 250, dexterity: 350, intuition: 120, magic: 0, attack_speed: 1.6, defense: 545},
@@ -798,7 +841,8 @@ const enemy_abilites = {
         name: "Snapping turtle",
         description: "A large turtle with an incredibly dense shell",
         xp_value: 250,      //in between alligator and snake because it'll probably take the longest to kill during post-completion grinding
-        rank: 10,
+        rank: 18,
+        family: "reptile",
         size: enemy_sizes.MEDIUM,
         tags: ["living", "beast", "aquatic"],
         stats: {health: 22000, attack: 525, agility: 230, dexterity: 220, intuition: 130, magic: 0, attack_speed: 0.9, defense: 1000},
@@ -813,7 +857,8 @@ const enemy_abilites = {
         name: "Giant snake",
         description: "This large snake is fast enough to catch even the most cautious warriors by surprise",
         xp_value: 300,  //more than alligator and turtle because initially the most dangerous
-        rank: 10,
+        rank: 17,
+        family: "reptile",
         size: enemy_sizes.LARGE,
         tags: ["living", "beast"],
         stats: {health: 12500, attack: 440, agility: 260, dexterity: 460, intuition: 150, magic: 0, attack_speed: 2.7, defense: 385},
@@ -827,7 +872,8 @@ const enemy_abilites = {
         name: "Grizzly bear",
         description: "An especially vicious version of the already mighty and dangerous predator with thicker skin, sharper teeth, and more dangerous claws",
         xp_value: 120,
-        rank: 9,
+        rank: 16,
+        family: "beast",
         tags: ["living", "beast"],
         stats: {health: 12000, attack: 800, agility: 180, dexterity: 250, intuition: 250, magic: 0, attack_speed: 0.9, defense: 600},
         loot_list: [
@@ -842,7 +888,8 @@ const enemy_abilites = {
         name: "Owlbear",
         description: "A squat, burly species of gryphon, with the front part of an owl and the hindquarters of a bear. While its large heft makes it worse at flying than its kin, it is still more agile than it looks",
         xp_value: 180,
-        rank: 10,
+        rank: 18,
+        family: "fabled",
         tags: ["living", "beast"],
         stats: {health: 18000, attack: 900, agility: 240, dexterity: 300, intuition: 300, magic: 0, attack_speed: 1, defense: 700},
         loot_list: [
@@ -859,7 +906,8 @@ const enemy_abilites = {
         name: "Bandersnatch",
         description: "An ambush predator that prefers to hide its body high in the trees and swipe at prey with its extremely elongated limbs and neck",
         xp_value: 100,
-        rank: 8,
+        rank: 13,
+        family: "fabled",
         tags: ["living", "beast"],
         stats: {health: 4000, attack: 720, agility: 260, dexterity: 320, intuition: 360, magic: 0, attack_speed: 1.5, defense: 80},
         loot_list: [
@@ -876,7 +924,8 @@ const enemy_abilites = {
         name: "Grizzly squirrel",
         description: "Small and furious",
         xp_value: 40,
-        rank: 6,
+        rank: 9,
+        family: "beast",
         size: enemy_sizes.SMALL,
         tags: ["living", "beast"],
         stats: {health: 800, attack: 320, agility: 300, dexterity: 240, intuition: 240, magic: 0, attack_speed: 3, defense: 80},
@@ -887,7 +936,8 @@ const enemy_abilites = {
         name: "Basilisk",
         description: "A many limbed cousin of the alligator. Hypnotizes prey with its bulbous eyes before chomping down",
         xp_value: 200,
-        rank: 10,
+        rank: 17,
+        family: "reptile",
         size: enemy_sizes.LARGE,
         tags: ["living", "beast"],
         stats: {health: 18000, attack: 830, agility: 300, dexterity: 400, intuition: 200, magic: 0, attack_speed: 1.6, defense: 545},
@@ -912,7 +962,8 @@ const enemy_abilites = {
             + "Because it feeds exclusively on toxic plants, even with its head down it's poisonous breath is enough to drive away most predators. "
             + "If forced to defend itself by raising its head, it's paralyzing gaze combined with the full extend of its toxic breath is incredibly deadly",
         xp_value: 300,
-        rank: 11,
+        rank: 19,
+        family: "fabled",
         size: enemy_sizes.LARGE,
         tags: ["living", "beast"],
         stats: {health: 25000, attack: 525, agility: 100, dexterity: 100, intuition: 130, magic: 0, attack_speed: 0.3, defense: 545},
@@ -940,7 +991,8 @@ const enemy_abilites = {
         name: "Unicorn",
         description: "",
         xp_value: 15,
-        rank: 6,
+        rank: 8,
+        family: "fabled",
         tags: ["living", "beast"],
         size: enemy_sizes.MEDIUM,
         stats: {health: 1200, attack: 150, agility: 100, dexterity: 70, magic: 0, intuition: 60, attack_speed: 0.5, defense: 60},
@@ -956,7 +1008,8 @@ const enemy_abilites = {
         name: "Almiraj",
         description: "A large, golden-furred hare with a single spiraling horn. Alone, it flees from anything bigger than itself, but a whole warren will charge at whatever comes too close",
         xp_value: 30,
-        rank: 7,
+        rank: 12,
+        family: "fabled",
         tags: ["living", "beast"],
         stats: {health: 2000, attack: 480, agility: 260, dexterity: 80, intuition: 180, magic: 0, attack_speed: 0.8, defense: 40},
         loot_list: [
@@ -974,7 +1027,8 @@ const enemy_abilites = {
         name: "Starmetal scarab",
         description: "A beetle the size of a boar, drawn to the metal of fallen stars. It grinds the ore with its mandibles, and its shell took on the color, and the hardness, of what it eats",
         xp_value: 140,
-        rank: 9,
+        rank: 16,
+        family: "insect",
         size: enemy_sizes.MEDIUM,
         tags: ["living", "insect"],
         //meteoric metal disrupts magic: about three times as much magic resistance as defense, so a mage needs a weapon here
@@ -989,7 +1043,8 @@ const enemy_abilites = {
         name: "Bone gnawer",
         description: "A hulking scavenger with jaws like millstones. It has fed for ages on the bones of the giants that came to the hollow to die, and sees anyone walking among them as a rival",
         xp_value: 320,
-        rank: 11,
+        rank: 19,
+        family: "beast",
         size: enemy_sizes.LARGE,
         tags: ["living", "beast"],
         stats: {health: 24000, attack: 950, agility: 280, dexterity: 380, intuition: 250, magic: 0, attack_speed: 1.1, defense: 700},
@@ -1003,7 +1058,8 @@ const enemy_abilites = {
         name: "Nightmane",
         description: "A gaunt black horse with a mane of living shadow. It hunts in the darkest parts of the hollow, and the darkness seems to follow it wherever it runs",
         xp_value: 400,
-        rank: 12,
+        rank: 20,
+        family: "fabled",
         size: enemy_sizes.LARGE,
         tags: ["living", "beast"],
         //the shadow it carries swallows part of any spell
@@ -1018,7 +1074,8 @@ const enemy_abilites = {
         name: "Aeon weaver",
         description: "A spider as large as a cart, spinning webs that neither age nor rot. Its threads lash out through time itself, which no armour stops, and its bite numbs the limbs of its prey until they can barely move",
         xp_value: 400,
-        rank: 12,
+        rank: 20,
+        family: "insect",
         size: enemy_sizes.LARGE,
         tags: ["living", "insect"],
         //a caster (M4): about 0.6 of its old physical attack, against the hero's magic resistance
@@ -1044,7 +1101,8 @@ const enemy_abilites = {
         name: "Horned elder",
         description: "The oldest almiraj of the meadow, its fur gone white and its horn as long as a spear. It never flees, and strikes faster than the eye can follow",
         xp_value: 300,
-        rank: 7,
+        rank: 12,
+        family: "fabled",
         size: enemy_sizes.MEDIUM,
         tags: ["living", "beast", "guardian"],
         stats: {health: 3200, attack: 770, agility: 420, dexterity: 150, intuition: 290, magic: 0, attack_speed: 2.2, defense: 65},
@@ -1059,7 +1117,8 @@ const enemy_abilites = {
         name: "Lake matriarch",
         description: "A frog the size of a hut, mother of half the lake. Its mouth is lined with hooked teeth, and its bite leaves wounds that won't close",
         xp_value: 800,
-        rank: 8,
+        rank: 15,
+        family: "aquatic",
         size: enemy_sizes.LARGE,
         tags: ["living", "beast", "guardian"],
         stats: {health: 19200, attack: 800, agility: 400, dexterity: 480, intuition: 160, magic: 0, attack_speed: 0.9, defense: 640},
@@ -1081,7 +1140,8 @@ const enemy_abilites = {
         name: "Starfall colossus",
         description: "A scarab grown for centuries on the heart of the fallen star. Its shell is solid star metal, and every blow against it sends sharp splinters flying",
         xp_value: 1600,
-        rank: 10,
+        rank: 18,
+        family: "insect",
         size: enemy_sizes.LARGE,
         tags: ["living", "insect", "guardian"],
         stats: {health: 30000, attack: 1040, agility: 240, dexterity: 450, intuition: 320, magic: 0, attack_speed: 0.9, defense: 1500}, //defense 1760 before the balance pass of phase F (docs/gameplay.md item 8)
@@ -1101,7 +1161,8 @@ const enemy_abilites = {
         name: "The first weaver",
         description: "The spider that spun the first web of the hollow, before there were kingdoms to forget. Its silk holds time itself still",
         xp_value: 3000,
-        rank: 13,
+        rank: 21,
+        family: "insect",
         size: enemy_sizes.LARGE,
         tags: ["living", "insect", "guardian"],
         //its blows stay physical (the last fight, balanced in phase F of docs/gameplay.md), but time-spun silk turns spells aside
@@ -1125,7 +1186,8 @@ const enemy_abilites = {
         name: "The first weaver (unbound)",
         description: "Free of its web, the first weaver moves faster and hits harder, and its brood answers its call",
         xp_value: 3000,
-        rank: 13,
+        rank: 21,
+        family: "insect",
         size: enemy_sizes.LARGE,
         tags: ["living", "insect", "guardian"],
         stats: {health: 25000, attack: 1800, agility: 700, dexterity: 950, intuition: 700, magic: 0, attack_speed: 2.2, defense: 1000, magic_resistance: 700},
@@ -1150,7 +1212,8 @@ const enemy_abilites = {
         description: "", 
         add_to_bestiary: false,
         xp_value: 1,
-        rank: 4,
+        rank: 5,
+        family: "human",
         tags: ["living", "human"],
         size: enemy_sizes.MEDIUM,
         stats: {health: 300, attack: 50, agility: 20, dexterity: 80, magic: 0, intuition: 20, attack_speed: 0.2, defense: 30},
@@ -1160,7 +1223,8 @@ const enemy_abilites = {
         description: "", 
         add_to_bestiary: false,
         xp_value: 1,
-        rank: 4,
+        rank: 5,
+        family: "human",
         tags: ["living", "human"],
         size: enemy_sizes.MEDIUM,
         stats: {health: 300, attack: 20, agility: 20, dexterity: 50, magic: 0, intuition: 20, attack_speed: 2, defense: 10},
@@ -1168,12 +1232,12 @@ const enemy_abilites = {
     //examiners of the adventurers' guild rank exams (story fights, see "Guild exam (E)" and the next ones in data/locations.js),
     //about as strong as the monsters of the class of the rank they test for
     [
-        {name: "E", rank: 3, stats: {health: 400, attack: 45, agility: 50, dexterity: 55, magic: 0, intuition: 45, attack_speed: 1.3, defense: 25}},
-        {name: "D", rank: 5, stats: {health: 900, attack: 70, agility: 60, dexterity: 70, magic: 0, intuition: 65, attack_speed: 1.4, defense: 45}},
-        {name: "C", rank: 7, stats: {health: 1800, attack: 180, agility: 160, dexterity: 120, magic: 0, intuition: 100, attack_speed: 1.5, defense: 60}},
-        {name: "B", rank: 8, stats: {health: 6000, attack: 550, agility: 200, dexterity: 220, magic: 0, intuition: 220, attack_speed: 1.1, defense: 450}},
-        {name: "A", rank: 9, stats: {health: 12000, attack: 780, agility: 240, dexterity: 270, magic: 0, intuition: 270, attack_speed: 1.1, defense: 600}},
-        {name: "X", rank: 11, stats: {health: 24000, attack: 950, agility: 300, dexterity: 320, magic: 0, intuition: 320, attack_speed: 1.1, defense: 750}},
+        {name: "E", rank: 5, stats: {health: 400, attack: 45, agility: 50, dexterity: 55, magic: 0, intuition: 45, attack_speed: 1.3, defense: 25}},
+        {name: "D", rank: 8, stats: {health: 900, attack: 70, agility: 60, dexterity: 70, magic: 0, intuition: 65, attack_speed: 1.4, defense: 45}},
+        {name: "C", rank: 11, stats: {health: 1800, attack: 180, agility: 160, dexterity: 120, magic: 0, intuition: 100, attack_speed: 1.5, defense: 60}},
+        {name: "B", rank: 14, stats: {health: 6000, attack: 550, agility: 200, dexterity: 220, magic: 0, intuition: 220, attack_speed: 1.1, defense: 450}},
+        {name: "A", rank: 17, stats: {health: 12000, attack: 780, agility: 240, dexterity: 270, magic: 0, intuition: 270, attack_speed: 1.1, defense: 600}},
+        {name: "X", rank: 20, stats: {health: 24000, attack: 950, agility: 300, dexterity: 320, magic: 0, intuition: 320, attack_speed: 1.1, defense: 750}},
     ].forEach(({name, rank, stats}) => {
         enemy_templates[`Guild examiner (${name})`] = new Enemy({
             name: `Guild examiner (${name})`,
@@ -1181,6 +1245,7 @@ const enemy_abilites = {
             add_to_bestiary: false,
             xp_value: 1,
             rank,
+            family: "human",
             tags: ["living", "human"],
             size: enemy_sizes.MEDIUM,
             stats,
@@ -1191,27 +1256,28 @@ const enemy_abilites = {
     //their magic resistance is set, low, rather than the usual share of the defense
     [
         //plated: weapons barely scratch it
-        {id: "Animated armour", rank: 3, tags: ["inanimate", "construct"], size: enemy_sizes.MEDIUM,
+        {id: "Animated armour", rank: 5, family: "construct", tags: ["inanimate", "construct"], size: enemy_sizes.MEDIUM,
          stats: {health: 220, attack: 28, agility: 10, dexterity: 40, magic: 0, intuition: 20, attack_speed: 0.7, defense: 150, magic_resistance: 2}},
         //evasive: blades miss, spells don't
-        {id: "Warded duelist", rank: 5, tags: ["living", "human"], size: enemy_sizes.MEDIUM,
+        {id: "Warded duelist", rank: 8, family: "human", tags: ["living", "human"], size: enemy_sizes.MEDIUM,
          stats: {health: 600, attack: 60, agility: 400, dexterity: 70, magic: 0, intuition: 80, attack_speed: 1.4, defense: 40, magic_resistance: 12}},
         //three at once, evasive, and their fire is magic (M4: a reason for wards)
-        {id: "Conjured wisp", rank: 7, tags: ["inanimate", "construct"], size: enemy_sizes.SMALL, attack_damage_type: "magic",
+        {id: "Conjured wisp", rank: 11, family: "construct", tags: ["inanimate", "construct"], size: enemy_sizes.SMALL, attack_damage_type: "magic",
          stats: {health: 450, attack: 66, agility: 800, dexterity: 130, magic: 0, intuition: 120, attack_speed: 1.6, defense: 60, magic_resistance: 20}},
         //plated
-        {id: "Tower golem", rank: 9, tags: ["inanimate", "construct"], size: enemy_sizes.LARGE,
+        {id: "Tower golem", rank: 17, family: "construct", tags: ["inanimate", "construct"], size: enemy_sizes.LARGE,
          stats: {health: 9000, attack: 650, agility: 80, dexterity: 260, magic: 0, intuition: 260, attack_speed: 0.8, defense: 1600, magic_resistance: 120}},
         //plated and huge, and it strikes with the magic that binds it
-        {id: "Bound construct", rank: 11, tags: ["inanimate", "construct"], size: enemy_sizes.LARGE, attack_damage_type: "magic",
+        {id: "Bound construct", rank: 20, family: "construct", tags: ["inanimate", "construct"], size: enemy_sizes.LARGE, attack_damage_type: "magic",
          stats: {health: 22000, attack: 570, agility: 200, dexterity: 330, magic: 0, intuition: 330, attack_speed: 1, defense: 2600, magic_resistance: 280}},
-    ].forEach(({id, rank, tags, size, stats, attack_damage_type}) => {
+    ].forEach(({id, rank, family, tags, size, stats, attack_damage_type}) => {
         enemy_templates[id] = new Enemy({
             name: id,
             description: "",
             add_to_bestiary: false,
             xp_value: 1,
             rank,
+            family,
             tags,
             size,
             stats,
@@ -1223,7 +1289,8 @@ const enemy_abilites = {
         description: "", 
         add_to_bestiary: false,
         xp_value: 1,
-        rank: 1,
+        rank: 2,
+        family: "construct",
         tags: ["inanimate"],
         size: enemy_sizes.LARGE,
         stats: {health: 10000, attack: 0, agility: 0, dexterity: 0, magic: 0, intuition: 0, attack_speed: 0.000001, defense: 100},
@@ -1234,7 +1301,8 @@ const enemy_abilites = {
         description: "", 
         add_to_bestiary: false,
         xp_value: 1,
-        rank: 5,
+        rank: 8,
+        family: "human",
         tags: ["living", "human"],
         size: enemy_sizes.MEDIUM,
         stats: {health: 400, attack: 60, agility: 60, dexterity: 60, magic: 0, intuition: 60, attack_speed: 2, defense: 30},
@@ -1245,7 +1313,8 @@ const enemy_abilites = {
         description: "It's a mountain goat and it's angry", 
         add_to_bestiary: false,
         xp_value: 1,
-        rank: 6,
+        rank: 8,
+        family: "beast",
         tags: ["living", "beast"],
         size: enemy_sizes.MEDIUM,
         stats: {health: 1200, attack: 150, agility: 100, dexterity: 70, magic: 0, intuition: 60, attack_speed: 0.5, defense: 60},
@@ -1255,7 +1324,8 @@ const enemy_abilites = {
         description: "This was the biggest crab you had ever seen. It's also the smallest crab you had ever seen",  //descriptions of challenge fights aren't visible, but this is a joke based on the fact that the player hasn't seen any other crab enemies yet
         add_to_bestiary: false,
         xp_value: 1,
-        rank: 11,
+        rank: 20,
+        family: "aquatic",
         size: enemy_sizes.LARGE,
         tags: ["living", "beast", "aquatic"],
         stats: {health: 30000, attack: 250, agility: 600, dexterity: 1000, intuition: 70, magic: 0, attack_speed: 1.3, attack_count: 2, defense: 4000},
@@ -1266,7 +1336,8 @@ const enemy_abilites = {
         description: "Graa~! Crab battle!",     //reference to the Metal Gear Solid 3 flash animation "Crab Battle"
         add_to_bestiary: false,
         xp_value: 1,
-        rank: 11,
+        rank: 20,
+        family: "aquatic",
         size: enemy_sizes.LARGE,
         tags: ["living", "beast", "aquatic"],
         stats: {health: 22000, attack: 400, agility: 450, dexterity: 700, intuition: 100, magic: 0, attack_speed: 1.6, attack_count: 2, defense: 2000},
@@ -1278,7 +1349,8 @@ const enemy_abilites = {
         description: "A large, aggressive porcine creature with a tough hide and large tusks",
         xp_value: 30,
         add_to_bestiary: false,
-        rank: 8,
+        rank: 14,
+        family: "beast",
         tags: ["living", "beast"],
         stats: {health: 12000, attack: 600, agility: 80, dexterity: 800, intuition: 100, magic: 0, attack_speed: 0.6, defense: 600},
         loot_list: [
@@ -1301,4 +1373,4 @@ Object.keys(enemy_templates).forEach(enemy_key => {
 });
 
 
-export {Enemy, enemy_templates, enemy_killcount, tags_for_droprate_modifier_skills, enemy_tag_to_skill_mapping, droplist, attack_damage_types};
+export {Enemy, enemy_templates, enemy_killcount, tags_for_droprate_modifier_skills, enemy_tag_to_skill_mapping, droplist, attack_damage_types, enemy_families};

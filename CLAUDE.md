@@ -63,7 +63,8 @@ help.html           in-game help page
 changelog.html      player-facing changelog (collapsible sections per version)
 docs/               design notes (materials.md: materials by monster class and their sources; crafting.md: their recipes and stations;
                     zones.md: the class C to S zones added for the last sources; gameplay.md: the plan of the next
-                    gameplay improvements; magic.md: the plan of magic, in phases M1 to M5, and what each did)
+                    gameplay improvements; magic.md: the plan of magic, in phases M1 to M5, and what each did;
+                    bestiary.md: the plan of the bestiary: sub-tiers, families, traits, spawn tables, knowledge, 45 new creatures, phases B1 to B7)
 build.js            esbuild bundling + version string rewrite in index.html
 locales/english.js  all translatable text (dialogues, UI, skills, locations, achievements...)
 resources/          fonts, images, HackTimer (keeps timers running in background tabs)
@@ -331,9 +332,11 @@ src/
   `config.resonance_achievement_callings`). The limbo's "Resonance" section lists the lives with a calling; past lives, the souls block and
   waking up show it. Lives from before resonance have no calling.
 - **Monster classes and long-term balance** (`src/data/monster_classes.js`): classes F, E, D, C, B, A, S come from the
-  enemy `rank` (F 1–2, E 3–4, D 5–6, C 7, B 8, A 9–10, S 11+), so a new enemy only needs a sensible rank (the verifier
-  requires a whole number of at least 1). Each class has a `soul_value` (souls per kill, ×`config.soul_value_rank_multiplier`
-  per rank above the class's first) and a `soul_threshold`: the hero's **soul class** comes from
+  enemy `rank`. Each class has three **sub-tiers** (`docs/bestiary.md`, B1): ranks 1–3 are F−, F and F+, 4–6 E, 7–9 D, 10–12 C,
+  13–15 B, 16–18 A, 19–21 S (`get_monster_subtier()`, `get_monster_class_label()`: "C+"; the verifier requires a whole number from 1 to
+  `max_monster_rank`, 21). Zone guardians are the + of their class, story and exam opponents the middle one. Each class has a
+  `soul_value` (souls per kill at its lower sub-tier; each sub-tier above takes a third of the geometric step to the next class's,
+  the S ones ×`config.soul_value_rank_multiplier`, see `get_soul_value()`) and a `soul_threshold`: the hero's **soul class** comes from
   `regression_state.total_souls` (spending doesn't lower it). **Soul pressure**: in combat zones (not `ChallengeZone`
   story fights), `get_next_enemies()` multiplies the stats of an enemy whose class is above both the soul class and
   `config.soul_pressure_free_class` (C) by `config.soul_pressure_multipliers`, once per class of difference (one more, and
@@ -348,7 +351,12 @@ src/
   challenges) an S-class soul takes about 3200 h (3600 h without omens) and the first S kill about 550 h; with loop challenges
   (`challenge_soul_bonus`, `challenge_ramp_penalty`, `mastered_challenges`) about 1900–2400 h. The model buys the cheapest upgrade first, so it spreads souls over the attributes. The model doesn't simulate combat: re-run it and check its assumptions after changing souls,
   thresholds, upgrades or challenges. Soul decay is counted per monster kind, so new monsters of a class make that class faster:
-  re-run the model after adding monsters too (the S threshold went from 15M to 18M when the Hollow of ages added three S monsters).
+  re-run the model after adding monsters too (the S threshold went from 15M to 18M when the Hollow of ages added three S monsters, and
+  B, A and S went to 320k, 2.5M and 23.5M with the sub-tiers, which raised the souls of most monsters).
+  **Families** (`enemy_families` in `enemies.js`: beast, bird, reptile, insect, aquatic, fabled, dragon, human, eldritch, construct,
+  spirit, undead): `Enemy.family`, required on bestiary enemies (the verifier checks it), shown in the bestiary tooltip. The bestiary
+  list is grouped by class: `create_new_bestiary_entry()` sorts the entries by rank and rebuilds the `.bestiary_class_header`s
+  ("Class C — 7 of 12 known", out of the bestiary templates of that class).
 - **Gems** (`src/data/gems.js`): six types (ruby, emerald, topaz, sapphire, diamond, amethyst) in seven tiers that match the monster
   classes (Cracked F … Aeonic S); `gem_list` maps each id (`"Cracked ruby"`) to `{type_id, tier_index}`, and `add_gems()` in items.js
   makes their templates (class `Gem`, item_type `"GEM"`, tag `gem`; value ×`config.gem_fuse_count` per tier). An `Equippable` has
@@ -381,7 +389,7 @@ src/
   slope); "Starfall crater" (a hub off the Motherwood, after 2 clears of the Bramble path) with "Crater floor" (Starmetal scarab,
   A), whose clear unlocks mining of meteoric iron ore; "Hollow of ages" (a hub off the Motherwood, after 3 clears of the Miasma
   meadow) with "Giants' boneyard" (Bone gnawer, S; its clear unlocks digging ancient bones, 2 clears unlock the next two),
-  "Nightmane pasture" (Nightmane, S, rank 12) and "Silken galleries" (Aeon weaver, S, rank 12; its clear unlocks mining aeonite
+  "Nightmane pasture" (Nightmane, S, rank 20) and "Silken galleries" (Aeon weaver, S, rank 20; its clear unlocks mining aeonite
   ore and aeon crystals, and the "search the hollow" action, Forging 40–55, which finds the "Timeless forge", the tier 7 station).
   Unlocks go through `rewards_with_clear_requirement` (replayed on load) and `repeatable_reward`, so older saves get them.
 - **Zone guardians** (`docs/gameplay.md` item 8): one `ChallengeZone` per class from C up, opened by 5 clears of the class's zone
