@@ -70,12 +70,14 @@ class Enemy {
         size = "small",
         add_to_bestiary = true,
         tags = [],
-        on_hit = (target, succeeded) => { },
+        on_hit,
         on_damaged = (attacker) => { },
         on_death = (attacker) => { },
         memory_note, //{memory, text}: a translation key shown in the bestiary once the memory is remembered (see data/memories.js)
         book_note, //{book, text}: a translation key shown in the bestiary once the book is read (items.js, book_stats)
         attack_damage_type = "physical", //"magic": its blows are reduced by the hero's magic resistance instead of defense (casters, docs/magic.md M4)
+        traits = [], //ids of enemy_traits (enemy_traits.js, docs/bestiary.md B2), applied in the fight (models/combat.js)
+        habits, //how it lives and hunts: shown in the bestiary once it's observed (bestiary_knowledge.js)
     }) {
                     
         this.name = name;
@@ -117,7 +119,8 @@ class Enemy {
             this.size = size;
         }
 
-        this.on_hit = on_hit;
+        this.on_hit = on_hit || ((target, succeeded) => { });
+        this.has_on_hit = !!on_hit; //the "venomous" trait needs one (enemy_traits.js)
         this.on_damaged = on_damaged;
         this.on_death = on_death;
         //try to limit the usage of those 3
@@ -125,6 +128,8 @@ class Enemy {
         this.memory_note = memory_note;
         this.book_note = book_note;
         this.attack_damage_type = attack_damage_type;
+        this.traits = traits;
+        this.habits = habits;
     }
 
     init() {
@@ -420,6 +425,7 @@ const enemy_abilites = {
         xp_value: 1,
         rank: 1,
         family: "beast",
+        habits: "Driven out of the nests by stronger rats, it roams the fields around the village and bites at anything that might be food",
         size: "small",
         tags: ["living", "beast", "wolf rat"],
         stats: {health: 20, attack: 4, agility: 5, dexterity: 4, magic: 0, intuition: 5, attack_speed: .8, defense: 0, magic_resistance: 1},
@@ -436,6 +442,7 @@ const enemy_abilites = {
         xp_value: 1,
         rank: 1,
         family: "beast",
+        habits: "Lives in large nests deep in the caves and comes out to forage in groups, squealing to call the others",
         size: "small",
         tags: ["living", "beast", "wolf rat"],
         stats: {health: 30, attack: 6, agility: 6, dexterity: 5, intuition: 6, magic: 0, attack_speed: 1, defense: 1, magic_resistance: 3},
@@ -451,6 +458,8 @@ const enemy_abilites = {
         xp_value: 4,
         rank: 2,
         family: "beast",
+        habits: "Leads the foraging groups of its nest. It never fights alone, and the others grow bolder around it",
+        traits: ["pack"],
         size: enemy_sizes.SMALL,
         tags: ["living", "beast", "wolf rat"],
         stats: {health: 80, attack: 32, agility: 30, dexterity: 24, intuition: 24, magic: 0, attack_speed: 1.5, defense: 8, magic_resistance: 8},
@@ -468,6 +477,7 @@ const enemy_abilites = {
         xp_value: 2,
         rank: 2,
         family: "beast",
+        habits: "Lies for days by the pools of mana in the depths, and lashes out with stray sparks when disturbed",
         size: "small",
         tags: ["living", "beast", "wolf rat"],
         stats: {health: 24, attack: 4, agility: 6, dexterity: 5, intuition: 7, magic: 0, attack_speed: 1, defense: 0, magic_resistance: 6},
@@ -484,6 +494,7 @@ const enemy_abilites = {
         xp_value: 15,
         rank: 6,
         family: "beast",
+        habits: "Sleeps across the entrance of the deepest nest and wakes at the faintest smell of an intruder",
         size: enemy_sizes.MEDIUM,
         tags: ["living", "beast", "wolf rat", "monster"],
         stats: {health: 600, attack: 60, agility: 50, dexterity: 50, intuition: 50, magic: 0, attack_speed: 1.2, defense: 30, magic_resistance: 20},
@@ -500,6 +511,8 @@ const enemy_abilites = {
         xp_value: 50,
         rank: 13,
         family: "eldritch",
+        habits: "Never seen leaving the walls it's part of. Those who stay too long near it hear whispers that aren't there",
+        traits: ["unnatural"],
         size: enemy_sizes.LARGE,
         tags: ["living", "beast", "wolf rat", "monster", "eldritch"],
         stats: {health: 4000, attack: 100, agility: 2, dexterity: 120, intuition: 200, magic: 0, attack_speed: 2, attack_count: 4, defense: 20, magic_resistance: 40},
@@ -514,6 +527,8 @@ const enemy_abilites = {
         xp_value: 5,
         rank: 3,
         family: "beast",
+        habits: "Cast out of its pack or the last of one, it follows travellers on the forest road from a distance, waiting for a weakness",
+        traits: ["pack"],
         tags: ["living", "beast"],
         stats: {health: 200, attack: 22, agility: 34, dexterity: 34, intuition: 32, magic: 0, attack_speed: 1, defense: 12},
         loot_list: [
@@ -529,6 +544,8 @@ const enemy_abilites = {
         xp_value: 5,
         rank: 3,
         family: "beast",
+        habits: "Hunts with its siblings at the edge of the forest, learning the ways of the pack",
+        traits: ["pack"],
         tags: ["living", "beast"],
         stats: {health: 150, attack: 25, agility: 34, dexterity: 30, intuition: 24, magic: 0, attack_speed: 1.4, defense: 6},
         loot_list: [
@@ -544,6 +561,8 @@ const enemy_abilites = {
         xp_value: 8,
         rank: 4,
         family: "beast",
+        habits: "Hunts in packs that circle their prey and strike together; a lone wolf is rarely alone for long",
+        traits: ["pack"],
         tags: ["living", "beast"],
         stats: {health: 250, attack: 40, agility: 50, dexterity: 50, intuition: 40, magic: 0, attack_speed: 1.3, defense: 20},
         loot_list: [
@@ -560,6 +579,8 @@ const enemy_abilites = {
         xp_value: 20,
         rank: 10,
         family: "beast",
+        habits: "Rules the deeper forest with a pack of its kind, and drives off any other predator from its hunting grounds",
+        traits: ["pack"],
         tags: ["living", "beast"],
         stats: {health: 1000, attack: 160, agility: 160, dexterity: 70, intuition: 70, magic: 0, attack_speed: 1.4, defense: 30},
         loot_list: [
@@ -578,6 +599,8 @@ const enemy_abilites = {
         xp_value: 30,
         rank: 11,
         family: "beast",
+        habits: "The pack's chosen hunter, sent ahead to bring down the largest prey. The pack is never far behind",
+        traits: ["pack"],
         tags: ["living", "beast"],
         stats: {health: 2000, attack: 240, agility: 130, dexterity: 80, intuition: 90, magic: 0, attack_speed: 1.1, defense: 40},
         loot_list: [
@@ -596,6 +619,8 @@ const enemy_abilites = {
         xp_value: 10,
         rank: 7,
         family: "beast",
+        habits: "Roots in the forest floor from dusk to dawn. Cornered or wounded, it charges blindly at whatever hurt it",
+        traits: ["enrages"],
         tags: ["living", "beast"],
         stats: {health: 600, attack: 50, agility: 30, dexterity: 50, intuition: 60, magic: 0, attack_speed: 1, defense: 35},
         loot_list: [
@@ -613,6 +638,8 @@ const enemy_abilites = {
         xp_value: 20,
         rank: 9,
         family: "beast",
+        habits: "Guards her litter without rest. The more she bleeds, the fiercer she fights",
+        traits: ["enrages"],
         tags: ["living", "beast"],
         stats: {health: 2400, attack: 300, agility: 80, dexterity: 500, intuition: 100, magic: 0, attack_speed: 1.5, defense: 70},
         loot_list: [
@@ -630,6 +657,8 @@ const enemy_abilites = {
         xp_value: 30,
         rank: 12,
         family: "beast",
+        habits: "Keeps to a territory of its own that every other boar avoids, and remembers every wound it ever took",
+        traits: ["enrages"],
         tags: ["living", "beast"],
         stats: {health: 4800, attack: 400, agility: 100, dexterity: 600, intuition: 150, magic: 0, attack_speed: 1, defense: 105},
         loot_list: [
@@ -647,6 +676,7 @@ const enemy_abilites = {
         xp_value: 15,
         rank: 8,
         family: "beast",
+        habits: "Grazes the high slopes in herds and charges anything that climbs up to them, for no reason anyone has found",
         tags: ["living", "beast"],
         size: enemy_sizes.MEDIUM,
         stats: {health: 600, attack: 120, agility: 100, dexterity: 60, magic: 0, intuition: 60, attack_speed: 0.5, defense: 50},
@@ -664,6 +694,7 @@ const enemy_abilites = {
         xp_value: 60,
         rank: 14,
         family: "beast",
+        habits: "Wanders alone through the woods, fishing the streams and raiding hives; it fights when it's surprised",
         tags: ["living", "beast"],
         stats: {health: 6000, attack: 600, agility: 160, dexterity: 200, intuition: 200, magic: 0, attack_speed: 0.8, defense: 500},
         loot_list: [
@@ -681,6 +712,8 @@ const enemy_abilites = {
         xp_value: 80,
         rank: 15,
         family: "aquatic",
+        habits: "Waits half-buried in the mud of the lake shore, and swallows whatever comes in reach. Its skin oozes a numbing poison",
+        traits: ["venomous"],
         tags: ["living", "beast"],
         stats: {health: 12000, attack: 500, agility: 250, dexterity: 300, intuition: 100, magic: 0, attack_speed: 0.8, defense: 400},
         loot_list: [
@@ -720,6 +753,7 @@ const enemy_abilites = {
         xp_value: 20,
         rank: 10,
         family: "insect",
+        habits: "Pours out of the nests in the fields whenever the queen is threatened, biting as one",
         tags: ["living", "insect"],
         stats: {health: 600, attack: 4, agility: 100, dexterity: 200, intuition: 100, magic: 0, attack_speed: 1.5, attack_count: 30, defense: 10},
         size: enemy_sizes.SMALL,
@@ -737,6 +771,7 @@ const enemy_abilites = {
         xp_value: 10,
         rank: 7,
         family: "insect",
+        habits: "Never leaves the heart of her nest unless it's dug up, and relies on her swarm to defend her",
         tags: ["living", "insect"],
         stats: {health: 200, attack: 20, agility: 50, dexterity: 200, intuition: 100, magic: 0, attack_speed: 0.5, defense: 20},
         size: enemy_sizes.SMALL,
@@ -748,6 +783,8 @@ const enemy_abilites = {
         xp_value: 15,
         rank: 8,
         family: "insect",
+        habits: "Darts between the trees of the infested woods hunting smaller insects, and stings anything that comes too close to its eggs",
+        traits: ["flying", "venomous"],
         tags: ["living", "insect"],
         stats: {health: 300, attack: 40, agility: 200, dexterity: 150, intuition: 100, magic: 0, attack_speed: 1.5, defense: 5},
         size: enemy_sizes.SMALL,
@@ -766,6 +803,8 @@ const enemy_abilites = {
         xp_value: 30,
         rank: 9,
         family: "insect",
+        habits: "Keeps to the heart of the infested woods, where the swarm lays its eggs, and dives at intruders from above",
+        traits: ["flying", "venomous"],
         tags: ["living", "insect"],
         stats: {health: 800, attack: 80, agility: 280, dexterity: 200, intuition: 100, magic: 0, attack_speed: 1.1, defense: 10},
         size: enemy_sizes.SMALL,
@@ -784,6 +823,8 @@ const enemy_abilites = {
         xp_value: 10,
         rank: 7,
         family: "human",
+        habits: "Works for whoever pays in the narrow streets of the slums, and never picks a fight without friends nearby",
+        traits: ["pack"],
         tags: ["living", "human"],
         size: enemy_sizes.MEDIUM,
         stats: {health: 500, attack: 60, agility: 60, dexterity: 60, magic: 0, intuition: 60, attack_speed: 1.7, defense: 45},
@@ -795,9 +836,11 @@ const enemy_abilites = {
         xp_value: 30,
         rank: 11,
         family: "aquatic",
+        habits: "Lies on the riverbed, half-hidden in the sand, and claws at whatever wades past. Blades slide off its shell",
+        traits: ["shell"],
         size: enemy_sizes.SMALL,
         tags: ["living", "beast", "aquatic"],
-        stats: {health: 2000, attack: 75, agility: 120, dexterity: 90, intuition: 50, magic: 0, attack_speed: 1.3, attack_count: 2, defense: 145},
+        stats: {health: 2000, attack: 75, agility: 120, dexterity: 90, intuition: 50, magic: 0, attack_speed: 1.3, attack_count: 2, defense: 97, magic_resistance: 22},
         loot_list: [
             {item_name: "Crab meat", chance: 0.02},
             {item_name: "Crab chitin", chance: 0.03},
@@ -810,9 +853,11 @@ const enemy_abilites = {
         xp_value: 50,
         rank: 14,
         family: "aquatic",
+        habits: "Gathers in the waterfall basin to spawn, basking on the warm stones, and is hardly told apart from them",
+        traits: ["shell"],
         size: enemy_sizes.MEDIUM,
         tags: ["living", "beast", "aquatic"],
-        stats: {health: 7000, attack: 160, agility: 180, dexterity: 160, intuition: 120, magic: 0, attack_speed: 1.7, attack_count: 2, defense: 700},
+        stats: {health: 7000, attack: 160, agility: 180, dexterity: 160, intuition: 120, magic: 0, attack_speed: 1.7, attack_count: 2, defense: 467, magic_resistance: 105},
         loot_list: [
             {item_name: "Crab meat", chance: 0.05},
             {item_name: "Crab claw", chance: 0.01},
@@ -827,6 +872,7 @@ const enemy_abilites = {
         xp_value: 150,
         rank: 17,
         family: "reptile",
+        habits: "Floats unseen among the swamp's roots, only its eyes above the water, and strikes in a single lunge",
         size: enemy_sizes.LARGE,
         tags: ["living", "beast", "aquatic"],
         stats: {health: 16750, attack: 830, agility: 250, dexterity: 350, intuition: 120, magic: 0, attack_speed: 1.6, defense: 545},
@@ -843,9 +889,11 @@ const enemy_abilites = {
         xp_value: 250,      //in between alligator and snake because it'll probably take the longest to kill during post-completion grinding
         rank: 18,
         family: "reptile",
+        habits: "Rests at the bottom of the swamp for hours, and snaps at anything that steps on its shell",
+        traits: ["shell"],
         size: enemy_sizes.MEDIUM,
         tags: ["living", "beast", "aquatic"],
-        stats: {health: 22000, attack: 525, agility: 230, dexterity: 220, intuition: 130, magic: 0, attack_speed: 0.9, defense: 1000},
+        stats: {health: 22000, attack: 525, agility: 230, dexterity: 220, intuition: 130, magic: 0, attack_speed: 0.9, defense: 667, magic_resistance: 150},
         loot_list: [
             {item_name: "Turtle meat", chance: 0.02},
             {item_name: "Turtle shell", chance: 0.005},
@@ -859,6 +907,7 @@ const enemy_abilites = {
         xp_value: 300,  //more than alligator and turtle because initially the most dangerous
         rank: 17,
         family: "reptile",
+        habits: "Coils in the branches over the swamp's paths, and drops on its prey before it knows it's there",
         size: enemy_sizes.LARGE,
         tags: ["living", "beast"],
         stats: {health: 12500, attack: 440, agility: 260, dexterity: 460, intuition: 150, magic: 0, attack_speed: 2.7, defense: 385},
@@ -874,6 +923,7 @@ const enemy_abilites = {
         xp_value: 120,
         rank: 16,
         family: "beast",
+        habits: "Claims a whole stretch of the wilds as its own, and is said to never back away from a fight",
         tags: ["living", "beast"],
         stats: {health: 12000, attack: 800, agility: 180, dexterity: 250, intuition: 250, magic: 0, attack_speed: 0.9, defense: 600},
         loot_list: [
@@ -890,6 +940,7 @@ const enemy_abilites = {
         xp_value: 180,
         rank: 18,
         family: "fabled",
+        habits: "Nests in hollow trees of the Motherwood, hunting with an owl's silence and a bear's strength",
         tags: ["living", "beast"],
         stats: {health: 18000, attack: 900, agility: 240, dexterity: 300, intuition: 300, magic: 0, attack_speed: 1, defense: 700},
         loot_list: [
@@ -908,6 +959,7 @@ const enemy_abilites = {
         xp_value: 100,
         rank: 13,
         family: "fabled",
+        habits: "Hides in the treetops for days, perfectly still, until its long arms can reach down and snatch its prey",
         tags: ["living", "beast"],
         stats: {health: 4000, attack: 720, agility: 260, dexterity: 320, intuition: 360, magic: 0, attack_speed: 1.5, defense: 80},
         loot_list: [
@@ -926,6 +978,7 @@ const enemy_abilites = {
         xp_value: 40,
         rank: 9,
         family: "beast",
+        habits: "Hoards nuts in the hollows of the old trees, and defends them with a fury far beyond its size",
         size: enemy_sizes.SMALL,
         tags: ["living", "beast"],
         stats: {health: 800, attack: 320, agility: 300, dexterity: 240, intuition: 240, magic: 0, attack_speed: 3, defense: 80},
@@ -938,6 +991,8 @@ const enemy_abilites = {
         xp_value: 200,
         rank: 17,
         family: "reptile",
+        habits: "Lies in wait among the brambles of the Motherwood, and freezes its prey with a stare before biting",
+        traits: ["venomous"],
         size: enemy_sizes.LARGE,
         tags: ["living", "beast"],
         stats: {health: 18000, attack: 830, agility: 300, dexterity: 400, intuition: 200, magic: 0, attack_speed: 1.6, defense: 545},
@@ -964,6 +1019,8 @@ const enemy_abilites = {
         xp_value: 300,
         rank: 19,
         family: "fabled",
+        habits: "Wanders the miasma meadow with its head low, grazing on poisoned grass. Its breath and its gaze are both deadly",
+        traits: ["venomous"],
         size: enemy_sizes.LARGE,
         tags: ["living", "beast"],
         stats: {health: 25000, attack: 525, agility: 100, dexterity: 100, intuition: 130, magic: 0, attack_speed: 0.3, defense: 545},
@@ -989,10 +1046,11 @@ const enemy_abilites = {
     //TODO unicorn
     enemy_templates["Unicorn"] = new Enemy({
         name: "Unicorn",
-        description: "",
+        description: "A white horse with a single spiraling horn, said to graze the high slopes only on full moon nights. It's no gentler than the goats around it, and much harder to catch",
         xp_value: 15,
         rank: 8,
         family: "fabled",
+        habits: "Seen only on the high slopes under a full moon. By day, nobody knows where it goes",
         tags: ["living", "beast"],
         size: enemy_sizes.MEDIUM,
         stats: {health: 1200, attack: 150, agility: 100, dexterity: 70, magic: 0, intuition: 60, attack_speed: 0.5, defense: 60},
@@ -1001,6 +1059,7 @@ const enemy_abilites = {
             {item_name: "Goat meat", chance: 0.02},
             {item_name: "Mountain goat horn", chance: 0.02},
             {item_name: "Pristine mountain goat horn", chance: 0.0005},
+            {item_name: "Unicorn hair", chance: 0.1},
         ],
     });
 
@@ -1010,6 +1069,7 @@ const enemy_abilites = {
         xp_value: 30,
         rank: 12,
         family: "fabled",
+        habits: "Lives in warrens under the alpine meadow. One flees, but a warren charges together at anything that threatens it",
         tags: ["living", "beast"],
         stats: {health: 2000, attack: 480, agility: 260, dexterity: 80, intuition: 180, magic: 0, attack_speed: 0.8, defense: 40},
         loot_list: [
@@ -1029,11 +1089,13 @@ const enemy_abilites = {
         xp_value: 140,
         rank: 16,
         family: "insect",
+        habits: "Burrows in the crater floor, grinding the star metal. Blades glance off its shell, but a heavy blow can crack it",
+        traits: ["shell"],
         size: enemy_sizes.MEDIUM,
         tags: ["living", "insect"],
         //meteoric metal disrupts magic: about three times as much magic resistance as defense, so a mage needs a weapon here
         //(a mage kills it at about half the speed of a weapon user, combat_balance.js)
-        stats: {health: 9000, attack: 650, agility: 150, dexterity: 280, intuition: 200, magic: 0, attack_speed: 1, defense: 1100, magic_resistance: 3400},
+        stats: {health: 9000, attack: 650, agility: 150, dexterity: 280, intuition: 200, magic: 0, attack_speed: 1, defense: 733, magic_resistance: 3400},
         loot_list: [
             {item_name: "Meteoric iron ore", chance: 0.03},
         ],
@@ -1045,6 +1107,7 @@ const enemy_abilites = {
         xp_value: 320,
         rank: 19,
         family: "beast",
+        habits: "Spends its life cracking the giants' bones for their marrow, and treats any intruder as one more meal",
         size: enemy_sizes.LARGE,
         tags: ["living", "beast"],
         stats: {health: 24000, attack: 950, agility: 280, dexterity: 380, intuition: 250, magic: 0, attack_speed: 1.1, defense: 700},
@@ -1060,6 +1123,7 @@ const enemy_abilites = {
         xp_value: 400,
         rank: 20,
         family: "fabled",
+        habits: "Grazes in the darkest corners of the hollow and hunts whatever strays from the light",
         size: enemy_sizes.LARGE,
         tags: ["living", "beast"],
         //the shadow it carries swallows part of any spell
@@ -1076,6 +1140,7 @@ const enemy_abilites = {
         xp_value: 400,
         rank: 20,
         family: "insect",
+        habits: "Spins its webs across the galleries of the hollow, and waits for prey to be caught in their unchanging threads",
         size: enemy_sizes.LARGE,
         tags: ["living", "insect"],
         //a caster (M4): about 0.6 of its old physical attack, against the hero's magic resistance
@@ -1103,6 +1168,7 @@ const enemy_abilites = {
         xp_value: 300,
         rank: 12,
         family: "fabled",
+        habits: "Watches over the meadow's warrens from the highest rock, and comes down only when one of them is in danger",
         size: enemy_sizes.MEDIUM,
         tags: ["living", "beast", "guardian"],
         stats: {health: 3200, attack: 770, agility: 420, dexterity: 150, intuition: 290, magic: 0, attack_speed: 2.2, defense: 65},
@@ -1119,6 +1185,7 @@ const enemy_abilites = {
         xp_value: 800,
         rank: 15,
         family: "aquatic",
+        habits: "Lies at the deepest point of the lake, and rises only when the lake's frogs are threatened",
         size: enemy_sizes.LARGE,
         tags: ["living", "beast", "guardian"],
         stats: {health: 19200, attack: 800, agility: 400, dexterity: 480, intuition: 160, magic: 0, attack_speed: 0.9, defense: 640},
@@ -1142,6 +1209,7 @@ const enemy_abilites = {
         xp_value: 1600,
         rank: 18,
         family: "insect",
+        habits: "Has not left the heart of the crater for centuries, feeding on the fallen star itself",
         size: enemy_sizes.LARGE,
         tags: ["living", "insect", "guardian"],
         stats: {health: 30000, attack: 1040, agility: 240, dexterity: 450, intuition: 320, magic: 0, attack_speed: 0.9, defense: 1500}, //defense 1760 before the balance pass of phase F (docs/gameplay.md item 8)
@@ -1163,6 +1231,7 @@ const enemy_abilites = {
         xp_value: 3000,
         rank: 21,
         family: "insect",
+        habits: "Sleeps at the center of the oldest web of the hollow, holding together what time would unravel",
         size: enemy_sizes.LARGE,
         tags: ["living", "insect", "guardian"],
         //its blows stay physical (the last fight, balanced in phase F of docs/gameplay.md), but time-spun silk turns spells aside

@@ -3,6 +3,7 @@ import { activities } from "./activities.js";
 import { character } from "./data/character.js";
 import { dialogues } from "./data/dialogues.js";
 import { enemy_templates, attack_damage_types, enemy_families } from "./enemies.js";
+import { enemy_traits } from "./enemy_traits.js";
 import { item_templates, book_stats, book_effect_kinds, Weapon } from "./items.js";
 import { locations } from "./data/locations.js";
 import { skills, skill_categories, weapon_type_to_skill, skill_stat_multipliers } from "./data/skills.js";
@@ -45,6 +46,8 @@ import { stat_names } from "./misc.js";
 const trc = 1000000; //time rounding precision
 
 const valid_moon_phases = ["Full", "Waning", "New", "Waxing"];
+//conditions a spawn of a combat zone can have (docs/bestiary.md, B2): the time, the weather and the state of the world
+const spawn_condition_keys = ["hours", "season", "moon_phase", "day_of_week", "weather", "world_events", "regression", "flags"];
 const valid_days_of_week = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 /**
@@ -76,6 +79,14 @@ function verify_time_conditions(conditions) {
                 });
             });
         });
+        if(condition.season) {
+            //one season, not a list (process_conditions() compares it with getSeason())
+            ["yes", "not"].forEach(rule => {
+                if(condition.season[rule] !== undefined && !seasons.includes(condition.season[rule])) {
+                    issues.push(`invalid season ${rule} "${condition.season[rule]}" (should be one of: ${seasons.join(", ")})`);
+                }
+            });
+        }
         if(condition.hours) {
             const {from, to} = condition.hours;
             if(!(from >= 0 && from < 24 && to >= 0 && to <= 24)) {
@@ -492,6 +503,43 @@ function Verify_Game_Objects() {
                 }
             }
 
+            //spawn tables (docs/bestiary.md, B2): weights, condition keys, and an entry that comes out whatever the conditions
+            const spawn_entries = [...(location.enemy_spawns || []).map(spawn => ({spawn, text: `enemy "${spawn.enemy}"`})),
+                ...(location.enemy_groups_list || []).map((group, index) => ({spawn: group, text: `enemy group ${index}`}))];
+            spawn_entries.forEach(({spawn, text}) => {
+                if(typeof spawn.weight !== "number" || !(spawn.weight > 0) || !Number.isFinite(spawn.weight)) {
+                    console.error(`Location "${key}": the spawn weight of ${text} should be a number above 0, not "${spawn.weight}"`);
+                    has_issue = true;
+                }
+                if(spawn.conditions) {
+                    Object.keys(spawn.conditions).filter(condition_key => !spawn_condition_keys.includes(condition_key)).forEach(condition_key => {
+                        console.error(`Location "${key}": the spawn of ${text} has the condition "${condition_key}", which spawns don't take (only ${spawn_condition_keys.join(", ")})`);
+                        has_issue = true;
+                    });
+                    verify_time_conditions([spawn.conditions]).forEach(issue => {
+                        console.error(`Location "${key}": the spawn of ${text} has ${issue}`);
+                        has_issue = true;
+                    });
+                }
+                if(spawn.conditions_text && !translations[language]?.[spawn.conditions_text]) {
+                    console.error(`Location "${key}": the spawn of ${text} has no translation for its conditions_text "${spawn.conditions_text}"`);
+                    has_issue = true;
+                }
+            });
+            const unconditional = (spawn) => !spawn.conditions || !Object.keys(spawn.conditions).length;
+            if(location.enemy_spawns?.length && !location.enemy_spawns.some(unconditional)) {
+                console.error(`Location "${key}": every entry of its enemies_list has conditions, so nothing comes out when none holds`);
+                has_issue = true;
+            }
+            if(location.enemy_groups_list?.length && location.is_enemy_groups_list_random && !location.enemy_groups_list.some(unconditional)) {
+                console.error(`Location "${key}": every group of its enemy_groups_list has conditions, so nothing comes out when none holds`);
+                has_issue = true;
+            }
+            if(location.enemy_groups_list?.length && !location.is_enemy_groups_list_random && location.enemy_groups_list.some(group => !unconditional(group))) {
+                console.error(`Location "${key}": its enemy groups come in order, so they can't have conditions`);
+                has_issue = true;
+            }
+
             if(location.first_reward) {
                 if(!verify_rewards(location.first_reward, "location", key)){
                     //has_issue = true;
@@ -566,6 +614,30 @@ function Verify_Game_Objects() {
             has_issue = true;
         }
 
+        //traits (docs/bestiary.md, B2): known ids, once each; a venomous one poisons through its on_hit
+        if(!Array.isArray(enemy.traits)) {
+            console.error(`Enemy "${key}" has traits that aren't an array of trait ids`);
+            has_issue = true;
+        } else {
+            enemy.traits.forEach((trait_id, index) => {
+                if(!enemy_traits[trait_id]) {
+                    console.error(`Enemy "${key}" has a non-existent trait "${trait_id}" (should be one of: ${Object.keys(enemy_traits).join(", ")})`);
+                    has_issue = true;
+                } else if(enemy.traits.indexOf(trait_id) !== index) {
+                    console.error(`Enemy "${key}" has the trait "${trait_id}" twice`);
+                    has_issue = true;
+                }
+            });
+            if(enemy.traits.includes("venomous") && !enemy.has_on_hit) {
+                console.error(`Enemy "${key}" is venomous but has no on_hit to poison with`);
+                has_issue = true;
+            }
+        }
+        if(enemy.habits !== undefined && (typeof enemy.habits !== "string" || !enemy.habits.length)) {
+            console.error(`Enemy "${key}" has habits that aren't a text`);
+            has_issue = true;
+        }
+
         //what the hero remembers of the fight, shown in the bestiary with the memory
         if(enemy.memory_note) {
             if(!memories[enemy.memory_note.memory]) {
@@ -574,6 +646,16 @@ function Verify_Game_Objects() {
             }
             if(!translations[language]?.[enemy.memory_note.text]) {
                 console.error(`Enemy "${key}" has no translation provided for its bestiary note ("${enemy.memory_note.text}") for your chosen language "${language}"`);
+                has_issue = true;
+            }
+        }
+
+        //every bestiary enemy comes out in at least one combat zone (the unicorn had a template and no zone before B2)
+        if(enemy.add_to_bestiary) {
+            const is_spawned = Object.values(locations).some(location => location.tags?.["combat_zone"]
+                && [...(location.enemies_list || []), ...(location.enemy_groups_list || []).flatMap(group => group.enemies)].includes(key));
+            if(!is_spawned) {
+                console.error(`Enemy "${key}" is in the bestiary, but no combat zone spawns it`);
                 has_issue = true;
             }
         }

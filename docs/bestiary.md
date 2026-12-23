@@ -411,3 +411,46 @@ Each phase is one pull request with its tests, docs and changelog.
   18M to 320k, 2.5M and 23.5M: `balance_report()` gives an S soul at 3240 h and the first S kill at 536 h (3240 h and 539 h before).
 - **Saves**: nothing new is saved (ranks and families are content).
 - **Test**: `t_bestiaryA` (29 checks).
+
+## Done (B2)
+
+- **Spawn tables** (`CombatZone`, `src/models/location.js`): an entry of `enemies_list` is an enemy id or `{enemy, weight = 1, conditions,
+  conditions_text}`, one of `enemy_groups_list` `{enemies, weight = 1, conditions, conditions_text}`. The zone keeps them in `enemy_spawns`;
+  `enemies_list` is now an accessor that gives the ids (as before) and replaces the table when it's assigned, so older code that reads or
+  assigns it still works. `get_next_enemies({context})` draws each enemy (or a random group) by weight among the entries whose conditions
+  hold (`process_conditions()`); without a context only the unconditional ones come out. `set_new_combat()` passes `get_context()`.
+  `get_farmable_enemy_ids()` gives what comes out whatever the conditions: the combat model and the omens use it, so a creature of full
+  moon nights isn't a farming target. Night is `hours: {from: 20, to: 4}`, as `night_time` in `game_time.js`.
+- **The unicorn** comes out on the Gentle mountain slope on full moon nights (weight 0.05: about one creature in 21 then), with a
+  description, its habits and ★ Unicorn hair (10%, a material with the `trophy` tag, so the altar takes it; its recipe waits for B5).
+  Its stats are unchanged.
+- **Traits** (`src/enemy_traits.js`): the ten of the table, each with a name and a description, and `traits` on the Enemy. The fight
+  (`models/combat.js`) applies them: pack (+10% attack for each other pack hunter *of its family* still standing) and enrages in
+  `setAttackLoop()`; regenerates when it acts; flying (evasion) and shell (defense) against the hero's blows, from the weapon type of the
+  blow (a spear against flying, a hammer against a shell; spells and magic blows go through a shell); ambush on its first blow of the
+  fight; drains after its damage; rises again when it would fall; unnatural through the hero's stat source `enemy_traits`
+  (`Hero.setEnemyTraitPenalties()`), updated when the fight starts, when an unnatural creature falls and when the fight ends. Venomous is
+  the name of what its `on_hit` already does (the verifier requires one). Assigned as in the plan: pack (elite wolf rat, the three
+  wolves, slums thug, direwolf, direwolf hunter), enrages (the three boars), flying and venomous (the dragonflies), shell (river crab,
+  stone crab, starmetal scarab, snapping turtle), venomous (frog, basilisk, catoblepas), unnatural (wall rat).
+- **Shell compensation**: the four shelled creatures lost a third of their defense (×1.5 gives it back against blows) and keep their
+  magic resistance as an explicit value, so a sword sees the same defense as before, spells the same resistance, and a hammer does
+  better.
+- **Knowledge** (`src/bestiary_knowledge.js`): `knowledge_levels` (unknown, encountered 1, observed 10, studied 50, mastered 200) from
+  `enemy_killcount`; nothing is saved. Studied +5% damage, mastered +10% and 10% less damage taken, next to the nemesis multiplier in
+  `doCombatAction()`.
+- **Bestiary**: each entry has a mark per level past encountered (◆ observed, ◆◆ studied, ◆◆◆ mastered) and its tooltip gives the level,
+  the kills to the next one, the habits (`habits`, a line on every bestiary creature, from observed), its traits (named, then explained
+  from observed) and where it lives ("Lives in", with when it comes out and "rare" from observed: `describe_spawn_conditions()`, or a
+  spawn's `conditions_text`). A creature never killed that lives in a zone the hero can reach (the zone open and its parent unlocked)
+  shows as "???" with its class, family and zones (`update_bestiary_unknown_entries()`, on startup and on each unlock). The class headers
+  count the known ones and the mastered ones, and a line on top counts the known kinds of each family.
+- **Zones**: the travel choice to a combat zone and the zone's name, inside it, have a tooltip with the creatures known to live there
+  (and when they come out, once observed) and how many are still unknown (`get_zone_creatures_html()`).
+- **Model** (`combat_balance.js`): a shell multiplies the defense against sword blows (`get_blow_defense()`), regeneration and rising
+  again add health at the frontier (`get_effective_health()`, `assumptions.enemy_actions_per_hero_action`). With the compensation, the
+  goals of `docs/magic.md` all hold (38 of 38). The soul model doesn't change (ranks didn't).
+- **Verifier**: spawn weights (a number above 0), spawn condition keys (hours, season, moon_phase, day_of_week, weather, world_events,
+  regression, flags) and their values (seasons are checked now), an unconditional entry in every zone (groups in order can't have
+  conditions), every bestiary enemy spawned by a combat zone, known traits (once each), venomous with an `on_hit`, habits as text.
+- **Saves**: nothing new is saved.

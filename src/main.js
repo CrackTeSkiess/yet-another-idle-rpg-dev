@@ -78,7 +78,7 @@ import { end_activity_animation,
          show_play_button,
          set_loading_screen_warnings_warning,
          fill_action_box,
-         update_bestiary_entry_killcount,
+         update_bestiary_entry_killcount, update_bestiary_unknown_entries,
          update_bestiary_entry_tooltip,
          set_play_button_text,
          create_floating_effect,
@@ -2567,7 +2567,7 @@ function set_new_combat({enemies} = {}) {
         return;
     }
 
-    enemies ||= current_location.get_next_enemies();
+    enemies ||= current_location.get_next_enemies({context: get_context()}); //conditional spawns (docs/bestiary.md, B2)
 
     reset_spell_cooldowns(); //cooldowns of spells last one fight (magic.js)
     current_combat = new Combat({attackers: [character], defenders: enemies});
@@ -3093,6 +3093,9 @@ function unlock_location({location, skip_message}) {
     if(!location.isUnlocked()){
         location.setUnlocked();
         was_unlocked = true;
+        if(has_game_started) {
+            update_bestiary_unknown_entries(); //the creatures of the zones it opens show as "???" in the bestiary (docs/bestiary.md, B2)
+        }
         if(!skip_message) {
             const message = location.unlock_text || `Unlocked location "${location.name}"`;
             log_message(message, "location_unlocked");
@@ -4825,8 +4828,9 @@ function get_omen_text(omen) {
  * @returns {Array} [{name, class_index}] of the monsters in the bestiary that can still be fought outside of story fights, for omens
  */
 function get_omen_known_enemies() {
+    //what comes out whatever the conditions (the unicorn of full moon nights is left out, docs/bestiary.md B2)
     const farmable = new Set(Object.values(locations).filter(location => !location.is_challenge)
-                            .flatMap(location => [...(location.enemies_list || []), ...(location.enemy_groups_list || []).flatMap(group => group.enemies)]));
+                            .flatMap(location => location.get_farmable_enemy_ids?.() || []));
     return Object.keys(enemy_killcount).filter(enemy_id => farmable.has(enemy_id) && enemy_templates[enemy_id])
                     .map(enemy_id => ({name: enemy_id, class_index: get_monster_class(enemy_templates[enemy_id].rank).index}));
 }
@@ -8420,6 +8424,7 @@ function run() {
     catch_up_memories();
     catch_up_finished_textlines();
     catch_up_mages_exam_unlocks();
+    update_bestiary_unknown_entries(); //creatures of the unlocked zones never killed show as "???" (docs/bestiary.md, B2)
     update_displayed_guilds();
     update_displayed_mana();
     update_displayed_spells();
@@ -8606,8 +8611,8 @@ function set_game_speed(multiplier) {
 function get_combat_balance_data() {
     const zone_enemies = new Set();
     Object.values(locations).forEach(location => {
-        (location.enemies_list || []).forEach(enemy_id => zone_enemies.add(enemy_id));
-        (location.enemy_groups_list || []).forEach(group => (group.enemies || []).forEach(enemy_id => zone_enemies.add(enemy_id)));
+        //what can be farmed: the creatures that only come out at times (the unicorn of full moon nights) are left out
+        (location.get_farmable_enemy_ids?.() || []).forEach(enemy_id => zone_enemies.add(enemy_id));
     });
     const enemies = Object.values(enemy_templates).filter(enemy => enemy.add_to_bestiary && zone_enemies.has(enemy.name)).map(enemy => ({
         name: enemy.name,
@@ -8616,6 +8621,8 @@ function get_combat_balance_data() {
         defense: enemy.stats.defense,
         own_magic_resistance: enemy.has_own_magic_resistance ? enemy.stats.magic_resistance : null,
         attack: enemy.stats.attack,
+        attack_speed: enemy.stats.attack_speed,
+        traits: [...(enemy.traits || [])], //shell, regenerates, rises again (enemy_traits.js) change the fight in the model
         guardian: !!enemy.tags.guardian,
     }));
 
