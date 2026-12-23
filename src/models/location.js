@@ -488,6 +488,11 @@ class CombatZone extends BaseLocation {
             }
 
             const newEnemy = new Enemy({...enemy, stats});
+            //a trait with conditions (trait_conditions, docs/bestiary.md B4) is only there when they hold now; without a context, never
+            if(Object.keys(enemy.trait_conditions || {}).length) {
+                newEnemy.traits = enemy.traits.filter(trait_id => !enemy.trait_conditions[trait_id]
+                                                                || (!!context && process_conditions([enemy.trait_conditions[trait_id]], context) >= 1));
+            }
             newEnemy.soul_pressure = soul_pressure;
             newEnemy.is_alive = true
             newEnemy.init();

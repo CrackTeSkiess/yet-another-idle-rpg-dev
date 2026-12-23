@@ -493,3 +493,33 @@ Each phase is one pull request with its tests, docs and changelog.
   sewers) are unlocked from the start, behind the Town outskirts.
 - **Saves**: nothing new is saved. The soul model doesn't move (S soul at about 3240 h, first S kill at about 536 h): the new creatures
   are F and E.
+
+## Done (B4)
+
+- **Nine creatures of classes D and C** (`src/enemies.js`, after the B3 creatures): the tables above, each with a description, its
+  habits, its family and its traits, inside the band of its sub-tier. Classes D and C now hold 12 creatures each, 10 of them farmable
+  (C counts 13 in the bestiary headers, the horned elder included).
+- **Conditional traits**: a template takes `trait_conditions: {trait_id: conditions}` (the condition keys of a spawn). When the
+  creature comes out, `CombatZone.get_next_enemies()` keeps such a trait only if its conditions hold with the context (none without
+  one), so the stag only enrages in autumn. The bestiary says when ("Enrages (in autumn)"), and the verifier checks that the trait is
+  one of the creature's and that the keys are spawn keys.
+- **Habitats with several entries**: a creature can have several entries in a zone (the kelpie in the rain, and at night; the snow
+  leopard always, and more in winter). `get_enemy_habitats()` makes one habitat of them, with all its entries (`spawns`) and their
+  share together, and the bestiary reads "in the rain or at night", or "more in winter" when an unconditional entry sits next to
+  conditional ones.
+- **Spawns in existing zones**: Forest clearing (stags, weight 0.25; a wolpertinger from 18:00 to 21:00, weight 0.03, about 2.5% of
+  what comes out at dusk), Gang hideout (the enforcer and two thugs every fifth group; that group is no harder than four or five thugs,
+  as the enforcer doesn't hunt in a pack, but he enrages), Riverbank shore (giant pikes, weight 0.3; the kelpie, 0.1 in the rain and 0.1
+  at night) and Alpine meadow (yales, 0.4; snow leopards, 0.15, and 0.25 more in winter).
+- **Canyon ledges** (`src/data/locations.js`): off Carya Canyon, 60 minutes away, class C, 40 groups of 2–3, 2500 xp on the first clear
+  and 1000 after. Bonnacons always, leucrotas at night (weight 1.5). The Precarious tree bridge is a challenge fought once, so it opens
+  the ledges through a `first_reward`, which is replayed on load: saves that crossed the bridge before get them.
+- **Items and effects**: Wolpertinger antler (200) and Kelpie mane (350), trophies. The bonnacon's hits leave "Caustic burns" one time
+  in four (25 health a minute for 10 minutes, a `debuff`, not a poison). The giant pike drops "Pike", the fish, rather than crab meat.
+  The kelpie strikes with magic and has its own magic resistance (120).
+- **Balance**: the combat model reads each class's median defense, so the C creatures keep it at 40 (snow leopard 40) and stay out of
+  the "armoured" group unless they belong there (the yale 75 and the bonnacon 70, under twice the median): the goals of `docs/magic.md`
+  still hold (38 of 38), with the same C ratios as before. The Forest clearing's daytime spawns deal about 6% more damage per second
+  than boars alone. The soul model moves a little, as new monsters of a class make it faster (decay is per kind): S soul at about
+  3180 h (3240 before), first S kill at about 514 h (536); the thresholds are left as they are.
+- **Saves**: nothing new is saved.

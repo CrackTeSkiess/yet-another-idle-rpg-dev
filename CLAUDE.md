@@ -360,17 +360,20 @@ src/
   ("Class C — 7 of 12 known, 1 mastered", out of the bestiary templates of that class) and the family counts on top.
   **Spawn tables** (B2): a `CombatZone`'s `enemies_list` entries are ids or `{enemy, weight, conditions, conditions_text}`, its
   `enemy_groups_list` entries `{enemies, weight, conditions}`; the zone keeps them in `enemy_spawns`, and `enemies_list` is an accessor
-  (ids when read, a new table when assigned). `get_next_enemies({context})` draws by weight among the entries whose conditions hold (time,
+  (ids when read, a new table when assigned: to put a table back, save and restore `enemy_spawns`, or the conditions are lost). A creature
+  can have several entries in a zone (B4: the kelpie in the rain, and at night). `get_next_enemies({context})` draws by weight among the entries whose conditions hold (time,
   weather, world events, regression, flags; the verifier checks the keys and that each zone keeps an unconditional entry);
   `set_new_combat()` passes `get_context()`. `get_farmable_enemy_ids()` leaves out what only comes out at times (the unicorn, full moon
   nights on the Gentle mountain slope): the combat model and the omens use it. **Traits** (`src/enemy_traits.js`, `Enemy.traits`): pack,
   flying, shell, regenerates, enrages, venomous (a name for its `on_hit`), drains, ambush, rises again, unnatural; `Combat` applies them
   (`setAttackLoop()`, `doAttackLoop()`, `doCombatAction()`; unnatural through the hero's `enemy_traits` stat source,
-  `updateUnnaturalPresence()`). A shell gives ×1.5 defense against blows but not a hammer's nor magic, so the shelled creatures carry
+  `updateUnnaturalPresence()`). `trait_conditions: {trait_id: conditions}` (spawn keys) makes a trait conditional: `get_next_enemies()`
+  keeps it only when they hold with the context (the stag enrages in autumn). A shell gives ×1.5 defense against blows but not a hammer's nor magic, so the shelled creatures carry
   two thirds of their old defense and an explicit magic resistance. **Knowledge** (`src/bestiary_knowledge.js`): levels from
   `enemy_killcount` (encountered 1, observed 10, studied 50, mastered 200; nothing saved); studied and mastered give damage bonuses next to
   the nemesis multiplier. The bestiary shows the level (◆ marks), and from observed the `habits` line, the traits explained and when the
-  creature comes out (`describe_spawn_conditions()`); a creature never killed of a zone the hero can reach (linked to where the hero is
+  creature comes out (`describe_spawn_conditions()`; `get_enemy_habitats()` makes one habitat of a creature's entries in a zone: "in the
+  rain or at night", "more in winter"); a creature never killed of a zone the hero can reach (linked to where the hero is
   through open places, `get_reachable_location_ids()`) shows as "???" (`update_bestiary_unknown_entries()`, on startup and on unlocks).
   Combat zones' tooltips list their known creatures (`get_zone_creatures_html()`). The combat model counts shell, regeneration and rising
   again (`get_blow_defense()`, `get_effective_health()`). **Stat bands** (B3): `monster_stat_bands` in `monster_classes.js` gives each rank
@@ -379,6 +382,8 @@ src/
   inside their band, then re-run `magic_balance_report()`: the class medians of defense and health move with each creature (B3's E
   creatures were tuned to keep them). B3 content: 16 F and E creatures in the older zones and in "Bandit camp" (Forest road, after 2 clears
   of the Deep forest), "Town sewers" (Slums) and "Rocky ledge" (Mountain path); the "Snakebite remedy" (holding 5 viper venoms teaches it).
+  B4 content: 9 D and C creatures in the Forest clearing, Gang hideout, Riverbank shore and Alpine meadow, and "Canyon ledges" (Carya Canyon,
+  opened by the Precarious tree bridge's `first_reward`, replayed on load); the C creatures keep the class's median defense at 40.
 - **Gems** (`src/data/gems.js`): six types (ruby, emerald, topaz, sapphire, diamond, amethyst) in seven tiers that match the monster
   classes (Cracked F … Aeonic S); `gem_list` maps each id (`"Cracked ruby"`) to `{type_id, tier_index}`, and `add_gems()` in items.js
   makes their templates (class `Gem`, item_type `"GEM"`, tag `gem`; value ×`config.gem_fuse_count` per tier). An `Equippable` has

@@ -6345,8 +6345,8 @@ function get_reachable_location_ids() {
 /**
  * @param {String} enemy_id
  * @param {Set} [reachable] from get_reachable_location_ids(), when it's called for many creatures
- * @returns {Array} [{location, spawn, share}] the combat zones the hero can go to where it comes out: its spawn entry (or the first group
- *                  with it) and the share of the zone's spawn weight it has
+ * @returns {Array} [{location, spawn, spawns, share}] the combat zones the hero can go to where it comes out: its spawn entries (or the
+ *                  groups with it; spawn is the first) and the share of the zone's spawn weight they have
  */
 function get_enemy_habitats(enemy_id, reachable = get_reachable_location_ids()) {
     const habitats = [];
@@ -6354,14 +6354,17 @@ function get_enemy_habitats(enemy_id, reachable = get_reachable_location_ids()) 
         if(!location.tags?.combat_zone || !reachable.has(location.id)) {
             return;
         }
-        const spawn = location.enemy_spawns?.find(entry => entry.enemy === enemy_id);
-        const group = (location.enemy_groups_list || []).find(entry => entry.enemies.includes(enemy_id));
-        if(!spawn && !group) {
+        //all its entries there: a creature can have several (B4: the kelpie in the rain or at night, the snow leopard more in winter)
+        const spawns = (location.enemy_spawns || []).filter(entry => entry.enemy === enemy_id);
+        const groups = (location.enemy_groups_list || []).filter(entry => entry.enemies.includes(enemy_id));
+        if(!spawns.length && !groups.length) {
             return;
         }
-        const entries = spawn ? location.enemy_spawns : location.enemy_groups_list;
+        const own = spawns.length ? spawns : groups;
+        const entries = spawns.length ? location.enemy_spawns : location.enemy_groups_list;
         const total = entries.reduce((sum, entry) => sum + entry.weight, 0);
-        habitats.push({location, spawn: spawn || group, share: total > 0 ? (spawn || group).weight / total : 1});
+        const weight = own.reduce((sum, entry) => sum + entry.weight, 0);
+        habitats.push({location, spawn: own[0], spawns: own, share: total > 0 ? weight / total : 1});
     });
     return habitats;
 }
@@ -6439,7 +6442,11 @@ function describe_habitat(habitat, with_details) {
     if(!with_details) {
         return habitat.location.name;
     }
-    const details = [describe_spawn_conditions(habitat.spawn), habitat.share <= 0.1 ? "rare" : ""].filter(text => text);
+    //several entries: "in the rain or at night"; an unconditional one next to conditional ones: "more in winter"
+    const texts = (habitat.spawns || [habitat.spawn]).map(spawn => describe_spawn_conditions(spawn));
+    const conditional = [...new Set(texts.filter(text => text))];
+    const when = !conditional.length ? "" : (texts.every(text => text) ? conditional.join(" or ") : "more " + conditional.join(" or "));
+    const details = [when, habitat.share <= 0.1 ? "rare" : ""].filter(text => text);
     return habitat.location.name + (details.length ? ` (${details.join(", ")})` : "");
 }
 
@@ -6567,7 +6574,9 @@ function create_bestiary_entry_tooltip(enemy_name) {
     if(enemy.traits?.length) {
         tooltip_traits.classList.add("bestiary_traits");
         if(is_observed) {
-            insert_HTML(tooltip_traits, "<br>Traits:<br>" + enemy.traits.map(trait_id => `- ${enemy_traits[trait_id].name}: ${enemy_traits[trait_id].description}`).join("<br>"));
+            //a trait with conditions (trait_conditions, B4) says when it has it, e.g. "Enrages (in autumn)"
+            const when = (trait_id) => enemy.trait_conditions?.[trait_id] ? ` (${describe_spawn_conditions({conditions: enemy.trait_conditions[trait_id]})})` : "";
+            insert_HTML(tooltip_traits, "<br>Traits:<br>" + enemy.traits.map(trait_id => `- ${enemy_traits[trait_id].name}${when(trait_id)}: ${enemy_traits[trait_id].description}`).join("<br>"));
         } else {
             insert_HTML(tooltip_traits, "<br>Traits: " + enemy.traits.map(trait_id => enemy_traits[trait_id].name).join(", ")
                                         + ` <span class="bestiary_hint">(observe it to learn more)</span>`);

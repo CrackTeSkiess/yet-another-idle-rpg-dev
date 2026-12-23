@@ -933,7 +933,8 @@ There's another gate on the wall in front of you, but you have a strange feeling
 
     locations["Forest clearing"] = new CombatZone({
         description: "A surprisingly big clearing hidden in the northern part of the forest, covered with very tall grass and filled with a mass of wild boars",
-        enemies_list: ["Boar"],
+        //docs/bestiary.md, B4: stags among the boars, and at dusk, rarely, a wolpertinger
+        enemies_list: ["Boar", {enemy: "Stag", weight: 0.25}, {enemy: "Wolpertinger", weight: 0.03, conditions: {hours: {from: 18, to: 21}}}],
         enemy_count: 50,
         enemy_group_size: [4,7],
         is_unlocked: false,
@@ -982,6 +983,10 @@ There's another gate on the wall in front of you, but you have a strange feeling
         name: "Warthog", 
         leave_text: "Looks dangerous",
         parent_location: locations["Carya Canyon"],
+        first_reward: {
+            //docs/bestiary.md, B4; a first reward is replayed on load, so saves that crossed the bridge before get the ledges too
+            locations: [{location: "Canyon ledges"}],
+        },
         repeatable_reward: {
             activities: [
                 {location:"Carya Canyon", activity: "woodcutting"},
@@ -993,6 +998,28 @@ There's another gate on the wall in front of you, but you have a strange feeling
         temperature_range_modifier: 1,
     });
     locations["Carya Canyon"].connected_locations.push({location: locations["Precarious tree bridge"], custom_text: "To cross the [Precarious tree bridge]", travel_time: 30});
+
+    locations["Canyon ledges"] = new CombatZone({
+        //docs/bestiary.md, B4: class C, open once the hero has crossed the Precarious tree bridge
+        description: "Narrow ledges along the far wall of the canyon, where herds of strange cattle graze the tufts of grass between the rocks. At night, voices call for help from below",
+        enemies_list: ["Bonnacon", {enemy: "Leucrota", weight: 1.5, conditions: {hours: {from: 20, to: 4}}}],
+        enemy_count: 40,
+        enemy_group_size: [2,3],
+        is_unlocked: false,
+        enemy_stat_variation: 0.2,
+        name: "Canyon ledges",
+        types: [{type: "rough", stage: 2, xp_gain: 5}, {type: "open", stage: 1, xp_gain: 3}],
+        parent_location: locations["Carya Canyon"],
+        leave_text: "Climb back up to the canyon's rim",
+        first_reward: {
+            xp: 2500,
+        },
+        repeatable_reward: {
+            xp: 1000,
+        },
+        temperature_range_modifier: 0.8,
+    });
+    locations["Carya Canyon"].connected_locations.push({location: locations["Canyon ledges"], custom_text: "Climb down to the [Canyon ledges]", travel_time: 60});
     
     locations["Forest den"] = new CombatZone({
         description: "A relatively large cave in the depths of the forest, filled with hordes of direwolves",
@@ -1628,6 +1655,8 @@ There's another gate on the wall in front of you, but you have a strange feeling
     locations["Gang hideout"] = new CombatZone({ 
         description: "Hideout of a local gang. Old building with a labirynth of narrow corridors", 
         enemies_list: ["Slums thug"],
+        enemy_groups_list: [{enemies: ["Gang enforcer", "Slums thug", "Slums thug"]}],
+        predefined_lineup_on_nth_group: 5, //docs/bestiary.md, B4: the enforcer comes out every fifth group
         types: [{type: "narrow", stage: 2, xp_gain: 3}, {type: "dark", stage: 1, xp_gain: 3}],
         enemy_count: 30,
         is_unlocked: false,
@@ -2262,7 +2291,9 @@ There's another gate on the wall in front of you, but you have a strange feeling
 
     locations["Alpine meadow"] = new CombatZone({
         description: "A high meadow of short grass and wildflowers, riddled with burrows. The almiraj that live here don't take kindly to visitors",
-        enemies_list: ["Almiraj"],
+        //docs/bestiary.md, B4: yales graze among the almiraj, and snow leopards hunt them, more in winter
+        enemies_list: ["Almiraj", {enemy: "Yale", weight: 0.4}, {enemy: "Snow leopard", weight: 0.15},
+                       {enemy: "Snow leopard", weight: 0.25, conditions: {season: {yes: "Winter"}}}],
         enemy_count: 50,
         enemy_group_size: [2,3],
         is_unlocked: false,
@@ -2351,7 +2382,10 @@ There's another gate on the wall in front of you, but you have a strange feeling
         description: "As your eyes scan the shoreline, you see nothing but crabs across the horizon", 
         enemy_count: 50, 
         types: [{type: "open", stage: 1,  xp_gain: 2}, {type: "rough", stage: 1,  xp_gain: 1}],
-        enemies_list: ["River crab"],
+        //docs/bestiary.md, B4: giant pikes in the shallows, and a kelpie in the rain or at night
+        enemies_list: ["River crab", {enemy: "Giant pike", weight: 0.3},
+                       {enemy: "Kelpie", weight: 0.1, conditions: {weather: {raining: true}}},
+                       {enemy: "Kelpie", weight: 0.1, conditions: {hours: {from: 20, to: 4}}}],
         enemy_group_size: [2,4],
         enemy_stat_variation: 0.2,
         is_unlocked: true, 

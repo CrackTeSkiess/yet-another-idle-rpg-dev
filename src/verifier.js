@@ -632,6 +632,27 @@ function Verify_Game_Objects() {
                 console.error(`Enemy "${key}" is venomous but has no on_hit to poison with`);
                 has_issue = true;
             }
+            //traits with conditions (B4): one of its traits, with the condition keys of a spawn
+            Object.keys(enemy.trait_conditions || {}).forEach(trait_id => {
+                const conditions = enemy.trait_conditions[trait_id];
+                if(!enemy.traits.includes(trait_id)) {
+                    console.error(`Enemy "${key}" has conditions for the trait "${trait_id}", which it doesn't have`);
+                    has_issue = true;
+                }
+                if(!conditions || typeof conditions !== "object" || !Object.keys(conditions).length) {
+                    console.error(`Enemy "${key}" has empty conditions for its trait "${trait_id}"`);
+                    has_issue = true;
+                    return;
+                }
+                Object.keys(conditions).filter(condition_key => !spawn_condition_keys.includes(condition_key)).forEach(condition_key => {
+                    console.error(`Enemy "${key}" has the condition "${condition_key}" on its trait "${trait_id}", which traits don't take (only ${spawn_condition_keys.join(", ")})`);
+                    has_issue = true;
+                });
+                verify_time_conditions([conditions]).forEach(issue => {
+                    console.error(`Enemy "${key}": the conditions of its trait "${trait_id}" have ${issue}`);
+                    has_issue = true;
+                });
+            });
         }
         if(enemy.habits !== undefined && (typeof enemy.habits !== "string" || !enemy.habits.length)) {
             console.error(`Enemy "${key}" has habits that aren't a text`);
