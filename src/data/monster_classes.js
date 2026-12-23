@@ -142,5 +142,93 @@ function get_soul_pressure_multipliers(gap) {
     return multipliers;
 }
 
+/*
+    stat bands of the sub-tiers (docs/bestiary.md, "Stat bands"): [min, max] of health, attack (× attack_count) and defense (as blows see
+    it: a shell's included), taken from the farmable creatures (guardians left out); a new creature stays inside the band of its rank,
+    a creature with a strong trait at its low end. bestiary_report() in the dev console lists those outside
+*/
+const monster_stat_bands = {
+    1:  {health: [20, 40],        attack: [4, 8],       defense: [0, 2]},
+    2:  {health: [60, 120],       attack: [15, 35],     defense: [3, 10]},
+    3:  {health: [150, 250],      attack: [20, 35],     defense: [6, 15]},
+    4:  {health: [250, 350],      attack: [35, 50],     defense: [15, 25]},
+    5:  {health: [350, 500],      attack: [45, 60],     defense: [20, 30]},
+    6:  {health: [500, 700],      attack: [55, 75],     defense: [25, 40]},
+    7:  {health: [400, 700],      attack: [40, 70],     defense: [25, 45]},
+    8:  {health: [600, 1200],     attack: [80, 150],    defense: [30, 60]},
+    9:  {health: [800, 2400],     attack: [150, 320],   defense: [50, 80]},
+    10: {health: [800, 1500],     attack: [100, 200],   defense: [20, 60]},
+    11: {health: [1800, 2500],    attack: [150, 300],   defense: [40, 150]},
+    12: {health: [2000, 5000],    attack: [350, 500],   defense: [40, 110]},
+    13: {health: [3500, 4500],    attack: [400, 720],   defense: [50, 200]},
+    14: {health: [6000, 8000],    attack: [400, 600],   defense: [450, 700]},
+    15: {health: [9000, 12000],   attack: [500, 700],   defense: [400, 600]},
+    16: {health: [9000, 12000],   attack: [650, 800],   defense: [600, 1100]},
+    17: {health: [12500, 17000],  attack: [450, 850],   defense: [400, 600]},
+    18: {health: [18000, 22000],  attack: [500, 950],   defense: [700, 1000]},
+    19: {health: [22000, 25000],  attack: [525, 950],   defense: [550, 700]},
+    20: {health: [22000, 27000],  attack: [600, 1100],  defense: [650, 800]},
+    21: {health: [28000, 32000],  attack: [1100, 1400], defense: [800, 1000]},
+};
+
+/**
+ * @param {Object} creature {rank, health, attack, defense}: attack already × attack_count, defense as blows see it
+ * @returns {Array} [{stat, value, band}] the stats outside the band of its rank (none without a band)
+ */
+function get_stat_band_issues({rank, health, attack, defense}) {
+    const band = monster_stat_bands[rank];
+    if(!band) {
+        return [];
+    }
+    const values = {health, attack, defense};
+    return Object.keys(band).filter(stat => values[stat] < band[stat][0] || values[stat] > band[stat][1])
+                            .map(stat => ({stat, value: values[stat], band: band[stat]}));
+}
+
+/**
+ * @description per class and sub-tier: the creatures, their soul value and their stats against the band (bestiary_report() in the dev
+ *              console; pure, also runs in node)
+ * @param {Array} creatures [{name, rank, health, attack, defense, farmable}]
+ * @returns {Object} {classes: [{id, count, farmable, subtiers: [{label, rank, soul_value, creatures: [{name, farmable, issues}]}]}], outside: [names]}
+ */
+function build_bestiary_report(creatures) {
+    const outside = [];
+    const classes = monster_classes.map(monster_class => {
+        const subtiers = monster_subtiers.map((subtier, index) => {
+            const rank = monster_class.min_rank + index;
+            const list = creatures.filter(creature => creature.rank === rank).sort((a, b) => a.name.localeCompare(b.name)).map(creature => {
+                const issues = get_stat_band_issues(creature);
+                if(issues.length) {
+                    outside.push(creature.name);
+                }
+                return {name: creature.name, farmable: !!creature.farmable, issues};
+            });
+            return {label: get_monster_class_label(rank), rank, soul_value: Math.round(get_soul_value(rank) * 10) / 10, creatures: list};
+        });
+        const all = subtiers.flatMap(subtier => subtier.creatures);
+        return {id: monster_class.id, count: all.length, farmable: all.filter(creature => creature.farmable).length, subtiers};
+    });
+    return {classes, outside};
+}
+
+/**
+ * @param {Object} report from build_bestiary_report()
+ * @returns {String} the report as text
+ */
+function format_bestiary_report(report) {
+    const lines = [];
+    report.classes.forEach(monster_class => {
+        lines.push(`Class ${monster_class.id}: ${monster_class.count} creatures, ${monster_class.farmable} farmable`);
+        monster_class.subtiers.forEach(subtier => {
+            const names = subtier.creatures.map(creature => creature.name + (creature.farmable ? "" : " (not farmable)")
+                + (creature.issues.length ? ` [${creature.issues.map(issue => `${issue.stat} ${Math.round(issue.value)} outside ${issue.band.join("–")}`).join(", ")}]` : ""));
+            lines.push(`  ${subtier.label.padEnd(3)} (${subtier.soul_value} souls): ${names.join("; ") || "-"}`);
+        });
+    });
+    lines.push(`Outside their band: ${report.outside.length ? report.outside.join(", ") : "none"}`);
+    return lines.join("\n");
+}
+
 export { monster_classes, monster_subtiers, ranks_per_class, max_monster_rank, get_monster_class, get_monster_subtier, get_monster_class_label,
-         get_soul_class, get_class_by_id, get_soul_value, get_soul_pressure_gap, get_soul_pressure_multipliers };
+         get_soul_class, get_class_by_id, get_soul_value, get_soul_pressure_gap, get_soul_pressure_multipliers,
+         monster_stat_bands, get_stat_band_issues, build_bestiary_report, format_bestiary_report };

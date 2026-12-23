@@ -454,3 +454,42 @@ Each phase is one pull request with its tests, docs and changelog.
   regression, flags) and their values (seasons are checked now), an unconditional entry in every zone (groups in order can't have
   conditions), every bestiary enemy spawned by a combat zone, known traits (once each), venomous with an `on_hit`, habits as text.
 - **Saves**: nothing new is saved.
+
+## Done (B3)
+
+- **Sixteen creatures of classes F and E** (`src/enemies.js`, after the B2 creatures): the table above, each with a description, its
+  habits, its family and its traits. Their stats sit inside the band of their sub-tier (a shell counts ×1.5 on the defense); the E ones
+  were tuned so the class keeps the medians the combat model reads (defense 24, health 440), which keeps the goals of `docs/magic.md`
+  (38 of 38; the E healing staff, 0.70, is still the tightest). The venomous ones poison through their `on_hit`: "Centipede venom",
+  "Viper bite" and "Hornet stings" (the hornets also take 10% of the hero's dexterity), all `debuff` and `poison`. The barghest bites with magic
+  (`attack_damage_type: "magic"`) and has its own magic resistance. The rat king strikes twice and regenerates; the hornet swarm stings
+  three times, for less each.
+- **Spawns in existing zones**: Infested field (crop beetles except in winter), Cave room and Hidden tunnel (cave bats), Cave depths
+  (giant centipedes), Forest (stray dogs at night, vipers in summer, carrion crows by day), Deep forest (badgers, hornet swarms in summer,
+  the barghest on moonless nights, weight 0.1) and Village outskirts (stray dogs, the barghest). The outskirts are only open during the
+  Wolf raid, so the plan's outskirts creatures also live elsewhere: stray dogs in the Forest at night, the barghest in the Deep forest.
+  The carrion crow (F) isn't in the Infested field: its 60 health and 15 attack knocked out a fresh hero who clears the field's F− rats
+  in seconds, so it lives in the Forest, by day (the raid is at night, so not in the outskirts either).
+- **Three zones** (`src/data/locations.js`): "Bandit camp" (off the Forest road, 90 minutes away, opened by 2 clears of the Deep forest
+  through its `rewards_with_clear_requirement`, so older saves get it; highway bandits twice as often as archers, the chief and two of
+  his men every fifth group), "Town sewers" (off the Slums, open, narrow and dark, under a roof; giant leeches and wolf rats, the rat
+  king and three wolf rats every fifth group) and "Rocky ledge" (off the Mountain path, open, a climb that Climbing shortens; mountain lynxes,
+  cliff eagles by day). Each gives 400 xp on its first clear and 200 after; the camp gives Town reputation and the sewers Slums reputation.
+- **Items** (`src/items.js`): Shiny trinket and Stolen goods (junk that sells), Viper venom, Rat king's knot and Barghest fang (trophies,
+  so the altar takes them). The bandit chief drops stolen goods and iron ore rather than "an iron weapon": a loot entry can't carry an
+  equippable's quality, and iron ore is what he would have melted his loot into.
+- **The remedy**: an "Antidote" already existed (catoblepas liver, class S), so the viper's is the "Snakebite remedy" (alchemy, levels
+  4–12, two viper venoms and a glass phial): an hour of "Mild antipoison" (Poison resistance +3, weaker than the serum's, in the same
+  `antipoison` group). Its recipe is learned by holding 5 viper venoms (`item_count_rewards["viper venom"]`).
+- **Stat bands** (`src/data/monster_classes.js`): `monster_stat_bands` (the table of "Stat bands", one entry per rank) and
+  `get_stat_band_issues({rank, health, attack, defense})`. `build_bestiary_report(creatures)` and `format_bestiary_report()` give, per
+  class and sub-tier, the creatures, which can be farmed and which are outside their band; `bestiary_report()` in the dev console prints
+  it for the bestiary creatures, guardians left out (attack × attack count, defense ×1.5 with a shell). It counts 12 creatures in F (8
+  farmable) and 12 in E (9 farmable); "farmable" means an unconditional spawn, and the plan's ten per class are B6's goal.
+  Outside their band, all older: the mana-gorged wolf rat, red ant queen and swarm, huge dragonfly, dragonfly queen, wall rat, stone
+  crab, basilisk, giant snake, snapping turtle and catoblepas. They were left as they are.
+- **"???" entries**: a creature counts as reachable when its zone can be reached from where the hero is, through open places
+  (`get_reachable_location_ids()` in `display.js`), and no longer when the zone is open and its parent unlocked: the Slums (and so the
+  sewers) are unlocked from the start, behind the Town outskirts.
+- **Saves**: nothing new is saved. The soul model doesn't move (S soul at about 3240 h, first S kill at about 536 h): the new creatures
+  are F and E.

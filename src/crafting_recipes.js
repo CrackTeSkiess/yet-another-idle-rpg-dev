@@ -2310,6 +2310,20 @@ function get_recipe_xp_value({category, subcategory, recipe_id, material_count, 
         recipe_skill: "Alchemy",
     });
 
+    //the first antidote (docs/bestiary.md, B3): learned by holding 5 viper venoms (data/item_count_rewards.js)
+    alchemy_recipes.items["Snakebite remedy"] = new ItemRecipe({
+        name: "Snakebite remedy",
+        recipe_type: "usable",
+        is_unlocked: false,
+        materials: [{material_id: "Viper venom", count: 2},
+                    {material_id: "Glass phial", count: 1},
+        ],
+        result: {result_id: "Snakebite remedy", count: 1},
+        success_chance: [0.1,1],
+        recipe_level: [4,12],
+        recipe_skill: "Alchemy",
+    });
+
     alchemy_recipes.items["Potion of sapping"] = new ItemRecipe({
         name: "Potion of sapping",
         recipe_type: "usable",
