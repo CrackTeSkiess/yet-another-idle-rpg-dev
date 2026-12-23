@@ -49,7 +49,7 @@ There are no automated tests. Validation means running the game in a browser and
   helpers on `window`: `give({...rewards})`, `add_active_effect(key, minutes)`, `add_money`, `add_xp`,
   `add_skill_xp`, `go_to(location)` (it takes the travel time from a connected location), `set_flag`, `set_speed(n)`, `simulate_combat`, `list_items()`,
   `add_souls(n)`, `set_total_souls(n)`, `give_gems(tier, count)`, `balance_report()`, `regress()`, `knock_out()` (a defeat in the current combat location), `set_wounds(n)`,
-  `list_locations()`, `list_dialogues()`, `list_flags()`, `show_data_viewer()`, etc.
+  `magic_balance_report()`, `list_locations()`, `list_dialogues()`, `list_flags()`, `show_data_viewer()`, etc.
   (see `enable_dev_console()` in `src/main.js`).
 - Headless check: Playwright and Chromium are available in cloud sessions. Serve the repo, load the page
   and collect `pageerror` and failed requests. That is enough to catch broken imports.
@@ -63,7 +63,7 @@ help.html           in-game help page
 changelog.html      player-facing changelog (collapsible sections per version)
 docs/               design notes (materials.md: materials by monster class and their sources; crafting.md: their recipes and stations;
                     zones.md: the class C to S zones added for the last sources; gameplay.md: the plan of the next
-                    gameplay improvements; magic.md: the plan of magic, in phases M1 to M5, and what M1 did)
+                    gameplay improvements; magic.md: the plan of magic, in phases M1 to M5, and what each did)
 build.js            esbuild bundling + version string rewrite in index.html
 locales/english.js  all translatable text (dialogues, UI, skills, locations, achievements...)
 resources/          fonts, images, HackTimer (keeps timers running in background tabs)
@@ -78,7 +78,7 @@ src/
   items.js, enemies.js, active_effects.js, crafting_recipes.js, crafting_component_filling.js,
   quests.js, activities.js, combat_stances.js, conditions.js, rewards.js, delayed_rewards.js,
   trade.js, market_saturation.js, weather.js, game_time.js, pathfinding.js, races.js,
-  reputation.js, character_creation.js, particles.js, misc.js, regression.js, balance_model.js,
+  reputation.js, character_creation.js, particles.js, misc.js, regression.js, balance_model.js, combat_balance.js,
   contracts.js (contract engine), salvage.js (taking equipment apart), properties.js (home upgrades),
   garden.js (garden plots and crops), magic.js (mana, spells, casting state)
   data/             content definitions and registries: locations, dialogues, skills, npcs,
@@ -462,7 +462,7 @@ src/
   `getValueOfMultiple()` apply it; buying prices (`is_selling: false`, the trader's items) move half as much. Pass `is_selling`
   wherever a trader's price is shown. The memory "Market rushes" (given by the "Atlas of markets") lists the next rushes in the limbo's
   chronicle and shows another region's rush in the trade window.
-- **Magic** (`src/magic.js`, spells in `src/data/spells.js`, plan and "Done (M1)" to "Done (M4)" in `docs/magic.md`): `magic_state` (`awakened`,
+- **Magic** (`src/magic.js`, spells in `src/data/spells.js`, plan and "Done (M1)" to "Done (M5)" in `docs/magic.md`): `magic_state` (`awakened`,
   `known_spells`, `loadout`, `keep_up`, `recasts`) is saved as `magic`, the mana as `character.mana_to_full`; a regression keeps `magic` and
   fills the mana. An awakened hero gets the stat source `magic` (`Hero.addMagicBonus()`, from `get_magic_stat_bonus()`); `update()`
   regenerates mana (`get_mana_regeneration()`: ×6 meditating, ×2 in `config.mana_rich_locations`, ×3 asleep), ticks `recasts` and calls
@@ -487,8 +487,9 @@ src/
   casts. The spells are in the "Magic" tab next to the stances (`update_displayed_spells()`; `update_displayed_spell_recasts()` updates
   the countdown of a recast). M3, equipment: a focus (`add_foci()` in items.js, one per gem, `focus_affinities` and `focus_settings` in
   `gems.js`) is a `WeaponComponent` of type `focus`; on a short handle it makes a wand, on a long one a staff (`Weapon.weapon_type`,
-  `getFocusPower()`, `config.weapon_type_stats`). `get_focus_power()` reads the weapon in hand (`config.unfocused_spell_power` without
-  one), and spells of the focus's school get ×(1 + `config.focus_affinity_bonus`). The hero's blows with a wand or staff deal magic damage.
+  `getFocusPower()`, `config.weapon_type_stats`). `get_focus_power()` reads the weapon in hand (without a focus,
+  `get_unfocused_spell_power()`: `config.unfocused_spell_power_share` of `focus_power_by_tier` at the weapon's tier, 1 unarmed), and spells
+  of the focus's school get ×(1 + `config.focus_affinity_bonus`). The hero's blows with a wand or staff deal magic damage, from magic.
   Foci, wands and staffs are made only at the "Mages' workshop" (opened by the Apprentice exam, tiers `get_mages_workshop_tier()`, from the
   Mages rank): a recipe's `station_locations` (`isAvailableAt()`) binds it to locations, and a component row's `extra_materials` (the
   setting) are taken with its material. Mana tonics, silver ring and pendant (`magic_resistance`; the silver ingot recipe is unlocked by
@@ -502,8 +503,16 @@ src/
   add them (actions × the duration multiplier, `get_spell_combat_effect_actions()`), and `damage.ignores_resistance` skips magic resistance
   (`takeDamage({ignore_resistance})`). Chronomancy (Stillness, Echo, Borrowed moment, Unravel) needs a regression (`required`); the magus's
   "time" (memory "Fate reading") and "weaver" (memory "The first weaver") lines and the Chronomancy milestones 15 and 30 teach it.
+  M5, balance: magic grows like strength. `skill_stat_multipliers` (data/skills.js) lists the skills whose coefficient multiplies a stat,
+  read by `Person.addAllSkillLevelBonus()` and by the model; magic's are Spellcasting, Mana control and Meditation, and the schools and those
+  skills have flat magic milestones. Once awakened, levels add their intuition gains as magic (`get_level_magic()`); before, magic is 0
+  whatever the milestones (`Person`). Mana: a flat `config.awakened_mana_regen` on top of the share of max mana. `src/combat_balance.js` is
+  the combat balance model (pure, also runs in node): with `get_combat_balance_data()` (main.js: farmable zone enemies, average sword, wand
+  and staff per tier, skills, spells, potions), it finds each class's frontier and compares a wand, a staff and a sword with spells to a
+  sword user against the goals of `docs/magic.md` (`magic_balance_report(assumptions)` in the dev console). Re-run it after changing magic
+  numbers, weapons, skills' stat milestones or enemies' defense and magic resistance; it leaves out equipment bonuses, stances and effects.
   The verifier checks spells, rewards, conditions, guilds, the magic config, foci, wands and staffs, station locations, extra materials,
-  enemies' `attack_damage_type`, and spells' combat modifiers.
+  enemies' `attack_damage_type`, spells' combat modifiers and `skill_stat_multipliers`.
 - **Inline HTML handlers**: `index.html` and the generated HTML call functions through `window.*`
   assignments at the bottom of `main.js`. A function used from markup must be exported there.
 - **Save / load** (`create_save` / `load` in `main.js`): JSON in localStorage. The keys are

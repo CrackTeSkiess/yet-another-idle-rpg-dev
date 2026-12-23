@@ -5,7 +5,7 @@ import { playable_races, racial_height_modifiers } from "../races.js";
 import LevelableComponent from "../components/levelable_component.js";
 import BioComponent from "../components/bio_component.js";
 import { config } from "../config.js";
-import { skill_categories, skills, weapon_type_to_skill } from "../data/skills.js";
+import { skill_categories, skills, weapon_type_to_skill, skill_stat_multipliers } from "../data/skills.js";
 import EquipmentComponent, { equipments } from "../components/equipment_component.js";
 import { getItemFromKey } from "../items.js";
 import { levels, talkables } from "../data/component_references.js";
@@ -370,25 +370,13 @@ class Person{
 
         levelable.stats.multiplier.skills.stamina_efficiency = this.getTotalSkillCoefficient({scaling_type: "multiplicative", skill_id: "Running"});
 
-        levelable.stats.multiplier.skills.strength = this.getTotalSkillCoefficient({scaling_type: "multiplicative", skill_id: "Weightlifting"}) 
-                                                        * this.getTotalSkillCoefficient({scaling_type: "multiplicative", skill_id: "Climbing"})
-                                                        * this.getTotalSkillCoefficient({scaling_type: "multiplicative", skill_id: "Breathing"});
-
         levelable.stats.multiplier.skills.block_strength = 1 + 5*this.getTotalLevelBonus("Shield blocking");
 
-        levelable.stats.multiplier.skills.agility = this.getTotalSkillCoefficient({scaling_type: "multiplicative", skill_id: "Equilibrium"}) 
-                                                        * this.getTotalSkillCoefficient({scaling_type: "multiplicative", skill_id: "Climbing"})
-                                                        * this.getTotalSkillCoefficient({scaling_type: "multiplicative", skill_id: "Breathing"})
-                                                        * this.getTotalSkillCoefficient({scaling_type: "multiplicative", skill_id: "Swimming"});
-        
-        levelable.stats.multiplier.skills.dexterity = this.getTotalSkillCoefficient({scaling_type: "multiplicative", skill_id: "Climbing"});                                                
-
-        levelable.stats.multiplier.skills.max_stamina = this.getTotalSkillCoefficient({scaling_type: "multiplicative", skill_id: "Breathing"})
-                                                                * this.getTotalSkillCoefficient({scaling_type: "multiplicative", skill_id: "Swimming"});
-
-        levelable.stats.multiplier.skills.max_health = this.getTotalSkillCoefficient({scaling_type: "multiplicative", skill_id: "Fortitude"});
-
-        levelable.stats.multiplier.skills.intuition = this.getTotalSkillCoefficient({scaling_type: "multiplicative", skill_id: "Meditation"});
+        //strength, agility, dexterity, max stamina, max health, intuition and magic: the product of the coefficients of their skills
+        Object.keys(skill_stat_multipliers).forEach(stat => {
+            levelable.stats.multiplier.skills[stat] = skill_stat_multipliers[stat].reduce((product, skill_id) => 
+                product * this.getTotalSkillCoefficient({scaling_type: "multiplicative", skill_id}), 1);
+        });
 
         levelable.stats.flat.skills.unarmed_power = skills["Unarmed"].getCurrentLvl() * 0.1;
 
@@ -644,6 +632,9 @@ class Person{
                 stat_sum = Math.sqrt(levelable.stats.full.intuition) * levelable.stats.full.dexterity * this.getTotalSkillCoefficient({scaling_type: "multiplicative", skill_id:"Combat"});
             } else if(stat === "evasion_points") {
                 stat_sum = levelable.stats.full.agility * Math.sqrt(levelable.stats.full.intuition) * this.getTotalSkillCoefficient({scaling_type: "multiplicative", skill_id:"Evasion"});
+            } else if(stat === "magic" && !levelable.stats.flat.magic?.magic) {
+                //before the awakening (the "magic" source, Hero.addMagicBonus()), the milestones' magic doesn't flow yet (M5)
+                stat_sum = -(levelable.base_stats[stat] || 0);
             } else {
                 //just sum all flats
                 Object.values(levelable.stats.flat).forEach(piece => {
@@ -678,8 +669,9 @@ class Person{
         }
 
         if(equipment.weapon != null) {
-            //has weapon
-            levelable.stats.full.attack_power = (levelable.stats.full.strength/10) * equipment.weapon.getAttack() * levelable.stats.total_multiplier.attack_power;
+            //has weapon; the blows of a wand or a staff come from magic (docs/magic.md, decision 3, M5), from strength before the awakening
+            const blow_stat = equipment.weapon.tags?.["focus weapon"] && levelable.stats.full.magic > 0 ? levelable.stats.full.magic : levelable.stats.full.strength;
+            levelable.stats.full.attack_power = (blow_stat/10) * equipment.weapon.getAttack() * levelable.stats.total_multiplier.attack_power;
         } else {
             //has no weapon
             //levelable.stats.full.attack_power = (levelable.stats.full.strength/10) * (1+skills["Unarmed"].getCurrentLvl()*0.1) * levelable.stats.total_multiplier.attack_power;

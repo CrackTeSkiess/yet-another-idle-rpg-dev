@@ -1,11 +1,11 @@
 "use strict";
 
 import { current_game_time, is_night } from "./game_time.js";
-import { item_templates, item_log, getItem, book_stats, rarity_multipliers, getArmorSlot, getItemFromKey, getItemRarity, get_book_effect} from "./items.js";
+import { item_templates, item_log, getItem, book_stats, rarity_multipliers, getArmorSlot, getItemFromKey, getItemRarity, get_book_effect, Weapon} from "./items.js";
 import { loot_sold_count, market_region_mapping, recover_item_prices, trickle_market_saturations, set_loot_sold_count, capped_at } from "./market_saturation.js";
 import { locations, favourite_locations, location_types, get_property_price } from "./data/locations.js";
 import { claimed_reputation_tiers, get_reached_reputation_tier_ids, get_reputation_tier_entry, reputation_tier_names } from "./data/reputation_tiers.js";
-import { skills } from "./data/skills.js";
+import { skills, skill_stat_multipliers } from "./data/skills.js";
 import { which_skills_affect_skill } from "./models/skill.js";
 import { enemy_killcount, enemy_templates, tags_for_droprate_modifier_skills } from "./enemies.js";
 import { is_in_trade, start_trade, cancel_trade, accept_trade, exit_trade,
@@ -125,6 +125,7 @@ import { item_count_rewards, claimed_item_count_rewards } from "./data/item_coun
 import { get_soul_class, get_soul_value, get_monster_class, monster_classes } from "./data/monster_classes.js";
 import { soul_upgrades } from "./data/soul_upgrades.js";
 import { simulate_progression, format_progression_report } from "./balance_model.js";
+import { simulate_combat_balance, format_combat_balance_report } from "./combat_balance.js";
 import { regression_state, get_souls_for_kill, add_loop_souls, buy_upgrade, get_upgrade_bonuses, get_kept_material, close_loop, load_regression_state, build_regressed_save,
          wound_state, add_wound, heal_wounds, is_next_defeat_deadly, add_sleep_time, reset_sleep_streak, get_anchor_cost, set_anchor, release_anchor,
          get_anchor_slots, get_all_anchors, get_anchor_to_replace, release_spare_anchor, choose_destination,
@@ -8597,6 +8598,96 @@ function set_game_speed(multiplier) {
 }
 
 /**
+ * @description the data of the combat balance model (combat_balance.js, magic_balance_report() in the dev console): the farmable enemies of the
+ *              combat zones, the average sword, wand and staff of each tier, the skills' stat milestones and coefficients, the base stats,
+ *              the awakening, the spells and the healing consumables
+ * @returns {Object}
+ */
+function get_combat_balance_data() {
+    const zone_enemies = new Set();
+    Object.values(locations).forEach(location => {
+        (location.enemies_list || []).forEach(enemy_id => zone_enemies.add(enemy_id));
+        (location.enemy_groups_list || []).forEach(group => (group.enemies || []).forEach(enemy_id => zone_enemies.add(enemy_id)));
+    });
+    const enemies = Object.values(enemy_templates).filter(enemy => enemy.add_to_bestiary && zone_enemies.has(enemy.name)).map(enemy => ({
+        name: enemy.name,
+        class_index: get_monster_class(enemy.rank).index,
+        health: enemy.stats.health,
+        defense: enemy.stats.defense,
+        own_magic_resistance: enemy.has_own_magic_resistance ? enemy.stats.magic_resistance : null,
+        attack: enemy.stats.attack,
+        guardian: !!enemy.tags.guardian,
+    }));
+
+    //the average of every head of that type and tier on every handle of that type and tier, at 100% quality
+    const average_weapon = (head_type, handle_type, tier) => {
+        const heads = Object.values(item_templates).filter(item => item.component_type === head_type && item.component_tier === tier);
+        const handles = Object.values(item_templates).filter(item => item.component_type === handle_type && item.component_tier === tier);
+        let attack = 0, attack_speed = 0, mana_efficiency = 0, focus_power = 0, count = 0;
+        heads.forEach(head => handles.forEach(handle => {
+            const weapon = new Weapon({components: {head: head.id, handle: handle.id}, quality: 100});
+            attack += weapon.getAttack();
+            attack_speed += weapon.getStats().attack_speed?.multiplier || 1;
+            mana_efficiency += weapon.getStats().mana_efficiency?.multiplier || 1;
+            focus_power += weapon.getFocusPower();
+            count++;
+        }));
+        return count ? {attack: attack / count, attack_speed: attack_speed / count, mana_efficiency: mana_efficiency / count, focus_power: focus_power / count} : null;
+    };
+    const weapons = monster_classes.map((monster_class, index) => ({
+        sword: average_weapon("long blade", "short handle", index + 1),
+        wand: average_weapon("focus", "short handle", index + 1),
+        staff: average_weapon("focus", "long handle", index + 1),
+    }));
+
+    const skill_data = {};
+    Object.keys(skills).forEach(skill_id => {
+        const milestones = {};
+        Object.keys(skills[skill_id].milestones || {}).forEach(level => {
+            if(skills[skill_id].milestones[level].stats) {
+                milestones[level] = skills[skill_id].milestones[level].stats;
+            }
+        });
+        skill_data[skill_id] = {max_level: skills[skill_id].max_level, max_level_coefficient: skills[skill_id].max_level_coefficient, milestones};
+    });
+
+    const spell_data = {};
+    Object.keys(spells).forEach(spell_id => {
+        const spell = spells[spell_id];
+        spell_data[spell_id] = {school: spell.school, mana_cost: spell.mana_cost, cooldown: spell.cooldown, damage_power: spell.damage?.power || 0,
+                                target_count: spell.damage?.target_count || 1, all_targets: !!spell.damage?.all_targets,
+                                ignores_resistance: !!spell.damage?.ignores_resistance, heal_power: spell.heal?.power || 0};
+    });
+
+    const healing = {};
+    Object.keys(effect_templates).forEach(effect_id => {
+        const stats = effect_templates[effect_id].effects?.stats || {};
+        if(stats.health_regeneration_flat || stats.health_regeneration_percent) {
+            healing[effect_id] = {flat: stats.health_regeneration_flat?.flat || 0, percent: stats.health_regeneration_percent?.flat || 0};
+        }
+    });
+
+    return {
+        classes: monster_classes.map(monster_class => monster_class.id),
+        enemies,
+        weapons,
+        skills: skill_data,
+        stat_multipliers: skill_stat_multipliers,
+        base_stats: {...character.getBaseStats()},
+        //an awakened hero's levels give magic (magic.js get_level_magic()), and a flat regeneration on top of the share of max mana
+        awakening: {magic: config.awakened_magic, level_magic: true, max_mana: config.awakened_max_mana,
+                    mana_regeneration_percent: config.mana_regen_percent, mana_regeneration_flat: config.awakened_mana_regen},
+        heal_cast_threshold: config.heal_cast_threshold,
+        enemy_magic_resistance_share: config.enemy_magic_resistance_share,
+        meditation_mana_regen_per_level: config.meditation_mana_regen_per_level,
+        unfocused_spell_power_share: config.unfocused_spell_power_share,
+        focus_affinity_bonus: config.focus_affinity_bonus,
+        spells: spell_data,
+        healing,
+    };
+}
+
+/**
  * development console, can be enabled in config.js
  * exposes a bunch of useful functions to browser console
  *
@@ -8678,6 +8769,13 @@ function enable_dev_console() {
             regression_state.total_souls = Math.max(0, amount); 
             update_displayed_souls(); 
             return get_soul_class(regression_state.total_souls).id; 
+        },
+        //the damage per minute of a sword, a wand, a staff and a sword with spells against the enemies of each class, the mana and the healing,
+        //against the goals of docs/magic.md (M5); assumptions override default_combat_assumptions of combat_balance.js
+        magic_balance_report: (assumptions = {}) => {
+            const result = simulate_combat_balance({data: get_combat_balance_data(), assumptions});
+            console.log(format_combat_balance_report(result));
+            return result;
         },
         //estimates the hours of play to each soul class with the current tunables; assumptions override default_assumptions of balance_model.js
         balance_report: (assumptions = {}) => {
@@ -8968,7 +9066,7 @@ if (config.enable_dev_mode) {
 export { 
     current_combat,
     current_location,
-    can_work, active_effects,
+    can_work, active_effects, get_combat_balance_data,
     enough_time_for_earnings, add_xp_to_skill,
     get_current_book,
     last_location_with_bed, last_combat_location,

@@ -134,24 +134,27 @@ const config = {
     saints_book_donation: 1000, //1 silver to the priestess for "Lives of the saints" (data/dialogues.js; its textline says "1 silver")
     devout_offerings: 30, //offerings in all lives for the achievement "Devout"
     //magic (docs/magic.md, src/magic.js, spells in data/spells.js)
-    awakened_magic: 10, //magic of an awakened hero, before the race's multiplier (spell power is magic/10 × focus power × school)
-    awakened_max_mana: 30, //max mana of an awakened hero, before the race's multiplier
+    //the numbers of magic are set with the combat balance model (combat_balance.js, magic_balance_report() in the dev console, M5)
+    awakened_magic: 10, //magic of an awakened hero, before the race's multiplier (spell power is magic/10 × focus power × school);
+                        //levels add as much magic as they add intuition, and Spellcasting, Mana control and Meditation multiply it
+    awakened_max_mana: 60, //max mana of an awakened hero, before the race's multiplier
     mana_regen_percent: 0.5, //% of the max mana regenerated each minute once awakened
+    awakened_mana_regen: 1.3, //flat mana regenerated each minute once awakened (in combat too: about one action a minute)
     meditation_mana_multiplier: 6, //mana regeneration while meditating
     mana_rich_locations: ["Nearby cave"], //where meditating doubles that again (the wolf rats' magical energy)
     sleeping_mana_multiplier: 3, //mana regeneration while sleeping
-    meditation_mana_regen_per_level: 0.02, //flat mana per minute per level of Meditation, once awakened
-    enemy_magic_resistance_share: 0.3, //magic resistance of an enemy without its own value: this share of its defense
+    meditation_mana_regen_per_level: 0.03, //flat mana per minute per level of Meditation, once awakened
+    enemy_magic_resistance_share: 0.15, //magic resistance of an enemy without its own value: this share of its defense
     armor_magic_resistance_share: 0.3, //the hero's defense also counts for this share against magic damage, on top of their magic resistance (M4)
-    unfocused_spell_power: 15, //focus power without a wand or staff in hand: about an iron weapon
+    unfocused_spell_power_share: 0.5, //focus power without a wand or staff in hand: this share of a focus of the tier of the weapon held (tier 1 unarmed)
     //foci, wands and staffs (M3, items.js add_foci(), magic.js get_focus_power()): a focus is made from a gem, so its tier is the gem's
-    focus_power_by_tier: [18, 22, 27, 34, 42, 56, 72], //focus power of a focus of each tier (F to S) at 100% quality, before its rarity
+    focus_power_by_tier: [7, 12, 18, 44, 58, 94, 150], //focus power of a focus of each tier (F to S) at 100% quality, before its rarity
     focus_attack_share: 0.6, //attack of a focus: this share of a long blade of the same tier (its blows deal magic damage, see combat.js)
     focus_affinity_bonus: 0.2, //spells of a focus's school (ruby Elementalism, emerald Mending, diamond Warding, amethyst Chronomancy)
-    staff_spell_power_multiplier: 1.25, //a staff's focus power, compared to a wand with the same focus
+    staff_spell_power_multiplier: 1.15, //a staff's focus power, compared to a wand with the same focus
     weapon_type_stats: { //stats of a wand or a staff on top of those of its components
         wand: {mana_efficiency: {multiplier: 1.15}},
-        staff: {attack_speed: {multiplier: 0.85}},
+        staff: {attack_speed: {multiplier: 0.75}},
     },
     mages_workshop_base_tier: 2, //the Mages' workshop's crafting and alchemy tier: this + the hero's rank in the Mages' guild, at most 7
     heal_cast_threshold: 0.6, //a healing spell in the loadout is cast below this share of max health

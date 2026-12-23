@@ -23,6 +23,17 @@ const weapon_type_to_skill = {
     "wand": "Wands"
 };
 
+//skills whose coefficient multiplies a stat of the hero (Person.addAllSkillLevelBonus()); the combat balance model reads it too (combat_balance.js)
+const skill_stat_multipliers = {
+    strength: ["Weightlifting", "Climbing", "Breathing"],
+    agility: ["Equilibrium", "Climbing", "Breathing", "Swimming"],
+    dexterity: ["Climbing"],
+    max_stamina: ["Breathing", "Swimming"],
+    max_health: ["Fortitude"],
+    intuition: ["Meditation"],
+    magic: ["Spellcasting", "Mana control", "Meditation"], //M5: magic grows with these as strength grows with the body (combat_balance.js)
+};
+
 //for display foldering and for different treatment when it comes to xp gain caps
 const skill_category_crafting = "Crafting";
 
@@ -1266,12 +1277,22 @@ Multiplies AP with daggers by ${Math.round((character.getTotalSkillCoefficient({
         description: "Knowledge of all schools of magic",
         category: "Magic",
         get_effect_description: function() {
-            return `Increases xp gains of all schools of magic of level lower than this, x${this.parent_multiplier} per level of difference.
+            return `Multiplies magic by ${Math.round(character.getTotalSkillCoefficient({skill_id: "Spellcasting", scaling_type: "multiplicative"})*100)/100}.
+Increases xp gains of all schools of magic of level lower than this, x${this.parent_multiplier} per level of difference.
 One more spell slot at level ${config.spell_slots_spellcasting_level}`;
         },
+        //magic grows with the skills of magic as strength grows with those of the body (M5, combat_balance.js)
         milestones: {
+            3: {stats: {magic: {flat: 1}}},
+            8: {stats: {magic: {flat: 2}}},
             10: {unlocks: {stances: ["channeling"]}}, //the stance of wands and staffs (combat_stances.js)
+            15: {stats: {magic: {flat: 2}}},
+            25: {stats: {magic: {flat: 3}}},
+            35: {stats: {magic: {flat: 4}}},
+            45: {stats: {magic: {flat: 4}}},
+            55: {stats: {magic: {flat: 5}}},
         },
+        max_level_coefficient: 4,
     });
     skills["Elementalism"] = new Skill({
         skill_id: "Elementalism",
@@ -1283,8 +1304,12 @@ One more spell slot at level ${config.spell_slots_spellcasting_level}`;
             return `Multiplies the power of Elementalism spells by ${Math.round(character.getTotalSkillCoefficient({skill_id: "Elementalism", scaling_type: "multiplicative"})*1000)/1000} (${spell_count("Elementalism")} spells)`;
         },
         milestones: {
-            10: {unlocks: {spells: ["Frost lance"]}},
+            3: {stats: {magic: {flat: 1}}},
+            10: {stats: {magic: {flat: 1}}, unlocks: {spells: ["Frost lance"]}},
+            20: {stats: {magic: {flat: 2}}},
+            35: {stats: {magic: {flat: 2}}},
             40: {unlocks: {spells: ["Starfall"]}}, //cast only with the memory "Falling star" (data/spells.js)
+            50: {stats: {magic: {flat: 3}}},
         },
         max_level_coefficient: 8,
     });
@@ -1298,7 +1323,11 @@ One more spell slot at level ${config.spell_slots_spellcasting_level}`;
             return `Multiplies the power of Mending spells by ${Math.round(character.getTotalSkillCoefficient({skill_id: "Mending", scaling_type: "multiplicative"})*1000)/1000} (${spell_count("Mending")} spells)`;
         },
         milestones: {
-            10: {unlocks: {spells: ["Purge"]}},
+            3: {stats: {magic: {flat: 1}}},
+            10: {stats: {magic: {flat: 1}}, unlocks: {spells: ["Purge"]}},
+            20: {stats: {magic: {flat: 2}}},
+            35: {stats: {magic: {flat: 2}}},
+            50: {stats: {magic: {flat: 3}}},
         },
         max_level_coefficient: 8,
     });
@@ -1312,7 +1341,12 @@ One more spell slot at level ${config.spell_slots_spellcasting_level}`;
             return `Multiplies the duration of Warding spells by ${Math.round(get_spell_duration_multiplier("Warding")*1000)/1000} (${spell_count("Warding")} spells)`;
         },
         milestones: {
+            3: {stats: {magic: {flat: 1}}},
+            10: {stats: {magic: {flat: 1}}},
             15: {unlocks: {spells: ["Bulwark"]}},
+            20: {stats: {magic: {flat: 2}}},
+            35: {stats: {magic: {flat: 2}}},
+            50: {stats: {magic: {flat: 3}}},
         },
         max_level_coefficient: 8,
     });
@@ -1327,8 +1361,13 @@ One more spell slot at level ${config.spell_slots_spellcasting_level}`;
                    +` and the length of their effects by ${Math.round(get_spell_duration_multiplier("Chronomancy")*1000)/1000} (${spell_count("Chronomancy")} spells)`;
         },
         milestones: {
+            3: {stats: {magic: {flat: 1}}},
+            10: {stats: {magic: {flat: 1}}},
             15: {unlocks: {spells: ["Echo"]}},
+            20: {stats: {magic: {flat: 2}}},
             30: {unlocks: {spells: ["Borrowed moment"]}},
+            35: {stats: {magic: {flat: 2}}},
+            50: {stats: {magic: {flat: 3}}},
         },
         max_level_coefficient: 8,
     });
@@ -1340,21 +1379,27 @@ One more spell slot at level ${config.spell_slots_spellcasting_level}`;
         base_xp_cost: 40,
         max_level: 40,
         get_effect_description: () => {
-            return `Gains xp for each point of mana spent`;
+            return `Multiplies magic by ${Math.round(character.getTotalSkillCoefficient({skill_id: "Mana control", scaling_type: "multiplicative"})*100)/100}. Gains xp for each point of mana spent`;
         },
         milestones: {
             1: {stats: {max_mana: {flat: 5}}},
+            2: {stats: {magic: {flat: 1}}},
             3: {stats: {mana_efficiency: {multiplier: 1.05}}},
             5: {stats: {max_mana: {flat: 10}}},
+            6: {stats: {magic: {flat: 1}}},
             8: {stats: {mana_efficiency: {multiplier: 1.05}}},
             10: {stats: {max_mana: {multiplier: 1.1}}},
-            12: {stats: {max_mana: {flat: 15}}},
-            15: {stats: {mana_efficiency: {multiplier: 1.05}, max_mana: {multiplier: 1.1}}},
+            12: {stats: {max_mana: {flat: 10}, magic: {flat: 2}}},
+            15: {stats: {mana_efficiency: {multiplier: 1.05}}},
+            18: {stats: {max_mana: {multiplier: 1.1}}},
             20: {stats: {max_mana: {flat: 20}, mana_efficiency: {multiplier: 1.05}}},
+            22: {stats: {magic: {flat: 2}}},
             25: {stats: {max_mana: {multiplier: 1.1}}},
             30: {stats: {mana_efficiency: {multiplier: 1.1}, max_mana: {flat: 30}}},
+            32: {stats: {magic: {flat: 3}}},
             40: {stats: {max_mana: {multiplier: 1.2}, mana_efficiency: {multiplier: 1.1}}},
         },
+        max_level_coefficient: 2,
     });
 })();
 
@@ -1550,6 +1595,11 @@ One more spell slot at level ${config.spell_slots_spellcasting_level}`;
                     "Presence sensing": 1.05,
                 }
             },
+            3: {
+                stats: {
+                    "magic": {flat: 1},
+                }
+            },
             4: {
                 stats: {
                     "intuition": {
@@ -1597,7 +1647,8 @@ One more spell slot at level ${config.spell_slots_spellcasting_level}`;
                     "intuition": {
                         flat: 2,
                         multiplier: 1.05
-                    }
+                    },
+                    "magic": {flat: 1}, //once awakened (magic.js), as the other magic milestones
                 },
                 xp_multipliers: {
                     all: 1.1,
@@ -1627,18 +1678,24 @@ One more spell slot at level ${config.spell_slots_spellcasting_level}`;
                 stats: {
                     "intuition": {
                         multiplier: 1.05,
-                    }
+                    },
+                    "magic": {flat: 2},
                 },
                 xp_multipliers: {
                     all_skill: 1.1,
                     "Presence sensing": 1.2,
                     Sleeping: 1.2,
                 }
-            }
+            },
+            30: {
+                stats: {
+                    "magic": {flat: 3},
+                }
+            },
         },
         get_effect_description: ()=> {
             let value = character.getTotalSkillCoefficient({skill_id:"Meditation",scaling_type:"multiplicative"})
-            return `Multiplies intuition by ${Math.round(value*100)/100}`;
+            return `Multiplies intuition and magic by ${Math.round(value*100)/100}`;
         },
     });                  
     skills["Running"] = new Skill({
@@ -3537,6 +3594,6 @@ Object.keys(skill_categories).forEach(category => {
 
 export {
     skills, skill_categories, 
-    weapon_type_to_skill, 
+    weapon_type_to_skill, skill_stat_multipliers,
     bonus_levels, xp_multipliers,
 };

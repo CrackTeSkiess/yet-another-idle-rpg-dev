@@ -221,8 +221,8 @@ const soul_attributes = [
     {id: "Soul vitality", stat: "max_health", per_level: 10, label: "max health"},
     {id: "Soul stamina", stat: "max_stamina", per_level: 5, label: "max stamina"},
     {id: "Soul guard", stat: "defense", per_level: 1, label: "defense", base_cost: 300},
-    //magic (docs/magic.md, M3): shown once the hero is awakened
-    {id: "Soul magic", stat: "magic", per_level: 1, label: "magic", base_cost: 300, requires_awakening: true},
+    //magic (docs/magic.md, M3): shown once the hero is awakened; skills multiply magic as they multiply strength (M5), so it costs the same
+    {id: "Soul magic", stat: "magic", per_level: 1, label: "magic", requires_awakening: true},
     {id: "Soul reservoir", stat: "max_mana", per_level: 5, label: "max mana", requires_awakening: true},
 ];
 

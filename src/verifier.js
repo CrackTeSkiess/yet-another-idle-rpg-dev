@@ -5,7 +5,7 @@ import { dialogues } from "./data/dialogues.js";
 import { enemy_templates, attack_damage_types } from "./enemies.js";
 import { item_templates, book_stats, book_effect_kinds, Weapon } from "./items.js";
 import { locations } from "./data/locations.js";
-import { skills, skill_categories, weapon_type_to_skill } from "./data/skills.js";
+import { skills, skill_categories, weapon_type_to_skill, skill_stat_multipliers } from "./data/skills.js";
 import { quests } from "./quests.js";
 import { market_region_mapping } from "./market_saturation.js";
 import { translations } from "./translation.js";
@@ -2186,9 +2186,28 @@ function Verify_Game_Objects() {
     if(!(Number.isInteger(config.spell_slots_base) && config.spell_slots_base >= 1 && Number.isInteger(config.spell_slots_max) && config.spell_slots_max >= config.spell_slots_base)) {
         magic_issue(`config.spell_slots_base should be a whole number of at least 1, and config.spell_slots_max at least as much`);
     }
-    if(!(config.awakened_magic > 0 && config.awakened_max_mana > 0 && config.unfocused_spell_power > 0 && config.heal_cast_threshold > 0 && config.heal_cast_threshold <= 1)) {
-        magic_issue(`config.awakened_magic, awakened_max_mana and unfocused_spell_power should be above 0, and heal_cast_threshold from 0 to 1`);
+    if(!(config.awakened_magic > 0 && config.awakened_max_mana > 0 && config.heal_cast_threshold > 0 && config.heal_cast_threshold <= 1)) {
+        magic_issue(`config.awakened_magic and awakened_max_mana should be above 0, and heal_cast_threshold from 0 to 1`);
     }
+    //M5: the numbers the combat balance model (combat_balance.js) reads
+    if(!(config.unfocused_spell_power_share > 0 && config.unfocused_spell_power_share <= 1)) {
+        magic_issue(`config.unfocused_spell_power_share should be above 0 and at most 1 (a share of a focus of the weapon's tier)`);
+    }
+    if(!(config.awakened_mana_regen >= 0 && config.mana_regen_percent >= 0 && config.meditation_mana_regen_per_level >= 0)) {
+        magic_issue(`config.awakened_mana_regen, mana_regen_percent and meditation_mana_regen_per_level should be at least 0`);
+    }
+    if(!(config.staff_spell_power_multiplier > 0)) {
+        magic_issue(`config.staff_spell_power_multiplier should be above 0`);
+    }
+    const hero_base_stats = character.getBaseStats();
+    Object.keys(skill_stat_multipliers).forEach(stat => {
+        if(hero_base_stats[stat] === undefined) {
+            magic_issue(`skill_stat_multipliers has "${stat}", which isn't a stat of the hero`);
+        }
+        skill_stat_multipliers[stat].filter(skill_id => !skills[skill_id]).forEach(skill_id => {
+            magic_issue(`skill_stat_multipliers["${stat}"] has a non-existent skill "${skill_id}"`);
+        });
+    });
     if(!(config.enemy_magic_resistance_share >= 0)) {
         magic_issue(`config.enemy_magic_resistance_share should be at least 0`);
     }
