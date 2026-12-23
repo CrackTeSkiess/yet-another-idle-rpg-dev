@@ -353,7 +353,8 @@ src/
   (`challenge_soul_bonus`, `challenge_ramp_penalty`, `mastered_challenges`) about 1900–2400 h. The model buys the cheapest upgrade first, so it spreads souls over the attributes. The model doesn't simulate combat: re-run it and check its assumptions after changing souls,
   thresholds, upgrades or challenges. Soul decay is counted per monster kind, so new monsters of a class make that class faster:
   re-run the model after adding monsters too (the S threshold went from 15M to 18M when the Hollow of ages added three S monsters, and
-  B, A and S went to 320k, 2.5M and 23.5M with the sub-tiers, which raised the souls of most monsters).
+  B, A and S went to 320k, 2.5M and 23.5M with the sub-tiers, which raised the souls of most monsters, then to 450k, 3.5M and 26M with
+  B5's twelve B and A creatures).
   **Families** (`enemy_families` in `enemies.js`: beast, bird, reptile, insect, aquatic, fabled, dragon, human, eldritch, construct,
   spirit, undead): `Enemy.family`, required on bestiary enemies (the verifier checks it), shown in the bestiary tooltip. The bestiary
   list is grouped by class: `refresh_bestiary_layout()` sorts the entries by rank and rebuilds the `.bestiary_class_header`s
@@ -384,6 +385,11 @@ src/
   of the Deep forest), "Town sewers" (Slums) and "Rocky ledge" (Mountain path); the "Snakebite remedy" (holding 5 viper venoms teaches it).
   B4 content: 9 D and C creatures in the Forest clearing, Gang hideout, Riverbank shore and Alpine meadow, and "Canyon ledges" (Carya Canyon,
   opened by the Precarious tree bridge's `first_reward`, replayed on load); the C creatures keep the class's median defense at 40.
+  B5 content: 12 B and A creatures in the Bears' den, Bramble path, Water's edge (the lake serpent, in the rain) and Crater floor (star wisps,
+  at night), and four zones: "High pass" and "Eyrie" (Mountain camp, 3 clears of the Alpine meadow, then of the High pass), "Writhing
+  depths" (Nearby cave, 3 clears of the Writhing tunnel) and "Sunken grove" (Swampland tribe, the Swamp reputation tier 600). Their healing
+  potions (Troll-blood draught, Dragonblood tonic) let the combat model check healing from E to A; a `UsableItem` with `cleanses` (the
+  Unicorn draught) removes the `debuff` effects when used, like the Purge spell.
 - **Gems** (`src/data/gems.js`): six types (ruby, emerald, topaz, sapphire, diamond, amethyst) in seven tiers that match the monster
   classes (Cracked F … Aeonic S); `gem_list` maps each id (`"Cracked ruby"`) to `{type_id, tier_index}`, and `add_gems()` in items.js
   makes their templates (class `Gem`, item_type `"GEM"`, tag `gem`; value ×`config.gem_fuse_count` per tier). An `Equippable` has

@@ -20,7 +20,8 @@ import { config } from "../config.js";
 
     the numbers are tuned with the balance model (src/balance_model.js, balance_report() in the dev console); with the sub-tiers
     (B1), existing monsters moved up within their class and gave more souls, so B, A and S went from 250k, 2M and 18M
-    to 320k, 2.5M and 23.5M, which keeps an S soul at about 3240 h
+    to 320k, 2.5M and 23.5M, which keeps an S soul at about 3240 h; the twelve B and A creatures of docs/bestiary.md (B5) took
+    them to 450k, 3.5M and 26M, which keeps the B, A and S souls at 180, 480 and 3180 h, as before them
 */
 
 const monster_classes = [
@@ -28,9 +29,9 @@ const monster_classes = [
     {id: "E", min_rank: 4,  soul_value: 6,   soul_threshold: 200},
     {id: "D", min_rank: 7,  soul_value: 20,  soul_threshold: 2500},
     {id: "C", min_rank: 10, soul_value: 50,  soul_threshold: 25000},
-    {id: "B", min_rank: 13, soul_value: 120, soul_threshold: 320000},
-    {id: "A", min_rank: 16, soul_value: 300, soul_threshold: 2500000},
-    {id: "S", min_rank: 19, soul_value: 800, soul_threshold: 23500000},
+    {id: "B", min_rank: 13, soul_value: 120, soul_threshold: 450000},
+    {id: "A", min_rank: 16, soul_value: 300, soul_threshold: 3500000},
+    {id: "S", min_rank: 19, soul_value: 800, soul_threshold: 26000000},
 ];
 
 //the three sub-tiers of a class (docs/bestiary.md): a rank is 3 × the class index + 1 + the sub-tier

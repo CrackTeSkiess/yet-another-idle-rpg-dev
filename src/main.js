@@ -3911,7 +3911,17 @@ function use_item(item_key) {
         update_displayed_souls();
         used = true;
     }
-    
+
+    //some medicine also washes away the harmful effects (tagged "debuff"), like the Purge spell (e.g. Unicorn draught)
+    if(item_templates[id].cleanses) {
+        const removed = Object.keys(active_effects).filter(effect_id => active_effects[effect_id].tags?.debuff);
+        removed.forEach(effect_id => delete active_effects[effect_id]);
+        if(removed.length) {
+            log_message(`${item_templates[id].getName()} washed away ${removed.join(", ")}`, "activity_unlocked");
+            used = true;
+        }
+    }
+
     if(used) {
         update_displayed_effects();
         character.addActiveEffectBonus(active_effects);

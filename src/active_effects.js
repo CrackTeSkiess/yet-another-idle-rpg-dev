@@ -188,6 +188,28 @@ class ActiveEffect {
         },
         tags: {"buff": true, "medicine": true},
     });
+    //the healing potions of classes B and A (docs/bestiary.md, B5), from the blood of the creatures of those classes;
+    //the combat model's healing goal (src/combat_balance.js) compares them with Mend
+    effect_templates["Troll-blood draught"] = new ActiveEffect({
+        name: "Troll-blood draught",
+        effects: {
+            stats: {
+                health_regeneration_flat: {flat: 50},
+                health_regeneration_percent: {flat: 4},
+            }
+        },
+        tags: {"buff": true, "medicine": true},
+    });
+    effect_templates["Dragonblood tonic"] = new ActiveEffect({
+        name: "Dragonblood tonic",
+        effects: {
+            stats: {
+                health_regeneration_flat: {flat: 70},
+                health_regeneration_percent: {flat: 5},
+            }
+        },
+        tags: {"buff": true, "medicine": true},
+    });
     effect_templates["Weak healing balm"] = new ActiveEffect({
         name: "Weak healing balm",
         effects: {
@@ -609,6 +631,72 @@ class ActiveEffect {
         },
         tags: { "debuff": true },
         group_tags: {caustic_burns: 1},
+    });
+    //the venoms of classes B and A (docs/bestiary.md, B5)
+    effect_templates["Amphisbaena venom"] = new ActiveEffect({
+        name: "Amphisbaena venom",
+        effects: {
+            stats: {
+                health_loss_flat: {flat: -20},
+            }
+        },
+        tags: { "debuff": true, "poison": true },
+        group_tags: {amphisbaena_venom: 1},
+    });
+    effect_templates["Wyvern venom"] = new ActiveEffect({
+        name: "Wyvern venom",
+        effects: {
+            stats: {
+                health_loss_flat: {flat: -30},
+                attack_speed: {multiplier: 0.9},
+            }
+        },
+        tags: { "debuff": true, "poison": true },
+        group_tags: {wyvern_venom: 1},
+    });
+    effect_templates["Cockatrice venom"] = new ActiveEffect({
+        name: "Cockatrice venom",
+        effects: {
+            stats: {
+                health_loss_flat: {flat: -40},
+            }
+        },
+        tags: { "debuff": true, "poison": true },
+        group_tags: {cockatrice_venom: 1},
+    });
+    effect_templates["Cockatrice glance"] = new ActiveEffect({
+        //the cockatrice's gaze: a lesser petrification, a curse rather than a poison
+        name: "Cockatrice glance",
+        description: "Your limbs are stiff and heavy, as if they were slowly turning to stone",
+        effects: {
+            stats: {
+                attack_speed: {multiplier: 0.7},
+                agility: {multiplier: 0.7},
+            }
+        },
+        tags: { "debuff": true, "curse": true },
+        group_tags: {cockatrice_glance: 1},
+    });
+    effect_templates["Manticore venom"] = new ActiveEffect({
+        name: "Manticore venom",
+        effects: {
+            stats: {
+                health_loss_flat: {flat: -60},
+                dexterity: {multiplier: 0.9},
+            }
+        },
+        tags: { "debuff": true, "poison": true },
+        group_tags: {manticore_venom: 1},
+    });
+    effect_templates["Lindworm venom"] = new ActiveEffect({
+        name: "Lindworm venom",
+        effects: {
+            stats: {
+                health_loss_flat: {flat: -70},
+            }
+        },
+        tags: { "debuff": true, "poison": true },
+        group_tags: {lindworm_venom: 1},
     });
 
     //zone guardians (see the guardians in enemies.js)

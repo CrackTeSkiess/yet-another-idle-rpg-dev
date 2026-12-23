@@ -804,6 +804,14 @@ const favourite_locations = {};
                 {quest_id: "The Infinite Rat Saga", task_index: 2},
             ]
         },
+        rewards_with_clear_requirement: [
+            {
+                //docs/bestiary.md, B5
+                required_clear_count: 3,
+                messages: ["Where the walls of the tunnel stop moving, a crack opens downwards. Whispers come up from it"],
+                locations: [{location: "Writhing depths"}],
+            }
+        ],
         is_temperature_static: true,
         static_temperature: 20,
         is_under_roof: true,
@@ -811,6 +819,30 @@ const favourite_locations = {};
     });
 
     locations["Nearby cave"].connected_locations.push({location: locations["Writhing tunnel"], travel_time: 100, azimuth: 115});
+
+    locations["Writhing depths"] = new CombatZone({
+        //docs/bestiary.md, B5: the first step of the magic dungeon of docs/magic.md ("Later")
+        description: "Below the writhing tunnel, the cracks open into caverns where the dark itself seems to crawl. Something down here whispers without stopping",
+        enemies_list: ["Eyeless crawler", {enemy: "Whispering mass", weight: 0.5}, {enemy: "Wall rat", weight: 0.5}],
+        enemy_count: 50,
+        enemy_group_size: [2,3],
+        is_unlocked: false,
+        enemy_stat_variation: 0.2,
+        name: "Writhing depths",
+        leave_text: "Climb back up, and don't look behind you",
+        types: [{type: "dark", stage: 3, xp_gain: 5}, {type: "narrow", stage: 2, xp_gain: 5}, {type: "eldritch", stage: 2, xp_gain: 3}],
+        parent_location: locations["Nearby cave"],
+        first_reward: {
+            xp: 8000,
+        },
+        repeatable_reward: {
+            xp: 3000,
+        },
+        is_temperature_static: true,
+        static_temperature: 18,
+        is_under_roof: true,
+    });
+    locations["Nearby cave"].connected_locations.push({location: locations["Writhing depths"], custom_text: "Climb down into the [Writhing depths]", travel_time: 140, azimuth: 120});
 
     locations["Mysterious depths"] = new SafeLocation({ //not yet unlockable
         connected_locations: [{location: locations["Nearby cave"], custom_text: "Climb back up to the main level of [Nearby cave]", travel_time: 100}], 
@@ -1058,7 +1090,8 @@ There's another gate on the wall in front of you, but you have a strange feeling
 
     locations["Bears' den"] = new CombatZone({
         description: "A dark, smelly cave in the heart of the forest, with massive bones spread around the entrance",
-        enemies_list: ["Forest bear"],
+        //docs/bestiary.md, B5: a wolverine sometimes takes over the den
+        enemies_list: ["Forest bear", {enemy: "Wolverine", weight: 0.4}],
         enemy_count: 20,
         is_unlocked: false,
         enemy_stat_variation: 0.2,
@@ -1088,7 +1121,8 @@ There's another gate on the wall in front of you, but you have a strange feeling
 
     locations["Frogs"] = new CombatZone({
         description: "Battling at the lake's edge",
-        enemies_list: ["Frog"],
+        //docs/bestiary.md, B5: the lake serpent hunts the frogs in the rain
+        enemies_list: ["Frog", {enemy: "Lake serpent", weight: 0.3, conditions: {weather: {raining: true}}}],
         enemy_count: 50,
         is_unlocked: false,
         enemy_stat_variation: 0.2,
@@ -1209,7 +1243,9 @@ There's another gate on the wall in front of you, but you have a strange feeling
             { enemies: ["Bandersnatch"]},
             { enemies: ["Bandersnatch", "Grizzly squirrel", "Grizzly squirrel"]},
             { enemies: ["Grizzly squirrel", "Grizzly squirrel", "Grizzly squirrel", "Grizzly squirrel", "Grizzly squirrel", "Grizzly squirrel", "Grizzly squirrel", "Grizzly squirrel"] },
-            { enemies: ["Basilisk"]}
+            { enemies: ["Basilisk"]},
+            //docs/bestiary.md, B5
+            { enemies: ["Amphisbaena"]},
         ],
         enemy_count: 50,
         is_unlocked: false,
@@ -1281,6 +1317,8 @@ There's another gate on the wall in front of you, but you have a strange feeling
             {enemies: ["Starmetal scarab", "Starmetal scarab"]},
             {enemies: ["Owlbear"]},
             {enemies: ["Grizzly bear", "Starmetal scarab"]},
+            //docs/bestiary.md, B5: star wisps rise from the crater at night
+            {enemies: ["Star wisp", "Star wisp"], conditions: {hours: {from: 20, to: 4}}},
         ],
         enemy_count: 50,
         is_unlocked: true,
@@ -2309,6 +2347,12 @@ There's another gate on the wall in front of you, but you have a strange feeling
         },
         rewards_with_clear_requirement: [
             {
+                //docs/bestiary.md, B5
+                required_clear_count: 3,
+                messages: ["Above the meadow, a trail climbs between two peaks. Boulders lie across it, too many of them to have simply fallen"],
+                locations: [{location: "High pass"}],
+            },
+            {
                 required_clear_count: 5,
                 locations: [{location: "Fight the horned elder"}],
             }
@@ -2338,6 +2382,56 @@ There's another gate on the wall in front of you, but you have a strange feeling
         temperature_modifier: -3,
     });
     locations["Mountain camp"].connected_locations.push({location: locations["Fight the horned elder"], custom_text: "Fight the [horned elder]", travel_time: 150});
+
+    //docs/bestiary.md, B5: the class B and A zones of the mountain
+    locations["High pass"] = new CombatZone({
+        description: "A narrow trail between two peaks, littered with boulders. Trolls live among the rocks, and wyverns circle above them",
+        enemies_list: ["Mountain troll", {enemy: "Wyvern", weight: 0.6}],
+        enemy_count: 50,
+        enemy_group_size: [1,2],
+        is_unlocked: false,
+        enemy_stat_variation: 0.2,
+        name: "High pass",
+        types: [{type: "rough", stage: 2, xp_gain: 5}, {type: "thin air", stage: 2, xp_gain: 5}],
+        parent_location: locations["Mountain camp"],
+        leave_text: "Climb back down to the camp",
+        first_reward: {
+            xp: 8000,
+        },
+        repeatable_reward: {
+            xp: 3000,
+        },
+        rewards_with_clear_requirement: [
+            {
+                required_clear_count: 3,
+                messages: ["With the trolls gone, you notice the great nests on the cliffs above the pass, and the bones that litter the ledges below them"],
+                locations: [{location: "Eyrie"}],
+            }
+        ],
+        temperature_modifier: -5,
+    });
+    locations["Mountain camp"].connected_locations.push({location: locations["High pass"], custom_text: "Climb up to the [High pass]", travel_time: 180, travel_time_skills: ["Climbing", "Running"]});
+
+    locations["Eyrie"] = new CombatZone({
+        description: "Cliffs above the high pass, where gryphons nest and manticores lair in the caves between their nests. Nothing up here is prey",
+        enemies_list: ["Manticore", {enemy: "Gryphon", weight: 0.6}],
+        enemy_count: 50,
+        enemy_group_size: [1,2],
+        is_unlocked: false,
+        enemy_stat_variation: 0.2,
+        name: "Eyrie",
+        types: [{type: "open", stage: 2, xp_gain: 7}, {type: "thin air", stage: 2, xp_gain: 5}, {type: "perilous", stage: 1, xp_gain: 4}],
+        parent_location: locations["Mountain camp"],
+        leave_text: "Climb back down to the camp",
+        first_reward: {
+            xp: 18000,
+        },
+        repeatable_reward: {
+            xp: 6000,
+        },
+        temperature_modifier: -6,
+    });
+    locations["Mountain camp"].connected_locations.push({location: locations["Eyrie"], custom_text: "Climb past the high pass to the [Eyrie]", travel_time: 240, travel_time_skills: ["Climbing", "Running"]});
 	
     locations["Downstream from the village"] = new SafeLocation({       //start of the new content
         connected_locations: [{location: locations["Village"], custom_text: "Make the long hike back to the [Village]", travel_time: 2160}], 
@@ -2620,6 +2714,29 @@ There's another gate on the wall in front of you, but you have a strange feeling
         }
     });
     locations["Swampland fields"].connected_locations.push({location: locations["Swampland tribe"], travel_time: 90, travel_time_skills: ["Scrambling", "Running"]});
+
+    locations["Sunken grove"] = new CombatZone({
+        //docs/bestiary.md, B5: shown by the tribe's hunters at reputation 600 (data/reputation_tiers.js)
+        description: "A drowned forest deep in the swamp, where the roots of dead trees rise from black water. The tribe's hunters never go further than its edge",
+        enemies_list: ["Cockatrice", {enemy: "Lindworm", weight: 0.6}],
+        enemy_count: 50,
+        enemy_group_size: [1,2],
+        is_unlocked: false,
+        enemy_stat_variation: 0.2,
+        name: "Sunken grove",
+        leave_text: "Wade back to the tribe",
+        types: [{type: "rough", stage: 2, xp_gain: 5}, {type: "wet", stage: 1}, {type: "perilous", stage: 1, xp_gain: 4}],
+        parent_location: locations["Swampland tribe"],
+        first_reward: {
+            xp: 18000,
+        },
+        repeatable_reward: {
+            xp: 6000,
+        },
+        temperature_modifier: 2,
+        temperature_range_modifier: 0.5,
+    });
+    locations["Swampland tribe"].connected_locations.push({location: locations["Sunken grove"], custom_text: "Wade into the [Sunken grove]", travel_time: 120, travel_time_skills: ["Scrambling", "Running"]});
 	
     locations["Longhouse"] = new SafeLocation({
         connected_locations: [{location: locations["Swampland tribe"], custom_text: "Go back out to the [Swampland tribe]", travel_time: 5}],

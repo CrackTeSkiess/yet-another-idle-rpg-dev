@@ -1019,6 +1019,242 @@ const enemy_abilites = {
         },
     });
 
+    //docs/bestiary.md, B5: classes B and A
+    enemy_templates["Eyeless crawler"] = new Enemy({
+        name: "Eyeless crawler",
+        description: "A pale, blind thing as long as a man, crawling on far too many joints. It turns towards the sound of your heartbeat",
+        xp_value: 55,
+        rank: 13,
+        family: "eldritch",
+        habits: "Crawls out of the cracks of the writhing depths, where no light has ever been. Thinking clearly near it is hard, as if the dark had seeped into your head",
+        traits: ["unnatural"],
+        size: enemy_sizes.MEDIUM,
+        tags: ["living", "monster", "eldritch"],
+        stats: {health: 3800, attack: 450, agility: 120, dexterity: 220, intuition: 60, magic: 0, attack_speed: 1.3, defense: 200},
+        loot_list: [
+            {item_name: "Monster bone", chance: 0.03},
+        ],
+    });
+
+    enemy_templates["Wolverine"] = new Enemy({
+        name: "Wolverine",
+        description: "A squat, heavy-shouldered beast no larger than a dog, that even bears step aside for",
+        xp_value: 60,
+        rank: 13,
+        family: "beast",
+        habits: "Takes over the bears' den when it pleases, and eats whatever the bears leave. It never backs down, and a wounded one fights twice as hard",
+        traits: ["enrages"],
+        size: enemy_sizes.MEDIUM,
+        tags: ["living", "beast"],
+        stats: {health: 3600, attack: 650, agility: 220, dexterity: 260, intuition: 160, magic: 0, attack_speed: 1.6, defense: 200},
+        loot_list: [
+            {item_name: "Bear hide", chance: 0.04},
+        ],
+    });
+
+    enemy_templates["Mountain troll"] = new Enemy({
+        name: "Mountain troll",
+        description: "A hulking, grey-skinned giant with a jutting jaw and moss growing in the folds of its hide. Cuts close on it while you watch",
+        xp_value: 75,
+        rank: 14,
+        family: "fabled",
+        habits: "Lives among the rocks of the high pass and throws boulders at whatever crosses it. Its wounds close almost as fast as they open, and its blood keeps some of that power for a while",
+        traits: ["regenerates"],
+        size: enemy_sizes.LARGE,
+        tags: ["living", "beast", "monster"],
+        stats: {health: 6200, attack: 550, agility: 80, dexterity: 150, intuition: 60, magic: 0, attack_speed: 0.7, defense: 460},
+        loot_list: [
+            {item_name: "Troll blood", chance: 0.1},
+            {item_name: "Monster bone", chance: 0.04},
+        ],
+    });
+
+    enemy_templates["Amphisbaena"] = new Enemy({
+        //two blows per action (attack_count): one from each head
+        name: "Amphisbaena",
+        description: "A serpent with a head at each end of its body, and both of them awake",
+        xp_value: 75,
+        rank: 14,
+        family: "reptile",
+        habits: "Lies coiled in a hoop among the brambles, a head at each side, so nothing can creep up on it. When it strikes, both heads bite at once",
+        traits: ["venomous"],
+        size: enemy_sizes.MEDIUM,
+        tags: ["living", "beast"],
+        stats: {health: 6500, attack: 290, attack_count: 2, agility: 260, dexterity: 320, intuition: 140, magic: 0, attack_speed: 1.2, defense: 450},
+        loot_list: [
+            {item_name: "Monster bone", chance: 0.04},
+        ],
+        on_hit: () => {
+            if(Math.random() < 0.15) {
+                add_active_effect("Amphisbaena venom", 15);
+                return "The amphisbaena's fangs leave their venom in you";
+            }
+        },
+    });
+
+    enemy_templates["Wyvern"] = new Enemy({
+        name: "Wyvern",
+        description: "A two-legged dragon the size of a horse, with leathery wings and a barbed tail",
+        xp_value: 90,
+        rank: 15,
+        family: "dragon",
+        habits: "Nests on the cliffs above the high pass and dives on whatever moves below. The barb of its tail is full of venom",
+        traits: ["flying", "venomous"],
+        size: enemy_sizes.LARGE,
+        tags: ["living", "monster"],
+        stats: {health: 9500, attack: 600, agility: 320, dexterity: 300, intuition: 180, magic: 0, attack_speed: 1.1, defense: 400},
+        loot_list: [
+            {item_name: "Monster bone", chance: 0.05},
+            {item_name: "Bandersnatch hide", chance: 0.03},
+        ],
+        on_hit: () => {
+            if(Math.random() < 0.2) {
+                add_active_effect("Wyvern venom", 15);
+                return "The wyvern's barbed tail stings you";
+            }
+        },
+    });
+
+    enemy_templates["Lake serpent"] = new Enemy({
+        name: "Lake serpent",
+        description: "A long, finned neck rises out of the lake, then another loop of the same body much further out",
+        xp_value: 85,
+        rank: 15,
+        family: "aquatic",
+        habits: "Lives in the deep middle of the lake and only comes near the shore when the rain hides it, to hunt the frogs",
+        size: enemy_sizes.LARGE,
+        tags: ["living", "beast", "aquatic"],
+        stats: {health: 10500, attack: 650, agility: 260, dexterity: 280, intuition: 120, magic: 0, attack_speed: 1, defense: 440},
+        loot_list: [
+            {item_name: "Frog hide", chance: 0.04},
+            {item_name: "Monster bone", chance: 0.04},
+        ],
+    });
+
+    enemy_templates["Whispering mass"] = new Enemy({
+        //an eldritch caster with magic blows (attack_damage_type, docs/magic.md M4)
+        name: "Whispering mass",
+        description: "A heap of flesh that shifts and folds over itself, covered in mouths. All of them are whispering",
+        xp_value: 90,
+        rank: 15,
+        family: "eldritch",
+        habits: "Fills the deepest tunnels of the writhing depths. Blades sink into it without finding anything vital, and its whispers go straight to the mind, where no armour helps",
+        traits: ["unnatural"],
+        size: enemy_sizes.LARGE,
+        tags: ["monster", "eldritch"],
+        stats: {health: 9000, attack: 520, agility: 100, dexterity: 220, intuition: 300, magic: 0, attack_speed: 1, defense: 400, magic_resistance: 300},
+        attack_damage_type: "magic",
+        loot_list: [],
+    });
+
+    enemy_templates["Cockatrice"] = new Enemy({
+        name: "Cockatrice",
+        description: "A rooster's head and legs on the coiling body of a serpent, as large as a calf",
+        xp_value: 130,
+        rank: 16,
+        family: "reptile",
+        habits: "Hatches from eggs left in the warm mud of the sunken grove. Its gaze stiffens the limbs of whoever meets it, and its bite carries venom",
+        traits: ["venomous"],
+        size: enemy_sizes.MEDIUM,
+        tags: ["living", "beast"],
+        stats: {health: 9500, attack: 700, agility: 300, dexterity: 380, intuition: 200, magic: 0, attack_speed: 1.4, defense: 600},
+        loot_list: [
+            {item_name: "Monster beak", chance: 0.04},
+            {item_name: "Alligator skin", chance: 0.03},
+        ],
+        on_hit: () => {
+            const roll = Math.random();
+            if(roll < 0.15) {
+                add_active_effect("Cockatrice glance", 10);
+                return "You meet the cockatrice's gaze, and your limbs stiffen";
+            } else if(roll < 0.3) {
+                add_active_effect("Cockatrice venom", 15);
+                return "The cockatrice's bite leaves its venom in you";
+            }
+        },
+    });
+
+    enemy_templates["Star wisp"] = new Enemy({
+        //a spirit with magic blows (attack_damage_type, docs/magic.md M4), out at night only
+        name: "Star wisp",
+        description: "A drifting mote of pale light, as bright as a star seen up close. It hums with a sound you feel in your teeth",
+        xp_value: 130,
+        rank: 16,
+        family: "spirit",
+        habits: "Rises from the glassy floor of the crater at night, where the star's metal still remembers the sky. Its touch burns with a cold light, and blades pass through it more often than not",
+        traits: ["flying"],
+        size: enemy_sizes.SMALL,
+        tags: ["monster"],
+        stats: {health: 9000, attack: 680, agility: 400, dexterity: 300, intuition: 300, magic: 0, attack_speed: 1.2, defense: 600, magic_resistance: 900},
+        attack_damage_type: "magic",
+        loot_list: [
+            {item_name: "Meteoric iron ore", chance: 0.02},
+        ],
+    });
+
+    enemy_templates["Manticore"] = new Enemy({
+        name: "Manticore",
+        description: "A lion's body, a man's face with three rows of teeth, and a scorpion's tail bristling with spines",
+        xp_value: 220,
+        rank: 17,
+        family: "fabled",
+        habits: "Lairs in the caves of the eyrie and waits above the paths. Its first leap comes from nowhere, and the spines it flings from its tail are poisoned",
+        traits: ["venomous", "ambush"],
+        size: enemy_sizes.LARGE,
+        tags: ["living", "beast", "monster"],
+        stats: {health: 14000, attack: 820, agility: 300, dexterity: 380, intuition: 260, magic: 0, attack_speed: 1.2, defense: 520},
+        loot_list: [
+            {item_name: "Manticore spine", chance: 0.05},
+            {item_name: "Monster bone", chance: 0.05},
+        ],
+        on_hit: () => {
+            if(Math.random() < 0.2) {
+                add_active_effect("Manticore venom", 15);
+                return "One of the manticore's spines sinks into you";
+            }
+        },
+    });
+
+    enemy_templates["Gryphon"] = new Enemy({
+        name: "Gryphon",
+        description: "An eagle's head and wings on the body of a lion, larger than a warhorse",
+        xp_value: 260,
+        rank: 18,
+        family: "fabled",
+        habits: "Rules the eyrie and the skies around it. It strikes from above and is gone again before a blade can reach it",
+        traits: ["flying"],
+        size: enemy_sizes.LARGE,
+        tags: ["living", "beast"],
+        stats: {health: 19000, attack: 880, agility: 360, dexterity: 400, intuition: 280, magic: 0, attack_speed: 1.1, defense: 720},
+        loot_list: [
+            {item_name: "Gryphon feather", chance: 0.08},
+            {item_name: "Gryphon pinion", chance: 0.01},
+        ],
+    });
+
+    enemy_templates["Lindworm"] = new Enemy({
+        name: "Lindworm",
+        description: "A wingless dragon with only two forelegs, dragging its serpent's body through the black water",
+        xp_value: 280,
+        rank: 18,
+        family: "dragon",
+        habits: "Sleeps coiled among the drowned roots of the sunken grove. Its bite rots the flesh, and its blood, they say, gives strength to whoever dares to drink it",
+        traits: ["venomous"],
+        size: enemy_sizes.LARGE,
+        tags: ["living", "monster"],
+        stats: {health: 21000, attack: 900, agility: 240, dexterity: 360, intuition: 220, magic: 0, attack_speed: 0.9, defense: 720},
+        loot_list: [
+            {item_name: "Lindworm blood", chance: 0.1},
+            {item_name: "Alligator skin", chance: 0.04},
+        ],
+        on_hit: () => {
+            if(Math.random() < 0.2) {
+                add_active_effect("Lindworm venom", 15);
+                return "The lindworm's bite starts to rot your flesh";
+            }
+        },
+    });
+
     enemy_templates["Boar"] = new Enemy({
         name: "Boar",
         description: "A big wild creature, with thick skin and large tusks",

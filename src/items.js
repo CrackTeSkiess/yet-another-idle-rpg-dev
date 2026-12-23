@@ -531,6 +531,7 @@ class UsableItem extends Item {
         this.effects = item_data.effects || {};
         this.recovery_chances = item_data.recovery_chances || {};
         this.heals_wounds = item_data.heals_wounds || 0; //wounds it closes when used (see regression.js)
+        this.cleanses = !!item_data.cleanses; //removes the harmful effects (tagged "debuff") when used, see use_item() in main.js
         this.saturates_market = false;
 
         this.tags["usable"] = true;
@@ -2112,6 +2113,23 @@ book_stats["Hunter's notes on guardians"] = new BookData({
         description: "A hank of green-black hair, always damp, with river weed tangled in it. It smells of deep water, and it won't dry by the fire",
         value: 350,
     });
+    item_templates["Manticore spine"] = new Material({
+        //a trophy: the temple altar takes it (docs/bestiary.md, B5)
+        name: "Manticore spine",
+        description: "A spine as long as a forearm from a manticore's tail, still beaded with venom at the tip. Handle it by the base",
+        value: 900,
+    });
+    //reagents of the healing potions of classes B and A (docs/bestiary.md, B5; recipes in crafting_recipes.js)
+    item_templates["Troll blood"] = new Material({
+        name: "Troll blood",
+        description: "Thick, dark green blood from a mountain troll. A cut dabbed with it closes before your eyes",
+        value: 200,
+    });
+    item_templates["Lindworm blood"] = new Material({
+        name: "Lindworm blood",
+        description: "Black, smoking blood from a lindworm, so hot that it hisses in the cold. It burns going down, and then you feel tireless",
+        value: 350,
+    });
 
     item_templates["Weak monster bone"] = new Material({
         name: "Weak monster bone",
@@ -2246,7 +2264,7 @@ book_stats["Hunter's notes on guardians"] = new BookData({
         material_type: "bone",
     });
 
-    //a trophy of a rare creature (docs/bestiary.md): the altar takes it, and alchemy will (B5)
+    //a trophy of a rare creature (docs/bestiary.md): the altar takes it, and alchemy makes the Unicorn draught of it (B5)
     item_templates["Unicorn hair"] = new Material({
         description: "A lock of silvery hair from a unicorn's mane. It never tangles, and it glows faintly in the moonlight",
         value: 150,
@@ -3965,7 +3983,7 @@ function add_gear() {
         //hunting trophies: the temple altar takes one as an offering for a greater blessing (condition items_by_tag)
         ["Wolf trophy", "Boar trophy", "Mountain goat trophy", "Bear trophy", "Crab trophy", "Frog trophy", "Bandersnatch trophy",
          "Gryphon trophy", "Little kings trophy", "Unicorn hair", "Rat king's knot", "Barghest fang",
-         "Wolpertinger antler", "Kelpie mane"].forEach(item_id => {
+         "Wolpertinger antler", "Kelpie mane", "Manticore spine"].forEach(item_id => {
             item_templates[item_id].tags["trophy"] = true;
         });
     })();
@@ -4995,6 +5013,33 @@ function add_gear() {
         description: "Bloodroot gives it a deep red color and an iron taste. Closes cuts almost as fast as they open",
         value: 300,
         effects: [{effect: "Potent healing potion", duration: 10}],
+        recovery_chances: {"Glass phial": 0.75},
+        tags: {"medicine": true},
+    });
+    //the healing potions of classes B and A (docs/bestiary.md, B5)
+    item_templates["Troll-blood draught"] = new UsableItem({
+        name: "Troll-blood draught",
+        description: "Troll blood thinned with bloodroot, bitter and green. Wounds close while you fight, almost as fast as a troll's own",
+        value: 480,
+        effects: [{effect: "Troll-blood draught", duration: 10}],
+        recovery_chances: {"Glass phial": 0.75},
+        tags: {"medicine": true},
+    });
+    item_templates["Dragonblood tonic"] = new UsableItem({
+        name: "Dragonblood tonic",
+        description: "Lindworm blood tempered with bloodroot, still warm in its bottle. It burns, and then your wounds stop mattering for a while",
+        value: 700,
+        effects: [{effect: "Dragonblood tonic", duration: 10}],
+        recovery_chances: {"Glass bottle": 0.75},
+        tags: {"medicine": true},
+    });
+    item_templates["Unicorn draught"] = new UsableItem({
+        //cleanses: removes the harmful effects (tagged "debuff"), like the Purge spell (see use_item() in main.js)
+        name: "Unicorn draught",
+        description: "Water in which a lock of unicorn hair has soaked for a night. It washes away venoms, curses and burns alike, and keeps the next venom weaker",
+        value: 280,
+        effects: [{effect: "Weak antipoison", duration: 60}],
+        cleanses: true,
         recovery_chances: {"Glass phial": 0.75},
         tags: {"medicine": true},
     });
