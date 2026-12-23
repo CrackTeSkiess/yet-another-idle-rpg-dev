@@ -613,6 +613,256 @@ const enemy_abilites = {
         size: enemy_sizes.MEDIUM,
     });
 
+    //creatures of classes F and E (docs/bestiary.md, B3): the fields, the caves, the forest, and three new zones (the Bandit camp, the
+    //Town sewers and the Rocky ledge); their stats stay inside the bands of their sub-tier (bestiary_report() in the dev console)
+    enemy_templates["Crop beetle"] = new Enemy({
+        name: "Crop beetle",
+        description: "A beetle as big as a fist, with a green and gold shell that turns a blade aside. Farmers hate it more than the rats",
+        xp_value: 1,
+        rank: 1,
+        family: "insect",
+        habits: "Chews through the grain of the fields from spring to autumn, and digs itself into the cold earth for the winter",
+        traits: ["shell"],
+        size: enemy_sizes.SMALL,
+        tags: ["living", "insect"],
+        stats: {health: 30, attack: 5, agility: 3, dexterity: 5, intuition: 4, magic: 0, attack_speed: 0.7, defense: 1, magic_resistance: 2},
+    });
+    enemy_templates["Cave bat"] = new Enemy({
+        name: "Cave bat",
+        description: "A bat with a wingspan wider than your arms, whose shrieks echo through the tunnels long before you see it",
+        xp_value: 1,
+        rank: 1,
+        family: "beast",
+        habits: "Hangs in clusters from the ceilings of the cave and drops on whatever disturbs its sleep, flitting out of reach between bites",
+        traits: ["flying"],
+        size: enemy_sizes.SMALL,
+        tags: ["living", "beast"],
+        stats: {health: 22, attack: 5, agility: 12, dexterity: 6, intuition: 6, magic: 0, attack_speed: 1.4, defense: 0, magic_resistance: 2},
+    });
+    enemy_templates["Carrion crow"] = new Enemy({
+        name: "Carrion crow",
+        description: "A big black crow with a beak like an awl. It's far too bold for a bird, and looks at you as if it's waiting",
+        xp_value: 2,
+        rank: 2,
+        family: "bird",
+        habits: "Circles the fields by day, picking at what the rats leave behind, and hoards anything that shines",
+        traits: ["flying"],
+        size: enemy_sizes.SMALL,
+        tags: ["living", "beast"],
+        stats: {health: 60, attack: 15, agility: 32, dexterity: 22, intuition: 20, magic: 0, attack_speed: 1.2, defense: 3, magic_resistance: 3},
+        loot_list: [
+            {item_name: "Shiny trinket", chance: 0.04},
+        ],
+    });
+    enemy_templates["Giant centipede"] = new Enemy({
+        name: "Giant centipede",
+        description: "A centipede as long as a man is tall, with a hundred legs clicking on the stone and a pair of hooked fangs",
+        xp_value: 3,
+        rank: 2,
+        family: "insect",
+        habits: "Hunts the rats of the cave depths in the dark, and its bite leaves a burning venom",
+        traits: ["venomous"],
+        size: enemy_sizes.SMALL,
+        tags: ["living", "insect"],
+        stats: {health: 70, attack: 18, agility: 24, dexterity: 22, intuition: 15, magic: 0, attack_speed: 1.1, defense: 6, magic_resistance: 4},
+        on_hit: () => {
+            if(Math.random() < 0.15) {
+                add_active_effect("Centipede venom", 5);
+                return "The centipede's fangs leave a burning venom in the wound";
+            }
+        },
+    });
+    enemy_templates["Stray dog"] = new Enemy({
+        name: "Stray dog",
+        description: "A big, mangy dog that ran away from a farm long ago. What's left of its trust in people went with it",
+        xp_value: 5,
+        rank: 3,
+        family: "beast",
+        habits: "Roams the edge of the forest at night with others like it, and comes close to the village when it's hungry",
+        traits: ["pack"],
+        size: enemy_sizes.MEDIUM,
+        tags: ["living", "beast"],
+        stats: {health: 160, attack: 22, agility: 32, dexterity: 30, intuition: 26, magic: 0, attack_speed: 1.3, defense: 7, magic_resistance: 5},
+        loot_list: [
+            {item_name: "Wolf pelt", chance: 0.01},
+        ],
+    });
+    enemy_templates["Viper"] = new Enemy({
+        name: "Viper",
+        description: "A thick, short snake with a zigzag down its back. It strikes faster than the eye can follow",
+        xp_value: 5,
+        rank: 3,
+        family: "reptile",
+        habits: "Basks on the warm stones of the forest in summer, and only bites when stepped on, but then it bites hard",
+        traits: ["venomous"],
+        size: enemy_sizes.SMALL,
+        tags: ["living", "beast"],
+        stats: {health: 150, attack: 30, agility: 40, dexterity: 38, intuition: 20, magic: 0, attack_speed: 1.6, defense: 6, magic_resistance: 5},
+        loot_list: [
+            {item_name: "Viper venom", chance: 0.05},
+        ],
+        on_hit: () => {
+            if(Math.random() < 0.2) {
+                add_active_effect("Viper bite", 10);
+                return "The viper's bite burns with venom";
+            }
+        },
+    });
+
+    enemy_templates["Badger"] = new Enemy({
+        name: "Badger",
+        description: "A squat, striped beast with claws made for digging. It doesn't look dangerous, until it decides you're the threat",
+        xp_value: 8,
+        rank: 4,
+        family: "beast",
+        habits: "Digs its setts among the roots of the deep forest. It backs down from nothing, and a wounded one fights like a cornered wolf",
+        traits: ["enrages"],
+        size: enemy_sizes.SMALL,
+        tags: ["living", "beast"],
+        stats: {health: 300, attack: 40, agility: 35, dexterity: 45, intuition: 35, magic: 0, attack_speed: 1.1, defense: 22, magic_resistance: 10},
+        loot_list: [
+            {item_name: "Wolf pelt", chance: 0.03},
+            {item_name: "Animal fat", chance: 0.02},
+        ],
+    });
+    enemy_templates["Hornet swarm"] = new Enemy({
+        name: "Hornet swarm",
+        description: "A cloud of hornets as long as your thumb, droning so loud you feel it in your teeth",
+        xp_value: 8,
+        rank: 4,
+        family: "insect",
+        habits: "Builds its paper nests high in the trees of the deep forest in summer, and the whole swarm comes out when one is touched",
+        traits: ["venomous", "flying"],
+        size: enemy_sizes.SMALL,
+        tags: ["living", "insect"],
+        stats: {health: 260, attack: 12, attack_count: 3, agility: 80, dexterity: 60, intuition: 30, magic: 0, attack_speed: 1.4, defense: 15, magic_resistance: 8},
+        on_hit: () => {
+            if(Math.random() < 0.15) {
+                add_active_effect("Hornet stings", 10);
+                return "The hornets' stings swell and burn";
+            }
+        },
+    });
+    enemy_templates["Highway bandit"] = new Enemy({
+        name: "Highway bandit",
+        description: "A ragged robber with a rusty blade and a scarf over the face, who'd rather you handed over your purse",
+        xp_value: 8,
+        rank: 4,
+        family: "human",
+        habits: "Lies in wait along the forest road with the rest of the band, and never attacks alone",
+        traits: ["pack"],
+        size: enemy_sizes.MEDIUM,
+        tags: ["living", "human"],
+        stats: {health: 320, attack: 42, agility: 45, dexterity: 48, intuition: 40, magic: 0, attack_speed: 1.2, defense: 22, magic_resistance: 10},
+        loot_list: [
+            {item_name: "Stolen goods", chance: 0.05},
+        ],
+    });
+    enemy_templates["Giant leech"] = new Enemy({
+        name: "Giant leech",
+        description: "A slick black leech as long as your leg. Once it latches on, it swells visibly with every gulp",
+        xp_value: 10,
+        rank: 5,
+        family: "aquatic",
+        habits: "Drifts in the stagnant water of the town's sewers and fastens itself on anything warm that wades through",
+        traits: ["drains"],
+        size: enemy_sizes.MEDIUM,
+        tags: ["living"],
+        stats: {health: 460, attack: 45, agility: 20, dexterity: 50, intuition: 25, magic: 0, attack_speed: 0.9, defense: 24, magic_resistance: 10},
+    });
+    enemy_templates["Mountain lynx"] = new Enemy({
+        name: "Mountain lynx",
+        description: "A grey cat the size of a wolf, with tufted ears and paws as wide as your palm",
+        xp_value: 10,
+        rank: 5,
+        family: "beast",
+        habits: "Waits motionless on the ledges above the mountain path, and drops on its prey from above before it knows anything is there",
+        traits: ["ambush"],
+        size: enemy_sizes.MEDIUM,
+        tags: ["living", "beast"],
+        stats: {health: 440, attack: 55, agility: 70, dexterity: 60, intuition: 50, magic: 0, attack_speed: 1.3, defense: 24, magic_resistance: 12},
+        loot_list: [
+            {item_name: "Wolf pelt", chance: 0.03},
+        ],
+    });
+    enemy_templates["Cliff eagle"] = new Enemy({
+        name: "Cliff eagle",
+        description: "A great brown eagle with talons that could carry off a lamb, or try to carry off you",
+        xp_value: 10,
+        rank: 5,
+        family: "bird",
+        habits: "Nests on the cliffs above the mountain path and hunts by day, diving from high above and climbing out of reach",
+        traits: ["flying"],
+        size: enemy_sizes.MEDIUM,
+        tags: ["living", "beast"],
+        stats: {health: 400, attack: 48, agility: 80, dexterity: 60, intuition: 55, magic: 0, attack_speed: 1.4, defense: 22, magic_resistance: 12},
+    });
+    enemy_templates["Bandit archer"] = new Enemy({
+        name: "Bandit archer",
+        description: "A bandit with a hunting bow and a quiver of crooked arrows, who keeps well behind the others",
+        xp_value: 10,
+        rank: 5,
+        family: "human",
+        habits: "Covers the band from the trees around the camp, and shoots at whoever comes too close to the loot",
+        traits: ["pack"],
+        size: enemy_sizes.MEDIUM,
+        tags: ["living", "human"],
+        stats: {health: 420, attack: 55, agility: 50, dexterity: 65, intuition: 50, magic: 0, attack_speed: 1.0, defense: 22, magic_resistance: 12},
+        loot_list: [
+            {item_name: "Stolen goods", chance: 0.05},
+        ],
+    });
+    enemy_templates["Rat king"] = new Enemy({
+        name: "Rat king",
+        description: "A dozen wolf rats whose tails grew knotted together into one writhing mass. It shouldn't be able to move, and yet it hunts",
+        xp_value: 15,
+        rank: 6,
+        family: "beast",
+        habits: "Lies at the heart of the sewers, fed by the rats around it. Its wounds close as fast as one rat takes the place of another",
+        traits: ["regenerates"],
+        size: enemy_sizes.MEDIUM,
+        tags: ["living", "beast", "wolf rat", "monster"],
+        stats: {health: 520, attack: 30, attack_count: 2, agility: 40, dexterity: 55, intuition: 50, magic: 0, attack_speed: 1.2, defense: 28, magic_resistance: 15},
+        loot_list: [
+            {item_name: "Rat king's knot", chance: 0.1},
+            {item_name: "Rat pelt", chance: 0.05},
+            {item_name: "Rat tail", chance: 0.1},
+        ],
+    });
+    enemy_templates["Bandit chief"] = new Enemy({
+        name: "Bandit chief",
+        description: "A broad, scarred man in a stolen mail shirt, who leads the band with a heavy blade and a heavier fist",
+        xp_value: 15,
+        rank: 6,
+        family: "human",
+        habits: "Keeps to the camp and counts the loot, and only comes out when his men are losing. Wounded, he fights in a blind rage",
+        traits: ["enrages"],
+        size: enemy_sizes.MEDIUM,
+        tags: ["living", "human"],
+        stats: {health: 650, attack: 65, agility: 55, dexterity: 65, intuition: 60, magic: 0, attack_speed: 1.2, defense: 35, magic_resistance: 15},
+        loot_list: [
+            {item_name: "Stolen goods", chance: 0.3, count: {min: 1, max: 3}},
+            {item_name: "Iron ore", chance: 0.1, count: {min: 1, max: 2}},
+        ],
+    });
+    enemy_templates["Barghest"] = new Enemy({
+        //a spirit with magic blows (attack_damage_type, docs/magic.md M4), on the darkest nights only
+        name: "Barghest",
+        description: "A black hound as big as a calf, with eyes like coals. Its paws leave no prints, and its bite chills more than it tears",
+        xp_value: 15,
+        rank: 6,
+        family: "spirit",
+        habits: "Walks the forest and the edge of the village on moonless nights. Folk say it feeds on the warmth of those it bites",
+        traits: ["drains"],
+        size: enemy_sizes.MEDIUM,
+        tags: ["monster"],
+        stats: {health: 520, attack: 60, agility: 60, dexterity: 60, intuition: 70, magic: 0, attack_speed: 1.2, defense: 25, magic_resistance: 60},
+        attack_damage_type: "magic",
+        loot_list: [
+            {item_name: "Barghest fang", chance: 0.1},
+        ],
+    });
+
     enemy_templates["Boar"] = new Enemy({
         name: "Boar",
         description: "A big wild creature, with thick skin and large tusks",

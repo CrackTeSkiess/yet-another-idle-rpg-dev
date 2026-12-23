@@ -506,7 +506,10 @@ const favourite_locations = {};
     locations["Infested field"] = new CombatZone({
         description: "Field infested with wolf rats. You can see the grain stalks move as these creatures scurry around", 
         enemy_count: 15, 
-        enemies_list: ["Starving wolf rat", "Wolf rat"],
+        enemies_list: ["Starving wolf rat", "Wolf rat",
+            //docs/bestiary.md, B3: beetles in the grain from spring to autumn
+            {enemy: "Crop beetle", weight: 0.5, conditions: {season: {not: "Winter"}}},
+        ],
         types: [{type: "open", stage: 1, xp_gain: 1}],
         enemy_stat_variation: 0.1,
         is_unlocked: false, 
@@ -543,7 +546,11 @@ const favourite_locations = {};
         //only there during the "Wolf raid" world event (data/world_events.js); clearing it once repels the raid
         description: "The fences at the edge of the village, where wolves come out of the dark one after another, drawn by the smell of the livestock",
         enemy_count: 8,
-        enemies_list: ["Starving wolf", "Young wolf", "Wolf"],
+        enemies_list: ["Starving wolf", "Young wolf", "Wolf",
+            //docs/bestiary.md, B3: the village's strays, and on a moonless night the barghest
+            {enemy: "Stray dog", weight: 1, conditions: {hours: {from: 20, to: 4}}},
+            {enemy: "Barghest", weight: 0.1, conditions: {moon_phase: {yes: "New"}, hours: {from: 20, to: 4}}},
+        ],
         enemy_group_size: [1, 2],
         types: [{type: "open", stage: 1, xp_gain: 1}, {type: "dark", stage: 1, xp_gain: 1}],
         enemy_stat_variation: 0.1,
@@ -621,7 +628,7 @@ const favourite_locations = {};
         description: "It's full of rats. At least the glowing mushrooms provide some light", 
         enemy_count: 25, 
         types: [{type: "narrow", stage: 1,  xp_gain: 3}, {type: "bright", stage:1}],
-        enemies_list: ["Wolf rat"],
+        enemies_list: ["Wolf rat", {enemy: "Cave bat", weight: 0.5}], //bats: docs/bestiary.md, B3
         enemy_group_size: [2,3],
         enemy_stat_variation: 0.2,
         is_unlocked: true, 
@@ -657,7 +664,9 @@ const favourite_locations = {};
         enemy_count: 40,
         types: [{type: "narrow", stage: 1,  xp_gain: 3}, {type: "dark", stage: 2, xp_gain: 3}],
         //one rat in four gorged itself on the cave's mana, and bites with it (magic blows, docs/magic.md M4)
-        enemies_list: ["Wolf rat", "Wolf rat", "Wolf rat", "Mana-gorged wolf rat"],
+        enemies_list: ["Wolf rat", "Wolf rat", "Wolf rat", "Mana-gorged wolf rat",
+            {enemy: "Giant centipede", weight: 0.5}, //docs/bestiary.md, B3
+        ],
         enemy_group_size: [5,8],
         enemy_stat_variation: 0.2,
         is_unlocked: false, 
@@ -686,7 +695,7 @@ const favourite_locations = {};
         description: "There is, in fact, even more rats here", 
         enemy_count: 50, 
         types: [{type: "narrow", stage: 1,  xp_gain: 3}, {type: "dark", stage: 3, xp_gain: 1}],
-        enemies_list: ["Elite wolf rat"],
+        enemies_list: ["Elite wolf rat", {enemy: "Cave bat", weight: 0.5}], //bats: docs/bestiary.md, B3
         enemy_group_size: [1,2],
         enemy_stat_variation: 0.2,
         is_unlocked: false, 
@@ -838,7 +847,13 @@ There's another gate on the wall in front of you, but you have a strange feeling
 
     locations["Forest"] = new CombatZone({
         description: "Forest surrounding the village, a dangerous place", 
-        enemies_list: ["Starving wolf", "Young wolf"],
+        enemies_list: ["Starving wolf", "Young wolf",
+            //docs/bestiary.md, B3: stray dogs at night, vipers in summer, crows by day
+            {enemy: "Stray dog", weight: 1, conditions: {hours: {from: 20, to: 4}}},
+            {enemy: "Viper", weight: 0.5, conditions: {season: {yes: "Summer"}}},
+            //not in the infested field: a crow (F) is too much for the first zone's beginners, who fight F− rats there
+            {enemy: "Carrion crow", weight: 0.5, conditions: {hours: {from: 4, to: 20}}},
+        ],
         types: [{type: "narrow", stage: 1, xp_gain: 1}],
         enemy_count: 30, 
         enemy_stat_variation: 0.2,
@@ -857,7 +872,12 @@ There's another gate on the wall in front of you, but you have a strange feeling
 
     locations["Deep forest"] = new CombatZone({
         description: "Deeper part of the forest, a dangerous place", 
-        enemies_list: ["Wolf", "Starving wolf", "Young wolf"],
+        enemies_list: ["Wolf", "Starving wolf", "Young wolf",
+            //docs/bestiary.md, B3: badgers, hornets in summer, and the barghest on moonless nights
+            {enemy: "Badger", weight: 0.5},
+            {enemy: "Hornet swarm", weight: 0.5, conditions: {season: {yes: "Summer"}}},
+            {enemy: "Barghest", weight: 0.1, conditions: {moon_phase: {yes: "New"}, hours: {from: 20, to: 4}}},
+        ],
         types: [{type: "narrow", stage: 1, xp_gain: 2}],
         enemy_count: 50, 
         enemy_group_size: [2,3],
@@ -875,12 +895,41 @@ There's another gate on the wall in front of you, but you have a strange feeling
         },
         rewards_with_clear_requirement: [
             {
+                required_clear_count: 2,
+                messages: ["Deeper in the woods, you come across a trampled trail and the smell of a campfire. Someone is camping off the road, and they don't want to be found"],
+                locations: [{location: "Bandit camp"}],
+            },
+            {
                 required_clear_count: 4,
                 actions: [{action: "follow the trail", location:"Forest road"}]
             }
         ],
     });
     locations["Forest road"].connected_locations.push({location: locations["Deep forest"], custom_text: "Venture into the [Deep forest]", travel_time: 60});
+
+    locations["Bandit camp"] = new CombatZone({
+        //docs/bestiary.md, B3: class E, opened by 2 clears of the Deep forest
+        description: "A camp of tents and stolen carts hidden off the forest road, where a band of robbers waits for travellers",
+        enemies_list: [{enemy: "Highway bandit", weight: 2}, "Bandit archer"],
+        enemy_groups_list: [{enemies: ["Bandit chief", "Highway bandit", "Bandit archer"]}],
+        predefined_lineup_on_nth_group: 5, //the chief comes out every fifth group
+        types: [{type: "open", stage: 1, xp_gain: 2}],
+        enemy_count: 30,
+        enemy_group_size: [2,3],
+        enemy_stat_variation: 0.1,
+        is_unlocked: false,
+        name: "Bandit camp",
+        leave_text: "Slip back to the road",
+        parent_location: locations["Forest road"],
+        first_reward: {
+            xp: 400,
+            reputation: {Town: 20},
+        },
+        repeatable_reward: {
+            xp: 200,
+        },
+    });
+    locations["Forest road"].connected_locations.push({location: locations["Bandit camp"], custom_text: "Sneak up on the [Bandit camp]", travel_time: 90, azimuth: -60});
 
     locations["Forest clearing"] = new CombatZone({
         description: "A surprisingly big clearing hidden in the northern part of the forest, covered with very tall grass and filled with a mass of wild boars",
@@ -1605,6 +1654,32 @@ There's another gate on the wall in front of you, but you have a strange feeling
     });
     locations["Slums"].connected_locations.push({location: locations["Gang hideout"], travel_time: 10});
 
+    locations["Town sewers"] = new CombatZone({
+        //docs/bestiary.md, B3: class E, open once the hero reaches the Slums
+        description: "Brick tunnels under the town, knee-deep in foul water. Something big moves in it, and the rats keep their distance from it",
+        enemies_list: [{enemy: "Giant leech", weight: 2}, "Wolf rat"],
+        enemy_groups_list: [{enemies: ["Rat king", "Wolf rat", "Wolf rat", "Wolf rat"]}],
+        predefined_lineup_on_nth_group: 5, //the rat king comes out every fifth group
+        types: [{type: "narrow", stage: 1, xp_gain: 2}, {type: "dark", stage: 1, xp_gain: 2}],
+        enemy_count: 30,
+        enemy_group_size: [2,3],
+        enemy_stat_variation: 0.1,
+        is_unlocked: true,
+        name: "Town sewers",
+        leave_text: "Climb back up to the slums",
+        parent_location: locations["Slums"],
+        first_reward: {
+            xp: 400,
+            reputation: {Slums: 20},
+        },
+        repeatable_reward: {
+            xp: 200,
+        },
+        temperature_range_modifier: 0.6,
+        is_under_roof: true,
+    });
+    locations["Slums"].connected_locations.push({location: locations["Town sewers"], custom_text: "Climb down into the [Town sewers]", travel_time: 15});
+
     locations["Town square"] = new SafeLocation({ 
         connected_locations: [{location: locations["Town outskirts"], travel_time: 50}],
         description: "The town's center of life, connected to all the markets, guilds, and other important places. Multiple stores and cafe's can be seen "
@@ -2104,6 +2179,28 @@ There's another gate on the wall in front of you, but you have a strange feeling
         unlock_text: "You finally got to a place where a camp can be established",
     });
     locations["Mountain path"].connected_locations.push({location: locations["Small flat area in mountains"], travel_time: 120});
+
+    locations["Rocky ledge"] = new CombatZone({
+        //docs/bestiary.md, B3: class E, open from the Mountain path
+        description: "A narrow shelf of rock above the path, littered with old bones. The lynxes watch it from above, and the eagles from higher still",
+        enemies_list: ["Mountain lynx", {enemy: "Cliff eagle", weight: 1, conditions: {hours: {from: 4, to: 20}}}],
+        types: [{type: "narrow", stage: 1, xp_gain: 2}, {type: "open", stage: 1, xp_gain: 2}],
+        enemy_count: 30,
+        enemy_group_size: [1,2],
+        enemy_stat_variation: 0.1,
+        is_unlocked: true,
+        name: "Rocky ledge",
+        leave_text: "Climb back down to the path",
+        parent_location: locations["Mountain path"],
+        first_reward: {
+            xp: 400,
+        },
+        repeatable_reward: {
+            xp: 200,
+        },
+        temperature_modifier: -2,
+    });
+    locations["Mountain path"].connected_locations.push({location: locations["Rocky ledge"], custom_text: "Climb up to the [Rocky ledge]", travel_time: 30, travel_time_skills: ["Climbing"]});
     
     locations["Mountain camp"] = new SafeLocation({
         connected_locations: [{location: locations["Nearby cave"], custom_text: "Climb down to [Nearby cave]", travel_time: 140, travel_time_skills: ["Climbing", "Running"]}],

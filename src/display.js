@@ -6312,16 +6312,46 @@ function add_bestiary_family_summary() {
 }
 
 /**
+ * @returns {Set} ids of the locations the hero can go to from where they are: open (canBeStarted) and linked to the current location
+ *                through open ones. Many zones and places are unlocked from the start behind a locked one (the Slums behind the Town
+ *                outskirts), so being unlocked isn't enough. Before the game starts (no current location), every open location
+ */
+function get_reachable_location_ids() {
+    const context = get_context();
+    const reachable = new Set();
+    if(!current_location) {
+        Object.values(locations).forEach(location => {
+            if(location.canBeStarted?.(context)) {
+                reachable.add(location.id);
+            }
+        });
+        return reachable;
+    }
+    const queue = [current_location];
+    reachable.add(current_location.id);
+    while(queue.length) {
+        const location = queue.shift();
+        const neighbours = [...(location.connected_locations || []).map(connection => connection.location), location.parent_location].filter(Boolean);
+        neighbours.forEach(neighbour => {
+            if(!reachable.has(neighbour.id) && neighbour.canBeStarted?.(context)) {
+                reachable.add(neighbour.id);
+                queue.push(neighbour);
+            }
+        });
+    }
+    return reachable;
+}
+
+/**
  * @param {String} enemy_id
- * @returns {Array} [{location, spawn, share}] the combat zones open to the hero where it comes out: its spawn entry (or the first group
+ * @param {Set} [reachable] from get_reachable_location_ids(), when it's called for many creatures
+ * @returns {Array} [{location, spawn, share}] the combat zones the hero can go to where it comes out: its spawn entry (or the first group
  *                  with it) and the share of the zone's spawn weight it has
  */
-function get_enemy_habitats(enemy_id) {
+function get_enemy_habitats(enemy_id, reachable = get_reachable_location_ids()) {
     const habitats = [];
-    const context = get_context();
     Object.values(locations).forEach(location => {
-        //a zone the hero can go to: open now, and its way in unlocked (many zones are unlocked from the start, behind a locked place)
-        if(!location.tags?.combat_zone || !location.canBeStarted?.(context) || !location.parent_location?.isUnlocked?.()) {
+        if(!location.tags?.combat_zone || !reachable.has(location.id)) {
             return;
         }
         const spawn = location.enemy_spawns?.find(entry => entry.enemy === enemy_id);
@@ -6414,12 +6444,13 @@ function describe_habitat(habitat, with_details) {
 }
 
 /**
- * keeps a "???" entry in the bestiary for each creature that's never been killed and lives in an unlocked combat zone:
+ * keeps a "???" entry in the bestiary for each creature that's never been killed and lives in a combat zone the hero can reach:
  * its class, family and where it lives (docs/bestiary.md, B2); called on startup and when a location is unlocked
  */
 function update_bestiary_unknown_entries() {
+    const reachable = get_reachable_location_ids();
     Object.values(enemy_templates).filter(enemy => enemy.add_to_bestiary).forEach(enemy => {
-        const habitats = enemy_killcount[enemy.name] ? [] : get_enemy_habitats(enemy.name);
+        const habitats = enemy_killcount[enemy.name] ? [] : get_enemy_habitats(enemy.name, reachable);
         if(!habitats.length) {
             bestiary_unknown_divs[enemy.name]?.remove();
             delete bestiary_unknown_divs[enemy.name];
@@ -6466,8 +6497,9 @@ function get_zone_creatures_html(location) {
     }
     const known = ids.filter(enemy_id => enemy_killcount[enemy_id]).sort((a, b) => enemy_templates[a].rank - enemy_templates[b].rank);
     const unknown = ids.length - known.length;
+    const reachable = get_reachable_location_ids();
     const lines = known.map(enemy_id => {
-        const habitat = get_enemy_habitats(enemy_id).find(entry => entry.location === location);
+        const habitat = get_enemy_habitats(enemy_id, reachable).find(entry => entry.location === location);
         const details = habitat && is_known_at_least(enemy_id, "observed") ? describe_habitat(habitat, true).slice(location.name.length) : "";
         return `- ${get_enemy_name_html(enemy_templates[enemy_id])}${details}`;
     });

@@ -48,7 +48,7 @@ There are no automated tests. Validation means running the game in a browser and
 - **Dev console**: set `enable_dev_mode: true` in `src/config.js` (keep it `false` in commits). This puts
   helpers on `window`: `give({...rewards})`, `add_active_effect(key, minutes)`, `add_money`, `add_xp`,
   `add_skill_xp`, `go_to(location)` (it takes the travel time from a connected location), `set_flag`, `set_speed(n)`, `simulate_combat`, `list_items()`,
-  `add_souls(n)`, `set_total_souls(n)`, `give_gems(tier, count)`, `balance_report()`, `regress()`, `knock_out()` (a defeat in the current combat location), `set_wounds(n)`,
+  `add_souls(n)`, `set_total_souls(n)`, `give_gems(tier, count)`, `balance_report()`, `bestiary_report()`, `regress()`, `knock_out()` (a defeat in the current combat location), `set_wounds(n)`,
   `magic_balance_report()`, `list_locations()`, `list_dialogues()`, `list_flags()`, `show_data_viewer()`, etc.
   (see `enable_dev_console()` in `src/main.js`).
 - Headless check: Playwright and Chromium are available in cloud sessions. Serve the repo, load the page
@@ -370,9 +370,15 @@ src/
   two thirds of their old defense and an explicit magic resistance. **Knowledge** (`src/bestiary_knowledge.js`): levels from
   `enemy_killcount` (encountered 1, observed 10, studied 50, mastered 200; nothing saved); studied and mastered give damage bonuses next to
   the nemesis multiplier. The bestiary shows the level (◆ marks), and from observed the `habits` line, the traits explained and when the
-  creature comes out (`describe_spawn_conditions()`); a creature never killed of a zone the hero can reach shows as "???"
-  (`update_bestiary_unknown_entries()`, on startup and on unlocks). Combat zones' tooltips list their known creatures
-  (`get_zone_creatures_html()`). The combat model counts shell, regeneration and rising again (`get_blow_defense()`, `get_effective_health()`).
+  creature comes out (`describe_spawn_conditions()`); a creature never killed of a zone the hero can reach (linked to where the hero is
+  through open places, `get_reachable_location_ids()`) shows as "???" (`update_bestiary_unknown_entries()`, on startup and on unlocks).
+  Combat zones' tooltips list their known creatures (`get_zone_creatures_html()`). The combat model counts shell, regeneration and rising
+  again (`get_blow_defense()`, `get_effective_health()`). **Stat bands** (B3): `monster_stat_bands` in `monster_classes.js` gives each rank
+  a health, attack and defense range (`docs/bestiary.md`); `get_stat_band_issues()` checks a creature, and `bestiary_report()` (dev console,
+  `build_bestiary_report()`) lists the creatures of each sub-tier, which can be farmed and which are outside their band. Keep new creatures
+  inside their band, then re-run `magic_balance_report()`: the class medians of defense and health move with each creature (B3's E
+  creatures were tuned to keep them). B3 content: 16 F and E creatures in the older zones and in "Bandit camp" (Forest road, after 2 clears
+  of the Deep forest), "Town sewers" (Slums) and "Rocky ledge" (Mountain path); the "Snakebite remedy" (holding 5 viper venoms teaches it).
 - **Gems** (`src/data/gems.js`): six types (ruby, emerald, topaz, sapphire, diamond, amethyst) in seven tiers that match the monster
   classes (Cracked F … Aeonic S); `gem_list` maps each id (`"Cracked ruby"`) to `{type_id, tier_index}`, and `add_gems()` in items.js
   makes their templates (class `Gem`, item_type `"GEM"`, tag `gem`; value ×`config.gem_fuse_count` per tier). An `Equippable` has

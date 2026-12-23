@@ -240,6 +240,17 @@ class ActiveEffect {
         },
         tags: {"buff": true, "medicine": true},
     });
+    effect_templates["Mild antipoison"] = new ActiveEffect({
+        //the snakebite remedy (docs/bestiary.md, B3): the first antidote, weaker than the serum's
+        name: "Mild antipoison",
+        effects: {
+            bonus_skill_levels: {
+                "Poison resistance": 3,
+            }
+        },
+        tags: { "buff": true, "medicine": true },
+        group_tags: {antipoison: 1},
+    });
     effect_templates["Weak antipoison"] = new ActiveEffect({
         name: "Weak antipoison",
         effects: {
@@ -552,6 +563,39 @@ class ActiveEffect {
         },
         tags: { "debuff": true, "poison": true },
         group_tags: {dragonfly_venom: 2},
+    });
+
+    //venoms of the creatures of classes F and E (docs/bestiary.md, B3)
+    effect_templates["Centipede venom"] = new ActiveEffect({
+        name: "Centipede venom",
+        effects: {
+            stats: {
+                health_loss_flat: {flat: -3},
+            }
+        },
+        tags: { "debuff": true, "poison": true },
+        group_tags: {centipede_venom: 1},
+    });
+    effect_templates["Viper bite"] = new ActiveEffect({
+        name: "Viper bite",
+        effects: {
+            stats: {
+                health_loss_flat: {flat: -5},
+            }
+        },
+        tags: { "debuff": true, "poison": true },
+        group_tags: {viper_venom: 1},
+    });
+    effect_templates["Hornet stings"] = new ActiveEffect({
+        name: "Hornet stings",
+        effects: {
+            stats: {
+                health_loss_flat: {flat: -6},
+                dexterity: {multiplier: 0.9},
+            }
+        },
+        tags: { "debuff": true, "poison": true },
+        group_tags: {hornet_venom: 1},
     });
 
     //zone guardians (see the guardians in enemies.js)

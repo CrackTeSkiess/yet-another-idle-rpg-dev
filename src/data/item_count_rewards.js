@@ -93,6 +93,14 @@ const claimed_item_count_rewards = {};
             recipes: [{category: "alchemy", subcategory: "items", recipe_id: "Sunpetal draught"}],
         },
     };
+    item_count_rewards["viper venom"] = {
+        item_id: "Viper venom",
+        count: 5,
+        message: "Old herbalists say a snake's venom holds the cure for its own bite. Mixed with a little care, these few drops could make a remedy",
+        rewards: {
+            recipes: [{category: "alchemy", subcategory: "items", recipe_id: "Snakebite remedy"}],
+        },
+    };
     item_count_rewards["gloomcap bundle"] = {
         item_id: "Gloomcap",
         count: 10,

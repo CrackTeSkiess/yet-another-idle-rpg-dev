@@ -122,7 +122,8 @@ import { open_storage, close_storage, move_item_to_storage, remove_item_from_sto
 import { Verify_Game_Objects } from "./verifier.js";
 import { process_conditions } from "./conditions.js";
 import { item_count_rewards, claimed_item_count_rewards } from "./data/item_count_rewards.js";
-import { get_soul_class, get_soul_value, get_monster_class, monster_classes } from "./data/monster_classes.js";
+import { get_soul_class, get_soul_value, get_monster_class, monster_classes, build_bestiary_report, format_bestiary_report } from "./data/monster_classes.js";
+import { enemy_traits } from "./enemy_traits.js";
 import { soul_upgrades } from "./data/soul_upgrades.js";
 import { simulate_progression, format_progression_report } from "./balance_model.js";
 import { simulate_combat_balance, format_combat_balance_report } from "./combat_balance.js";
@@ -8603,6 +8604,24 @@ function set_game_speed(multiplier) {
 }
 
 /**
+ * @returns {Array} [{name, rank, health, attack, defense, farmable}] the bestiary's creatures (guardians left out) for build_bestiary_report():
+ *                  attack × attack_count, defense as blows see it (with a shell), farmable if a combat zone other than a story fight spawns it
+ *                  whatever the conditions
+ */
+function get_bestiary_report_creatures() {
+    const farmable = new Set(Object.values(locations).filter(location => location.tags?.combat_zone && !location.is_challenge)
+                                                     .flatMap(location => location.get_farmable_enemy_ids?.() || []));
+    return Object.values(enemy_templates).filter(enemy => enemy.add_to_bestiary && !enemy.tags.guardian).map(enemy => ({
+        name: enemy.name,
+        rank: enemy.rank,
+        health: enemy.stats.health,
+        attack: enemy.stats.attack * (enemy.stats.attack_count || 1),
+        defense: enemy.stats.defense * ((enemy.traits || []).includes("shell") ? enemy_traits.shell.defense_multiplier : 1),
+        farmable: farmable.has(enemy.name),
+    }));
+}
+
+/**
  * @description the data of the combat balance model (combat_balance.js, magic_balance_report() in the dev console): the farmable enemies of the
  *              combat zones, the average sword, wand and staff of each tier, the skills' stat milestones and coefficients, the base stats,
  *              the awakening, the spells and the healing consumables
@@ -8782,6 +8801,13 @@ function enable_dev_console() {
         magic_balance_report: (assumptions = {}) => {
             const result = simulate_combat_balance({data: get_combat_balance_data(), assumptions});
             console.log(format_combat_balance_report(result));
+            return result;
+        },
+        //per class and sub-tier: the bestiary's creatures (guardians left out), their soul value and their stats against the bands
+        //of docs/bestiary.md (monster_stat_bands in data/monster_classes.js)
+        bestiary_report: () => {
+            const result = build_bestiary_report(get_bestiary_report_creatures());
+            console.log(format_bestiary_report(result));
             return result;
         },
         //estimates the hours of play to each soul class with the current tunables; assumptions override default_assumptions of balance_model.js

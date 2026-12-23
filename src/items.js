@@ -2071,6 +2071,35 @@ book_stats["Hunter's notes on guardians"] = new BookData({
         value: 80,
         material_type: "miscellaneous",
     });
+    //loot of the creatures of classes F and E (docs/bestiary.md, B3)
+    item_templates["Shiny trinket"] = new OtherItem({
+        name: "Shiny trinket",
+        description: "A bent brooch, a button and a bit of a buckle, all hoarded by a crow. Worthless to it, but a trader will give a few coins",
+        value: 12,
+    });
+    item_templates["Stolen goods"] = new OtherItem({
+        name: "Stolen goods",
+        description: "A bundle of whatever the bandits took from the travellers of the forest road: a spoon, a scarf, a purse with a few coins in it",
+        value: 30,
+    });
+    item_templates["Viper venom"] = new Material({
+        name: "Viper venom",
+        description: "A few drops of a viper's venom in a little vial. Mixed right, it makes a remedy for the bite it came from",
+        value: 15,
+    });
+    item_templates["Rat king's knot"] = new Material({
+        //a trophy: the temple altar takes it
+        name: "Rat king's knot",
+        description: "The knot of tails at the heart of a rat king, dried and hard as wood. Few believe it when you show them",
+        value: 80,
+    });
+    item_templates["Barghest fang"] = new Material({
+        //a trophy: the temple altar takes it
+        name: "Barghest fang",
+        description: "A black fang as cold as ice, from a hound that shouldn't have been there. It's never warm, even in the hand",
+        value: 120,
+    });
+
     item_templates["Weak monster bone"] = new Material({
         name: "Weak monster bone",
         description: "Mutated and dark bone of a monster. While on the weaker side, it's still very strong and should be useful for crafting after some processing",
@@ -3922,7 +3951,7 @@ function add_gear() {
 
         //hunting trophies: the temple altar takes one as an offering for a greater blessing (condition items_by_tag)
         ["Wolf trophy", "Boar trophy", "Mountain goat trophy", "Bear trophy", "Crab trophy", "Frog trophy", "Bandersnatch trophy",
-         "Gryphon trophy", "Little kings trophy", "Unicorn hair"].forEach(item_id => {
+         "Gryphon trophy", "Little kings trophy", "Unicorn hair", "Rat king's knot", "Barghest fang"].forEach(item_id => {
             item_templates[item_id].tags["trophy"] = true;
         });
     })();
@@ -5004,6 +5033,15 @@ function add_gear() {
         recovery_chances: {"Glass bottle": 0.6},
     });
 
+    item_templates["Snakebite remedy"] = new UsableItem({
+        //from viper venom (docs/bestiary.md, B3): the first antidote within reach
+        name: "Snakebite remedy",
+        description: "A cloudy draught made from a viper's own venom. It won't cure a bite, but for a while the next ones hurt less",
+        value: 40,
+        effects: [{effect: "Mild antipoison", duration: 60}],
+        recovery_chances: {"Glass phial": 0.75},
+        tags: {"medicine": true},
+    });
     item_templates["Serum"] = new UsableItem({
         name: "Serum",
         description: "A conconction made from a monster's poison, used to reverse its effects",
