@@ -388,3 +388,26 @@ Each phase is one pull request with its tests, docs and changelog.
 | B5 | classes B and A: 12 creatures, High pass, Writhing depths, Eyrie, Sunken grove, the B and A healing potions |
 | B6 | class S: 8 creatures, Crater heart, Drowned hollow, Wyrm's roost, the S potion; achievements, contracts, omen, books, balance pass |
 | B7 (optional) | weaknesses: each family against weapon types and spell elements (fire, frost, lightning), shown at "Mastered" |
+
+## Done (B1)
+
+- **Sub-tiers** (`src/data/monster_classes.js`): `min_rank` 1, 4, 7, 10, 13, 16, 19; `monster_subtiers` (lower "−", middle, upper
+  "+"), `ranks_per_class`, `max_monster_rank` (21), `get_monster_subtier(rank)` and `get_monster_class_label(rank)`. `get_soul_value()`
+  takes a third of the geometric step to the next class per sub-tier (the table above), and S steps by
+  `config.soul_value_rank_multiplier` (1.4).
+- **Re-ranking**: every enemy got the rank of the table in "What exists", guardians the + of their class (horned elder C+, lake
+  matriarch B+, starfall colossus A+, the first weaver S+), the guild examiners and the mages' exam opponents the middle sub-tier of the
+  class they test (Animated armour E, Warded duelist D, Conjured wisp C, Tower golem A, Bound construct S). Classes didn't change, only
+  the ranks inside them, so soul pressure, gem drops and the zones' first-clear souls keep their class.
+- **Families**: `enemy_families` (`src/enemies.js`, the twelve of "Families", each with a name and a description) and `Enemy.family`,
+  given to every enemy (examiners and exam opponents included, though they're not in the bestiary).
+- **Display**: the class badge shows the sub-tier ("A+", same colour as the class; its title "A+-class monster (the upper sub-tier of
+  A)"); the bestiary is grouped by class, under headers "Class C — 1 of 7 known" (out of the bestiary enemies of that class, rebuilt by
+  each new entry); the bestiary tooltip gives "Class: A+ (upper A)" and "Family: Fabled beast" (the description as its title). The
+  zones' habitats are for B2. The help page's "Combat" section explains classes and sub-tiers.
+- **Verifier**: ranks from 1 to 21, classes starting at the rank of their first sub-tier, each rank worth more souls than the one below,
+  a known family on every enemy that has one and on every bestiary enemy. The minimum per class waits for B6 (it can only pass then).
+- **Souls**: the sub-tiers raised the souls of most monsters (owlbear 420 → 577, frog 120 → 221), so B, A and S went from 250k, 2M and
+  18M to 320k, 2.5M and 23.5M: `balance_report()` gives an S soul at 3240 h and the first S kill at 536 h (3240 h and 539 h before).
+- **Saves**: nothing new is saved (ranks and families are content).
+- **Test**: `t_bestiaryA` (29 checks).

@@ -2754,6 +2754,15 @@ i {
 						padding-right: 5px;
 					}
 
+					/* one header per monster class (docs/bestiary.md, B1) */
+					.bestiary_class_header {
+						width: 100%;
+						text-align: left;
+						padding: 4px 0 2px 5px;
+						font-weight: bold;
+						border-bottom: 1px dotted gray;
+					}
+
 					.bestiary_entry_tooltip, .anthology_entry_tooltip {
 						display: none;
 						background-color: var(--tooltip_background_color);

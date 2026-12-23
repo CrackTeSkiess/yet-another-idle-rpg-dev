@@ -31,7 +31,7 @@ import { book_stats, item_templates, Weapon, Armor, Shield, rarity_multipliers, 
 import { favourite_locations, location_types, locations, get_properties_for_sale, get_property_price } from "./data/locations.js";
 import { get_reputation_tier } from "./data/reputation_tiers.js";
 import { get_location_type_penalty } from "./models/location.js";
-import { enemy_killcount, enemy_templates } from "./enemies.js";
+import { enemy_killcount, enemy_templates, enemy_families } from "./enemies.js";
 import { expo, format_reading_time, stat_names, round_item_price, format_working_time, task_type_names, celsius_to_fahrenheit, is_a_older_than_b, select_outline_class } from "./misc.js"
 //import { stances } from "./combat_stances.js";
 import { recipes, get_recipe_xp_value, find_recipe_material, get_component_stats } from "./crafting_recipes.js";
@@ -57,7 +57,7 @@ import { loop_challenges } from "./data/loop_challenges.js";
 import { memories } from "./data/memories.js";
 import { world_events, get_world_minutes, format_world_date } from "./data/world_events.js";
 import { omens } from "./data/omens.js";
-import { monster_classes, get_monster_class, get_soul_value } from "./data/monster_classes.js";
+import { monster_classes, monster_subtiers, get_monster_class, get_monster_subtier, get_monster_class_label, get_soul_value } from "./data/monster_classes.js";
 import { soul_upgrades } from "./data/soul_upgrades.js";
 import { gem_list, gem_tiers, socket_categories, get_gem_bonus, get_next_gem_id } from "./data/gems.js";
 import { get_salvage_obstacle } from "./salvage.js";
@@ -6197,7 +6197,8 @@ function create_new_bestiary_entry(enemy_name) {
     bestiary_entry_divs[enemy_name].classList.add("bestiary_entry_div");
     bestiary_list.appendChild(bestiary_entry_divs[enemy_name]);
 
-    //sorts bestiary_list div by enemy rank
+    //sorts bestiary_list div by enemy rank (class and sub-tier), under a header for each class
+    [...bestiary_list.querySelectorAll(".bestiary_class_header")].forEach(header => header.remove());
     [...bestiary_list.children].sort((a,b)=> {
         const rank_a = parseInt(a.getAttribute("data-bestiary_rank"));
         const rank_b = parseInt(b.getAttribute("data-bestiary_rank"));
@@ -6208,6 +6209,43 @@ function create_new_bestiary_entry(enemy_name) {
                 .localeCompare(b.querySelector(".bestiary_entry_name").innerText);
         }
     }).forEach(node=>bestiary_list.appendChild(node));
+    add_bestiary_class_headers();
+}
+
+/**
+ * @returns {Object} class index: number of bestiary enemies of that class (docs/bestiary.md)
+ */
+function get_bestiary_class_totals() {
+    const totals = {};
+    Object.values(enemy_templates).filter(enemy => enemy.add_to_bestiary).forEach(enemy => {
+        const index = get_monster_class(enemy.rank).index;
+        totals[index] = (totals[index] || 0) + 1;
+    });
+    return totals;
+}
+
+/**
+ * puts a header before the first entry of each class in the bestiary: "C — 7 of 12 known"
+ */
+function add_bestiary_class_headers() {
+    const totals = get_bestiary_class_totals();
+    const entries = [...bestiary_list.querySelectorAll(".bestiary_entry_div")];
+    const known = {};
+    entries.forEach(entry => {
+        const index = get_monster_class(parseInt(entry.getAttribute("data-bestiary_rank"))).index;
+        known[index] = (known[index] || 0) + 1;
+    });
+    let last_index = -1;
+    entries.forEach(entry => {
+        const index = get_monster_class(parseInt(entry.getAttribute("data-bestiary_rank"))).index;
+        if(index !== last_index) {
+            const header = document.createElement("div");
+            header.classList.add("bestiary_class_header");
+            set_HTML(header, `${get_class_badge_html({class_id: monster_classes[index].id})} Class ${monster_classes[index].id} — ${known[index]} of ${totals[index] || known[index]} known`);
+            bestiary_list.insertBefore(header, entry);
+            last_index = index;
+        }
+    });
 }
 
 function create_bestiary_entry_content(enemy_name) {
@@ -6232,10 +6270,11 @@ function create_bestiary_entry_tooltip(enemy_name) {
     bestiary_tooltip.classList.add("bestiary_entry_tooltip");
 
     const tooltip_xp = document.createElement("div"); //base xp enemy gives
-    const monster_class = get_monster_class(enemy.rank);
     const pressure = get_enemy_soul_pressure(enemy.rank);
-    insert_HTML(tooltip_xp, `<br>Class: ${monster_class.id}` 
+    const family = enemy_families[enemy.family];
+    insert_HTML(tooltip_xp, `<br>Class: ${get_monster_class_label(enemy.rank)} (${monster_subtiers[get_monster_subtier(enemy.rank)].id} ${get_monster_class(enemy.rank).id})` 
                             + (pressure > 0 ? ` (${pressure} above what your soul withstands: stronger than listed)` : "")
+                            + (family ? `<br><span title="${family.description}">Family: ${family.name}</span>` : "")
                             + `<br>Base xp value: ${enemy.xp_value} <br><br>`);
     const tooltip_desc = document.createElement("div"); //enemy description
     tooltip_desc.innerText = enemy.description;
@@ -6956,13 +6995,23 @@ function get_location_display_name(location_id) {
 /**
  * @param {Object} params
  * @param {String} params.class_id 
+ * @param {String} [params.label] text of the badge (an enemy's class and sub-tier, "C+"); the class by default
  * @param {Number} [params.soul_pressure] classes of soul pressure on the enemy, shown as arrows
  * @param {String} [params.title] tooltip
  * @returns {String} html of a small badge with the class
  */
-function get_class_badge_html({class_id, soul_pressure = 0, title = ""}) {
+function get_class_badge_html({class_id, label = class_id, soul_pressure = 0, title = ""}) {
     const pressure = soul_pressure > 0 ? `<span class="soul_pressure_mark">${"▲".repeat(soul_pressure)}</span>` : "";
-    return `<span class="monster_class_badge monster_class_${class_id}" title="${title}">${class_id}</span>${pressure}`;
+    return `<span class="monster_class_badge monster_class_${class_id}" title="${title}">${label}</span>${pressure}`;
+}
+
+/**
+ * @param {Number} rank enemy rank
+ * @returns {String} e.g. "C+-class monster (the upper sub-tier of C)"
+ */
+function get_monster_class_title(rank) {
+    const monster_class = get_monster_class(rank);
+    return `${get_monster_class_label(rank)}-class monster (the ${monster_subtiers[get_monster_subtier(rank)].id} sub-tier of ${monster_class.id})`;
 }
 
 /**
@@ -6975,14 +7024,14 @@ function get_enemy_name_html(enemy) {
     }
     const monster_class = get_monster_class(enemy.rank);
     const pressure = enemy.soul_pressure || 0;
-    const title = `${monster_class.id}-class monster` 
+    const title = get_monster_class_title(enemy.rank)
                 + (pressure > 0 ? `, ${pressure} class${pressure > 1 ? "es" : ""} above what your soul withstands: stronger than usual` : "");
     const nemesis = regression_state.nemesis;
     const nemesis_mark = nemesis?.enemy === enemy.name && !regression_state.is_in_limbo
                         ? ` <span class="nemesis_mark" title="Your nemesis: one of these killed you in life ${nemesis.life}. `
                           + `You deal +${Math.round(config.nemesis_damage_bonus * 100)}% damage to it, and killing one avenges you">☠</span>` 
                         : "";
-    return `${get_class_badge_html({class_id: monster_class.id, soul_pressure: pressure, title})} ${enemy.name}${nemesis_mark}`;
+    return `${get_class_badge_html({class_id: monster_class.id, label: get_monster_class_label(enemy.rank), soul_pressure: pressure, title})} ${enemy.name}${nemesis_mark}`;
 }
 
 /**
