@@ -81,7 +81,8 @@ src/
   trade.js, market_saturation.js, weather.js, game_time.js, pathfinding.js, races.js,
   reputation.js, character_creation.js, particles.js, misc.js, regression.js, balance_model.js, combat_balance.js,
   contracts.js (contract engine), salvage.js (taking equipment apart), properties.js (home upgrades),
-  garden.js (garden plots and crops), magic.js (mana, spells, casting state)
+  garden.js (garden plots and crops), magic.js (mana, spells, casting state),
+                    enemy_traits.js (traits of creatures), bestiary_knowledge.js (knowledge levels from the kill counts)
   data/             content definitions and registries: locations, dialogues, skills, npcs,
                     traders, inventory_templates, interactables, achievements, guilds,
                     storage, character, component_references, soul_upgrades, monster_classes,
@@ -355,8 +356,23 @@ src/
   B, A and S went to 320k, 2.5M and 23.5M with the sub-tiers, which raised the souls of most monsters).
   **Families** (`enemy_families` in `enemies.js`: beast, bird, reptile, insect, aquatic, fabled, dragon, human, eldritch, construct,
   spirit, undead): `Enemy.family`, required on bestiary enemies (the verifier checks it), shown in the bestiary tooltip. The bestiary
-  list is grouped by class: `create_new_bestiary_entry()` sorts the entries by rank and rebuilds the `.bestiary_class_header`s
-  ("Class C — 7 of 12 known", out of the bestiary templates of that class).
+  list is grouped by class: `refresh_bestiary_layout()` sorts the entries by rank and rebuilds the `.bestiary_class_header`s
+  ("Class C — 7 of 12 known, 1 mastered", out of the bestiary templates of that class) and the family counts on top.
+  **Spawn tables** (B2): a `CombatZone`'s `enemies_list` entries are ids or `{enemy, weight, conditions, conditions_text}`, its
+  `enemy_groups_list` entries `{enemies, weight, conditions}`; the zone keeps them in `enemy_spawns`, and `enemies_list` is an accessor
+  (ids when read, a new table when assigned). `get_next_enemies({context})` draws by weight among the entries whose conditions hold (time,
+  weather, world events, regression, flags; the verifier checks the keys and that each zone keeps an unconditional entry);
+  `set_new_combat()` passes `get_context()`. `get_farmable_enemy_ids()` leaves out what only comes out at times (the unicorn, full moon
+  nights on the Gentle mountain slope): the combat model and the omens use it. **Traits** (`src/enemy_traits.js`, `Enemy.traits`): pack,
+  flying, shell, regenerates, enrages, venomous (a name for its `on_hit`), drains, ambush, rises again, unnatural; `Combat` applies them
+  (`setAttackLoop()`, `doAttackLoop()`, `doCombatAction()`; unnatural through the hero's `enemy_traits` stat source,
+  `updateUnnaturalPresence()`). A shell gives ×1.5 defense against blows but not a hammer's nor magic, so the shelled creatures carry
+  two thirds of their old defense and an explicit magic resistance. **Knowledge** (`src/bestiary_knowledge.js`): levels from
+  `enemy_killcount` (encountered 1, observed 10, studied 50, mastered 200; nothing saved); studied and mastered give damage bonuses next to
+  the nemesis multiplier. The bestiary shows the level (◆ marks), and from observed the `habits` line, the traits explained and when the
+  creature comes out (`describe_spawn_conditions()`); a creature never killed of a zone the hero can reach shows as "???"
+  (`update_bestiary_unknown_entries()`, on startup and on unlocks). Combat zones' tooltips list their known creatures
+  (`get_zone_creatures_html()`). The combat model counts shell, regeneration and rising again (`get_blow_defense()`, `get_effective_health()`).
 - **Gems** (`src/data/gems.js`): six types (ruby, emerald, topaz, sapphire, diamond, amethyst) in seven tiers that match the monster
   classes (Cracked F … Aeonic S); `gem_list` maps each id (`"Cracked ruby"`) to `{type_id, tier_index}`, and `add_gems()` in items.js
   makes their templates (class `Gem`, item_type `"GEM"`, tag `gem`; value ×`config.gem_fuse_count` per tier). An `Equippable` has

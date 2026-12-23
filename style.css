@@ -1054,6 +1054,7 @@ input[type=checkbox], input[type=radio] {
 .equipment_slot_div:hover .item_tooltip, .trader_item_control:hover .item_tooltip, .inventory_item_control:hover .item_tooltip, 
 .equipped_item_control:hover .item_tooltip, 
 .start_activity:hover .job_tooltip, .activity_unavailable:hover .job_tooltip, .start_property:hover .job_tooltip, .contract_choice:hover .job_tooltip, #gathering_progress_bar_max:hover .job_tooltip, #location_name_div:hover .location_tooltip, 
+.travel_combat:hover .job_tooltip, 
 .selectable_component:hover .item_tooltip, .achievement_div:hover .achievement_tooltip{
 	display: block;
 }
@@ -3862,6 +3863,41 @@ i {
 .nemesis_mark {
 	color: #f08a7a;
 	cursor: help;
+}
+
+/* bestiary knowledge (bestiary_knowledge.js, docs/bestiary.md B2) */
+.bestiary_unknown_entry {
+	opacity: 0.6;
+}
+.bestiary_family_summary {
+	width: 100%;
+	text-align: left;
+	padding: 4px 0 4px 5px;
+	font-size: 14px;
+	border-bottom: 1px dotted gray;
+}
+.bestiary_knowledge_mark {
+	font-size: 12px;
+}
+.bestiary_knowledge_observed {
+	color: lightgreen;
+}
+.bestiary_knowledge_studied {
+	color: lightskyblue;
+}
+.bestiary_knowledge_mastered {
+	color: gold;
+}
+.bestiary_habits_note {
+	margin-top: 6px;
+	font-style: italic;
+}
+.bestiary_hint {
+	color: gray;
+	font-size: 14px;
+}
+.zone_creatures_tooltip {
+	text-align: left;
 }
 
 .bestiary_memory_note {

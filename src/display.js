@@ -26,12 +26,14 @@ import { contract_state, get_board_offers, get_board_contracts, get_guild_contra
          is_contract_ready } from "./contracts.js";
 import { guilds, get_guild_xp_for_rank, get_guild_rank_name } from "./data/guilds.js";
 import { activities } from "./activities.js";
-import { format_time, current_game_time, seasons } from "./game_time.js";
+import { format_time, current_game_time, seasons, night_time } from "./game_time.js";
 import { book_stats, item_templates, Weapon, Armor, Shield, rarity_multipliers, getItemRarity, getItemFromKey, item_log, get_book_effect, is_book_read } from "./items.js";
 import { favourite_locations, location_types, locations, get_properties_for_sale, get_property_price } from "./data/locations.js";
 import { get_reputation_tier } from "./data/reputation_tiers.js";
 import { get_location_type_penalty } from "./models/location.js";
 import { enemy_killcount, enemy_templates, enemy_families } from "./enemies.js";
+import { enemy_traits } from "./enemy_traits.js";
+import { knowledge_levels, get_knowledge_level, is_known_at_least, get_next_knowledge_level } from "./bestiary_knowledge.js";
 import { expo, format_reading_time, stat_names, round_item_price, format_working_time, task_type_names, celsius_to_fahrenheit, is_a_older_than_b, select_outline_class } from "./misc.js"
 //import { stances } from "./combat_stances.js";
 import { recipes, get_recipe_xp_value, find_recipe_material, get_component_stats } from "./crafting_recipes.js";
@@ -149,6 +151,7 @@ const booklist_entry_divs = {};
 const booklist_list = document.getElementById("books_list");
 
 const bestiary_entry_divs = {};
+const bestiary_unknown_divs = {}; //"???" entries: creatures never killed that live in an unlocked zone (docs/bestiary.md, B2)
 const bestiary_list = document.getElementById("bestiary_list");
 
 const combat_switch = document.getElementById("switch_to_combat")
@@ -3245,6 +3248,17 @@ function create_location_choices({location, category, is_combat = false}) {
                 }
 
                 insert_HTML(action, action_html_content);
+
+                //a combat zone's tooltip lists the creatures known to live there (docs/bestiary.md, B2)
+                if(!location.connected_locations[i].location.tags.safe_zone) {
+                    const creatures = get_zone_creatures_html(location.connected_locations[i].location);
+                    if(creatures) {
+                        const zone_tooltip = document.createElement("div");
+                        zone_tooltip.classList.add("job_tooltip", "zone_creatures_tooltip");
+                        set_HTML(zone_tooltip, creatures);
+                        action.appendChild(zone_tooltip);
+                    }
+                }
             
                 action.classList.add("action_travel", "location_choice");
                 action.setAttribute("data-travel", location.connected_locations[i].location.id);
@@ -3492,6 +3506,11 @@ function update_displayed_combat_location(location) {
     }
 
     location_tooltip.innerText = current_location.getDescription();
+    //and the creatures known to live there (docs/bestiary.md, B2)
+    const zone_creatures = get_zone_creatures_html(current_location);
+    if(zone_creatures) {
+        insert_HTML(location_tooltip, "<br><br>" + zone_creatures);
+    }
     location_tooltip.classList.add("location_tooltip");
     
     document.getElementById("location_description_div").innerText = current_location.getDescription();
@@ -6191,25 +6210,42 @@ function update_displayed_faved_stances() {
 function create_new_bestiary_entry(enemy_name) {
     const enemy = enemy_templates[enemy_name];
 
+    //a creature met for the first time replaces its "???" entry
+    bestiary_unknown_divs[enemy_name]?.remove();
+    delete bestiary_unknown_divs[enemy_name];
+
     bestiary_entry_divs[enemy_name] = create_bestiary_entry_content(enemy_name);
 
     bestiary_entry_divs[enemy_name].setAttribute("data-bestiary_rank", enemy.rank);
+    bestiary_entry_divs[enemy_name].setAttribute("data-knowledge", get_knowledge_level(enemy_name));
     bestiary_entry_divs[enemy_name].classList.add("bestiary_entry_div");
     bestiary_list.appendChild(bestiary_entry_divs[enemy_name]);
 
-    //sorts bestiary_list div by enemy rank (class and sub-tier), under a header for each class
-    [...bestiary_list.querySelectorAll(".bestiary_class_header")].forEach(header => header.remove());
+    refresh_bestiary_layout();
+}
+
+/**
+ * sorts the bestiary by rank (class and sub-tier), then name, with the "???" entries after the known ones of their rank, puts a header
+ * before each class and the counts per family on top (docs/bestiary.md)
+ */
+function refresh_bestiary_layout() {
+    [...bestiary_list.querySelectorAll(".bestiary_class_header, .bestiary_family_summary")].forEach(header => header.remove());
     [...bestiary_list.children].sort((a,b)=> {
         const rank_a = parseInt(a.getAttribute("data-bestiary_rank"));
         const rank_b = parseInt(b.getAttribute("data-bestiary_rank"));
         if(rank_a != rank_b) {
             return rank_a - rank_b;
-        } else {
-            return a.querySelector(".bestiary_entry_name").innerText
-                .localeCompare(b.querySelector(".bestiary_entry_name").innerText);
         }
+        const unknown_a = a.classList.contains("bestiary_unknown_entry");
+        const unknown_b = b.classList.contains("bestiary_unknown_entry");
+        if(unknown_a !== unknown_b) {
+            return unknown_a ? 1 : -1;
+        }
+        return a.querySelector(".bestiary_entry_name").innerText
+            .localeCompare(b.querySelector(".bestiary_entry_name").innerText);
     }).forEach(node=>bestiary_list.appendChild(node));
     add_bestiary_class_headers();
+    add_bestiary_family_summary();
 }
 
 /**
@@ -6225,15 +6261,19 @@ function get_bestiary_class_totals() {
 }
 
 /**
- * puts a header before the first entry of each class in the bestiary: "C — 7 of 12 known"
+ * puts a header before the first entry of each class in the bestiary: "C — 7 of 12 known, 2 mastered"
  */
 function add_bestiary_class_headers() {
     const totals = get_bestiary_class_totals();
     const entries = [...bestiary_list.querySelectorAll(".bestiary_entry_div")];
     const known = {};
-    entries.forEach(entry => {
+    const mastered = {};
+    entries.filter(entry => !entry.classList.contains("bestiary_unknown_entry")).forEach(entry => {
         const index = get_monster_class(parseInt(entry.getAttribute("data-bestiary_rank"))).index;
         known[index] = (known[index] || 0) + 1;
+        if(parseInt(entry.getAttribute("data-knowledge")) === knowledge_levels.length - 1) {
+            mastered[index] = (mastered[index] || 0) + 1;
+        }
     });
     let last_index = -1;
     entries.forEach(entry => {
@@ -6241,11 +6281,210 @@ function add_bestiary_class_headers() {
         if(index !== last_index) {
             const header = document.createElement("div");
             header.classList.add("bestiary_class_header");
-            set_HTML(header, `${get_class_badge_html({class_id: monster_classes[index].id})} Class ${monster_classes[index].id} — ${known[index]} of ${totals[index] || known[index]} known`);
+            set_HTML(header, `${get_class_badge_html({class_id: monster_classes[index].id})} Class ${monster_classes[index].id} — ${known[index] || 0} of ${totals[index] || known[index] || 0} known`
+                             + (mastered[index] ? `, ${mastered[index]} mastered` : ""));
             bestiary_list.insertBefore(header, entry);
             last_index = index;
         }
     });
+}
+
+/**
+ * puts the counts per family on top of the bestiary: the known kinds of each family, out of all of them
+ */
+function add_bestiary_family_summary() {
+    const totals = {};
+    const known = {};
+    Object.values(enemy_templates).filter(enemy => enemy.add_to_bestiary && enemy_families[enemy.family]).forEach(enemy => {
+        totals[enemy.family] = (totals[enemy.family] || 0) + 1;
+        if(enemy_killcount[enemy.name]) {
+            known[enemy.family] = (known[enemy.family] || 0) + 1;
+        }
+    });
+    if(!Object.values(known).some(count => count > 0)) {
+        return;
+    }
+    const summary = document.createElement("div");
+    summary.classList.add("bestiary_family_summary");
+    set_HTML(summary, "Families: " + Object.keys(enemy_families).filter(family_id => totals[family_id]).map(family_id =>
+        `<span title="${enemy_families[family_id].description}">${enemy_families[family_id].name} ${known[family_id] || 0}/${totals[family_id]}</span>`).join(" · "));
+    bestiary_list.insertBefore(summary, bestiary_list.firstChild);
+}
+
+/**
+ * @param {String} enemy_id
+ * @returns {Array} [{location, spawn, share}] the combat zones open to the hero where it comes out: its spawn entry (or the first group
+ *                  with it) and the share of the zone's spawn weight it has
+ */
+function get_enemy_habitats(enemy_id) {
+    const habitats = [];
+    const context = get_context();
+    Object.values(locations).forEach(location => {
+        //a zone the hero can go to: open now, and its way in unlocked (many zones are unlocked from the start, behind a locked place)
+        if(!location.tags?.combat_zone || !location.canBeStarted?.(context) || !location.parent_location?.isUnlocked?.()) {
+            return;
+        }
+        const spawn = location.enemy_spawns?.find(entry => entry.enemy === enemy_id);
+        const group = (location.enemy_groups_list || []).find(entry => entry.enemies.includes(enemy_id));
+        if(!spawn && !group) {
+            return;
+        }
+        const entries = spawn ? location.enemy_spawns : location.enemy_groups_list;
+        const total = entries.reduce((sum, entry) => sum + entry.weight, 0);
+        habitats.push({location, spawn: spawn || group, share: total > 0 ? (spawn || group).weight / total : 1});
+    });
+    return habitats;
+}
+
+/**
+ * @param {Object} spawn an entry of a spawn table (CombatZone)
+ * @returns {String} when it comes out, e.g. "under a full moon, at night" (its conditions_text if it has one); "" without conditions
+ */
+function describe_spawn_conditions(spawn) {
+    const conditions = spawn?.conditions;
+    if(!conditions || !Object.keys(conditions).length) {
+        return "";
+    }
+    if(spawn.conditions_text) {
+        return translate(spawn.conditions_text);
+    }
+    const list = (value) => [value].flat().map(entry => String(entry).toLowerCase()).join(" or ");
+    const parts = [];
+    if(conditions.moon_phase?.yes) {
+        parts.push(`under a ${list(conditions.moon_phase.yes)} moon`);
+    }
+    if(conditions.moon_phase?.not) {
+        parts.push(`except under a ${list(conditions.moon_phase.not)} moon`);
+    }
+    if(conditions.hours) {
+        const {from, to} = conditions.hours;
+        if(from === night_time.start && to === night_time.end) {
+            parts.push("at night");
+        } else if(from === night_time.end && to === night_time.start) {
+            parts.push("by day");
+        } else {
+            parts.push(`from ${from}:00 to ${to}:00`);
+        }
+    }
+    if(conditions.season?.yes) {
+        parts.push(`in ${conditions.season.yes.toLowerCase()}`);
+    }
+    if(conditions.season?.not) {
+        parts.push(`except in ${conditions.season.not.toLowerCase()}`);
+    }
+    if(conditions.day_of_week?.yes) {
+        parts.push(`on ${[conditions.day_of_week.yes].flat().join(" or ")}`);
+    }
+    if(conditions.weather) {
+        if(conditions.weather.raining === true) {
+            parts.push("in the rain");
+        } else if(conditions.weather.raining === false) {
+            parts.push("when it's dry");
+        }
+        if(conditions.weather.rained_recently === true) {
+            parts.push("after rain");
+        }
+        if(typeof conditions.weather.temperature?.min === "number") {
+            parts.push(`above ${conditions.weather.temperature.min}°C`);
+        }
+        if(typeof conditions.weather.temperature?.max === "number") {
+            parts.push(`below ${conditions.weather.temperature.max}°C`);
+        }
+    }
+    if(conditions.world_events?.active) {
+        parts.push(`during the ${[conditions.world_events.active].flat().map(event_id => translate(world_events[event_id]?.name || event_id).toLowerCase()).join(" or ")}`);
+    }
+    if(!parts.length) {
+        parts.push("only at times");
+    }
+    return parts.join(", ");
+}
+
+/**
+ * @param {Object} habitat from get_enemy_habitats()
+ * @param {Boolean} with_details when it comes out and how rare it is (an observed creature)
+ * @returns {String} e.g. "Gentle mountain slope (under a full moon, at night, rare)"
+ */
+function describe_habitat(habitat, with_details) {
+    if(!with_details) {
+        return habitat.location.name;
+    }
+    const details = [describe_spawn_conditions(habitat.spawn), habitat.share <= 0.1 ? "rare" : ""].filter(text => text);
+    return habitat.location.name + (details.length ? ` (${details.join(", ")})` : "");
+}
+
+/**
+ * keeps a "???" entry in the bestiary for each creature that's never been killed and lives in an unlocked combat zone:
+ * its class, family and where it lives (docs/bestiary.md, B2); called on startup and when a location is unlocked
+ */
+function update_bestiary_unknown_entries() {
+    Object.values(enemy_templates).filter(enemy => enemy.add_to_bestiary).forEach(enemy => {
+        const habitats = enemy_killcount[enemy.name] ? [] : get_enemy_habitats(enemy.name);
+        if(!habitats.length) {
+            bestiary_unknown_divs[enemy.name]?.remove();
+            delete bestiary_unknown_divs[enemy.name];
+            return;
+        }
+        const entry_div = bestiary_unknown_divs[enemy.name] || document.createElement("div");
+        entry_div.classList.add("bestiary_entry_div", "bestiary_unknown_entry");
+        entry_div.setAttribute("data-bestiary_rank", enemy.rank);
+        entry_div.setAttribute("data-enemy_id", enemy.name);
+        entry_div.replaceChildren();
+
+        const name_div = document.createElement("div");
+        name_div.classList.add("bestiary_entry_name");
+        set_HTML(name_div, `${get_class_badge_html({class_id: get_monster_class(enemy.rank).id, label: get_monster_class_label(enemy.rank), title: get_monster_class_title(enemy.rank)})} ???`);
+        const kill_counter = document.createElement("div");
+        kill_counter.classList.add("bestiary_entry_kill_count");
+        kill_counter.innerText = "0";
+
+        const tooltip = document.createElement("div");
+        tooltip.classList.add("bestiary_entry_tooltip");
+        const family = enemy_families[enemy.family];
+        set_HTML(tooltip, `An unknown creature: you've never fought one.<br><br>Class: ${get_monster_class_label(enemy.rank)} (${monster_subtiers[get_monster_subtier(enemy.rank)].id} ${get_monster_class(enemy.rank).id})`
+                          + (family ? `<br>Family: ${family.name}` : "")
+                          + `<br>Lives in: ${habitats.map(habitat => describe_habitat(habitat, false)).join(", ")}`);
+
+        entry_div.append(name_div, kill_counter, tooltip);
+        if(!bestiary_unknown_divs[enemy.name]) {
+            bestiary_unknown_divs[enemy.name] = entry_div;
+            bestiary_list.appendChild(entry_div);
+        }
+    });
+    refresh_bestiary_layout();
+}
+
+/**
+ * @param {Object} location a combat zone
+ * @returns {String} html: the creatures known to live there (with when they come out, once observed), and how many are unknown
+ */
+function get_zone_creatures_html(location) {
+    const ids = [...new Set([...(location.enemies_list || []), ...(location.enemy_groups_list || []).flatMap(group => group.enemies)])]
+        .filter(enemy_id => enemy_templates[enemy_id]?.add_to_bestiary);
+    if(!ids.length) {
+        return "";
+    }
+    const known = ids.filter(enemy_id => enemy_killcount[enemy_id]).sort((a, b) => enemy_templates[a].rank - enemy_templates[b].rank);
+    const unknown = ids.length - known.length;
+    const lines = known.map(enemy_id => {
+        const habitat = get_enemy_habitats(enemy_id).find(entry => entry.location === location);
+        const details = habitat && is_known_at_least(enemy_id, "observed") ? describe_habitat(habitat, true).slice(location.name.length) : "";
+        return `- ${get_enemy_name_html(enemy_templates[enemy_id])}${details}`;
+    });
+    if(unknown) {
+        lines.push(`- ??? (${unknown} unknown creature${unknown > 1 ? "s" : ""})`);
+    }
+    return `Creatures:<br>${lines.join("<br>")}`;
+}
+
+/**
+ * @param {String} enemy_name
+ * @returns {String} html of the kill count in the bestiary list, with a mark per knowledge level past "encountered"
+ */
+function get_bestiary_kill_count_html(enemy_name) {
+    const level = get_knowledge_level(enemy_name);
+    const marks = level >= 2 ? `<span class="bestiary_knowledge_mark bestiary_knowledge_${knowledge_levels[level].id}" title="${knowledge_levels[level].name}: ${knowledge_levels[level].description}">${"◆".repeat(level - 1)}</span> ` : "";
+    return `${marks}${enemy_killcount[enemy_name]}`;
 }
 
 function create_bestiary_entry_content(enemy_name) {
@@ -6255,7 +6494,7 @@ function create_bestiary_entry_content(enemy_name) {
     set_HTML(name_div, get_enemy_name_html(enemy_templates[enemy_name]));
     name_div.classList.add("bestiary_entry_name");
     const kill_counter = document.createElement("div");
-    kill_counter.innerText = enemy_killcount[enemy_name];
+    set_HTML(kill_counter, get_bestiary_kill_count_html(enemy_name));
     kill_counter.classList.add("bestiary_entry_kill_count");
     
     entry_div.appendChild(name_div);
@@ -6278,6 +6517,35 @@ function create_bestiary_entry_tooltip(enemy_name) {
                             + `<br>Base xp value: ${enemy.xp_value} <br><br>`);
     const tooltip_desc = document.createElement("div"); //enemy description
     tooltip_desc.innerText = enemy.description;
+
+    //what the hero knows of it (bestiary_knowledge.js): its level, the next one, its habits, traits and where it lives
+    const knowledge = get_knowledge_level(enemy_name);
+    const is_observed = is_known_at_least(enemy_name, "observed");
+    const next_knowledge = get_next_knowledge_level(enemy_name);
+    const tooltip_knowledge = document.createElement("div");
+    tooltip_knowledge.classList.add("bestiary_knowledge_note");
+    insert_HTML(tooltip_knowledge, `<br>Knowledge: ${knowledge_levels[knowledge].name} (${knowledge_levels[knowledge].description})`
+                                   + (next_knowledge ? `<br>${next_knowledge.level.name} in ${next_knowledge.kills_left} more kill${next_knowledge.kills_left > 1 ? "s" : ""}` : ""));
+    const tooltip_habits = document.createElement("div");
+    if(is_observed && enemy.habits) {
+        tooltip_habits.classList.add("bestiary_habits_note");
+        tooltip_habits.innerText = enemy.habits;
+    }
+    const tooltip_traits = document.createElement("div");
+    if(enemy.traits?.length) {
+        tooltip_traits.classList.add("bestiary_traits");
+        if(is_observed) {
+            insert_HTML(tooltip_traits, "<br>Traits:<br>" + enemy.traits.map(trait_id => `- ${enemy_traits[trait_id].name}: ${enemy_traits[trait_id].description}`).join("<br>"));
+        } else {
+            insert_HTML(tooltip_traits, "<br>Traits: " + enemy.traits.map(trait_id => enemy_traits[trait_id].name).join(", ")
+                                        + ` <span class="bestiary_hint">(observe it to learn more)</span>`);
+        }
+    }
+    const habitats = get_enemy_habitats(enemy_name);
+    const tooltip_habitat = document.createElement("div");
+    if(habitats.length) {
+        tooltip_habitat.innerText = "Lives in: " + habitats.map(habitat => describe_habitat(habitat, is_observed)).join(", ");
+    }
 
     const tooltip_tags = document.createElement("div"); //enemy description
 
@@ -6351,6 +6619,10 @@ function create_bestiary_entry_tooltip(enemy_name) {
         bestiary_tooltip.appendChild(tooltip_book);
     }
 
+    bestiary_tooltip.appendChild(tooltip_habits);
+    bestiary_tooltip.appendChild(tooltip_knowledge);
+    bestiary_tooltip.appendChild(tooltip_traits);
+    bestiary_tooltip.appendChild(tooltip_habitat);
     bestiary_tooltip.appendChild(tooltip_xp);
     bestiary_tooltip.appendChild(tooltip_tags);
     bestiary_tooltip.appendChild(tooltip_stats);
@@ -6377,7 +6649,18 @@ function update_bestiary_entry(enemy_name) {
  * @param {String} enemy_name 
  */
 function update_bestiary_entry_killcount(enemy_name) {
-    bestiary_entry_divs[enemy_name].children[1].innerText = enemy_killcount[enemy_name];
+    const entry = bestiary_entry_divs[enemy_name];
+    set_HTML(entry.children[1], get_bestiary_kill_count_html(enemy_name));
+    //the next knowledge level shows more of it (its habits, its traits explained, when it comes out) and counts in the headers
+    const knowledge = get_knowledge_level(enemy_name);
+    if(parseInt(entry.getAttribute("data-knowledge")) !== knowledge) {
+        entry.setAttribute("data-knowledge", knowledge);
+        update_bestiary_entry_tooltip(enemy_name);
+        refresh_bestiary_layout();
+    } else if(get_next_knowledge_level(enemy_name)) {
+        //the kills left to the next level
+        update_bestiary_entry_tooltip(enemy_name);
+    }
 }
 
 /**
@@ -6485,6 +6768,9 @@ function create_bestiary_stat_entry(enemy, stat_name) {
 function clear_bestiary() {
     Object.keys(bestiary_entry_divs).forEach((enemy) => {
         delete bestiary_entry_divs[enemy];
+    });
+    Object.keys(bestiary_unknown_divs).forEach((enemy) => {
+        delete bestiary_unknown_divs[enemy];
     });
 }
 
@@ -8339,6 +8625,7 @@ export {
     clear_message_log,
     remove_fast_travel_choice,
     create_new_bestiary_entry, update_bestiary_entry, update_bestiary_entry_killcount, clear_bestiary, update_bestiary_entry_tooltip,
+    update_bestiary_unknown_entries, get_enemy_habitats, describe_spawn_conditions, get_zone_creatures_html,
     start_reading_display,
     sort_displayed_skills,
     update_displayed_xp_bonuses, update_displayed_stance_list, update_displayed_stamina_efficiency, 

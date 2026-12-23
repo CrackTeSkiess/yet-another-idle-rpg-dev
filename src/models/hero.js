@@ -80,6 +80,22 @@ class Hero extends Person {
     }
 
     /**
+     * the "enemy_traits" stat source: penalties from the creatures of the current fight (the "unnatural" trait, enemy_traits.js)
+     * @param {Object} multipliers {stat: multiplier}
+     * @returns {Boolean} whether they changed (the caller then updates the stats)
+     */
+    setEnemyTraitPenalties(multipliers = {}) {
+        const levelable = this.getLevelableComponent();
+        const current = levelable.stats.multiplier.enemy_traits || {};
+        const keys = new Set([...Object.keys(current), ...Object.keys(multipliers)]);
+        if([...keys].every(stat => (current[stat] || 1) === (multipliers[stat] || 1))) {
+            return false;
+        }
+        levelable.stats.multiplier.enemy_traits = {...multipliers};
+        return true;
+    }
+
+    /**
      * replaces the "magic" stat source: the awakening's magic, mana and regeneration (magic.js), nothing before it
      */
     addMagicBonus() {

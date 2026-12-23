@@ -2134,7 +2134,10 @@ There's another gate on the wall in front of you, but you have a strange feeling
 
     locations["Gentle mountain slope"] = new CombatZone({
         description: "A surprisingly gentle clearing, with a herd of angry goats protecting it",
-        enemies_list: ["Angry mountain goat"],
+        enemies_list: ["Angry mountain goat",
+            //rare, and only on full moon nights (docs/bestiary.md, B2)
+            {enemy: "Unicorn", weight: 0.05, conditions: {moon_phase: {yes: "Full"}, hours: {from: 20, to: 4}}},
+        ],
         enemy_count: 50,
         enemy_group_size: [3,4],
         is_unlocked: false,

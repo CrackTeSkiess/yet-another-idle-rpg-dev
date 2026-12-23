@@ -13,6 +13,7 @@ import { get_soul_pressure_multipliers } from "../data/monster_classes.js";
 import { get_enemy_soul_pressure } from "../regression.js";
 import { Rewards } from "../rewards.js";
 import { is_hero_in_rain } from "../weather.js";
+import { process_conditions } from "../conditions.js";
 
 
 availabilities["location"] = {};
@@ -304,10 +305,14 @@ class CombatZone extends BaseLocation {
         this.unlock_text = unlock_text;
         this.otherUnlocks = otherUnlocks;
 
-        this.enemy_groups_list = enemy_groups_list; //predefined enemy teams, names only
+        //spawn tables (docs/bestiary.md, B2): an entry of enemies_list is an enemy id, or {enemy, weight = 1, conditions, conditions_text}
+        //for one that comes out more or less often, or only at some hours, seasons, moon phases or weathers (conditions.js, checked with
+        //get_context() when a group is drawn); an entry of enemy_groups_list is {enemies, weight = 1, conditions, conditions_text};
+        //every zone keeps at least one entry without conditions (the verifier checks it)
+        this.enemy_groups_list = enemy_groups_list.map(group => ({weight: 1, ...group})); //predefined enemy teams, names only
         this.is_enemy_groups_list_random = is_enemy_groups_list_random; //only used when enemy_groups_list is present; false will result in enemy groups being used in the provided order
         this.predefined_lineup_on_nth_group = predefined_lineup_on_nth_group; //if not 0, every nth fight will be from enemy_groups_list instead of randomized from enemies_list
-        this.enemies_list = enemies_list; //possible enemies (to be used if there's no enemy_groups_list or if it exists but is to only be used every n fights), names only
+        this.enemies_list = enemies_list; //sets enemy_spawns (see the setter); possible enemies (to be used if there's no enemy_groups_list or if it exists but is to only be used every n fights)
         this.enemy_group_size = enemy_group_size; // [min, max], used only if enemy_groups_list is not provided; 
         //                                           up to 8 enemies should fit in display without triggering a scroll bar,
         //                                           but actual number that can be handled is limited solely by game performance
@@ -374,7 +379,46 @@ class CombatZone extends BaseLocation {
         this.tags.combat_zone = true;
     }
 
-    get_next_enemies() {
+    /**
+     * @returns {Array} the ids of the enemies of the spawn table, names only (as before spawn tables)
+     */
+    get enemies_list() {
+        return this.enemy_spawns.map(spawn => spawn.enemy);
+    }
+
+    /**
+     * @param {Array} list enemy ids or spawn entries {enemy, weight = 1, conditions, conditions_text}: the new spawn table
+     */
+    set enemies_list(list) {
+        this.enemy_spawns = (list || []).map(entry => typeof entry === "string" ? {enemy: entry, weight: 1} : {weight: 1, ...entry});
+    }
+
+    /**
+     * @returns {Array} ids of the enemies that come out whatever the conditions: what can be farmed there (a creature of full moon
+     *                  nights or of a world event is left out); the combat balance model and the omens use it
+     */
+    get_farmable_enemy_ids() {
+        const unconditional = (entry) => !entry.conditions || !Object.keys(entry.conditions).length;
+        return [...new Set([...this.enemy_spawns.filter(unconditional).map(spawn => spawn.enemy),
+                            ...this.enemy_groups_list.filter(unconditional).flatMap(group => group.enemies)])];
+    }
+
+    /**
+     * @param {Object} spawn an entry of the spawn table (enemy_spawns or enemy_groups_list)
+     * @param {Object} [context] get_context(); without it, only the entries without conditions come out
+     * @returns {Boolean} whether it can come out now
+     */
+    is_spawn_available(spawn, context) {
+        if(!spawn.conditions || !Object.keys(spawn.conditions).length) {
+            return true;
+        }
+        return !!context && process_conditions([spawn.conditions], context) >= 1;
+    }
+
+    /**
+     * @param {Object} [context] get_context(): conditional entries of the spawn table only come out when their conditions hold
+     */
+    get_next_enemies({context} = {}) {
 
         const enemies = [];
         let enemy_group = [];
@@ -382,9 +426,9 @@ class CombatZone extends BaseLocation {
         if(this.enemy_groups_list.length > 0 && this.enemy_groups_killed%this.predefined_lineup_on_nth_group == 0 && (this.enemy_groups_killed > 0 || this.predefined_lineup_on_nth_group == 1)) { // PREDEFINED GROUPS EXIST
             
             if(this.is_enemy_groups_list_random) { 
-                //choose randomly
-                const index = Math.floor(Math.random() * this.enemy_groups_list.length);
-                enemy_group = this.enemy_groups_list[index].enemies; //names
+                //choose randomly, by weight, among the groups that can come out now
+                const groups = this.enemy_groups_list.filter(group => this.is_spawn_available(group, context));
+                enemy_group = pick_weighted(groups.length ? groups : this.enemy_groups_list)?.enemies || []; //names
             } else { 
                 //choose in order provided
                 const index = this.enemy_groups_killed % this.enemy_groups_list.length;
@@ -395,8 +439,10 @@ class CombatZone extends BaseLocation {
         } else {  // PREDEFINED GROUPS DON'T EXIST
 
             const group_size = this.enemy_group_size[0] + Math.round(Math.random() * (this.enemy_group_size[1] - this.enemy_group_size[0]));
+            //each enemy is drawn by weight among those that can come out now
+            const spawns = this.enemy_spawns.filter(spawn => this.is_spawn_available(spawn, context));
             for(let i = 0; i < group_size; i++) {
-                enemy_group.push(this.enemies_list[Math.floor(Math.random() * this.enemies_list.length)]);
+                enemy_group.push(pick_weighted(spawns.length ? spawns : this.enemy_spawns)?.enemy);
             }
         }
  
@@ -631,6 +677,25 @@ class LocationType{
 
         */
     }
+}
+
+/**
+ * @param {Array} entries objects with a weight
+ * @returns {Object} one of them, drawn by weight (undefined if there's none)
+ */
+function pick_weighted(entries) {
+    if(!entries.length) {
+        return undefined;
+    }
+    const total = entries.reduce((sum, entry) => sum + entry.weight, 0);
+    let roll = Math.random() * total;
+    for(let i = 0; i < entries.length; i++) {
+        roll -= entries[i].weight;
+        if(roll < 0) {
+            return entries[i];
+        }
+    }
+    return entries[entries.length - 1];
 }
 
 function get_location_type_penalty(type, stage, stat, category) {

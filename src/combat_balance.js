@@ -1,5 +1,7 @@
 "use strict";
 
+import { enemy_traits } from "./enemy_traits.js";
+
 /*
     rough model of combat for the balance of magic (M5, docs/magic.md): the damage per minute of reference builds against the real
     enemies of each monster class, the mana they spend and the healing they get, compared with the goals of the plan
@@ -19,6 +21,9 @@
       assumptions.blow_hit_chance, spells always; protection is the defense for sword blows, the magic resistance for spells and the
       blows of a wand or a staff
     - mana regenerates per minute, so per action it's the regeneration divided by the attacks per minute
+    - traits of the enemies (enemy_traits.js, docs/bestiary.md B2): a shell multiplies the defense against sword blows (not magic);
+      regeneration adds its healing over a fight at the frontier (assumptions.enemy_actions_per_hero_action of its actions for each
+      hit of the hero), and rising again adds its share of health; the other traits are left out
 
     runs in the browser (magic_balance_report() in the dev console, with the data of get_combat_balance_data() in main.js)
     and in node, given the same data
@@ -29,6 +34,7 @@ const default_combat_assumptions = {
     blow_hit_chance: 0.85,      //share of blows (sword, wand, staff) that land; spells always land
     session_actions: 600,       //actions of a long stay in a zone, from a full bar: the sustained damage
     group_size: 1,              //opponents a spell with several targets hits (1: single target, the fair comparison)
+    enemy_actions_per_hero_action: 1, //actions of a regenerating enemy for each hit of the hero (traits, enemy_traits.js)
     focus_affinity: true,       //the focus favours the school of the damage spells (a ruby for Elementalism)
     //the hero's level at the frontier of each class (index): levels add strength, intuition, health, and magic once awakened
     //(LevelableComponent.getLevelBonus(), magic.js get_level_magic())
@@ -190,6 +196,30 @@ function simulate_casting({loadout, spells, max_mana, regen_per_action, mana_eff
 }
 
 /**
+ * @param {Object} enemy of the data
+ * @returns {Number} its protection against sword blows: its defense, ×1.5 with a shell (enemy_traits.js)
+ */
+function get_blow_defense(enemy) {
+    return enemy.defense * (enemy.traits?.includes("shell") ? enemy_traits.shell.defense_multiplier : 1);
+}
+
+/**
+ * @param {Object} assumptions
+ * @param {Object} enemy of the data
+ * @returns {Number} the health a fight at the frontier has to take from it: with what it regenerates, and its second life
+ */
+function get_effective_health(assumptions, enemy) {
+    let health = enemy.health;
+    if(enemy.traits?.includes("regenerates")) {
+        health *= 1 + enemy_traits.regenerates.heal_share * assumptions.frontier_hits * assumptions.enemy_actions_per_hero_action;
+    }
+    if(enemy.traits?.includes("rises_again")) {
+        health *= 1 + enemy_traits.rises_again.health_share;
+    }
+    return health;
+}
+
+/**
  * @param {Array} values
  * @returns {Number} the median (0 for none)
  */
@@ -260,7 +290,7 @@ function get_build({data, assumptions, kind, tier_index, share}) {
  */
 function get_damage_per_minute({data, assumptions, build, casting, enemy}) {
     const crit = {rate: data.base_stats.crit_rate || 0, multiplier: data.base_stats.crit_multiplier || 1};
-    const blow_protection = build.blow_protection === "defense" ? enemy.defense : get_enemy_magic_resistance(data, enemy);
+    const blow_protection = build.blow_protection === "defense" ? get_blow_defense(enemy) : get_enemy_magic_resistance(data, enemy);
     const blow = assumptions.blow_hit_chance * get_expected_hit(build.blow_power, blow_protection, crit);
     if(!casting) {
         return build.speed * blow;
@@ -331,15 +361,15 @@ function simulate_combat_balance({data, assumptions = {}}) {
         if(!enemies.length || !data.weapons[class_index]) {
             return;
         }
-        const median_defense = get_median(enemies.map(enemy => enemy.defense));
-        const median_health = get_median(enemies.map(enemy => enemy.health));
+        const median_defense = get_median(enemies.map(enemy => get_blow_defense(enemy)));
+        const median_health = get_median(enemies.map(enemy => get_effective_health(assumptions, enemy)));
         const share = find_frontier_share({data, assumptions, tier_index: class_index, health: median_health, defense: median_defense});
         const category = (enemy) => {
             const resistance = get_enemy_magic_resistance(data, enemy);
             if(resistance >= assumptions.resistant_ratio * Math.max(median_defense, 1)) {
                 return "resistant";
             }
-            if(enemy.defense >= assumptions.armoured_defense_ratio * median_defense && resistance < 0.5 * enemy.defense) {
+            if(get_blow_defense(enemy) >= assumptions.armoured_defense_ratio * median_defense && resistance < 0.5 * get_blow_defense(enemy)) {
                 return "armoured";
             }
             return "average";
@@ -367,7 +397,7 @@ function simulate_combat_balance({data, assumptions = {}}) {
             });
             const ratios = {};
             ["wand", "staff", "hybrid"].forEach(kind => ratios[kind] = damage[kind] / damage.weapon);
-            return {name: enemy.name, guardian: enemy.guardian, category: category(enemy), defense: enemy.defense, magic_resistance: get_enemy_magic_resistance(data, enemy), damage, ratios};
+            return {name: enemy.name, guardian: enemy.guardian, category: category(enemy), defense: get_blow_defense(enemy), magic_resistance: get_enemy_magic_resistance(data, enemy), damage, ratios};
         });
 
         const ratios = {};
@@ -444,4 +474,5 @@ function format_combat_balance_report(result) {
     return lines.join("\n");
 }
 
-export { default_combat_assumptions, simulate_combat_balance, format_combat_balance_report, get_skill_coefficient, get_stat, get_expected_hit, simulate_casting };
+export { default_combat_assumptions, simulate_combat_balance, format_combat_balance_report, get_skill_coefficient, get_stat, get_expected_hit, simulate_casting,
+         get_blow_defense, get_effective_health };

@@ -2204,6 +2204,12 @@ book_stats["Hunter's notes on guardians"] = new BookData({
         material_type: "bone",
     });
 
+    //a trophy of a rare creature (docs/bestiary.md): the altar takes it, and alchemy will (B5)
+    item_templates["Unicorn hair"] = new Material({
+        description: "A lock of silvery hair from a unicorn's mane. It never tangles, and it glows faintly in the moonlight",
+        value: 150,
+    });
+
     item_templates["Evil eye"] = new Material({
         description: "The eyeball of a moster posessing a powerful gaze weapon",
         value: 200
@@ -3916,7 +3922,7 @@ function add_gear() {
 
         //hunting trophies: the temple altar takes one as an offering for a greater blessing (condition items_by_tag)
         ["Wolf trophy", "Boar trophy", "Mountain goat trophy", "Bear trophy", "Crab trophy", "Frog trophy", "Bandersnatch trophy",
-         "Gryphon trophy", "Little kings trophy"].forEach(item_id => {
+         "Gryphon trophy", "Little kings trophy", "Unicorn hair"].forEach(item_id => {
             item_templates[item_id].tags["trophy"] = true;
         });
     })();

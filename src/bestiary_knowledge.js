@@ -1,0 +1,74 @@
+"use strict";
+
+/*
+    What the hero knows of each kind of creature (docs/bestiary.md, B2), from the kills of the bestiary (enemy_killcount, kept by
+    a regression): nothing to save. Unknown creatures of an unlocked zone show as "???" with their class, family and habitat;
+    an observed one shows its habits, its traits explained and when it comes out; studying and mastering it give small bonuses in
+    the fight (models/combat.js, next to the nemesis multiplier).
+*/
+
+import { enemy_killcount } from "./enemies.js";
+
+const knowledge_levels = [
+    {id: "unknown", name: "Unknown", kills: 0, description: "You've never fought one"},
+    {id: "encountered", name: "Encountered", kills: 1, description: "You know what it looks like and what it can do"},
+    {id: "observed", name: "Observed", kills: 10, description: "You know its habits, its traits and when it comes out"},
+    {id: "studied", name: "Studied", kills: 50, description: "You know where to strike: +5% damage to it"},
+    {id: "mastered", name: "Mastered", kills: 200, description: "You know it inside out: +10% damage to it, and 10% less damage from it"},
+];
+
+//bonuses of each level (the index of knowledge_levels): damage dealt to that kind, damage taken from it
+const knowledge_damage_multipliers = [1, 1, 1, 1.05, 1.1];
+const knowledge_damage_taken_multipliers = [1, 1, 1, 1, 0.9];
+
+/**
+ * @param {String} enemy_id an enemy_templates key
+ * @returns {Number} the index of the hero's knowledge level of that kind in knowledge_levels
+ */
+function get_knowledge_level(enemy_id) {
+    const kills = enemy_killcount[enemy_id] || 0;
+    let level = 0;
+    knowledge_levels.forEach((knowledge_level, index) => {
+        if(kills >= knowledge_level.kills) {
+            level = index;
+        }
+    });
+    return level;
+}
+
+/**
+ * @param {String} enemy_id
+ * @param {String} level_id an id of knowledge_levels
+ * @returns {Boolean} whether the hero knows that kind at least that well
+ */
+function is_known_at_least(enemy_id, level_id) {
+    return get_knowledge_level(enemy_id) >= knowledge_levels.findIndex(level => level.id === level_id);
+}
+
+/**
+ * @param {String} enemy_id
+ * @returns {Number} the multiplier of the hero's damage to that kind
+ */
+function get_knowledge_damage_multiplier(enemy_id) {
+    return knowledge_damage_multipliers[get_knowledge_level(enemy_id)];
+}
+
+/**
+ * @param {String} enemy_id
+ * @returns {Number} the multiplier of the damage that kind deals the hero
+ */
+function get_knowledge_damage_taken_multiplier(enemy_id) {
+    return knowledge_damage_taken_multipliers[get_knowledge_level(enemy_id)];
+}
+
+/**
+ * @param {String} enemy_id
+ * @returns {Object|null} the next level and the kills it needs, or null once mastered
+ */
+function get_next_knowledge_level(enemy_id) {
+    const next = knowledge_levels[get_knowledge_level(enemy_id) + 1];
+    return next ? {level: next, kills_left: next.kills - (enemy_killcount[enemy_id] || 0)} : null;
+}
+
+export { knowledge_levels, knowledge_damage_multipliers, knowledge_damage_taken_multipliers, get_knowledge_level, is_known_at_least,
+         get_knowledge_damage_multiplier, get_knowledge_damage_taken_multiplier, get_next_knowledge_level };

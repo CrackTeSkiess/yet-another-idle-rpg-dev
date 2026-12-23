@@ -11,6 +11,9 @@ import { get_hit_chance } from "../misc.js";
 import { do_onhit_animation, do_onstart_animation, do_effect_animation, fill_fighter_divs, remove_onhit_animation, update_attack_bar, update_displayed_health_of_fighter } from "../ui/combat_display.js";
 import { get_nemesis_damage_multiplier } from "../regression.js";
 import { pick_combat_spell, get_spell_damage, tick_spell_cooldowns, get_spell_combat_effect_actions } from "../magic.js";
+import { enemy_traits, has_trait, get_pack_multiplier, is_enraged, get_shell_defense_bonus, get_flying_evasion_multiplier, heal_enemy,
+         get_unnatural_intuition_multiplier } from "../enemy_traits.js";
+import { get_knowledge_damage_multiplier, get_knowledge_damage_taken_multiplier } from "../bestiary_knowledge.js";
 
 let maximum_time_correction = 10;
 
@@ -50,6 +53,28 @@ class Combat {
         this.is_ended = false;
         //temporary modifiers on fighters, counted in their actions (docs/magic.md, M4): fighter => [{id, stats, remaining, text}]
         this.fighter_modifiers = new Map();
+        //fighters whose ambush (a trait, enemy_traits.js) was used in this fight
+        this.ambushes_used = new Set();
+    }
+
+    /**
+     * the "unnatural" trait (enemy_traits.js): while such a creature stands, the hero's intuition is lower, less with Strength of mind;
+     * called when the fight starts, when a fighter falls and when it ends
+     * @param {Boolean} [is_ending] the fight ends: the penalty goes
+     */
+    updateUnnaturalPresence(is_ending = false) {
+        if(this.is_special_combat || !character.setEnemyTraitPenalties) {
+            return;
+        }
+        const side = this.attackers.includes(character) ? this.defenders : (this.defenders.includes(character) ? this.attackers : null);
+        if(!side) {
+            return;
+        }
+        const related_skill = enemy_traits.unnatural.related_skill;
+        const multiplier = is_ending ? 1 : get_unnatural_intuition_multiplier(side, character.getTotalSkillLevel(related_skill) / skills[related_skill].max_level);
+        if(character.setEnemyTraitPenalties(multiplier < 1 ? {intuition: multiplier} : {})) {
+            character.updateStatsAndDisplay();
+        }
     }
 
     /**
@@ -119,6 +144,7 @@ class Combat {
 
     end() {
         this.is_ended = true;
+        this.updateUnnaturalPresence(true);
         this.reset();
     }
 
@@ -173,6 +199,7 @@ class Combat {
             this.setAttackLoop({fighter_index: i, is_attacker: true, base_cooldown: this.#data.attackers.attack_cooldowns[i]});
             update_displayed_health_of_fighter({fighter_index: i, is_attacker: true});
         }
+        this.updateUnnaturalPresence();
     }
 
     /**
@@ -232,6 +259,20 @@ class Combat {
         actual_cooldown /= modifiers.attack_speed;
         attack_power *= modifiers.attack_power;
 
+        //traits of a creature (docs/bestiary.md, B2): its pack still standing, and its rage below 30% health
+        if(!fighter.tags?.main_character) {
+            attack_power *= get_pack_multiplier(fighter, is_attacker ? this.attackers : this.defenders);
+            if(is_enraged(fighter)) {
+                attack_power *= enemy_traits.enrages.attack_multiplier;
+                actual_cooldown /= enemy_traits.enrages.speed_multiplier;
+                if(!fighter.has_enraged) {
+                    fighter.has_enraged = true;
+                    do_effect_animation({fighter_index, is_attacker, message: "Enraged!"});
+                    log_message(`${fighter.name} is enraged`, "hero_attacked");
+                }
+            }
+        }
+
         //do_character_attack_loop({base_cooldown, actual_cooldown, attack_power, targets, target_count});
         this.doAttackLoop({fighter_index, is_attacker, base_cooldown, actual_cooldown, attack_power, targets, target_count, is_new: true, extra_hits: modifiers.attack_count});
     }
@@ -270,6 +311,13 @@ class Combat {
 
                 //magic (docs/magic.md): the first ready spell of the hero's loadout is cast instead of the attack
                 const spell = (fighter.tags?.main_character && !this.is_special_combat) ? pick_combat_spell(active_effects) : null;
+
+                //a creature that regenerates heals each time it acts (enemy_traits.js)
+                if(!fighter.tags?.main_character && has_trait(fighter, "regenerates")) {
+                    if(heal_enemy(fighter, enemy_traits.regenerates.heal_share * fighter.getFullStats().max_health) > 0) {
+                        update_displayed_health_of_fighter({fighter_index, is_attacker});
+                    }
+                }
 
                 if(spell) {
                     this.doSpellAction({fighter_index, is_attacker, spell});
@@ -425,7 +473,11 @@ class Combat {
                 });
                 //the kind of monster that killed the hero in a past life, until avenged
                 damage_modifier *= get_nemesis_damage_multiplier(target.name);
+                //what the hero knows of that kind from the kills (bestiary_knowledge.js: studied and mastered)
+                damage_modifier *= get_knowledge_damage_multiplier(target.name);
             } else if(target.tags.main_character){
+                //a mastered kind deals the hero less damage
+                damage_modifier *= get_knowledge_damage_taken_multiplier(fighter.name);
                 Object.keys(fighter.tags).forEach(tag => {
                     if(enemy_tag_to_skill_mapping[tag]) {
                         for(let i = 0; i < enemy_tag_to_skill_mapping[tag].length; i++) {
@@ -441,6 +493,22 @@ class Combat {
                     }
                 });
             }
+        }
+
+        //traits (docs/bestiary.md, B2): the weapon of the blow decides against flying and shelled creatures; magic goes through a shell
+        const blow_weapon_type = fighter.tags.main_character ? (fighter.getEquipment?.()?.weapon?.weapon_type || null) : null;
+        //spells, the blows of a wand or a staff (M3, docs/magic.md) and those of enemy casters (attack_damage_type, M4) deal magic damage:
+        //reduced by magic resistance instead of defense (the hero's includes a share of the defense, see Person); Unravel ignores it
+        const is_magic_blow = fighter.tags.main_character ? !!fighter.getEquipment?.()?.weapon?.tags["focus weapon"] : fighter.attack_damage_type === "magic";
+        if(!target.tags.main_character) {
+            evasion_chance_modifier *= get_flying_evasion_multiplier({target, weapon_type: blow_weapon_type});
+            defense_modifier += get_shell_defense_bonus({target, weapon_type: blow_weapon_type, is_magic: !!spell || is_magic_blow});
+        }
+        //an ambusher's first blow of the fight hits twice as hard
+        if(!fighter.tags.main_character && has_trait(fighter, "ambush") && !this.ambushes_used.has(fighter)) {
+            this.ambushes_used.add(fighter);
+            damage_modifier *= enemy_traits.ambush.first_blow_multiplier;
+            do_effect_animation({fighter_index, is_attacker, message: "Ambush!"});
         }
 
         let damages_dealt = [];
@@ -534,11 +602,23 @@ class Combat {
             game_stats.strongest_hit = damages_dealt[0];
         }
 
-        //spells, the blows of a wand or a staff (M3, docs/magic.md) and those of enemy casters (attack_damage_type, M4) deal magic damage:
-        //reduced by magic resistance instead of defense (the hero's includes a share of the defense, see Person); Unravel ignores it
-        const is_magic_blow = fighter.tags.main_character ? !!fighter.getEquipment?.()?.weapon?.tags["focus weapon"] : fighter.attack_damage_type === "magic";
         let {damage_taken, fainted} = target.takeDamage({damage_values: damages_dealt, defense_modifier, give_skill_xp: (!this.is_special_combat && target.tags.main_character),
                                                          damage_type: (spell || is_magic_blow) ? "magic" : "physical", ignore_resistance: !!spell?.damage?.ignores_resistance});
+
+        //a draining creature heals by a share of the damage it dealt
+        if(!fighter.tags.main_character && has_trait(fighter, "drains") && damage_taken > 0) {
+            if(heal_enemy(fighter, enemy_traits.drains.heal_share * damage_taken) > 0) {
+                update_displayed_health_of_fighter({fighter_index, is_attacker});
+            }
+        }
+        //the first time a creature that rises again falls, it gets back up
+        if(fainted && !target.tags.main_character && has_trait(target, "rises_again") && !target.has_risen) {
+            target.has_risen = true;
+            fainted = false;
+            heal_enemy(target, enemy_traits.rises_again.health_share * target.getFullStats().max_health);
+            do_effect_animation({fighter_index: opponents.indexOf(target), is_attacker: !is_attacker, message: "Rises again!"});
+            log_message(`${target.name} rises again`, "hero_attacked");
+        }
 
         let msg = target.on_damaged(fighter);
         if (msg) {
@@ -621,6 +701,9 @@ class Combat {
                 
                 kill_target({fighter_index, target_index, is_target_an_attacker: !is_attacker, by_spell: spell?.id});
                 this.clearAttackLoop({fighter_index: target_index, is_attacker: !is_attacker});
+                if(has_trait(target, "unnatural")) {
+                    this.updateUnnaturalPresence();
+                }
             }
         } else {
             if(!this.is_special_combat && target.tags.main_character) {
