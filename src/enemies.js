@@ -77,6 +77,7 @@ class Enemy {
         book_note, //{book, text}: a translation key shown in the bestiary once the book is read (items.js, book_stats)
         attack_damage_type = "physical", //"magic": its blows are reduced by the hero's magic resistance instead of defense (casters, docs/magic.md M4)
         traits = [], //ids of enemy_traits (enemy_traits.js, docs/bestiary.md B2), applied in the fight (models/combat.js)
+        trait_conditions = {}, //{trait_id: conditions}: a trait it only has when its conditions hold where it comes out (B4: a stag enrages in autumn)
         habits, //how it lives and hunts: shown in the bestiary once it's observed (bestiary_knowledge.js)
     }) {
                     
@@ -129,6 +130,7 @@ class Enemy {
         this.book_note = book_note;
         this.attack_damage_type = attack_damage_type;
         this.traits = traits;
+        this.trait_conditions = trait_conditions; //resolved when it comes out (CombatZone.get_next_enemies(), with the context)
         this.habits = habits;
     }
 
@@ -861,6 +863,160 @@ const enemy_abilites = {
         loot_list: [
             {item_name: "Barghest fang", chance: 0.1},
         ],
+    });
+
+    //docs/bestiary.md, B4: classes D and C
+    enemy_templates["Stag"] = new Enemy({
+        //its enrage only comes in the rut (trait_conditions)
+        name: "Stag",
+        description: "A red deer as tall as a man at the shoulder, crowned with a wide spread of antlers",
+        xp_value: 12,
+        rank: 7,
+        family: "beast",
+        habits: "Grazes the forest clearings at dawn and dusk. Shy most of the year, but in the autumn rut it charges anything that comes near its hinds",
+        traits: ["enrages"],
+        trait_conditions: {enrages: {season: {yes: "Autumn"}}},
+        size: enemy_sizes.LARGE,
+        tags: ["living", "beast"],
+        stats: {health: 650, attack: 60, agility: 70, dexterity: 60, intuition: 60, magic: 0, attack_speed: 1.1, defense: 30},
+        loot_list: [
+            {item_name: "Mountain goat hide", chance: 0.04},
+        ],
+    });
+
+    enemy_templates["Gang enforcer"] = new Enemy({
+        name: "Gang enforcer",
+        description: "A broad, scarred brute with an iron-studded club, who collects the gang's debts in person",
+        xp_value: 15,
+        rank: 8,
+        family: "human",
+        habits: "Stays in the back rooms of the gang's hideout and only comes out when the thugs can't handle something. Hurt him, and he stops holding back",
+        traits: ["enrages"],
+        size: enemy_sizes.MEDIUM,
+        tags: ["living", "human"],
+        stats: {health: 1000, attack: 110, agility: 70, dexterity: 80, intuition: 70, magic: 0, attack_speed: 1.2, defense: 50},
+    });
+
+    enemy_templates["Wolpertinger"] = new Enemy({
+        name: "Wolpertinger",
+        description: "A hare with a roe's antlers, a pheasant's wings and the fangs of a marten. Hunters swear it's real, and nobody believes them",
+        xp_value: 20,
+        rank: 9,
+        family: "fabled",
+        habits: "Comes out at the edge of the forest clearings at dusk, and only for a moment. It leaps from the grass at whoever lingers there",
+        traits: ["flying", "ambush"],
+        size: enemy_sizes.SMALL,
+        tags: ["living", "beast"],
+        stats: {health: 900, attack: 160, agility: 220, dexterity: 160, intuition: 120, magic: 0, attack_speed: 1.4, defense: 50},
+        loot_list: [
+            {item_name: "Wolpertinger antler", chance: 0.1},
+        ],
+    });
+
+    enemy_templates["Giant pike"] = new Enemy({
+        name: "Giant pike",
+        description: "A pike longer than a rowing boat, with a jaw full of backward-pointing teeth",
+        xp_value: 25,
+        rank: 10,
+        family: "aquatic",
+        habits: "Lurks in the reeds of the shallows, still as a log, and lunges at whatever wades in. It drags crabs off the shore when it's hungry",
+        traits: ["ambush"],
+        size: enemy_sizes.LARGE,
+        tags: ["living", "beast"],
+        stats: {health: 1200, attack: 170, agility: 150, dexterity: 120, intuition: 80, magic: 0, attack_speed: 1.2, defense: 35},
+        loot_list: [
+            {item_name: "Pike", chance: 0.06},
+        ],
+    });
+
+    enemy_templates["Leucrota"] = new Enemy({
+        name: "Leucrota",
+        description: "A lean beast the size of a donkey, with a badger's head, a lion's legs and a mouth split from ear to ear, lined with a single ridge of bone",
+        xp_value: 25,
+        rank: 10,
+        family: "fabled",
+        habits: "Hunts the canyon ledges at night. It calls out in a human voice, names and cries for help, and waits for whoever comes to answer",
+        traits: ["ambush"],
+        size: enemy_sizes.MEDIUM,
+        tags: ["living", "monster"],
+        stats: {health: 1400, attack: 190, agility: 200, dexterity: 150, intuition: 130, magic: 0, attack_speed: 1.3, defense: 45},
+        loot_list: [
+            {item_name: "Direwolf hide", chance: 0.03},
+            {item_name: "Weak monster bone", chance: 0.03},
+        ],
+    });
+
+    enemy_templates["Yale"] = new Enemy({
+        name: "Yale",
+        description: "A goat-like beast as big as a horse, with tusks like a boar's and two long horns it can swivel, one forward and one back",
+        xp_value: 30,
+        rank: 11,
+        family: "fabled",
+        habits: "Grazes the high meadows in small herds. It fights with one horn and keeps the other back, swinging it forward when the first one breaks",
+        size: enemy_sizes.LARGE,
+        tags: ["living", "beast"],
+        stats: {health: 2400, attack: 200, agility: 120, dexterity: 100, intuition: 100, magic: 0, attack_speed: 1, defense: 75},
+        loot_list: [
+            {item_name: "Mountain goat horn", chance: 0.04},
+            {item_name: "Almiraj fur", chance: 0.02},
+        ],
+    });
+
+    enemy_templates["Snow leopard"] = new Enemy({
+        name: "Snow leopard",
+        description: "A big grey cat with smoky rosettes and a tail as long as its body, almost invisible against the rocks",
+        xp_value: 30,
+        rank: 11,
+        family: "beast",
+        habits: "Stalks the almiraj warrens of the high meadows from the rocks above. It comes down more often in winter, when hunger drives it",
+        traits: ["ambush"],
+        size: enemy_sizes.MEDIUM,
+        tags: ["living", "beast"],
+        stats: {health: 1900, attack: 260, agility: 280, dexterity: 200, intuition: 150, magic: 0, attack_speed: 1.4, defense: 40},
+        loot_list: [
+            {item_name: "Almiraj fur", chance: 0.04},
+        ],
+    });
+
+    enemy_templates["Kelpie"] = new Enemy({
+        //a water spirit horse with magic blows (attack_damage_type, docs/magic.md M4), out in the rain or at night
+        name: "Kelpie",
+        description: "A black horse standing in the shallows, its mane dripping with river weed. Its eyes are those of something that has never been a horse",
+        xp_value: 40,
+        rank: 12,
+        family: "fabled",
+        habits: "Rises from the river in the rain and at night, and waits on the shore for a rider. Whoever touches it can't let go, and it drinks their strength as it drags them under",
+        traits: ["drains"],
+        size: enemy_sizes.LARGE,
+        tags: ["monster"],
+        stats: {health: 3000, attack: 380, agility: 160, dexterity: 120, intuition: 150, magic: 0, attack_speed: 0.9, defense: 60, magic_resistance: 120},
+        attack_damage_type: "magic",
+        loot_list: [
+            {item_name: "Kelpie mane", chance: 0.1},
+        ],
+    });
+
+    enemy_templates["Bonnacon"] = new Enemy({
+        name: "Bonnacon",
+        description: "A bull-like beast with a horse's mane and horns that curl back on themselves, useless for fighting. It has another weapon",
+        xp_value: 40,
+        rank: 12,
+        family: "fabled",
+        habits: "Grazes the canyon ledges in herds. When threatened, it sprays scalding dung over a whole stone's throw, and a hurt one sprays more",
+        traits: ["enrages"],
+        size: enemy_sizes.LARGE,
+        tags: ["living", "beast"],
+        stats: {health: 3800, attack: 360, agility: 60, dexterity: 120, intuition: 80, magic: 0, attack_speed: 0.8, defense: 70},
+        loot_list: [
+            {item_name: "Direwolf hide", chance: 0.04},
+            {item_name: "Weak monster bone", chance: 0.04},
+        ],
+        on_hit: () => {
+            if(Math.random() < 0.25) {
+                add_active_effect("Caustic burns", 10);
+                return "The bonnacon's scalding dung burns your skin";
+            }
+        },
     });
 
     enemy_templates["Boar"] = new Enemy({

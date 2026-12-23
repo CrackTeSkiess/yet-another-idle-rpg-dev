@@ -598,6 +598,19 @@ class ActiveEffect {
         group_tags: {hornet_venom: 1},
     });
 
+    effect_templates["Caustic burns"] = new ActiveEffect({
+        //the bonnacon's scalding dung (docs/bestiary.md, B4); a burn, not a poison, so poison resistance doesn't help
+        name: "Caustic burns",
+        description: "Burns from the bonnacon's scalding dung. They sting for a long while",
+        effects: {
+            stats: {
+                health_loss_flat: {flat: -25},
+            }
+        },
+        tags: { "debuff": true },
+        group_tags: {caustic_burns: 1},
+    });
+
     //zone guardians (see the guardians in enemies.js)
     effect_templates["Bleeding"] = new ActiveEffect({
         //the lake matriarch's bite; a wound, not a poison, so poison resistance doesn't help

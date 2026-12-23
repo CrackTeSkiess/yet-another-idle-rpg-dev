@@ -2100,6 +2100,19 @@ book_stats["Hunter's notes on guardians"] = new BookData({
         value: 120,
     });
 
+    item_templates["Wolpertinger antler"] = new Material({
+        //a trophy: the temple altar takes it (docs/bestiary.md, B4)
+        name: "Wolpertinger antler",
+        description: "A tiny forked antler, from a horned hare with wings. Hunters who show one are laughed at, until they show the wings too",
+        value: 200,
+    });
+    item_templates["Kelpie mane"] = new Material({
+        //a trophy: the temple altar takes it (docs/bestiary.md, B4)
+        name: "Kelpie mane",
+        description: "A hank of green-black hair, always damp, with river weed tangled in it. It smells of deep water, and it won't dry by the fire",
+        value: 350,
+    });
+
     item_templates["Weak monster bone"] = new Material({
         name: "Weak monster bone",
         description: "Mutated and dark bone of a monster. While on the weaker side, it's still very strong and should be useful for crafting after some processing",
@@ -3951,7 +3964,8 @@ function add_gear() {
 
         //hunting trophies: the temple altar takes one as an offering for a greater blessing (condition items_by_tag)
         ["Wolf trophy", "Boar trophy", "Mountain goat trophy", "Bear trophy", "Crab trophy", "Frog trophy", "Bandersnatch trophy",
-         "Gryphon trophy", "Little kings trophy", "Unicorn hair", "Rat king's knot", "Barghest fang"].forEach(item_id => {
+         "Gryphon trophy", "Little kings trophy", "Unicorn hair", "Rat king's knot", "Barghest fang",
+         "Wolpertinger antler", "Kelpie mane"].forEach(item_id => {
             item_templates[item_id].tags["trophy"] = true;
         });
     })();
