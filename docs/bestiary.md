@@ -1,0 +1,390 @@
+# Bestiary: plan
+
+The goal is at least ten creatures per monster class, and a finer scale inside each class. This plan also makes the bestiary itself
+worth reading: families, habitats, creatures that only come out at night or in some seasons, a few shared combat traits, and
+knowledge that grows with each kind hunted.
+
+Rules for every phase:
+
+- a creature keeps its monster class: only its rank moves (see "Sub-tiers"), so soul pressure, gems, materials and guardians
+  don't change for what exists;
+- the creatures and zones are original or come from old folklore and medieval bestiaries, written in the game's own words;
+- every new creature lives in at least one farmable combat zone, and drops the materials of its class (`docs/materials.md`);
+- new text keys go in `locales/english.js`, the verifier checks every new id and reference, one headless test per phase, then the whole
+  suite, one changelog line per visible change (spoilers wrapped).
+
+## What exists
+
+| Class | Ranks | Farmable creatures in the bestiary | Guardian |
+|---|---|---|---|
+| F | 1–2 | 6: starving wolf rat, wolf rat, mana-gorged wolf rat, elite wolf rat, young wolf, starving wolf | |
+| E | 3–4 | 2: wolf, elite wolf rat guardian (Mysterious gate) | |
+| D | 5–6 | 9: boar, red ant queen, slums thug, angry mountain goat, huge dragonfly, unicorn (in no zone), dragonfly queen, boar matriarch, grizzly squirrel | |
+| C | 7 | 6: direwolf, direwolf hunter, red ant swarm, river crab, almiraj, grand old boar | Horned elder |
+| B | 8 | 5: wall rat, bandersnatch, forest bear, stone crab, frog | Lake matriarch |
+| A | 9–10 | 7: starmetal scarab, grizzly bear, alligator, giant snake, basilisk, snapping turtle, owlbear | Starfall colossus |
+| S | 11+ | 4: catoblepas, bone gnawer, nightmane, aeon weaver | The first weaver |
+
+- 39 farmable creatures plus 4 guardians, and 26 story or exam opponents outside the bestiary.
+- Class E is almost empty: between the village wolves and the boars, the hero fights the same two creatures.
+- The unicorn has a template, but no zone spawns it. It has the goat's stats and loot.
+- Most zones hold a single kind. A zone picks its enemies uniformly from a fixed list: nothing depends on the hour, the
+  season, the moon or the weather, though the game tracks all four.
+- The first kill shows everything in the bestiary: stats, loot and chances. After that, killing more teaches nothing.
+- The bestiary is one list sorted by rank. It has no families, no habitats, no sense of what is still missing.
+- Tags are loose. `beast`, `insect`, `aquatic`, `human`, `construct` and `eldritch` exist, `Butchering` reads `beast`,
+  `Pest killer` reads `small` and `Giant slayer` reads `large`.
+
+## Decisions (recommended)
+
+1. **Three sub-tiers per class**, written F−, F, F+ … S−, S, S+. A rank is `3 × class index + sub-tier`, from 1 (F−) to 21 (S+).
+2. **Twelve farmable creatures per class** (84 in all, 45 of them new), at least three per sub-tier. Guardians and story fights
+   don't count. The verifier enforces at least ten per class.
+3. **Families**: each creature belongs to one of twelve families, shown in the bestiary and used by the traits and the
+   optional weaknesses.
+4. **Traits**: nine shared combat behaviours (pack, flying, shell, regenerates, enrages, venomous, drains, ambush, rises again),
+   each implemented once and given to several creatures, plus the eldritch "unnatural" aura.
+5. **Spawn tables**: a zone's list takes weights and conditions (hours, season, moon phase, weather), so some creatures only
+   come out at night, in summer, under a new moon or in the rain. Every zone keeps at least one unconditional entry.
+6. **Knowledge**: the kill count of each kind (already saved and kept by a regression) gives four levels of knowledge, with
+   small bonuses against that kind. Creatures not met yet show as "???" with their class and habitat.
+7. **Loot**: the class materials of `docs/materials.md`, plus about fifteen new items: a few trophies (for the altar), a few
+   reagents, and three healing potions for classes B, A and S, which close the gap that M5 left (Mend outheals every potion
+   from B on).
+8. **Souls**: decay stays per kind, so hunting many kinds pays more than farming one. The soul thresholds are raised with the
+   balance model to keep an S soul at about 3200 h.
+9. **Weaknesses** (families against weapon types and spell elements): an optional last phase, shared with the "Later" list of
+   `docs/magic.md`.
+
+## Sub-tiers
+
+### Ranks
+
+| Class | F | E | D | C | B | A | S |
+|---|---|---|---|---|---|---|---|
+| Ranks (−, plain, +) | 1, 2, 3 | 4, 5, 6 | 7, 8, 9 | 10, 11, 12 | 13, 14, 15 | 16, 17, 18 | 19, 20, 21 |
+
+- `monster_classes` gets `min_rank` 1, 4, 7, 10, 13, 16, 19. `get_monster_subtier(rank)` returns 0, 1 or 2, and
+  `get_monster_class_label(rank)` returns "C−", "C" or "C+". The verifier accepts ranks 1 to 21.
+- Guardians are the + of their class. Story and exam opponents take the plain sub-tier of their class, unless a fight needs
+  otherwise.
+- Ranks are not saved (the bestiary saves kill counts by name), so nothing needs a migration.
+- What reads the rank keeps reading the class: soul pressure, gem drops, the nemesis, the soul model, contracts and the combat
+  model. The bestiary sorts by rank as before, which now sorts by sub-tier.
+
+### Soul values
+
+A sub-tier's soul value is the geometric step between its class and the next one: `soul_value × (next soul_value /
+soul_value)^(sub-tier / 3)`. S keeps `config.soul_value_rank_multiplier` (1.4) between its sub-tiers.
+
+| Class | − | plain | + |
+|---|---|---|---|
+| F | 1 | 1.8 | 3.3 |
+| E | 6 | 9 | 13.4 |
+| D | 20 | 27 | 37 |
+| C | 50 | 67 | 90 |
+| B | 120 | 163 | 221 |
+| A | 300 | 416 | 577 |
+| S | 800 | 1120 | 1568 |
+
+Existing creatures move a little. The owlbear goes from 420 to 577 and the boar matriarch from 28 to 37. The wolf stays at 6 and
+the nightmane at 1120.
+
+### Display
+
+- The class badge in combat shows the sub-tier ("C+"), with the ▲ of soul pressure as before.
+- The bestiary groups entries by class, with a header per class ("C — 7 of 12 known") and the sub-tier on each entry.
+- A zone's tooltip lists the creatures known to live there.
+
+### Stat bands
+
+New creatures stay inside the band of their sub-tier, taken from what exists (guardians left out). The combat model and a new
+`bestiary_report()` list those outside it.
+
+| Sub-tier | Health | Attack | Defense |
+|---|---|---|---|
+| F− / F / F+ | 20–40 / 60–120 / 150–250 | 4–8 / 15–35 / 20–35 | 0–2 / 3–10 / 6–15 |
+| E− / E / E+ | 250–350 / 350–500 / 500–700 | 35–50 / 45–60 / 55–75 | 15–25 / 20–30 / 25–40 |
+| D− / D / D+ | 400–700 / 600–1200 / 800–2400 | 40–70 / 80–150 / 150–320 | 25–45 / 30–60 / 50–80 |
+| C− / C / C+ | 800–1500 / 1800–2500 / 2000–5000 | 100–200 / 150–300 / 350–500 | 20–60 / 40–150 / 40–110 |
+| B− / B / B+ | 3500–4500 / 6000–8000 / 9000–12000 | 400–720 / 400–600 / 500–700 | 50–200 / 450–700 / 400–600 |
+| A− / A / A+ | 9000–12000 / 12500–17000 / 18000–22000 | 650–800 / 450–850 / 500–950 | 600–1100 / 400–600 / 700–1000 |
+| S− / S / S+ | 22000–25000 / 22000–27000 / 28000–32000 | 525–950 / 600–1100 / 1100–1400 | 550–700 / 650–800 / 800–1000 |
+
+S+ has no farmable creature yet: its band sits between the nightmane and the first weaver. A creature with a strong trait (a
+shell, regeneration) sits at the low end of its band.
+
+## Families
+
+| Family | Who | Notes |
+|---|---|---|
+| Beast | rats, wolves, boars, bears, goats, big cats, badgers, dogs, the stag, the wolverine | keeps the `beast` tag (Butchering) |
+| Bird | crows, eagles | `beast` tag too |
+| Reptile | snakes, the alligator, the turtle, the basilisk, the cockatrice | `beast` tag too |
+| Insect | ants, dragonflies, beetles, hornets, the centipede, scarabs, weavers, the star-eater worm | |
+| Aquatic | crabs, the frog, the pike, the leech, the lake serpent | |
+| Fabled beast | unicorn, almiraj, bandersnatch, owlbear, catoblepas, nightmane, yale, bonnacon, leucrota, gryphon, manticore, wolpertinger, kelpie, mountain troll, hart of ages | `beast` tag too |
+| Dragon | wyvern, lindworm, hydra, elder wyrm | `beast` tag too |
+| Human | thugs, bandits | |
+| Eldritch | wall rat, eyeless crawler, whispering mass | |
+| Construct | timeworn sentinel (and the exam constructs) | `inanimate` |
+| Spirit | the barghest, the star wisp, the miasma wraith, the ember phoenix | |
+| Undead | boneyard revenant | |
+
+An enemy gets a `family` (one of these ids). The verifier requires one on every bestiary enemy.
+
+## Traits
+
+`traits: [id]` on a template. Each trait is implemented once (`src/enemy_traits.js`), shown in the bestiary with its explanation,
+and left out of the combat model except where noted.
+
+| Trait | Effect | Counter |
+|---|---|---|
+| Pack | +10% attack for each other member of its kind still standing | multi-target spells, Cleave |
+| Flying | ×1.5 evasion against blows, except a spear's | spears, spells |
+| Shell | ×1.5 defense | a hammer ignores it (Shattering blow) |
+| Regenerates | heals 2% of its max health each action | burst damage (fire stops it, with weaknesses) |
+| Enrages | below 30% health: ×1.5 attack, ×1.2 attack speed | finish it fast, Stillness |
+| Venomous | its hits poison (the existing `on_hit` effects) | antidotes, Purge |
+| Drains | heals by half of the damage it deals | defense, wards |
+| Ambush | its first blow of a fight hits twice as hard | Ward, high health |
+| Rises again | the first time it falls, it gets back up with 40% health | — |
+| Unnatural | while it stands, the hero's intuition is lowered by 10%, less with Strength of mind | Strength of mind |
+
+They use what combat already has: `on_hit`, `on_damaged`, `on_death`, and the per-fighter modifiers of `Combat`
+(`addFighterModifier()`). The model counts shell, regeneration and rises again, which change how long a fight lasts.
+
+## Spawn tables
+
+- `enemies_list` and `enemy_groups_list` entries can be objects: `{enemy, weight = 1, conditions}` for a single enemy, and
+  `{enemies, weight, conditions}` for a group. Plain strings still work.
+- `get_next_enemies()` draws among the entries whose conditions hold, with `get_context()`. The keys are the usual ones: `hours`,
+  `season`, `moon_phase`, `weather`, `world_events` and `regression`.
+- "Night" is `hours: {from: 20, to: 5}`. A rare creature has a weight of about 0.05.
+- The zone's tooltip and the creature's habitat line show when it comes out ("at night", "in summer", "under a new moon",
+  "in the rain"), once the creature is known.
+- The verifier checks every entry's enemy and condition keys, and that every zone keeps at least one unconditional entry, so a
+  zone is never empty.
+
+## Knowledge
+
+The kill count of each kind (`enemy_killcount`, saved and kept by a regression) gives a level of knowledge. No new state is saved.
+
+| Level | Kills | What it gives |
+|---|---|---|
+| Unknown | 0 | the entry shows "???" with its class, sub-tier and family, and the zones it lives in, once one of them is unlocked |
+| Encountered | 1 | what the bestiary shows today: description, stats, loot |
+| Observed | 10 | a line on its habits, its traits explained, when it comes out |
+| Studied | 50 | +5% damage against that kind |
+| Mastered | 200 | another +5% damage, −10% damage taken from it, its weaknesses (with the optional phase) |
+
+- The bonuses go through the same place as the nemesis bonus (`get_nemesis_damage_multiplier()` in combat.js).
+- 200 kills is twice the soul decay scale (100): mastery comes after the souls of a kind have faded, so it rewards hunting it anyway.
+- The bestiary shows the level of each entry, and a counter per class and per family.
+
+## New creatures
+
+★ marks a new creature or a new item, ✓ one that exists.
+
+### Class F
+
+| Creature | Sub-tier | Family | Zone | Spawn | Traits | Loot |
+|---|---|---|---|---|---|---|
+| ✓ Starving wolf rat | F− | Beast | Infested field | | | rat parts |
+| ✓ Wolf rat | F− | Beast | Eastern storehouse, Infested field, Cave room, Cave depths | | | rat parts |
+| ★ Crop beetle | F− | Insect | Infested field | spring to autumn | shell | none |
+| ★ Cave bat | F− | Beast | Cave room, Hidden tunnel | | flying | none |
+| ✓ Mana-gorged wolf rat | F | Beast | Cave depths | | (caster) | rat parts |
+| ✓ Elite wolf rat | F | Beast | Hidden tunnel, Pitch black tunnel | | pack | rat parts |
+| ★ Carrion crow | F | Bird | Village outskirts, Infested field | daytime | flying | ★ Shiny trinket (junk that sells) |
+| ★ Giant centipede | F | Insect | Cave depths | | venomous | none |
+| ✓ Young wolf | F+ | Beast | Village outskirts, Forest, Deep forest | | pack | wolf parts |
+| ✓ Starving wolf | F+ | Beast | Village outskirts, Forest, Deep forest | | pack | wolf parts |
+| ★ Stray dog | F+ | Beast | Village outskirts | night | pack | Wolf pelt |
+| ★ Viper | F+ | Reptile | Forest | summer | venomous | ★ Viper venom (alchemy: antidotes) |
+
+### Class E
+
+| Creature | Sub-tier | Family | Zone | Spawn | Traits | Loot |
+|---|---|---|---|---|---|---|
+| ✓ Wolf | E− | Beast | Village outskirts, Deep forest | | pack | wolf parts |
+| ★ Badger | E− | Beast | Deep forest | | enrages | Wolf pelt, Animal fat |
+| ★ Hornet swarm | E− | Insect | Deep forest | summer | venomous, flying | none |
+| ★ Highway bandit | E− | Human | ★ Bandit camp | | pack | ★ Stolen goods (junk that sells) |
+| ★ Giant leech | E | Aquatic | ★ Town sewers | | drains | none |
+| ★ Mountain lynx | E | Beast | ★ Rocky ledge | | ambush | Wolf pelt |
+| ★ Cliff eagle | E | Bird | ★ Rocky ledge | daytime | flying | none |
+| ★ Bandit archer | E | Human | ★ Bandit camp | | pack | Stolen goods |
+| ✓ Elite wolf rat guardian | E+ | Beast | Mysterious gate | | | rat parts, Weak monster bone |
+| ★ Rat king | E+ | Beast | ★ Town sewers (every fifth group) | | regenerates | ★ Rat king's knot (trophy) |
+| ★ Bandit chief | E+ | Human | ★ Bandit camp (every fifth group) | | enrages | Stolen goods, an iron weapon |
+| ★ Barghest | E+ | Spirit | Village outskirts | night, new moon | drains, magic blows | ★ Barghest fang (trophy) |
+
+### Class D
+
+| Creature | Sub-tier | Family | Zone | Spawn | Traits | Loot |
+|---|---|---|---|---|---|---|
+| ✓ Boar | D− | Beast | Forest clearing | | enrages | boar parts |
+| ✓ Red ant queen | D− | Insect | Red ant nest | | | none |
+| ✓ Slums thug | D− | Human | Gang hideout | | pack | none |
+| ★ Stag | D− | Beast | Forest clearing | | enrages in autumn | Mountain goat hide |
+| ✓ Angry mountain goat | D | Beast | Gentle mountain slope | | | goat parts |
+| ✓ Huge dragonfly | D | Insect | Infested woods | | flying, venomous | none |
+| ✓ Unicorn (placed) | D | Fabled beast | Gentle mountain slope | full moon nights, rare | | ★ Unicorn hair (trophy, reagent) |
+| ★ Gang enforcer | D | Human | Gang hideout (every fifth group) | | enrages | none |
+| ✓ Dragonfly queen | D+ | Insect | Infested woods | | flying, venomous | none |
+| ✓ Boar matriarch | D+ | Beast | Primeval forest | | enrages | boar parts |
+| ✓ Grizzly squirrel | D+ | Beast | Primeval forest, Bramble path | | | none |
+| ★ Wolpertinger | D+ | Fabled beast | Forest clearing | dusk, rare | flying, ambush | ★ Wolpertinger antler (trophy) |
+
+### Class C
+
+| Creature | Sub-tier | Family | Zone | Spawn | Traits | Loot |
+|---|---|---|---|---|---|---|
+| ✓ Direwolf | C− | Beast | Forest den | | pack | wolf parts, Direwolf hide |
+| ✓ Red ant swarm | C− | Insect | Red ant nest | | | herbs |
+| ★ Giant pike | C− | Aquatic | Riverbank shore | | ambush | Crab meat |
+| ★ Leucrota | C− | Fabled beast | ★ Canyon ledges | night | ambush (it mimics voices) | Direwolf hide, Weak monster bone |
+| ✓ River crab | C | Aquatic | Riverbank shore | | shell | Crab meat, Crab chitin |
+| ✓ Direwolf hunter | C | Beast | Forest den | | pack | wolf parts, Direwolf hide |
+| ★ Yale | C | Fabled beast | Alpine meadow | | | Mountain goat horn, Almiraj fur |
+| ★ Snow leopard | C | Beast | Alpine meadow | more in winter | ambush | Almiraj fur |
+| ✓ Almiraj | C+ | Fabled beast | Alpine meadow | | | Almiraj fur, Almiraj horn |
+| ✓ Grand old boar | C+ | Beast | Primeval forest | | enrages | boar parts |
+| ★ Kelpie | C+ | Fabled beast | Riverbank shore | rain or night | drains, magic blows | ★ Kelpie mane (trophy) |
+| ★ Bonnacon | C+ | Fabled beast | ★ Canyon ledges | | enrages, its hits burn | Direwolf hide, Weak monster bone |
+
+### Class B
+
+| Creature | Sub-tier | Family | Zone | Spawn | Traits | Loot |
+|---|---|---|---|---|---|---|
+| ✓ Wall rat | B− | Eldritch | Writhing tunnel | | unnatural | rat parts |
+| ✓ Bandersnatch | B− | Fabled beast | Primeval forest, Bramble path | | | Bandersnatch hide, claws |
+| ★ Eyeless crawler | B− | Eldritch | ★ Writhing depths | | unnatural | Monster bone |
+| ★ Wolverine | B− | Beast | Bears' den | | enrages | Bear hide |
+| ✓ Forest bear | B | Beast | Bears' den | | | bear parts |
+| ✓ Stone crab | B | Aquatic | Crab spawning grounds | | shell | crab parts |
+| ★ Mountain troll | B | Fabled beast | ★ High pass | | regenerates | ★ Troll blood (reagent), Monster bone |
+| ★ Amphisbaena | B | Reptile | Bramble path | | venomous, two blows per action | Monster bone |
+| ✓ Frog | B+ | Aquatic | Water's edge | | venomous | frog parts, Bufonite |
+| ★ Wyvern | B+ | Dragon | ★ High pass | | flying, venomous | Monster bone, Bandersnatch hide |
+| ★ Lake serpent | B+ | Aquatic | Water's edge | rain | | Frog hide, Monster bone |
+| ★ Whispering mass | B+ | Eldritch | ★ Writhing depths | | unnatural, magic blows | none |
+
+### Class A
+
+| Creature | Sub-tier | Family | Zone | Spawn | Traits | Loot |
+|---|---|---|---|---|---|---|
+| ✓ Starmetal scarab | A− | Insect | Crater floor | | shell | Meteoric iron ore |
+| ✓ Grizzly bear | A− | Beast | Primeval forest, Crater floor | | | bear parts |
+| ★ Cockatrice | A− | Reptile | ★ Sunken grove | | venomous (its glance slows) | Monster beak, Alligator skin |
+| ★ Star wisp | A− | Spirit | Crater floor | night | flying, magic blows | Meteoric iron ore (rare) |
+| ✓ Alligator | A | Reptile | The swamplands | | | alligator parts |
+| ✓ Giant snake | A | Reptile | The swamplands | | | snake parts |
+| ✓ Basilisk | A | Reptile | Bramble path | | venomous | Evil eye, Alligator skin |
+| ★ Manticore | A | Fabled beast | ★ Eyrie | | venomous, ambush | Monster bone, ★ Manticore spine (trophy) |
+| ✓ Snapping turtle | A+ | Reptile | The swamplands | | shell | Turtle shell |
+| ✓ Owlbear | A+ | Fabled beast | Bramble path, Crater floor | | | Gryphon feather, Monster beak |
+| ★ Gryphon | A+ | Fabled beast | ★ Eyrie | | flying | Gryphon feather, Gryphon pinion |
+| ★ Lindworm | A+ | Dragon | ★ Sunken grove | | venomous | ★ Lindworm blood (reagent), Alligator skin |
+
+### Class S
+
+| Creature | Sub-tier | Family | Zone | Spawn | Traits | Loot |
+|---|---|---|---|---|---|---|
+| ✓ Catoblepas | S− | Fabled beast | Miasma meadow | | venomous | Catoblepas hide and meat |
+| ✓ Bone gnawer | S− | Beast | Giants' boneyard | | | Ancient bone |
+| ★ Miasma wraith | S− | Spirit | Miasma meadow | night | drains, magic blows | none |
+| ★ Hart of ages | S− | Fabled beast | Nightmane pasture | | its blows slow the hero (Chronomancy) | Nightmane pelt, ★ Ageless antler (trophy) |
+| ✓ Nightmane | S | Fabled beast | Nightmane pasture | | | Nightmane pelt |
+| ✓ Aeon weaver | S | Insect | Silken galleries | | magic blows | Aeon silk, Aeon crystal |
+| ★ Boneyard revenant | S | Undead | Giants' boneyard | night | rises again | Ancient bone |
+| ★ Timeworn sentinel | S | Construct | Silken galleries | | shell | Aeonite ore |
+| ★ Hydra | S+ | Dragon | ★ Drowned hollow | | regenerates, one more blow for each quarter of health lost | Catoblepas hide, ★ Hydra scale (trophy) |
+| ★ Star-eater worm | S+ | Insect | ★ Crater heart | | shell, ambush | Meteoric iron ore, Aeonite ore |
+| ★ Ember phoenix | S+ | Spirit | ★ Crater heart | | flying, rises again | ★ Phoenix ash (reagent) |
+| ★ Elder wyrm | S+ | Dragon | ★ Wyrm's roost | | enrages | Ancient bone, ★ Wyrm scale (trophy) |
+
+Counts: F 12 (6 new), E 12 (10 new), D 12 (3 new and the unicorn placed), C 12 (6 new), B 12 (7 new), A 12 (5 new), S 12 (8 new).
+
+## New zones
+
+| Zone | Off | Class | Opens | Creatures |
+|---|---|---|---|---|
+| Bandit camp | Forest road | E | 2 clears of the Deep forest | highway bandits and archers, the chief every fifth group |
+| Town sewers | Slums | E | reaching the Slums | giant leeches and wolf rats, the rat king every fifth group |
+| Rocky ledge | Mountain path | E | open | mountain lynx, cliff eagles |
+| Canyon ledges | Carya Canyon | C | crossing the Precarious tree bridge | leucrotas (night), bonnacons |
+| High pass | Mountain camp | B | 3 clears of the Alpine meadow | mountain trolls, wyverns |
+| Writhing depths | Nearby cave | B | 3 clears of the Writhing tunnel | eyeless crawlers, whispering masses, wall rats |
+| Eyrie | High pass | A | 3 clears of the High pass | gryphons, manticores |
+| Sunken grove | Swampland tribe | A | Swamp reputation 600 (the chief's trial, left for later in `docs/gameplay.md`) | cockatrices, lindworms |
+| Crater heart | Starfall crater | S | 3 clears of the Crater floor | star-eater worms, ember phoenixes |
+| Drowned hollow | Hollow of ages | S | 2 clears of the Silken galleries | the hydra |
+| Wyrm's roost | Eyrie | S | 3 clears of the Eyrie and guild rank A | the elder wyrm |
+
+- Openings go through `rewards_with_clear_requirement` (replayed on load), so older saves get them.
+- The Writhing depths are the first step of the magic dungeon of `docs/magic.md` ("Later"). The "Dungeon entrance" in the town is
+  left alone: it belongs to the upstream game.
+- New creatures in existing zones join their spawn tables with a weight. Zones that held a single kind now hold two or three.
+
+## Loot and new items
+
+- Each new creature drops the materials of its class that fit its body: leather from fur, bone or chitin otherwise, and meat
+  where it can be eaten. Insects and spirits drop little, as the existing ones do.
+- Trophies (`trophy` tag, so the altar takes them): Rat king's knot, Barghest fang, Unicorn hair, Wolpertinger antler, Kelpie mane,
+  Manticore spine, Ageless antler, Hydra scale and Wyrm scale. Each is worth about three kills of its creature.
+- Junk that sells: Shiny trinket and Stolen goods.
+- Reagents and the healing potions that M5 lacks:
+  - Viper venom: an antidote (Alchemy ~8);
+  - Troll blood: "Troll-blood draught", healing for class B (Alchemy ~36);
+  - Lindworm blood: "Dragonblood tonic", healing for class A (Alchemy ~44);
+  - Phoenix ash: "Phoenix draught", healing for class S (Alchemy ~52).
+- With these potions, the combat model checks healing at every class (`healing_checked_classes` from E to S).
+
+## Achievements, contracts and books
+
+- Achievements with titles: "Naturalist" (every creature of F to D), "Monster hunter" (C to A), "Slayer of ages" (S), and
+  "Bestiarist" (50 kinds studied). A check like the regression achievements' does it at startup and on each kill.
+- The guild's kill contracts get the new creatures of their rank. Bounties for the rare ones (barghest, wolpertinger, unicorn)
+  pay more and count only kills under their conditions.
+- An omen, "First sight": kill three kinds never killed in any life (`report_game_event("kill")` already carries the enemy).
+- Two books: "Field guide to lesser beasts" (antique store) and "Bestiary of the far wilds" (the mages' library, Adept). Their
+  `book_note`s tell where and when the rare creatures of F to D and of C to S come out.
+
+## Balance
+
+- **Souls**: decay counts per kind, so 45 new kinds bring more souls at full value. `balance_report()` is re-run, and the soul
+  thresholds from C up are raised until an S soul takes about 3200 h again (the S threshold went from 15M to 18M for three new S
+  creatures, so expect it near 25M).
+- **Combat**: the combat model takes the median of each class's farmable creatures. New creatures inside their bands keep the
+  medians close, and `magic_balance_report()` must still meet its 38 goals.
+- `bestiary_report()` (dev console): per class and sub-tier, the count, the soul value, and each creature's stats against its band.
+
+## Saves, regression, verifier
+
+- **Saves**: nothing new is saved. Knowledge comes from the saved kill counts, zones are unlocked like the others, and the new items
+  are ordinary items.
+- **Regression**: the new zones reset with the world. The bestiary and the knowledge levels are kept.
+- **Verifier**:
+  - ranks from 1 to 21;
+  - a known family on every bestiary enemy, known traits;
+  - every bestiary enemy in at least one farmable combat zone (the unicorn would have been caught);
+  - at least `config.bestiary_min_per_class` (10) farmable creatures per class;
+  - spawn entries: enemy, condition keys and weights;
+  - an unconditional entry in every zone.
+- **Tests**: one headless test per phase.
+
+## Phases
+
+Each phase is one pull request with its tests, docs and changelog.
+
+| Phase | Content |
+|---|---|
+| B1 | sub-tiers (ranks, soul values, badges), families, re-ranking every enemy, the bestiary grouped by class, verifier, soul model |
+| B2 | spawn tables, traits, knowledge levels, "???" entries and habitats, the unicorn placed |
+| B3 | classes F and E: 16 creatures, Bandit camp, Town sewers, Rocky ledge, viper venom and the antidote |
+| B4 | classes D and C: 9 creatures, Canyon ledges |
+| B5 | classes B and A: 12 creatures, High pass, Writhing depths, Eyrie, Sunken grove, the B and A healing potions |
+| B6 | class S: 8 creatures, Crater heart, Drowned hollow, Wyrm's roost, the S potion; achievements, contracts, omen, books, balance pass |
+| B7 (optional) | weaknesses: each family against weapon types and spell elements (fire, frost, lightning), shown at "Mastered" |

@@ -63,7 +63,8 @@ help.html           in-game help page
 changelog.html      player-facing changelog (collapsible sections per version)
 docs/               design notes (materials.md: materials by monster class and their sources; crafting.md: their recipes and stations;
                     zones.md: the class C to S zones added for the last sources; gameplay.md: the plan of the next
-                    gameplay improvements; magic.md: the plan of magic, in phases M1 to M5, and what each did)
+                    gameplay improvements; magic.md: the plan of magic, in phases M1 to M5, and what each did;
+                    bestiary.md: the plan of the bestiary: sub-tiers, families, traits, spawn tables, knowledge, 45 new creatures, phases B1 to B7)
 build.js            esbuild bundling + version string rewrite in index.html
 locales/english.js  all translatable text (dialogues, UI, skills, locations, achievements...)
 resources/          fonts, images, HackTimer (keeps timers running in background tabs)
