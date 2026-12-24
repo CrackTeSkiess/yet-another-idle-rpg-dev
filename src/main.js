@@ -178,6 +178,7 @@ import { dialogue_owners } from "./components/dialogue_component.js";
 import { delayed_rewards } from "./delayed_rewards.js";
 import { achievements } from "./data/achievements.js";
 import { get_earned_bestiary_achievements, knowledge_levels } from "./bestiary_knowledge.js";
+import { damage_kinds, get_enemy_weaknesses } from "./enemy_weaknesses.js";
 import interactableRegistry from "./data/interactables.js";
 
 fill_availability_methods();
@@ -8686,6 +8687,7 @@ function get_combat_balance_data() {
         attack_speed: enemy.stats.attack_speed,
         traits: [...(enemy.traits || [])], //shell, regenerates, rises again (enemy_traits.js) change the fight in the model
         guardian: !!enemy.tags.guardian,
+        weaknesses: get_enemy_weaknesses(enemy), //{damage kind: "weak" | "resists"} (enemy_weaknesses.js, B7)
     }));
 
     //the average of every head of that type and tier on every handle of that type and tier, at 100% quality
@@ -8725,7 +8727,7 @@ function get_combat_balance_data() {
         const spell = spells[spell_id];
         spell_data[spell_id] = {school: spell.school, mana_cost: spell.mana_cost, cooldown: spell.cooldown, damage_power: spell.damage?.power || 0,
                                 target_count: spell.damage?.target_count || 1, all_targets: !!spell.damage?.all_targets,
-                                ignores_resistance: !!spell.damage?.ignores_resistance, heal_power: spell.heal?.power || 0};
+                                ignores_resistance: !!spell.damage?.ignores_resistance, heal_power: spell.heal?.power || 0, element: spell.element};
     });
 
     const healing = {};
@@ -8753,6 +8755,8 @@ function get_combat_balance_data() {
         focus_affinity_bonus: config.focus_affinity_bonus,
         spells: spell_data,
         healing,
+        damage_kinds: Object.keys(damage_kinds),
+        weakness_multipliers: {weak: config.weakness_damage_multiplier, resists: config.resistance_damage_multiplier},
     };
 }
 

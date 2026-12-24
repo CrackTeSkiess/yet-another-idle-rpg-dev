@@ -82,7 +82,8 @@ src/
   reputation.js, character_creation.js, particles.js, misc.js, regression.js, balance_model.js, combat_balance.js,
   contracts.js (contract engine), salvage.js (taking equipment apart), properties.js (home upgrades),
   garden.js (garden plots and crops), magic.js (mana, spells, casting state),
-                    enemy_traits.js (traits of creatures), bestiary_knowledge.js (knowledge levels from the kill counts)
+                    enemy_traits.js (traits of creatures), bestiary_knowledge.js (knowledge levels from the kill counts),
+                    enemy_weaknesses.js (weaknesses of families against weapon types and spell elements)
   data/             content definitions and registries: locations, dialogues, skills, npcs,
                     traders, inventory_templates, interactables, achievements, guilds,
                     storage, character, component_references, soul_upgrades, monster_classes,
@@ -377,7 +378,15 @@ src/
   creature comes out (`describe_spawn_conditions()`; `get_enemy_habitats()` makes one habitat of a creature's entries in a zone: "in the
   rain or at night", "more in winter"); a creature never killed of a zone the hero can reach (linked to where the hero is
   through open places, `get_reachable_location_ids()`) shows as "???" (`update_bestiary_unknown_entries()`, on startup and on unlocks).
-  Combat zones' tooltips list their known creatures (`get_zone_creatures_html()`). The combat model counts shell, regeneration and rising
+  Combat zones' tooltips list their known creatures (`get_zone_creatures_html()`). **Weaknesses** (B7, `src/enemy_weaknesses.js`): each family
+  (`family_weaknesses`) is weak to two kinds of damage and resists one or two; the kinds are the weapon types of physical blows (sword, spear,
+  axe, hammer, dagger; a wand's or a staff's blows have none) and the elements of spells (`Spell.element`: fire, frost, lightning). An enemy's
+  `weaknesses` lists only where it differs (`"neutral"` removes one). `Combat.doCombatAction()` multiplies the hero's hits by
+  `config.weakness_damage_multiplier` or `config.resistance_damage_multiplier` (story fights too), and fire stops a regenerating creature's
+  healing for `enemy_traits.regenerates.fire_stop_actions` of its actions (`seared_actions`). Mastering one creature teaches its family's
+  weaknesses (`get_weakness_knowledge()`): the others of the family show them, unless they differ. The combat model counts them for the sword
+  and the spells, and its goal `weakness_spread` keeps each kind's mean over a class between 0.85 and 1.2: re-run it after changing the table,
+  a family or an element. The combat model counts shell, regeneration and rising
   again (`get_blow_defense()`, `get_effective_health()`). **Stat bands** (B3): `monster_stat_bands` in `monster_classes.js` gives each rank
   a health, attack and defense range (`docs/bestiary.md`); `get_stat_band_issues()` checks a creature, and `bestiary_report()` (dev console,
   `build_bestiary_report()`) lists the creatures of each sub-tier, which can be farmed and which are outside their band. Keep new creatures

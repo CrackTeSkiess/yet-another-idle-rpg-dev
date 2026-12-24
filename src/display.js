@@ -33,7 +33,8 @@ import { get_reputation_tier } from "./data/reputation_tiers.js";
 import { get_location_type_penalty } from "./models/location.js";
 import { enemy_killcount, enemy_templates, enemy_families } from "./enemies.js";
 import { enemy_traits } from "./enemy_traits.js";
-import { knowledge_levels, get_knowledge_level, is_known_at_least, get_next_knowledge_level } from "./bestiary_knowledge.js";
+import { knowledge_levels, get_knowledge_level, is_known_at_least, get_next_knowledge_level, get_weakness_knowledge, is_family_weakness_known } from "./bestiary_knowledge.js";
+import { family_weaknesses, describe_weaknesses } from "./enemy_weaknesses.js";
 import { expo, format_reading_time, stat_names, round_item_price, format_working_time, task_type_names, celsius_to_fahrenheit, is_a_older_than_b, select_outline_class } from "./misc.js"
 //import { stances } from "./combat_stances.js";
 import { recipes, get_recipe_xp_value, find_recipe_material, get_component_stats } from "./crafting_recipes.js";
@@ -4526,7 +4527,9 @@ function get_spell_effect_text(spell) {
             const is_active = active.includes(modifier);
             return `<span class="spell_modifier${is_active ? " spell_modifier_active" : ""}">${translate(modifier.text)}${is_active ? " (now)" : ""}</span>`;
         });
-        parts.push(`${Math.round(10 * get_spell_damage(spell))/10} magic damage${spell.damage.ignores_resistance ? " (ignores magic resistance)" : ""}${targets}`
+        //its element, against the weaknesses of creatures (enemy_weaknesses.js, docs/bestiary.md B7)
+        const element = spell.element ? ` of ${spell.element}${spell.element === "fire" ? " (stops regeneration)" : ""}` : "";
+        parts.push(`${Math.round(10 * get_spell_damage(spell))/10} magic damage${element}${spell.damage.ignores_resistance ? " (ignores magic resistance)" : ""}${targets}`
                    + (modifiers.length ? ` [${modifiers.join(", ")}]` : ""));
     }
     if(spell.heal) {
@@ -6220,6 +6223,7 @@ function create_new_bestiary_entry(enemy_name) {
     bestiary_entry_divs[enemy_name] = create_bestiary_entry_content(enemy_name);
 
     bestiary_entry_divs[enemy_name].setAttribute("data-bestiary_rank", enemy.rank);
+    bestiary_entry_divs[enemy_name].setAttribute("data-enemy_id", enemy_name);
     bestiary_entry_divs[enemy_name].setAttribute("data-knowledge", get_knowledge_level(enemy_name));
     bestiary_entry_divs[enemy_name].classList.add("bestiary_entry_div");
     bestiary_list.appendChild(bestiary_entry_divs[enemy_name]);
@@ -6310,7 +6314,8 @@ function add_bestiary_family_summary() {
     const summary = document.createElement("div");
     summary.classList.add("bestiary_family_summary");
     set_HTML(summary, "Families: " + Object.keys(enemy_families).filter(family_id => totals[family_id]).map(family_id =>
-        `<span title="${enemy_families[family_id].description}">${enemy_families[family_id].name} ${known[family_id] || 0}/${totals[family_id]}</span>`).join(" · "));
+        `<span title="${enemy_families[family_id].description}${is_family_weakness_known(family_id) ? `. ${describe_weaknesses(family_weaknesses[family_id] || {})}` : ""}">`
+        + `${enemy_families[family_id].name} ${known[family_id] || 0}/${totals[family_id]}</span>`).join(" · "));
     bestiary_list.insertBefore(summary, bestiary_list.firstChild);
 }
 
@@ -6482,9 +6487,11 @@ function update_bestiary_unknown_entries() {
         const tooltip = document.createElement("div");
         tooltip.classList.add("bestiary_entry_tooltip");
         const family = enemy_families[enemy.family];
+        const weakness_knowledge = get_weakness_knowledge(enemy.name);
         set_HTML(tooltip, `An unknown creature: you've never fought one.<br><br>Class: ${get_monster_class_label(enemy.rank)} (${monster_subtiers[get_monster_subtier(enemy.rank)].id} ${get_monster_class(enemy.rank).id})`
                           + (family ? `<br>Family: ${family.name}` : "")
-                          + `<br>Lives in: ${habitats.map(habitat => describe_habitat(habitat, false)).join(", ")}`);
+                          + `<br>Lives in: ${habitats.map(habitat => describe_habitat(habitat, false)).join(", ")}`
+                          + (weakness_knowledge.known ? `<br>${describe_weaknesses(weakness_knowledge.weaknesses)} (like others of its family)` : ""));
         //a read book tells when the rare ones come out, before the hero meets one (docs/bestiary.md, B6)
         if(enemy.book_note && is_book_read(enemy.book_note.book)) {
             const tooltip_book = document.createElement("div");
@@ -6592,6 +6599,18 @@ function create_bestiary_entry_tooltip(enemy_name) {
                                         + ` <span class="bestiary_hint">(observe it to learn more)</span>`);
         }
     }
+    //weaknesses (enemy_weaknesses.js, B7): from mastering it, or another of its family when it doesn't differ from them
+    const weakness_knowledge = get_weakness_knowledge(enemy_name);
+    const tooltip_weaknesses = document.createElement("div");
+    tooltip_weaknesses.classList.add("bestiary_weaknesses");
+    if(weakness_knowledge.known) {
+        insert_HTML(tooltip_weaknesses, `<br>${describe_weaknesses(weakness_knowledge.weaknesses)}`
+                                        + (weakness_knowledge.differs ? ` <span class="bestiary_hint">(unlike others of its family)</span>` : ""));
+    } else if(weakness_knowledge.family_known) {
+        insert_HTML(tooltip_weaknesses, `<br><span class="bestiary_hint">Its weaknesses aren't those of its family: master it to learn them</span>`);
+    } else if(is_observed && family) {
+        insert_HTML(tooltip_weaknesses, `<br><span class="bestiary_hint">Weaknesses: master it, or another ${family.name.toLowerCase()}, to learn them</span>`);
+    }
     const habitats = get_enemy_habitats(enemy_name);
     const tooltip_habitat = document.createElement("div");
     if(habitats.length) {
@@ -6673,6 +6692,7 @@ function create_bestiary_entry_tooltip(enemy_name) {
     bestiary_tooltip.appendChild(tooltip_habits);
     bestiary_tooltip.appendChild(tooltip_knowledge);
     bestiary_tooltip.appendChild(tooltip_traits);
+    bestiary_tooltip.appendChild(tooltip_weaknesses);
     bestiary_tooltip.appendChild(tooltip_habitat);
     bestiary_tooltip.appendChild(tooltip_xp);
     bestiary_tooltip.appendChild(tooltip_tags);
@@ -6707,6 +6727,12 @@ function update_bestiary_entry_killcount(enemy_name) {
     if(parseInt(entry.getAttribute("data-knowledge")) !== knowledge) {
         entry.setAttribute("data-knowledge", knowledge);
         update_bestiary_entry_tooltip(enemy_name);
+        //mastering it teaches the weaknesses of its family (B7): the others of the family show them too
+        if(knowledge === knowledge_levels.length - 1) {
+            const family_id = enemy_templates[enemy_name]?.family;
+            Object.keys(bestiary_entry_divs).filter(other => other !== enemy_name && enemy_templates[other]?.family === family_id).forEach(other => update_bestiary_entry_tooltip(other));
+            update_bestiary_unknown_entries();
+        }
         refresh_bestiary_layout();
     } else if(get_next_knowledge_level(enemy_name)) {
         //the kills left to the next level

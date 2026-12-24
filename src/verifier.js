@@ -4,6 +4,7 @@ import { character } from "./data/character.js";
 import { dialogues } from "./data/dialogues.js";
 import { enemy_templates, attack_damage_types, enemy_families } from "./enemies.js";
 import { enemy_traits } from "./enemy_traits.js";
+import { damage_kinds, weakness_levels, family_weaknesses, has_own_weaknesses } from "./enemy_weaknesses.js";
 import { item_templates, book_stats, book_effect_kinds, Weapon } from "./items.js";
 import { locations } from "./data/locations.js";
 import { skills, skill_categories, weapon_type_to_skill, skill_stat_multipliers } from "./data/skills.js";
@@ -713,6 +714,63 @@ function Verify_Game_Objects() {
                 results[1]++;
             }
         });
+    }
+    //weaknesses (enemy_weaknesses.js, docs/bestiary.md B7): every family has an entry with a weakness and a resistance, of real kinds;
+    //the kinds of blows are the weapon types (but wands and staffs, whose blows are magic); a creature's own entries differ from its family
+    {
+        const weakness_issue = (message) => {
+            console.error(message);
+            enemy_results[1]++;
+            results[1]++;
+        };
+        const check_entries = (owner, entries) => {
+            Object.keys(entries || {}).forEach(kind => {
+                if(!damage_kinds[kind]) {
+                    weakness_issue(`${owner} has a weakness of an unknown kind of damage "${kind}"`);
+                }
+                if(!weakness_levels.includes(entries[kind])) {
+                    weakness_issue(`${owner} has an unknown weakness level "${entries[kind]}" for "${kind}" (one of ${weakness_levels.join(", ")})`);
+                }
+            });
+        };
+        Object.keys(enemy_families).forEach(family_id => {
+            const entries = family_weaknesses[family_id];
+            if(!entries) {
+                weakness_issue(`Family "${family_id}" has no entry in family_weaknesses`);
+                return;
+            }
+            check_entries(`Family "${family_id}"`, entries);
+            if(!Object.values(entries).includes("weak") || !Object.values(entries).includes("resists")) {
+                weakness_issue(`Family "${family_id}" should be weak to a kind of damage and resist another`);
+            }
+        });
+        Object.keys(family_weaknesses).filter(family_id => !enemy_families[family_id]).forEach(family_id => weakness_issue(`family_weaknesses has an unknown family "${family_id}"`));
+        Object.keys(damage_kinds).filter(kind => !damage_kinds[kind].element && !weapon_types.includes(kind)).forEach(kind => weakness_issue(`Damage kind "${kind}" is neither an element nor a weapon type`));
+        weapon_types.filter(type => !damage_kinds[type] && type !== "wand" && type !== "staff").forEach(type => weakness_issue(`Weapon type "${type}" is not a kind of damage of enemy_weaknesses.js`));
+        Object.keys(enemy_templates).forEach(key => {
+            const enemy = enemy_templates[key];
+            if(typeof enemy.weaknesses !== "object" || enemy.weaknesses === null || Array.isArray(enemy.weaknesses)) {
+                weakness_issue(`Enemy "${key}" has weaknesses that aren't an object`);
+                return;
+            }
+            check_entries(`Enemy "${key}"`, enemy.weaknesses);
+            const family = family_weaknesses[enemy.family] || {};
+            Object.keys(enemy.weaknesses).filter(kind => (enemy.weaknesses[kind] === "neutral" ? undefined : enemy.weaknesses[kind]) === family[kind]).forEach(kind => {
+                weakness_issue(`Enemy "${key}" repeats its family's weakness for "${kind}": list only where it differs`);
+            });
+            if(Object.keys(enemy.weaknesses).length && !has_own_weaknesses(enemy)) {
+                weakness_issue(`Enemy "${key}" has weaknesses that don't differ from its family's`);
+            }
+        });
+        if(!(config.weakness_damage_multiplier > 1)) {
+            weakness_issue(`config.weakness_damage_multiplier should be above 1, not "${config.weakness_damage_multiplier}"`);
+        }
+        if(!(config.resistance_damage_multiplier > 0 && config.resistance_damage_multiplier < 1)) {
+            weakness_issue(`config.resistance_damage_multiplier should be between 0 and 1, not "${config.resistance_damage_multiplier}"`);
+        }
+        if(!(Number.isInteger(enemy_traits.regenerates.fire_stop_actions) && enemy_traits.regenerates.fire_stop_actions > 0)) {
+            weakness_issue(`enemy_traits.regenerates.fire_stop_actions should be a whole number above 0`);
+        }
     }
     end_time = performance.now();
     if(enemy_results[1] > 0) {
@@ -2214,6 +2272,10 @@ function Verify_Game_Objects() {
         }
         if(!spell.combat && !spell.utility) {
             magic_issue(`Spell "${spell_id}" is neither a combat nor a utility spell`);
+        }
+        //an element is a kind of damage of enemy_weaknesses.js, on a spell that deals damage (B7)
+        if(spell.element !== null && spell.element !== undefined && (!damage_kinds[spell.element]?.element || !spell.damage)) {
+            magic_issue(`Spell "${spell_id}" has an element "${spell.element}" that isn't one of the elements of enemy_weaknesses.js, or deals no damage`);
         }
         if(!(typeof spell.mana_cost === "number" && spell.mana_cost > 0)) {
             magic_issue(`Spell "${spell_id}" should cost more than 0 mana, not "${spell.mana_cost}"`);

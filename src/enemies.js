@@ -79,6 +79,7 @@ class Enemy {
         traits = [], //ids of enemy_traits (enemy_traits.js, docs/bestiary.md B2), applied in the fight (models/combat.js)
         trait_conditions = {}, //{trait_id: conditions}: a trait it only has when its conditions hold where it comes out (B4: a stag enrages in autumn)
         habits, //how it lives and hunts: shown in the bestiary once it's observed (bestiary_knowledge.js)
+        weaknesses = {}, //{damage kind: "weak" | "resists" | "neutral"}: where it differs from its family (enemy_weaknesses.js, docs/bestiary.md B7)
     }) {
                     
         this.name = name;
@@ -132,6 +133,7 @@ class Enemy {
         this.traits = traits;
         this.trait_conditions = trait_conditions; //resolved when it comes out (CombatZone.get_next_enemies(), with the context)
         this.habits = habits;
+        this.weaknesses = weaknesses;
     }
 
     init() {
@@ -974,6 +976,7 @@ const enemy_abilites = {
         xp_value: 30,
         rank: 11,
         family: "beast",
+        weaknesses: {frost: "resists"},
         habits: "Stalks the almiraj warrens of the high meadows from the rocks above. It comes down more often in winter, when hunger drives it",
         traits: ["ambush"],
         size: enemy_sizes.MEDIUM,
@@ -991,6 +994,7 @@ const enemy_abilites = {
         xp_value: 40,
         rank: 12,
         family: "fabled",
+        weaknesses: {lightning: "weak"},
         habits: "Rises from the river in the rain and at night, and waits on the shore for a rider. Whoever touches it can't let go, and it drinks their strength as it drags them under",
         book_note: {book: "Bestiary of the far wilds", text: "bestiary kelpie far note"}, //docs/bestiary.md, B6
         traits: ["drains"],
@@ -1065,6 +1069,7 @@ const enemy_abilites = {
         xp_value: 75,
         rank: 14,
         family: "fabled",
+        weaknesses: {fire: "weak"},
         habits: "Lives among the rocks of the high pass and throws boulders at whatever crosses it. Its wounds close almost as fast as they open, and its blood keeps some of that power for a while",
         traits: ["regenerates"],
         size: enemy_sizes.LARGE,
@@ -1189,6 +1194,7 @@ const enemy_abilites = {
         xp_value: 130,
         rank: 16,
         family: "spirit",
+        weaknesses: {lightning: "resists"},
         habits: "Rises from the glassy floor of the crater at night, where the star's metal still remembers the sky. Its touch burns with a cold light, and blades pass through it more often than not",
         book_note: {book: "Bestiary of the far wilds", text: "bestiary star wisp far note"}, //docs/bestiary.md, B6
         traits: ["flying"],
@@ -1272,6 +1278,7 @@ const enemy_abilites = {
         xp_value: 300,
         rank: 19,
         family: "spirit",
+        weaknesses: {fire: "weak"},
         habits: "Gathers out of the meadow's fumes after nightfall, and feeds on the warmth of the living until they are as cold as the mist",
         book_note: {book: "Bestiary of the far wilds", text: "bestiary miasma wraith far note"}, //docs/bestiary.md, B6
         traits: ["drains"],
@@ -1345,6 +1352,7 @@ const enemy_abilites = {
         xp_value: 450,
         rank: 21,
         family: "dragon",
+        weaknesses: {fire: "weak"},
         habits: "Lies in the flooded heart of the hollow with only its eyes above the water. The more it bleeds, the more heads it bites with",
         traits: ["regenerates", "heads"],
         size: enemy_sizes.LARGE,
@@ -1380,6 +1388,7 @@ const enemy_abilites = {
         xp_value: 450,
         rank: 21,
         family: "spirit",
+        weaknesses: {fire: "resists"},
         habits: "Nests in the burning heart of the crater. When it falls, it burns down to ash and rises from it, once; its ash is warm for days",
         traits: ["flying", "rises_again"],
         size: enemy_sizes.MEDIUM,
@@ -1890,6 +1899,7 @@ const enemy_abilites = {
         xp_value: 140,
         rank: 16,
         family: "insect",
+        weaknesses: {lightning: "weak"},
         habits: "Burrows in the crater floor, grinding the star metal. Blades glance off its shell, but a heavy blow can crack it",
         traits: ["shell"],
         size: enemy_sizes.MEDIUM,
