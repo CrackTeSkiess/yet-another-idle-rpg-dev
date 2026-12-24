@@ -176,6 +176,52 @@ const achievements = {};
         }
     });
 
+    //the bestiary (docs/bestiary.md, B6; checked by get_earned_bestiary_achievements() in bestiary_knowledge.js)
+    achievements["Naturalist"] = new Achievement({
+        //for killing every creature of classes F to D at least once, in any life
+        name: "achievement naturalist name",
+        description: "achievement naturalist desc",
+        title: "achievement naturalist title",
+        bonuses: {
+            xp_multipliers: {
+                Butchering: 1.1,
+            }
+        }
+    });
+    achievements["Monster hunter"] = new Achievement({
+        //for killing every creature of classes C to A at least once, in any life
+        name: "achievement monster hunter name",
+        description: "achievement monster hunter desc",
+        title: "achievement monster hunter title",
+        bonuses: {
+            xp_multipliers: {
+                "Giant slayer": 1.1,
+            }
+        }
+    });
+    achievements["Slayer of ages"] = new Achievement({
+        //for killing every creature of class S at least once, in any life (guardians left out)
+        name: "achievement slayer of ages name",
+        description: "achievement slayer of ages desc",
+        title: "achievement slayer of ages title",
+        bonuses: {
+            xp_multipliers: {
+                all_skill: 1.03,
+            }
+        }
+    });
+    achievements["Bestiarist"] = new Achievement({
+        //for config.bestiarist_studied_kinds kinds of creatures studied (50 kills each)
+        name: "achievement bestiarist name",
+        description: "achievement bestiarist desc",
+        title: "achievement bestiarist title",
+        bonuses: {
+            xp_multipliers: {
+                all_skill: 1.02,
+            }
+        }
+    });
+
     //reputation tiers (data/reputation_tiers.js)
     achievements["Pride of the village"] = new Achievement({
         //for reaching the "Honoured" tier in the village

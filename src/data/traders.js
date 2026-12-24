@@ -83,6 +83,13 @@ const traders = {};
         profit_margin: 2,
         display_conditions: {guild_ranks: {Mages: 0}},
     });
+    traders["antiquarian"] = new TraderComponent({
+        //the antique store (docs/bestiary.md, B6): old books
+        inventory_template: "Antiquarian",
+        is_unlocked: true,
+        trade_text: "Browse the antiquarian's shelves",
+        profit_margin: 3,
+    });
     traders["town alchemist"] = new TraderComponent({
         inventory_template: "Alchemist",
         is_unlocked: true,

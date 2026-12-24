@@ -22,7 +22,7 @@ import { reputation_tiers, reputation_tier_thresholds, reputation_tier_names } f
 import { achievements } from "./data/achievements.js";
 import { playable_races } from "./races.js";
 import { soul_upgrades } from "./data/soul_upgrades.js";
-import { monster_classes, get_class_by_id, ranks_per_class, max_monster_rank, get_soul_value } from "./data/monster_classes.js";
+import { monster_classes, get_class_by_id, ranks_per_class, max_monster_rank, get_soul_value, get_monster_class } from "./data/monster_classes.js";
 import { loop_challenges, challenge_rules } from "./data/loop_challenges.js";
 import { availabilities } from "./data/component_references.js";
 import { condition_keys } from "./conditions.js";
@@ -698,6 +698,21 @@ function Verify_Game_Objects() {
         enemy_results[1]+=has_issue;
         results[0]++;
         results[1]+=has_issue;
+    }
+    //at least config.bestiary_min_per_class farmable creatures in each class (docs/bestiary.md, B6): bestiary creatures, guardians left
+    //out, that a combat zone (not a challenge) spawns whatever the conditions
+    {
+        const farmable = new Set(Object.values(locations).filter(location => location.tags?.["combat_zone"] && !location.is_challenge)
+                                                       .flatMap(location => location.get_farmable_enemy_ids?.() || []));
+        monster_classes.forEach(monster_class => {
+            const count = Object.keys(enemy_templates).filter(key => enemy_templates[key].add_to_bestiary && !enemy_templates[key].tags.guardian
+                                                                   && farmable.has(key) && get_monster_class(enemy_templates[key].rank) === monster_class).length;
+            if(count < config.bestiary_min_per_class) {
+                console.error(`Class ${monster_class.id} has ${count} farmable creatures in the bestiary, fewer than config.bestiary_min_per_class (${config.bestiary_min_per_class})`);
+                enemy_results[1]++;
+                results[1]++;
+            }
+        });
     }
     end_time = performance.now();
     if(enemy_results[1] > 0) {

@@ -2903,6 +2903,17 @@ function get_recipe_xp_value({category, subcategory, recipe_id, material_count, 
         recipe_level: [36,46],
         recipe_skill: "Alchemy",
     });
+    //docs/bestiary.md, B6: the healing potion of class S, unlocked by holding phoenix ash
+    alchemy_recipes.items["Phoenix draught"] = new ItemRecipe({
+        name: "Phoenix draught",
+        is_unlocked: false,
+        recipe_type: "usable",
+        materials: [{material_id: "Phoenix ash", count: 1}, {material_id: "Everbloom", count: 1}, {material_id: "Bloodroot", count: 4}, {material_id: "Glass bottle", count: 1}],
+        result: {result_id: "Phoenix draught", count: 1},
+        success_chance: [0.1,1],
+        recipe_level: [44,56],
+        recipe_skill: "Alchemy",
+    });
     alchemy_recipes.items["Unicorn draught"] = new ItemRecipe({
         name: "Unicorn draught",
         is_unlocked: false,

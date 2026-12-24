@@ -11,7 +11,7 @@ import { get_hit_chance } from "../misc.js";
 import { do_onhit_animation, do_onstart_animation, do_effect_animation, fill_fighter_divs, remove_onhit_animation, update_attack_bar, update_displayed_health_of_fighter } from "../ui/combat_display.js";
 import { get_nemesis_damage_multiplier } from "../regression.js";
 import { pick_combat_spell, get_spell_damage, tick_spell_cooldowns, get_spell_combat_effect_actions } from "../magic.js";
-import { enemy_traits, has_trait, get_pack_multiplier, is_enraged, get_shell_defense_bonus, get_flying_evasion_multiplier, heal_enemy,
+import { enemy_traits, has_trait, get_pack_multiplier, is_enraged, get_extra_heads, get_shell_defense_bonus, get_flying_evasion_multiplier, heal_enemy,
          get_unnatural_intuition_multiplier } from "../enemy_traits.js";
 import { get_knowledge_damage_multiplier, get_knowledge_damage_taken_multiplier } from "../bestiary_knowledge.js";
 
@@ -259,8 +259,16 @@ class Combat {
         actual_cooldown /= modifiers.attack_speed;
         attack_power *= modifiers.attack_power;
 
-        //traits of a creature (docs/bestiary.md, B2): its pack still standing, and its rage below 30% health
+        //traits of a creature (docs/bestiary.md, B2): its pack still standing, its rage below 30% health, and the heads it grew (B6)
+        let extra_hits = modifiers.attack_count;
         if(!fighter.tags?.main_character) {
+            const heads = get_extra_heads(fighter);
+            if(heads > (fighter.extra_heads || 0)) {
+                fighter.extra_heads = heads;
+                do_effect_animation({fighter_index, is_attacker, message: "Another head!"});
+                log_message(`${fighter.name} grows another head`, "hero_attacked");
+            }
+            extra_hits += heads;
             attack_power *= get_pack_multiplier(fighter, is_attacker ? this.attackers : this.defenders);
             if(is_enraged(fighter)) {
                 attack_power *= enemy_traits.enrages.attack_multiplier;
@@ -274,7 +282,7 @@ class Combat {
         }
 
         //do_character_attack_loop({base_cooldown, actual_cooldown, attack_power, targets, target_count});
-        this.doAttackLoop({fighter_index, is_attacker, base_cooldown, actual_cooldown, attack_power, targets, target_count, is_new: true, extra_hits: modifiers.attack_count});
+        this.doAttackLoop({fighter_index, is_attacker, base_cooldown, actual_cooldown, attack_power, targets, target_count, is_new: true, extra_hits});
     }
 
     doAttackLoop({fighter_index, is_attacker, base_cooldown, actual_cooldown, attack_power, targets, target_count, is_new = false, count = 0, extra_hits = 0}) {

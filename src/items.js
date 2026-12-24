@@ -1776,6 +1776,26 @@ book_stats["Hunter's notes on guardians"] = new BookData({
     //the guardians' traits in the bestiary: enemies with a book_note for this book (enemies.js)
 });
 
+//docs/bestiary.md, B6: where and when the rare creatures come out, in the bestiary (enemies' book_note), even before meeting one
+book_stats["Field guide to lesser beasts"] = new BookData({
+    required_time: 240,
+    literacy_xp_rate: 3,
+    bonuses: {
+        xp_multipliers: {
+            "Pest killer": 1.1,
+        },
+    },
+});
+book_stats["Bestiary of the far wilds"] = new BookData({
+    required_time: 480,
+    literacy_xp_rate: 5,
+    bonuses: {
+        xp_multipliers: {
+            "Giant slayer": 1.1,
+        },
+    },
+});
+
 //books
 (()=>{
     item_templates["ABC for kids"] = new Book({
@@ -1928,6 +1948,20 @@ book_stats["Hunter's notes on guardians"] = new BookData({
         description: "A surgeon-mage's life's work, on closing what should take weeks to heal, and on what it costs",
         value: 50000,
         additional_description: "Teaches the spell Close wound, and Mending xp is 10% higher",
+    });
+    item_templates["Field guide to lesser beasts"] = new Book({
+        //sold in the antique store (docs/bestiary.md, B6)
+        name: "Field guide to lesser beasts",
+        description: "A naturalist's notebook, full of sketches of the creatures around the village and the times of day and year they were seen",
+        value: 600,
+        additional_description: "The bestiary shows what it says of the rare creatures of classes F to D, even those you haven't met yet",
+    });
+    item_templates["Bestiary of the far wilds"] = new Book({
+        //in the mages' library, for adepts (docs/bestiary.md, B6)
+        name: "Bestiary of the far wilds",
+        description: "A heavy tome bound in scaled leather, written by travellers who went further than anyone and came back to tell of it",
+        value: 3000,
+        additional_description: "The bestiary shows what it says of the rare creatures of classes C to S, even those you haven't met yet",
     });
     item_templates["Hunter's notes on guardians"] = new Book({
         name: "Hunter's notes on guardians",
@@ -2129,6 +2163,27 @@ book_stats["Hunter's notes on guardians"] = new BookData({
         name: "Lindworm blood",
         description: "Black, smoking blood from a lindworm, so hot that it hisses in the cold. It burns going down, and then you feel tireless",
         value: 350,
+    });
+    //class S (docs/bestiary.md, B6): three trophies (the temple altar takes them) and a reagent
+    item_templates["Ageless antler"] = new Material({
+        name: "Ageless antler",
+        description: "A tine of the hart of ages, green with moss that never grows any further. Holding it, the day seems to pass a little slower",
+        value: 2000,
+    });
+    item_templates["Hydra scale"] = new Material({
+        name: "Hydra scale",
+        description: "A scale as wide as a hand from the hydra's neck. It's still slick, and the edge where it was torn has started to grow back",
+        value: 2600,
+    });
+    item_templates["Wyrm scale"] = new Material({
+        name: "Wyrm scale",
+        description: "A grey scale of the elder wyrm, as thick as a shield and almost as heavy. Old runes are scratched into it, by whom no one knows",
+        value: 3000,
+    });
+    item_templates["Phoenix ash"] = new Material({
+        name: "Phoenix ash",
+        description: "A handful of ash from a phoenix's pyre. It stays warm for days, and the embers in it glow when you breathe on them",
+        value: 500,
     });
 
     item_templates["Weak monster bone"] = new Material({
@@ -3983,7 +4038,7 @@ function add_gear() {
         //hunting trophies: the temple altar takes one as an offering for a greater blessing (condition items_by_tag)
         ["Wolf trophy", "Boar trophy", "Mountain goat trophy", "Bear trophy", "Crab trophy", "Frog trophy", "Bandersnatch trophy",
          "Gryphon trophy", "Little kings trophy", "Unicorn hair", "Rat king's knot", "Barghest fang",
-         "Wolpertinger antler", "Kelpie mane", "Manticore spine"].forEach(item_id => {
+         "Wolpertinger antler", "Kelpie mane", "Manticore spine", "Ageless antler", "Hydra scale", "Wyrm scale"].forEach(item_id => {
             item_templates[item_id].tags["trophy"] = true;
         });
     })();
@@ -5030,6 +5085,15 @@ function add_gear() {
         description: "Lindworm blood tempered with bloodroot, still warm in its bottle. It burns, and then your wounds stop mattering for a while",
         value: 700,
         effects: [{effect: "Dragonblood tonic", duration: 10}],
+        recovery_chances: {"Glass bottle": 0.75},
+        tags: {"medicine": true},
+    });
+    item_templates["Phoenix draught"] = new UsableItem({
+        //the healing of class S (docs/bestiary.md, B6)
+        name: "Phoenix draught",
+        description: "Phoenix ash stirred into bloodroot and an everbloom flower. It glows faintly in the bottle, and whoever drinks it feels like rising from their own ashes",
+        value: 1100,
+        effects: [{effect: "Phoenix draught", duration: 10}],
         recovery_chances: {"Glass bottle": 0.75},
         tags: {"medicine": true},
     });

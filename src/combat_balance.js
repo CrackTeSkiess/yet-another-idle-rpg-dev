@@ -52,11 +52,10 @@ const default_combat_assumptions = {
                ["Frost lance", "Spark"], ["Starfall", "Frost lance", "Spark"], ["Starfall", "Frost lance", "Spark"]],
     //the healing consumable at each class, for the healing goal: the best per minute that is made at that class's level
     //(Healing potion: Alchemy 7–17, Potent healing potion: 20–30, the level range of class C recipes; Troll-blood draught: 28–38,
-    //Dragonblood tonic: 36–46, docs/bestiary.md B5); S has no healing potion of its own tier yet (B6), so the goal is only checked
-    //from E to A (healing_checked_classes), and the report shows how far Mend outheals the tonic at S
+    //Dragonblood tonic: 36–46, docs/bestiary.md B5; Phoenix draught: 44–56, B6), checked from E to S (healing_checked_classes)
     healing_effects: ["Weak healing potion", "Healing potion", "Healing potion", "Potent healing potion",
-                      "Troll-blood draught", "Dragonblood tonic", "Dragonblood tonic"],
-    healing_checked_classes: [1, 2, 3, 4, 5],
+                      "Troll-blood draught", "Dragonblood tonic", "Phoenix draught"],
+    healing_checked_classes: [1, 2, 3, 4, 5, 6],
     armoured_defense_ratio: 2,   //heavily armoured: defense at least this × the class's median, and magic resistance under half the defense
     resistant_ratio: 2,          //magic-resistant: magic resistance at least this × the class's median defense
     first_checked_class: 1,      //E: the goals don't apply to F, where the hero is level 3 and can hardly be awakened yet

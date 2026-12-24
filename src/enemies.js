@@ -624,6 +624,7 @@ const enemy_abilites = {
         rank: 1,
         family: "insect",
         habits: "Chews through the grain of the fields from spring to autumn, and digs itself into the cold earth for the winter",
+        book_note: {book: "Field guide to lesser beasts", text: "bestiary crop beetle field note"}, //docs/bestiary.md, B6
         traits: ["shell"],
         size: enemy_sizes.SMALL,
         tags: ["living", "insect"],
@@ -696,6 +697,7 @@ const enemy_abilites = {
         rank: 3,
         family: "reptile",
         habits: "Basks on the warm stones of the forest in summer, and only bites when stepped on, but then it bites hard",
+        book_note: {book: "Field guide to lesser beasts", text: "bestiary viper field note"}, //docs/bestiary.md, B6
         traits: ["venomous"],
         size: enemy_sizes.SMALL,
         tags: ["living", "beast"],
@@ -734,6 +736,7 @@ const enemy_abilites = {
         rank: 4,
         family: "insect",
         habits: "Builds its paper nests high in the trees of the deep forest in summer, and the whole swarm comes out when one is touched",
+        book_note: {book: "Field guide to lesser beasts", text: "bestiary hornet swarm field note"}, //docs/bestiary.md, B6
         traits: ["venomous", "flying"],
         size: enemy_sizes.SMALL,
         tags: ["living", "insect"],
@@ -855,6 +858,7 @@ const enemy_abilites = {
         rank: 6,
         family: "spirit",
         habits: "Walks the forest and the edge of the village on moonless nights. Folk say it feeds on the warmth of those it bites",
+        book_note: {book: "Field guide to lesser beasts", text: "bestiary barghest field note"}, //docs/bestiary.md, B6
         traits: ["drains"],
         size: enemy_sizes.MEDIUM,
         tags: ["monster"],
@@ -904,6 +908,7 @@ const enemy_abilites = {
         rank: 9,
         family: "fabled",
         habits: "Comes out at the edge of the forest clearings at dusk, and only for a moment. It leaps from the grass at whoever lingers there",
+        book_note: {book: "Field guide to lesser beasts", text: "bestiary wolpertinger field note"}, //docs/bestiary.md, B6
         traits: ["flying", "ambush"],
         size: enemy_sizes.SMALL,
         tags: ["living", "beast"],
@@ -936,6 +941,7 @@ const enemy_abilites = {
         rank: 10,
         family: "fabled",
         habits: "Hunts the canyon ledges at night. It calls out in a human voice, names and cries for help, and waits for whoever comes to answer",
+        book_note: {book: "Bestiary of the far wilds", text: "bestiary leucrota far note"}, //docs/bestiary.md, B6
         traits: ["ambush"],
         size: enemy_sizes.MEDIUM,
         tags: ["living", "monster"],
@@ -986,6 +992,7 @@ const enemy_abilites = {
         rank: 12,
         family: "fabled",
         habits: "Rises from the river in the rain and at night, and waits on the shore for a rider. Whoever touches it can't let go, and it drinks their strength as it drags them under",
+        book_note: {book: "Bestiary of the far wilds", text: "bestiary kelpie far note"}, //docs/bestiary.md, B6
         traits: ["drains"],
         size: enemy_sizes.LARGE,
         tags: ["monster"],
@@ -1122,6 +1129,7 @@ const enemy_abilites = {
         rank: 15,
         family: "aquatic",
         habits: "Lives in the deep middle of the lake and only comes near the shore when the rain hides it, to hunt the frogs",
+        book_note: {book: "Bestiary of the far wilds", text: "bestiary lake serpent far note"}, //docs/bestiary.md, B6
         size: enemy_sizes.LARGE,
         tags: ["living", "beast", "aquatic"],
         stats: {health: 10500, attack: 650, agility: 260, dexterity: 280, intuition: 120, magic: 0, attack_speed: 1, defense: 440},
@@ -1182,6 +1190,7 @@ const enemy_abilites = {
         rank: 16,
         family: "spirit",
         habits: "Rises from the glassy floor of the crater at night, where the star's metal still remembers the sky. Its touch burns with a cold light, and blades pass through it more often than not",
+        book_note: {book: "Bestiary of the far wilds", text: "bestiary star wisp far note"}, //docs/bestiary.md, B6
         traits: ["flying"],
         size: enemy_sizes.SMALL,
         tags: ["monster"],
@@ -1253,6 +1262,155 @@ const enemy_abilites = {
                 return "The lindworm's bite starts to rot your flesh";
             }
         },
+    });
+
+    //docs/bestiary.md, B6: class S
+    enemy_templates["Miasma wraith"] = new Enemy({
+        //a spirit with magic blows that drains, out at night only
+        name: "Miasma wraith",
+        description: "A shape of green mist with a face that never stays the same, drifting a hand's breadth above the poisoned grass",
+        xp_value: 300,
+        rank: 19,
+        family: "spirit",
+        habits: "Gathers out of the meadow's fumes after nightfall, and feeds on the warmth of the living until they are as cold as the mist",
+        book_note: {book: "Bestiary of the far wilds", text: "bestiary miasma wraith far note"}, //docs/bestiary.md, B6
+        traits: ["drains"],
+        size: enemy_sizes.MEDIUM,
+        tags: ["monster"],
+        stats: {health: 22000, attack: 720, agility: 380, dexterity: 380, intuition: 400, magic: 0, attack_speed: 1.3, defense: 560, magic_resistance: 900},
+        attack_damage_type: "magic",
+        loot_list: [],
+    });
+    enemy_templates["Hart of ages"] = new Enemy({
+        //its blows slow the hero ("Weight of years", Chronomancy-like)
+        name: "Hart of ages",
+        description: "A white stag with antlers like the branches of an old oak. Moss grows on them, and the years seem to slow down around it",
+        xp_value: 320,
+        rank: 19,
+        family: "fabled",
+        habits: "Walks the edge of the nightmane pasture, where the light still reaches. Whatever its antlers touch grows old for a moment, and moves like it",
+        size: enemy_sizes.LARGE,
+        tags: ["living", "beast"],
+        stats: {health: 24000, attack: 820, agility: 380, dexterity: 400, intuition: 320, magic: 0, attack_speed: 1.2, defense: 640, magic_resistance: 300},
+        loot_list: [
+            {item_name: "Nightmane pelt", chance: 0.02},
+            {item_name: "Monster bone", chance: 0.04},
+            {item_name: "Ageless antler", chance: 0.01},
+        ],
+        on_hit: () => {
+            if(Math.random() < 0.15) {
+                add_active_effect("Weight of years", 10);
+                return "The hart's antlers brush you, and your arms feel decades older";
+            }
+        },
+    });
+    enemy_templates["Boneyard revenant"] = new Enemy({
+        //rises again, out at night only
+        name: "Boneyard revenant",
+        description: "The bones of a giant, put back together all wrong and walking. Something in its empty chest still burns",
+        xp_value: 380,
+        rank: 20,
+        family: "undead",
+        habits: "Pulls itself out of the boneyard at night, and doesn't stay down the first time it falls",
+        book_note: {book: "Bestiary of the far wilds", text: "bestiary boneyard revenant far note"}, //docs/bestiary.md, B6
+        traits: ["rises_again"],
+        size: enemy_sizes.LARGE,
+        tags: ["undead", "monster"],
+        stats: {health: 22000, attack: 900, agility: 240, dexterity: 380, intuition: 200, magic: 0, attack_speed: 1, defense: 700},
+        loot_list: [
+            {item_name: "Ancient bone", chance: 0.03},
+            {item_name: "Monster bone", chance: 0.05},
+        ],
+    });
+    enemy_templates["Timeworn sentinel"] = new Enemy({
+        //a shell: two thirds of its defense, with an explicit magic resistance (docs/bestiary.md, B2)
+        name: "Timeworn sentinel",
+        description: "A statue of grey stone, taller than a door, worn smooth by the ages. It guards the galleries for a master no one remembers",
+        xp_value: 380,
+        rank: 20,
+        family: "construct",
+        habits: "Stands still among the webs for years at a time, then walks its rounds again. The weavers leave it alone, and it leaves them alone",
+        traits: ["shell"],
+        size: enemy_sizes.LARGE,
+        tags: ["inanimate", "construct"],
+        stats: {health: 23000, attack: 760, agility: 150, dexterity: 400, intuition: 200, magic: 0, attack_speed: 0.9, defense: 470, magic_resistance: 105},
+        loot_list: [
+            {item_name: "Aeonite ore", chance: 0.03},
+        ],
+    });
+    enemy_templates["Hydra"] = new Enemy({
+        //regenerates, and grows a head (one more blow) for each quarter of its health lost (the "heads" trait)
+        name: "Hydra",
+        description: "A swamp serpent with many necks, as thick as tree trunks. Cut one and the stump splits, and two heads hiss where there was one",
+        xp_value: 450,
+        rank: 21,
+        family: "dragon",
+        habits: "Lies in the flooded heart of the hollow with only its eyes above the water. The more it bleeds, the more heads it bites with",
+        traits: ["regenerates", "heads"],
+        size: enemy_sizes.LARGE,
+        tags: ["living", "monster"],
+        stats: {health: 28000, attack: 1100, agility: 300, dexterity: 480, intuition: 300, magic: 0, attack_speed: 1, defense: 820, magic_resistance: 300},
+        loot_list: [
+            {item_name: "Catoblepas hide", chance: 0.03},
+            {item_name: "Monster bone", chance: 0.05},
+            {item_name: "Hydra scale", chance: 0.01},
+        ],
+    });
+    enemy_templates["Star-eater worm"] = new Enemy({
+        //a shell (two thirds of its defense, explicit magic resistance) and an ambush
+        name: "Star-eater worm",
+        description: "A worm as long as a river barge, its hide plated with the star's metal it swallowed. It hears footsteps through the stone",
+        xp_value: 450,
+        rank: 21,
+        family: "insect",
+        habits: "Bores through the molten rock of the crater's heart, eating the star's metal, and bursts out under whatever walks above it",
+        traits: ["shell", "ambush"],
+        size: enemy_sizes.LARGE,
+        tags: ["living", "insect"],
+        stats: {health: 29000, attack: 1150, agility: 200, dexterity: 450, intuition: 260, magic: 0, attack_speed: 0.8, defense: 560, magic_resistance: 125},
+        loot_list: [
+            {item_name: "Meteoric iron ore", chance: 0.04},
+            {item_name: "Aeonite ore", chance: 0.02},
+        ],
+    });
+    enemy_templates["Ember phoenix"] = new Enemy({
+        //flying, rises again, and its talons burn ("Phoenix fire", a burn, not a poison)
+        name: "Ember phoenix",
+        description: "A bird of living flame, with a long tail of sparks. It cries like a kettle left on the fire",
+        xp_value: 450,
+        rank: 21,
+        family: "spirit",
+        habits: "Nests in the burning heart of the crater. When it falls, it burns down to ash and rises from it, once; its ash is warm for days",
+        traits: ["flying", "rises_again"],
+        size: enemy_sizes.MEDIUM,
+        tags: ["monster"],
+        stats: {health: 28000, attack: 1100, agility: 520, dexterity: 520, intuition: 380, magic: 0, attack_speed: 1.3, defense: 800, magic_resistance: 600},
+        loot_list: [
+            {item_name: "Phoenix ash", chance: 0.08},
+        ],
+        on_hit: () => {
+            if(Math.random() < 0.2) {
+                add_active_effect("Phoenix fire", 10);
+                return "The phoenix's talons set you on fire";
+            }
+        },
+    });
+    enemy_templates["Elder wyrm"] = new Enemy({
+        name: "Elder wyrm",
+        description: "A dragon older than the mountain's name, its scales gone grey and thick as shields. It speaks, but only to itself",
+        xp_value: 520,
+        rank: 21,
+        family: "dragon",
+        habits: "Sleeps on the highest ledge of the mountain, above the eyrie, and wakes in a fury when its sleep is disturbed, even more so once it bleeds",
+        traits: ["enrages"],
+        size: enemy_sizes.LARGE,
+        tags: ["living", "monster"],
+        stats: {health: 32000, attack: 1300, agility: 320, dexterity: 520, intuition: 420, magic: 0, attack_speed: 0.9, defense: 950, magic_resistance: 600},
+        loot_list: [
+            {item_name: "Ancient bone", chance: 0.03},
+            {item_name: "Monster bone", chance: 0.06},
+            {item_name: "Wyrm scale", chance: 0.01},
+        ],
     });
 
     enemy_templates["Boar"] = new Enemy({
@@ -1693,6 +1851,7 @@ const enemy_abilites = {
         rank: 8,
         family: "fabled",
         habits: "Seen only on the high slopes under a full moon. By day, nobody knows where it goes",
+        book_note: {book: "Field guide to lesser beasts", text: "bestiary unicorn field note"}, //docs/bestiary.md, B6
         tags: ["living", "beast"],
         size: enemy_sizes.MEDIUM,
         stats: {health: 1200, attack: 150, agility: 100, dexterity: 70, magic: 0, intuition: 60, attack_speed: 0.5, defense: 60},

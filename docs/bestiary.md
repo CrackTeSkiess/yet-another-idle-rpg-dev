@@ -562,3 +562,87 @@ Each phase is one pull request with its tests, docs and changelog.
     thresholds of B, A and S went from 320k, 2.5M and 23.5M to 450k, 3.5M and 26M, which gives 180, 480 and 3180 h again; the first A
     and S kills come at 220 and 480 h (222 and 514 before).
 - **Saves**: nothing new is saved.
+
+## Done (B6)
+
+- **Eight creatures of class S** (`src/enemies.js`, after the B5 creatures): the table above, each with a description, its habits, its
+  family and its traits, inside the band of its sub-tier. Every class now holds 12 creatures, with 10 or 11 of them farmable.
+  - The miasma wraith (S−) drains and strikes with magic (magic resistance 900). It comes out of the Miasma meadow's fumes from 20:00 to
+    04:00, so it isn't a farming target.
+  - The hart of ages (S−): its blows (15%) put the "Weight of years" on the hero, a curse that slows the swing (×0.75) for ten minutes.
+  - The boneyard revenant (S) rises again, among the Giants' bones at night only.
+  - The timeworn sentinel (S, a construct) has a shell: two thirds of the defense of its band and a magic resistance of 105.
+  - The hydra (S+) regenerates and has a new trait, **"Many heads"** (`heads` in `src/enemy_traits.js`): for each quarter of its health
+    lost, one more blow each time it attacks, up to three (`get_extra_heads()`, added to the extra hits in `Combat.setAttackLoop()`, with
+    "Another head!" and a line in the log when one grows).
+  - The star-eater worm (S+) has a shell and strikes from ambush.
+  - The ember phoenix (S+) flies and rises again; its talons (20%) set the hero on fire ("Phoenix fire", 80 health a minute, a burn and
+    not a poison, so antidotes don't help).
+  - The elder wyrm (S+) enrages.
+- **Zones** (`src/data/locations.js`):
+
+  | Zone | Off | Opened by | Groups | Creatures |
+  |---|---|---|---|---|
+  | Crater heart | Starfall crater (60 minutes, Climbing) | 3 clears of the Crater floor | 50, of 1 or 2 | star-eater worms, ember phoenixes (0.6) |
+  | Drowned hollow | Hollow of ages (120 minutes) | 2 clears of the Silken galleries | 40 | the hydra |
+  | Wyrm's roost | Mountain camp, past the Eyrie (300 minutes, Climbing and Running) | 3 clears of the Eyrie | 30 | the elder wyrm |
+
+  - First clears give 35000 xp (40000 for the roost), later ones 9000 (10000).
+  - The roost also needs the guild's rank A (`start_conditions`). Until then, it is hidden from the connections and pathfinding, and its
+    wyrm isn't shown as "???" in the bestiary.
+  - The clears are replayed on load, so older saves get the zones they had earned.
+- **Spawns in existing zones**:
+  - the miasma wraith in the Miasma meadow at night (0.5);
+  - the revenant in the Giants' boneyard at night (0.6);
+  - the hart among the nightmanes (0.6);
+  - the sentinel among the aeon weavers (0.5).
+
+  Three more spawns bring classes F and E to ten farmable creatures each:
+  - stray dogs in the Town sewers;
+  - carrion crows over the Bandit camp;
+  - cliff eagles on the Rocky ledge at any hour (more by day).
+- **Items**:
+  - three trophies (the altar takes them): Ageless antler (2000), Hydra scale (2600) and Wyrm scale (3000);
+  - Phoenix ash (500), a reagent;
+  - the "Phoenix draught" (phoenix ash, an everbloom, 4 bloodroot and a bottle; Alchemy 44–56). Holding 3 phoenix ash teaches it. It
+    heals 90 health a minute and 6% of max health for 10 minutes. It's worth 1100, against 700 for the dragonblood tonic.
+- **Achievements** (`data/achievements.js`, with titles; checks in `bestiary_knowledge.js`, `bestiary_achievements`):
+
+  | Achievement | Condition | Bonus |
+  |---|---|---|
+  | "Naturalist" | every creature of F to D killed | Butchering xp ×1.1 |
+  | "Monster hunter" | every creature of C to A killed | Giant slayer xp ×1.1 |
+  | "Slayer of ages" | every creature of S killed | all skills ×1.03 |
+  | "Bestiarist" | `config.bestiarist_studied_kinds` (50) kinds studied | all skills ×1.02 |
+
+  - Kills count from any life (they're kept by a regression), and guardians are left out.
+  - `grant_bestiary_achievements()` (main.js) runs on startup, when a kind is killed for the first time, and when a kind reaches 50
+    kills.
+- **Contracts** (`src/data/contracts.js`):
+  - Seventeen guild kill contracts for the creatures of B3 to B6, each at the rank of its class.
+  - Seven **bounties** on the rare ones: barghest, wolpertinger, unicorn, kelpie, lake serpent, star wisp, and the wraith or revenant.
+    - Each is drawn less often (weight 0.3) and asks for 1 to 3 kills.
+    - Each pays at least three times the median kill of its rank.
+    - These creatures only come out under their conditions, so a bounty only counts kills made then.
+- **Omen "First sight"** (`src/data/omens.js`): slay three kinds never slain in any life.
+  - The kill event carries `first_kill`, set when `enemy_killcount` had none of that kind.
+  - It's drawn when at least three farmable bestiary creatures have never been killed and are at most one class above the soul's. main.js
+    passes `unknown_enemies` (`get_omen_unknown_enemies()`) to `draw_omens()` and `reroll_omen()`.
+- **Books** (`book_stats` and the books in `src/items.js`): their `book_note`s tell where and when twelve rare creatures come out. A read
+  book also shows its note on the "???" entry of a creature never met, so it helps to find them.
+
+  | Book | Sold by | Bonus | Notes on |
+  |---|---|---|---|
+  | "Field guide to lesser beasts" | the new antiquarian of the Antique store | Pest killer ×1.1 | crop beetle, viper, hornet swarm, barghest, wolpertinger, unicorn |
+  | "Bestiary of the far wilds" | the mages' library, for adepts | Giant slayer ×1.1 | leucrota, kelpie, lake serpent, star wisp, miasma wraith, boneyard revenant |
+- **Verifier**: each class must have at least `config.bestiary_min_per_class` (10) farmable creatures in the bestiary. These are the
+  creatures of an unconditional entry of a combat zone that isn't a challenge, guardians left out. The verifier names the classes
+  below the minimum.
+- **Balance**:
+  - The combat model checks the healing goal at S too (`healing_checked_classes` from E to S, with the phoenix draught), so 44 goals:
+    all hold. Mend against the draught: 1.00 with a wand, 0.87 with a staff.
+  - The S medians are 727.5 defense and 25500 health. E's moved from 24 to 23 defense and from 440 to 430 health (the stray dogs and
+    crows), and its goals still hold.
+  - Souls: eight more S kinds at full value made an S soul come at 2160 h. The S threshold went from 26M to 34.5M, which gives 3180 h
+    again. B and A stay at 180 and 480 h, and the first A and S kills come at 220 and 480 h.
+- **Saves**: nothing new is saved. The achievements come from the kill counts, the zones from the clears, the antiquarian has no state.

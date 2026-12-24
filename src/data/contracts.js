@@ -181,6 +181,9 @@ function add_template(data) {
         {id: "guild poor ore", rank: 0, kind: "gather", target: {item: "Low quality iron ore"}, count: [20, 40], per_unit: {money: 6, guild_xp: 1}},
         {id: "guild rat pelts", rank: 0, kind: "deliver", target: {item: "Rat pelt"}, count: [10, 20], per_unit: {money: 15, guild_xp: 2}},
         {id: "guild wolf pelts", rank: 0, kind: "deliver", target: {item: "Wolf pelt"}, count: [8, 16], per_unit: {money: 30, guild_xp: 3}},
+        //the creatures of docs/bestiary.md (B3 to B6), and bounties on the rare ones: they only come out at some times, so a bounty
+        //only counts kills made then; it's offered less often (weight) and pays several times a common kill
+        {id: "guild vermin", rank: 0, kind: "kill", target: {enemies: ["Cave bat", "Giant centipede", "Carrion crow", "Stray dog"]}, count: [15, 30], per_unit: {money: 10, guild_xp: 1}},
         //E
         {id: "guild boars", rank: 1, kind: "kill", target: {enemies: ["Boar", "Boar matriarch"]}, count: [8, 16], per_unit: {money: 80, guild_xp: 8}},
         {id: "guild thugs", rank: 1, kind: "kill", target: {enemies: ["Slums thug"]}, count: [8, 16], per_unit: {money: 60, guild_xp: 8}},
@@ -188,6 +191,10 @@ function add_template(data) {
         {id: "guild golmoon", rank: 1, kind: "gather", target: {item: "Golmoon leaf"}, count: [15, 30], per_unit: {money: 15, guild_xp: 4}},
         {id: "guild boar hides", rank: 1, kind: "deliver", target: {item: "Boar hide"}, count: [8, 16], per_unit: {money: 45, guild_xp: 8}},
         {id: "guild weak powder", rank: 1, kind: "craft", target: {item: "Weak healing powder"}, count: [5, 10], per_unit: {money: 50, guild_xp: 12}},
+        {id: "guild bandits", rank: 1, kind: "kill", target: {enemies: ["Highway bandit", "Bandit archer", "Bandit chief"]}, count: [10, 20], per_unit: {money: 60, guild_xp: 6}},
+        {id: "guild sewers", rank: 1, kind: "kill", target: {enemies: ["Giant leech", "Rat king"]}, count: [10, 20], per_unit: {money: 50, guild_xp: 6}},
+        {id: "guild ledge", rank: 1, kind: "kill", target: {enemies: ["Mountain lynx", "Cliff eagle"]}, count: [10, 20], per_unit: {money: 60, guild_xp: 6}},
+        {id: "guild bounty barghest", rank: 1, kind: "kill", target: {enemies: ["Barghest"]}, count: [1, 2], per_unit: {money: 500, guild_xp: 50}, weight: 0.3},
         //D
         {id: "guild goats", rank: 2, kind: "kill", target: {enemies: ["Angry mountain goat"]}, count: [8, 15], per_unit: {money: 150, guild_xp: 25}},
         {id: "guild dragonflies", rank: 2, kind: "kill", target: {enemies: ["Huge dragonfly", "Dragonfly queen"]}, count: [8, 15], per_unit: {money: 150, guild_xp: 25}},
@@ -195,6 +202,9 @@ function add_template(data) {
         {id: "guild ash wood", rank: 2, kind: "gather", target: {item: "Ash wood log"}, count: [20, 40], per_unit: {money: 20, guild_xp: 10}},
         {id: "guild hickory", rank: 2, kind: "gather", target: {item: "Hickory wood log"}, count: [15, 30], per_unit: {money: 30, guild_xp: 13}},
         {id: "guild goat hides", rank: 2, kind: "deliver", target: {item: "Mountain goat hide"}, count: [8, 15], per_unit: {money: 70, guild_xp: 25}},
+        {id: "guild stags", rank: 2, kind: "kill", target: {enemies: ["Stag", "Gang enforcer"]}, count: [8, 15], per_unit: {money: 160, guild_xp: 25}},
+        {id: "guild bounty wolpertinger", rank: 2, kind: "kill", target: {enemies: ["Wolpertinger"]}, count: [1, 1], per_unit: {money: 1200, guild_xp: 150}, weight: 0.3},
+        {id: "guild bounty unicorn", rank: 2, kind: "kill", target: {enemies: ["Unicorn"]}, count: [1, 1], per_unit: {money: 1500, guild_xp: 150}, weight: 0.3},
         //C
         {id: "guild direwolves", rank: 3, kind: "kill", target: {enemies: ["Direwolf", "Direwolf hunter"]}, count: [8, 15], per_unit: {money: 300, guild_xp: 80}},
         {id: "guild river crabs", rank: 3, kind: "kill", target: {enemies: ["River crab"]}, count: [10, 20], per_unit: {money: 200, guild_xp: 60}},
@@ -202,6 +212,10 @@ function add_template(data) {
         {id: "guild silver ore", rank: 3, kind: "gather", target: {item: "Silver ore"}, count: [15, 30], per_unit: {money: 60, guild_xp: 40}},
         {id: "guild direwolf hides", rank: 3, kind: "deliver", target: {item: "Direwolf hide"}, count: [8, 15], per_unit: {money: 120, guild_xp: 80}},
         {id: "guild crab chitin", rank: 3, kind: "deliver", target: {item: "Crab chitin"}, count: [10, 20], per_unit: {money: 100, guild_xp: 60}},
+        {id: "guild pikes", rank: 3, kind: "kill", target: {enemies: ["Giant pike"]}, count: [10, 20], per_unit: {money: 220, guild_xp: 60}},
+        {id: "guild meadow", rank: 3, kind: "kill", target: {enemies: ["Yale", "Snow leopard"]}, count: [8, 15], per_unit: {money: 280, guild_xp: 80}},
+        {id: "guild bonnacons", rank: 3, kind: "kill", target: {enemies: ["Bonnacon", "Leucrota"]}, count: [8, 15], per_unit: {money: 300, guild_xp: 80}},
+        {id: "guild bounty kelpie", rank: 3, kind: "kill", target: {enemies: ["Kelpie"]}, count: [1, 2], per_unit: {money: 2500, guild_xp: 500}, weight: 0.3},
         //B
         {id: "guild forest bears", rank: 4, kind: "kill", target: {enemies: ["Forest bear"]}, count: [6, 12], per_unit: {money: 900, guild_xp: 300}},
         {id: "guild stone crabs", rank: 4, kind: "kill", target: {enemies: ["Stone crab"]}, count: [6, 12], per_unit: {money: 700, guild_xp: 300}},
@@ -210,6 +224,10 @@ function add_template(data) {
         {id: "guild ironwood", rank: 4, kind: "gather", target: {item: "Ironwood log"}, count: [15, 30], per_unit: {money: 150, guild_xp: 120}},
         {id: "guild bear hides", rank: 4, kind: "deliver", target: {item: "Bear hide"}, count: [8, 15], per_unit: {money: 200, guild_xp: 240}},
         {id: "guild bandersnatch hides", rank: 4, kind: "deliver", target: {item: "Bandersnatch hide"}, count: [8, 15], per_unit: {money: 250, guild_xp: 240}},
+        {id: "guild trolls", rank: 4, kind: "kill", target: {enemies: ["Mountain troll", "Wyvern"]}, count: [6, 12], per_unit: {money: 1000, guild_xp: 300}},
+        {id: "guild depths", rank: 4, kind: "kill", target: {enemies: ["Eyeless crawler", "Whispering mass"]}, count: [6, 12], per_unit: {money: 900, guild_xp: 300}},
+        {id: "guild wolverines", rank: 4, kind: "kill", target: {enemies: ["Wolverine", "Amphisbaena"]}, count: [6, 12], per_unit: {money: 900, guild_xp: 300}},
+        {id: "guild bounty lake serpent", rank: 4, kind: "kill", target: {enemies: ["Lake serpent"]}, count: [1, 2], per_unit: {money: 6000, guild_xp: 1500}, weight: 0.3},
         //A
         {id: "guild alligators", rank: 5, kind: "kill", target: {enemies: ["Alligator"]}, count: [6, 12], per_unit: {money: 2500, guild_xp: 1000}},
         {id: "guild grizzlies", rank: 5, kind: "kill", target: {enemies: ["Grizzly bear"]}, count: [6, 12], per_unit: {money: 2000, guild_xp: 1000}},
@@ -218,6 +236,9 @@ function add_template(data) {
         {id: "guild meteoric ore", rank: 5, kind: "gather", target: {item: "Meteoric iron ore"}, count: [15, 30], per_unit: {money: 500, guild_xp: 400}},
         {id: "guild alligator skins", rank: 5, kind: "deliver", target: {item: "Alligator skin"}, count: [10, 20], per_unit: {money: 300, guild_xp: 600}},
         {id: "guild gryphon feathers", rank: 5, kind: "deliver", target: {item: "Gryphon feather"}, count: [6, 12], per_unit: {money: 500, guild_xp: 1000}},
+        {id: "guild eyrie", rank: 5, kind: "kill", target: {enemies: ["Manticore", "Gryphon"]}, count: [5, 10], per_unit: {money: 3000, guild_xp: 1200}},
+        {id: "guild sunken grove", rank: 5, kind: "kill", target: {enemies: ["Cockatrice", "Lindworm"]}, count: [5, 10], per_unit: {money: 3000, guild_xp: 1200}},
+        {id: "guild bounty star wisp", rank: 5, kind: "kill", target: {enemies: ["Star wisp"]}, count: [2, 3], per_unit: {money: 9000, guild_xp: 3000}, weight: 0.3},
         //X
         {id: "guild catoblepas", rank: 6, kind: "kill", target: {enemies: ["Catoblepas"]}, count: [5, 10], per_unit: {money: 6000, guild_xp: 3000}},
         {id: "guild bone gnawers", rank: 6, kind: "kill", target: {enemies: ["Bone gnawer"]}, count: [5, 10], per_unit: {money: 6000, guild_xp: 3000}},
@@ -225,6 +246,11 @@ function add_template(data) {
         {id: "guild aeonite", rank: 6, kind: "gather", target: {item: "Aeonite ore"}, count: [10, 20], per_unit: {money: 1500, guild_xp: 1500}},
         {id: "guild ancient bones", rank: 6, kind: "gather", target: {item: "Ancient bone"}, count: [10, 20], per_unit: {money: 1500, guild_xp: 1500}},
         {id: "guild nightmane pelts", rank: 6, kind: "deliver", target: {item: "Nightmane pelt"}, count: [6, 12], per_unit: {money: 1500, guild_xp: 2500}},
+        {id: "guild harts", rank: 6, kind: "kill", target: {enemies: ["Hart of ages", "Timeworn sentinel"]}, count: [4, 8], per_unit: {money: 7000, guild_xp: 3500}},
+        {id: "guild crater heart", rank: 6, kind: "kill", target: {enemies: ["Star-eater worm", "Ember phoenix"]}, count: [4, 8], per_unit: {money: 9000, guild_xp: 4500}},
+        {id: "guild hydra", rank: 6, kind: "kill", target: {enemies: ["Hydra"]}, count: [3, 6], per_unit: {money: 10000, guild_xp: 5000}},
+        {id: "guild elder wyrm", rank: 6, kind: "kill", target: {enemies: ["Elder wyrm"]}, count: [2, 4], per_unit: {money: 12000, guild_xp: 6000}},
+        {id: "guild bounty restless dead", rank: 6, kind: "kill", target: {enemies: ["Miasma wraith", "Boneyard revenant"]}, count: [2, 3], per_unit: {money: 25000, guild_xp: 8000}, weight: 0.3},
     ];
     const reputation_by_rank = [2, 2, 3, 5, 5, 8, 8];
     guild_contracts.forEach(data => add_template({...data, board: guild, reputation: {Town: reputation_by_rank[data.rank]}}));

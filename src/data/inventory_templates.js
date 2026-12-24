@@ -693,6 +693,7 @@ inventory_templates["Mages' library"] =
         start_conditions: item_conditions.mages_adept,
         items: [
             new TradeItem({item_name: "Grimoire of the aegis", count: [1]}),
+            new TradeItem({item_name: "Bestiary of the far wilds", count: [1]}), //docs/bestiary.md, B6
         ],
     }),
     new TradeItemGroup({
@@ -700,6 +701,16 @@ inventory_templates["Mages' library"] =
         items: [
             new TradeItem({item_name: "Grimoire of fire", count: [1]}),
             new TradeItem({item_name: "Grimoire of mending flesh", count: [1]}),
+        ],
+    }),
+]
+
+//the antiquarian of the antique store (docs/bestiary.md, B6)
+inventory_templates["Antiquarian"] = 
+[
+    new TradeItemGroup({
+        items: [
+            new TradeItem({item_name: "Field guide to lesser beasts", count: [1]}),
         ],
     }),
 ]
