@@ -10,13 +10,14 @@
 import { enemy_killcount, enemy_templates } from "./enemies.js";
 import { get_monster_class } from "./data/monster_classes.js";
 import { config } from "./config.js";
+import { get_enemy_weaknesses, has_own_weaknesses } from "./enemy_weaknesses.js";
 
 const knowledge_levels = [
     {id: "unknown", name: "Unknown", kills: 0, description: "You've never fought one"},
     {id: "encountered", name: "Encountered", kills: 1, description: "You know what it looks like and what it can do"},
     {id: "observed", name: "Observed", kills: 10, description: "You know its habits, its traits and when it comes out"},
     {id: "studied", name: "Studied", kills: 50, description: "You know where to strike: +5% damage to it"},
-    {id: "mastered", name: "Mastered", kills: 200, description: "You know it inside out: +10% damage to it, and 10% less damage from it"},
+    {id: "mastered", name: "Mastered", kills: 200, description: "You know it inside out: +10% damage to it, 10% less damage from it, and its weaknesses"},
 ];
 
 //bonuses of each level (the index of knowledge_levels): damage dealt to that kind, damage taken from it
@@ -73,6 +74,31 @@ function get_next_knowledge_level(enemy_id) {
 }
 
 /*
+    weaknesses (enemy_weaknesses.js, docs/bestiary.md B7): mastering a creature teaches what its family is weak to and resists, and
+    its own differences; a creature that doesn't differ from its family shows them once any of its family is mastered
+*/
+
+/**
+ * @param {String} family_id an id of enemy_families
+ * @returns {Boolean} whether a creature of that family in the bestiary is mastered
+ */
+function is_family_weakness_known(family_id) {
+    return Object.values(enemy_templates).some(enemy => enemy.add_to_bestiary && enemy.family === family_id && is_known_at_least(enemy.name, "mastered"));
+}
+
+/**
+ * @param {String} enemy_id
+ * @returns {Object} {known, family_known, differs, weaknesses}: weaknesses ({kind: level}) are only given when known
+ */
+function get_weakness_knowledge(enemy_id) {
+    const enemy = enemy_templates[enemy_id];
+    const family_known = !!enemy?.family && is_family_weakness_known(enemy.family);
+    const differs = has_own_weaknesses(enemy);
+    const known = !!enemy && (is_known_at_least(enemy_id, "mastered") || (family_known && !differs));
+    return {known, family_known, differs, weaknesses: known ? get_enemy_weaknesses(enemy) : null};
+}
+
+/*
     achievements of the bestiary (docs/bestiary.md, B6; data/achievements.js): every creature of some classes killed at least once,
     guardians left out (they have their own achievements), or config.bestiarist_studied_kinds kinds studied; kills are kept by a
     regression, so they count all lives. main.js checks them on startup, at each first kill of a kind and each kind newly studied.
@@ -117,6 +143,6 @@ function get_earned_bestiary_achievements() {
     });
 }
 
-export { bestiary_achievements, get_bestiary_creatures_of_classes, get_bestiary_achievement_progress, get_earned_bestiary_achievements,
+export { is_family_weakness_known, get_weakness_knowledge, bestiary_achievements, get_bestiary_creatures_of_classes, get_bestiary_achievement_progress, get_earned_bestiary_achievements,
          knowledge_levels, knowledge_damage_multipliers, knowledge_damage_taken_multipliers, get_knowledge_level, is_known_at_least,
          get_knowledge_damage_multiplier, get_knowledge_damage_taken_multiplier, get_next_knowledge_level };

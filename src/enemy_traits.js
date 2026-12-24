@@ -27,8 +27,9 @@ const enemy_traits = {
     },
     regenerates: {
         name: "Regenerates",
-        description: "Heals 2% of its max health each time it acts",
+        description: "Heals 2% of its max health each time it acts; fire stops it for its next 3 actions",
         heal_share: 0.02,
+        fire_stop_actions: 3, //a hit of fire (a spell's element, enemy_weaknesses.js) stops the healing for that many of its actions
     },
     enrages: {
         name: "Enrages",

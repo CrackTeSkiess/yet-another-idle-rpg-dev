@@ -656,7 +656,8 @@ Each phase is one pull request with its tests, docs and changelog.
 
 - **Enchanting:** imbuing a weapon with an element, which adds magic damage to hits for mana. Gems cover equipment bonuses
   for now.
-- **Elemental weaknesses** per enemy kind, beyond the generic magic resistance.
+- ~~**Elemental weaknesses** per enemy kind, beyond the generic magic resistance.~~ Done in the bestiary's B7 (`docs/bestiary.md`): families are
+  weak to or resist weapon types and the elements of Frost lance, Chain lightning and Firestorm.
 - **Magic in gathering and crafting:** a spell that speeds up mining in the dark, or that keeps a forge hot. Light and
   Warmth start this.
 - **The Mysterious gate** and the Writhing tunnel as a magic dungeon (Strength of mind against "unnatural influence").

@@ -14,6 +14,7 @@ import { pick_combat_spell, get_spell_damage, tick_spell_cooldowns, get_spell_co
 import { enemy_traits, has_trait, get_pack_multiplier, is_enraged, get_extra_heads, get_shell_defense_bonus, get_flying_evasion_multiplier, heal_enemy,
          get_unnatural_intuition_multiplier } from "../enemy_traits.js";
 import { get_knowledge_damage_multiplier, get_knowledge_damage_taken_multiplier } from "../bestiary_knowledge.js";
+import { get_weakness_multiplier } from "../enemy_weaknesses.js";
 
 let maximum_time_correction = 10;
 
@@ -55,6 +56,8 @@ class Combat {
         this.fighter_modifiers = new Map();
         //fighters whose ambush (a trait, enemy_traits.js) was used in this fight
         this.ambushes_used = new Set();
+        //fighters whose regeneration a hit of fire stopped (enemy_weaknesses.js): fighter => actions left without healing
+        this.seared_actions = new Map();
     }
 
     /**
@@ -321,8 +324,12 @@ class Combat {
                 const spell = (fighter.tags?.main_character && !this.is_special_combat) ? pick_combat_spell(active_effects) : null;
 
                 //a creature that regenerates heals each time it acts (enemy_traits.js)
+                //unless fire seared it: then it skips that healing, for a few of its actions
                 if(!fighter.tags?.main_character && has_trait(fighter, "regenerates")) {
-                    if(heal_enemy(fighter, enemy_traits.regenerates.heal_share * fighter.getFullStats().max_health) > 0) {
+                    const seared = this.seared_actions.get(fighter) || 0;
+                    if(seared > 0) {
+                        this.seared_actions.set(fighter, seared - 1);
+                    } else if(heal_enemy(fighter, enemy_traits.regenerates.heal_share * fighter.getFullStats().max_health) > 0) {
                         update_displayed_health_of_fighter({fighter_index, is_attacker});
                     }
                 }
@@ -511,6 +518,19 @@ class Combat {
         if(!target.tags.main_character) {
             evasion_chance_modifier *= get_flying_evasion_multiplier({target, weapon_type: blow_weapon_type});
             defense_modifier += get_shell_defense_bonus({target, weapon_type: blow_weapon_type, is_magic: !!spell || is_magic_blow});
+        }
+        //weaknesses (docs/bestiary.md, B7): the kind of the hero's hit, a spell's element or the weapon type of a blow (a wand's or a staff's
+        //blows are magic, of no kind), against the target's family and its own differences; story fights too, it's the creature's nature
+        if(fighter.tags.main_character && !target.tags.main_character) {
+            const damage_kind = spell ? spell.element : (is_magic_blow ? null : blow_weapon_type);
+            damage_modifier *= get_weakness_multiplier(target, damage_kind);
+            //fire stops a regenerating creature's healing for its next few actions
+            if(damage_kind === "fire" && has_trait(target, "regenerates")) {
+                if(!this.seared_actions.get(target)) {
+                    do_effect_animation({fighter_index: opponents.indexOf(target), is_attacker: !is_attacker, message: "Seared!"});
+                }
+                this.seared_actions.set(target, enemy_traits.regenerates.fire_stop_actions);
+            }
         }
         //an ambusher's first blow of the fight hits twice as hard
         if(!fighter.tags.main_character && has_trait(fighter, "ambush") && !this.ambushes_used.has(fighter)) {

@@ -24,6 +24,10 @@ import { enemy_traits } from "./enemy_traits.js";
     - traits of the enemies (enemy_traits.js, docs/bestiary.md B2): a shell multiplies the defense against sword blows (not magic);
       regeneration adds its healing over a fight at the frontier (assumptions.enemy_actions_per_hero_action of its actions for each
       hit of the hero), and rising again adds its share of health; the other traits are left out
+    - weaknesses (enemy_weaknesses.js, docs/bestiary.md B7): the sword's blows and the spells' elements get the multipliers of the
+      enemy's weaknesses (assumptions.weaknesses); the blows of a wand or a staff and spells without an element have no kind. The goal
+      weakness_spread keeps each kind of damage's mean multiplier over a class's enemies in a range, so that no weapon or element is
+      the answer to a whole class, nor useless there
 
     runs in the browser (magic_balance_report() in the dev console, with the data of get_combat_balance_data() in main.js)
     and in node, given the same data
@@ -36,6 +40,7 @@ const default_combat_assumptions = {
     group_size: 1,              //opponents a spell with several targets hits (1: single target, the fair comparison)
     enemy_actions_per_hero_action: 1, //actions of a regenerating enemy for each hit of the hero (traits, enemy_traits.js)
     focus_affinity: true,       //the focus favours the school of the damage spells (a ruby for Elementalism)
+    weaknesses: true,           //the enemies' weaknesses count for the sword and the spells' elements (B7)
     //the hero's level at the frontier of each class (index): levels add strength, intuition, health, and magic once awakened
     //(LevelableComponent.getLevelBonus(), magic.js get_level_magic())
     character_levels: [3, 8, 12, 16, 20, 24, 28],
@@ -68,6 +73,7 @@ const default_combat_assumptions = {
         actions_per_spell: [4, 6], //in the middle game, sustained
         healing: [0.7, 1.4],     //Mend's healing per minute (with all the regeneration) / the consumable's
         hybrid: [0.95, 1.3],     //a sword with spells cast without a focus / the sword alone, against enemies of average defense
+        weakness_spread: [0.85, 1.2], //geometric mean of a kind of damage's multiplier over the class's enemies (each kind, B7)
     },
 };
 
@@ -287,10 +293,23 @@ function get_build({data, assumptions, kind, tier_index, share}) {
 /**
  * @returns {Number} the build's damage per minute against the enemy
  */
+/**
+ * @param {String|null} kind a damage kind (enemy_weaknesses.js), or null
+ * @returns {Number} the multiplier of the hero's hits of that kind on the enemy
+ */
+function get_weakness_multiplier(data, assumptions, enemy, kind) {
+    if(!assumptions.weaknesses || !kind) {
+        return 1;
+    }
+    const level = enemy.weaknesses?.[kind];
+    return level ? (data.weakness_multipliers?.[level] || 1) : 1;
+}
+
 function get_damage_per_minute({data, assumptions, build, casting, enemy}) {
     const crit = {rate: data.base_stats.crit_rate || 0, multiplier: data.base_stats.crit_multiplier || 1};
     const blow_protection = build.blow_protection === "defense" ? get_blow_defense(enemy) : get_enemy_magic_resistance(data, enemy);
-    const blow = assumptions.blow_hit_chance * get_expected_hit(build.blow_power, blow_protection, crit);
+    const blow_multiplier = get_weakness_multiplier(data, assumptions, enemy, build.blow_protection === "defense" ? "sword" : null);
+    const blow = assumptions.blow_hit_chance * get_expected_hit(build.blow_power * blow_multiplier, blow_protection, crit);
     if(!casting) {
         return build.speed * blow;
     }
@@ -299,7 +318,8 @@ function get_damage_per_minute({data, assumptions, build, casting, enemy}) {
         const spell = data.spells[spell_id];
         const targets = spell.all_targets ? assumptions.group_size : Math.min(spell.target_count || 1, assumptions.group_size);
         const protection = spell.ignores_resistance ? 0 : get_enemy_magic_resistance(data, enemy);
-        total += casting.casts[spell_id] * targets * get_expected_hit(build.spell_power * spell.damage_power, protection, crit);
+        const multiplier = get_weakness_multiplier(data, assumptions, enemy, spell.element);
+        total += casting.casts[spell_id] * targets * get_expected_hit(build.spell_power * spell.damage_power * multiplier, protection, crit);
     });
     return build.speed * total / casting.actions;
 }
@@ -424,7 +444,13 @@ function simulate_combat_balance({data, assumptions = {}}) {
             healing[kind] = {mend, consumable, ratio: mend / consumable};
         });
 
-        classes.push({id: class_id, index: class_index, share, median_defense, median_health, builds, per_enemy, ratios, healing});
+        //each kind of damage over the farmable enemies of the class (B7): the geometric mean of its multiplier
+        const weakness_spread = {};
+        (data.damage_kinds || []).forEach(kind => {
+            weakness_spread[kind] = get_geometric_mean(enemies.map(enemy => get_weakness_multiplier(data, {...assumptions, weaknesses: true}, enemy, kind)));
+        });
+
+        classes.push({id: class_id, index: class_index, share, median_defense, median_health, builds, per_enemy, ratios, healing, weakness_spread});
 
         if(class_index < assumptions.first_checked_class) {
             return;
@@ -441,6 +467,7 @@ function simulate_combat_balance({data, assumptions = {}}) {
             check(class_id, "actions_per_spell", "wand", builds.wand.actions_per_spell);
         }
         check(class_id, "hybrid", "hybrid", ratios.hybrid.average);
+        Object.keys(weakness_spread).forEach(kind => check(class_id, "weakness_spread", kind, weakness_spread[kind]));
     });
     return {assumptions, classes, checks};
 }
@@ -467,6 +494,12 @@ function format_combat_balance_report(result) {
             round(healing.wand?.ratio),
         ].join(" | "));
     });
+    //the mean multiplier of each kind of damage over each class's enemies (weaknesses, B7)
+    const kinds = Object.keys(result.classes[0]?.weakness_spread || {});
+    if(kinds.length) {
+        lines.push(`weaknesses | ${kinds.join(" | ")}`);
+        result.classes.forEach(entry => lines.push([entry.id, ...kinds.map(kind => round(entry.weakness_spread[kind]))].join(" | ")));
+    }
     const failed = result.checks.filter(entry => !entry.ok);
     lines.push(`goals met: ${result.checks.length - failed.length}/${result.checks.length}`);
     failed.forEach(entry => lines.push(`  ${entry.class_id} ${entry.build} ${entry.goal}: ${round(entry.value)} (goal ${entry.range[0]}–${entry.range[1]})`));

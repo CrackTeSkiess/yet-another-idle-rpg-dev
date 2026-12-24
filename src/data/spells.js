@@ -14,6 +14,8 @@
     cast_condition: when the loadout may cast it (cast_conditions below)
     required: one condition object (see conditions.js), besides knowing the spell, to cast it; required_text (a translation key) says
               what it needs, shown while it isn't met
+    element: fire, frost or lightning (damage_kinds in enemy_weaknesses.js): the kind of its damage, against the weaknesses of creatures
+            (docs/bestiary.md, B7); fire also stops their regeneration for a while; none: raw mana, no weakness counts
     damage: {power, target_count, all_targets, modifiers}: magic damage, spell power × power, reduced by the target's magic_resistance;
             target_count opponents (the last ones still standing), or all of them; modifiers: [{conditions, multiplier, text}], applied
             when their conditions are met (e.g. the weather, as in the weather condition), text being a translation key; ignores_resistance:
@@ -40,7 +42,7 @@ const cast_conditions = {
 class Spell {
     constructor({id, name, description, school, combat = false, utility = false, mana_cost, drains_mana = false, cooldown = 0, recast_minutes = 0,
                  cast_condition = cast_conditions.always, required = null, required_text = null, damage = null, heal = null, heals_wounds = 0,
-                 cleanse = false, effect = null, enemy_effect = null, caster_effect = null, xp = 1}) {
+                 cleanse = false, effect = null, enemy_effect = null, caster_effect = null, xp = 1, element = null}) {
         this.id = id;
         this.name = name;
         this.description = description;
@@ -62,6 +64,7 @@ class Spell {
         this.enemy_effect = enemy_effect;
         this.caster_effect = caster_effect;
         this.xp = xp;
+        this.element = element;
     }
 
     /**
@@ -147,6 +150,7 @@ spells["Frost lance"] = new Spell({
     name: "spell frost lance name",
     description: "spell frost lance desc",
     school: "Elementalism",
+    element: "frost",
     combat: true,
     mana_cost: 15,
     cooldown: 3,
@@ -159,6 +163,7 @@ spells["Chain lightning"] = new Spell({
     name: "spell chain lightning name",
     description: "spell chain lightning desc",
     school: "Elementalism",
+    element: "lightning",
     combat: true,
     mana_cost: 27,
     cooldown: 4,
@@ -171,6 +176,7 @@ spells["Firestorm"] = new Spell({
     name: "spell firestorm name",
     description: "spell firestorm desc",
     school: "Elementalism",
+    element: "fire",
     combat: true,
     mana_cost: 50,
     cooldown: 6,

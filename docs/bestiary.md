@@ -387,7 +387,7 @@ Each phase is one pull request with its tests, docs and changelog.
 | B4 | classes D and C: 9 creatures, Canyon ledges |
 | B5 | classes B and A: 12 creatures, High pass, Writhing depths, Eyrie, Sunken grove, the B and A healing potions |
 | B6 | class S: 8 creatures, Crater heart, Drowned hollow, Wyrm's roost, the S potion; achievements, contracts, omen, books, balance pass |
-| B7 (optional) | weaknesses: each family against weapon types and spell elements (fire, frost, lightning), shown at "Mastered" |
+| B7 | weaknesses: each family against weapon types and spell elements (fire, frost, lightning), shown at "Mastered" |
 
 ## Done (B1)
 
@@ -646,3 +646,74 @@ Each phase is one pull request with its tests, docs and changelog.
   - Souls: eight more S kinds at full value made an S soul come at 2160 h. The S threshold went from 26M to 34.5M, which gives 3180 h
     again. B and A stay at 180 and 480 h, and the first A and S kills come at 220 and 480 h.
 - **Saves**: nothing new is saved. The achievements come from the kill counts, the zones from the clears, the antiquarian has no state.
+
+## Done (B7)
+
+- **Weaknesses** (`src/enemy_weaknesses.js`):
+  - Eight kinds of damage (`damage_kinds`):
+    - the five weapon types whose blows are physical: sword, spear, axe, hammer, dagger;
+    - the three elements: fire, frost, lightning.
+    - A wand's or a staff's blows are magic and have no kind. Spells without an element (Spark, Starfall, Unravel) have none either.
+  - `family_weaknesses`: each family is weak to two kinds and resists one or two.
+  - The hero's hits deal ×`config.weakness_damage_multiplier` (1.25) where the creature is weak, and ×`config.resistance_damage_multiplier`
+    (0.8) where it resists (`get_weakness_multiplier()`).
+    - It's applied in `Combat.doCombatAction()`, story fights too: it's the creature's nature.
+    - Enemies' blows aren't affected.
+
+  | Family | Weak to | Resists |
+  |---|---|---|
+  | Beast | spears, fire | hammers |
+  | Bird | swords, lightning | hammers |
+  | Reptile | axes, frost | daggers |
+  | Insect | hammers, fire | spears |
+  | Aquatic | spears, lightning | fire |
+  | Fabled beast | axes, daggers | lightning |
+  | Dragon | spears, frost | daggers, fire |
+  | Human | axes, daggers | spears |
+  | Eldritch | daggers, fire | swords |
+  | Construct | hammers, lightning | swords, daggers |
+  | Spirit | frost, lightning | spears, axes |
+  | Undead | hammers, fire | frost, lightning |
+
+- **Creatures that differ** from their family (`Enemy.weaknesses`, `{kind: "weak" | "resists" | "neutral"}`, only where they differ):
+  - Mountain troll: weak to fire, like trolls of the tales.
+  - Hydra: weak to fire (it sears the necks), unlike other dragons.
+  - Ember phoenix: resists fire.
+  - Kelpie: weak to lightning, a water horse.
+  - Starmetal scarab: weak to lightning (its metal shell).
+  - Miasma wraith: weak to fire.
+  - Snow leopard: resists frost.
+  - Star wisp: resists lightning.
+- **Spell elements** (`Spell.element`): Frost lance is frost, Chain lightning lightning, Firestorm fire. The Magic tab says "magic damage of
+  frost" or "of fire (stops regeneration)".
+- **Fire stops regeneration**: a hit of fire on a creature that regenerates stops its healing for its next
+  `enemy_traits.regenerates.fire_stop_actions` (3) actions. The fight shows "Seared!". `Combat.seared_actions` counts them.
+  - This mostly concerns the rat king, the mountain troll and the hydra.
+- **Knowledge** (`bestiary_knowledge.js`):
+  - Mastering a creature (200 kills) teaches what its family is weak to and resists, and the creature's own differences
+    (`is_family_weakness_known()`, `get_weakness_knowledge()`).
+  - The other creatures of the family then show the family's weaknesses, "???" entries too, unless they differ: those say that their
+    weaknesses aren't those of their family until they are mastered.
+  - The family counts on top of the bestiary give a known family's weaknesses in their tooltip.
+  - Mastering a creature redraws the tooltips of its family.
+  - An observed creature whose family is unknown says how to learn them.
+- **Balance**:
+  - The combat model (`combat_balance.js`) counts the weaknesses for the sword's blows and the spells' elements (assumption
+    `weaknesses`, on by default).
+  - A new goal, `weakness_spread`, keeps the geometric mean of each kind's multiplier over each class's farmable enemies between 0.85 and
+    1.2, from E to S (48 checks). No weapon or element answers a whole class, and none is useless there.
+  - The table was tuned so that the sword (the model's weapon) and frost (the wand's main spell) stay close in every class.
+    - Insects resist spears, not swords: a sword-resistant insect guardian made the armoured goal fail.
+    - Fabled beasts aren't both weak to swords and resistant to frost, which made the wand lose 35% against them.
+    - Humans are weak to axes rather than swords, which kept E's wand above 0.9.
+  - All 92 goals hold, and the 44 older ones also hold with `weaknesses: false`.
+  - The report lists each kind's mean per class. The most marked:
+    - beasts make spears and fire strong in F (×1.17, ×1.22) and hammers weak (×0.84);
+    - reptiles make axes and frost strong in A (×1.18, ×1.13).
+- **Verifier**:
+  - Every family has an entry with a weakness and a resistance, of known kinds and levels.
+  - The kinds are elements or weapon types, and every weapon type but wand and staff is a kind.
+  - A creature's own entries must differ from its family's.
+  - A spell's element is an element, on a damage spell.
+  - It also checks the two multipliers and `fire_stop_actions`.
+- **Saves**: nothing new is saved. The knowledge comes from the kill counts.
