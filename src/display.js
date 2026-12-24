@@ -908,6 +908,9 @@ function create_item_tooltip_content({item, options={}, is_trade = false}) {
     if(item.heals_wounds) {
         item_tooltip += `<br><br>Closes ${item.heals_wounds > 1 ? item.heals_wounds + " wounds" : "one wound"}`;
     }
+    if(item.cleanses) {
+        item_tooltip += "<br><br>Washes away venoms, curses and other harmful effects";
+    }
 
     if (item.item_type === "BOOK") {
         if(!item.isFinished()) {

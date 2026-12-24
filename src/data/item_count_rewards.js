@@ -125,6 +125,31 @@ const claimed_item_count_rewards = {};
             recipes: [{category: "cooking", subcategory: "items", recipe_id: "Catoblepas steak"}],
         },
     };
+    //the reagents of docs/bestiary.md, B5
+    item_count_rewards["unicorn hair"] = {
+        item_id: "Unicorn hair",
+        count: 1,
+        message: "The unicorn hair stays clean whatever you touch with it. Left to soak, it might wash a draught clean of any venom",
+        rewards: {
+            recipes: [{category: "alchemy", subcategory: "items", recipe_id: "Unicorn draught"}],
+        },
+    };
+    item_count_rewards["troll blood"] = {
+        item_id: "Troll blood",
+        count: 3,
+        message: "A cut on your finger closes as soon as the troll blood touches it. Thinned with bloodroot, it would make a healing potion like no other",
+        rewards: {
+            recipes: [{category: "alchemy", subcategory: "items", recipe_id: "Troll-blood draught"}],
+        },
+    };
+    item_count_rewards["lindworm blood"] = {
+        item_id: "Lindworm blood",
+        count: 3,
+        message: "The lindworm blood is still hot in its flask. Tempered with bloodroot, it would make a tonic for the hardest fights",
+        rewards: {
+            recipes: [{category: "alchemy", subcategory: "items", recipe_id: "Dragonblood tonic"}],
+        },
+    };
 })();
 
 export { item_count_rewards, claimed_item_count_rewards };

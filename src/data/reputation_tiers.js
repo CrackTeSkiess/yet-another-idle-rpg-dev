@@ -86,7 +86,9 @@ const reputation_tiers = {
             rewards: {achievements: ["Friend of the tribe"]},
         },
         {
-            message: "The tribe tells stories about you by the fire",
+            //docs/bestiary.md, B5: the hunters show the way to the Sunken grove (replayed on load, like the other tier unlocks)
+            message: "The tribe tells stories about you by the fire. Their hunters show you the way to a sunken grove they never enter themselves",
+            rewards: {locations: [{location: "Sunken grove"}]},
         },
         {
             message: "The tribe would follow you into the deepest swamp",

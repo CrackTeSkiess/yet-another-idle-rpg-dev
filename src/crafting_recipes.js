@@ -2881,6 +2881,38 @@ function get_recipe_xp_value({category, subcategory, recipe_id, material_count, 
         recipe_level: [20,30],
         recipe_skill: "Alchemy",
     });
+    //docs/bestiary.md, B5: the healing potions of classes B and A, and the unicorn draught; unlocked by holding their reagents
+    //(data/item_count_rewards.js)
+    alchemy_recipes.items["Troll-blood draught"] = new ItemRecipe({
+        name: "Troll-blood draught",
+        is_unlocked: false,
+        recipe_type: "usable",
+        materials: [{material_id: "Troll blood", count: 1}, {material_id: "Bloodroot", count: 4}, {material_id: "Silver thistle", count: 2}, {material_id: "Glass phial", count: 1}],
+        result: {result_id: "Troll-blood draught", count: 1},
+        success_chance: [0.1,1],
+        recipe_level: [28,38],
+        recipe_skill: "Alchemy",
+    });
+    alchemy_recipes.items["Dragonblood tonic"] = new ItemRecipe({
+        name: "Dragonblood tonic",
+        is_unlocked: false,
+        recipe_type: "usable",
+        materials: [{material_id: "Lindworm blood", count: 1}, {material_id: "Bloodroot", count: 4}, {material_id: "Silver thistle", count: 2}, {material_id: "Glass bottle", count: 1}],
+        result: {result_id: "Dragonblood tonic", count: 1},
+        success_chance: [0.1,1],
+        recipe_level: [36,46],
+        recipe_skill: "Alchemy",
+    });
+    alchemy_recipes.items["Unicorn draught"] = new ItemRecipe({
+        name: "Unicorn draught",
+        is_unlocked: false,
+        recipe_type: "usable",
+        materials: [{material_id: "Unicorn hair", count: 1}, {material_id: "Silver thistle", count: 2}, {material_id: "Glass phial", count: 1}],
+        result: {result_id: "Unicorn draught", count: 1},
+        success_chance: [0.1,1],
+        recipe_level: [20,30],
+        recipe_skill: "Alchemy",
+    });
     alchemy_recipes.items["Moonlight balm"] = new ItemRecipe({
         name: "Moonlight balm",
         is_unlocked: false,

@@ -317,11 +317,11 @@ Counts: F 12 (6 new), E 12 (10 new), D 12 (3 new and the unicorn placed), C 12 (
 | Canyon ledges | Carya Canyon | C | crossing the Precarious tree bridge | leucrotas (night), bonnacons |
 | High pass | Mountain camp | B | 3 clears of the Alpine meadow | mountain trolls, wyverns |
 | Writhing depths | Nearby cave | B | 3 clears of the Writhing tunnel | eyeless crawlers, whispering masses, wall rats |
-| Eyrie | High pass | A | 3 clears of the High pass | gryphons, manticores |
+| Eyrie | Mountain camp (past the High pass) | A | 3 clears of the High pass | gryphons, manticores |
 | Sunken grove | Swampland tribe | A | Swamp reputation 600 (the chief's trial, left for later in `docs/gameplay.md`) | cockatrices, lindworms |
 | Crater heart | Starfall crater | S | 3 clears of the Crater floor | star-eater worms, ember phoenixes |
 | Drowned hollow | Hollow of ages | S | 2 clears of the Silken galleries | the hydra |
-| Wyrm's roost | Eyrie | S | 3 clears of the Eyrie and guild rank A | the elder wyrm |
+| Wyrm's roost | Mountain camp (past the Eyrie) | S | 3 clears of the Eyrie and guild rank A | the elder wyrm |
 
 - Openings go through `rewards_with_clear_requirement` (replayed on load), so older saves get them.
 - The Writhing depths are the first step of the magic dungeon of `docs/magic.md` ("Later"). The "Dungeon entrance" in the town is
@@ -522,4 +522,43 @@ Each phase is one pull request with its tests, docs and changelog.
   still hold (38 of 38), with the same C ratios as before. The Forest clearing's daytime spawns deal about 6% more damage per second
   than boars alone. The soul model moves a little, as new monsters of a class make it faster (decay is per kind): S soul at about
   3180 h (3240 before), first S kill at about 514 h (536); the thresholds are left as they are.
+- **Saves**: nothing new is saved.
+
+## Done (B5)
+
+- **Twelve creatures of classes B and A** (`src/enemies.js`, after the B4 creatures): the tables above, each with a description, its
+  habits, its family and its traits, inside the band of its sub-tier (the bands count attack × blows, so the amphisbaena bites twice
+  for 290). Classes B and A now hold 12 creatures each, 11 of them farmable (13 in the bestiary headers, the guardian included).
+- **Zones** (`src/data/locations.js`):
+  - "High pass", off the Mountain camp (180 minutes): mountain trolls and wyverns (weight 0.6), opened by 3 clears of the Alpine meadow.
+  - "Eyrie", also off the Mountain camp (240 minutes, "past the high pass": a combat zone can't lead to another one, and a hub would
+    have been a place with nothing else in it): manticores and gryphons (0.6), opened by 3 clears of the High pass. The Wyrm's roost of
+    B6 will sit there too.
+  - "Writhing depths", off the Nearby cave: eyeless crawlers, whispering masses and wall rats (0.5 each), opened by 3 clears of the
+    Writhing tunnel. It's the first step of the magic dungeon of `docs/magic.md` ("Later").
+  - "Sunken grove", off the Swampland tribe: cockatrices and lindworms (0.6), shown by the tribe's hunters at Swamp reputation 600 (the
+    third tier's reward in `data/reputation_tiers.js`; the chief's trial of `docs/gameplay.md` is still for later).
+  - Each has 50 groups, 8000 xp on the first clear and 3000 after at B, 18000 and 6000 at A. Clear counts and reached tiers are replayed
+    on load, so older saves get the zones they had earned.
+- **Spawns in existing zones**: a wolverine in the Bears' den (0.4), an amphisbaena group in the Bramble path, the lake serpent at the
+  Water's edge in the rain (0.3), and two star wisps among the Crater floor's groups at night. The lake serpent and the star wisp are
+  not farming targets.
+- **Items and effects**: Manticore spine (900, a trophy), Troll blood (200) and Lindworm blood (350), reagents. Five venoms, all
+  poisons (amphisbaena 20 health a minute, wyvern 30 and a slower swing, cockatrice 40, manticore 60 and a weaker hand, lindworm 70),
+  and the cockatrice's glance, a curse that slows the swing and the legs (×0.7) for ten minutes. The whispering mass and the star wisp
+  strike with magic and have their own magic resistance (300 and 900).
+- **Potions** (`src/crafting_recipes.js`, unlocked by holding their reagents, `data/item_count_rewards.js`):
+  - "Troll-blood draught" (troll blood, bloodroot, silver thistle, a phial; Alchemy 28–38): 50 health a minute and 4% of max health,
+    for 10 minutes;
+  - "Dragonblood tonic" (lindworm blood, bloodroot, silver thistle, a bottle; 36–46): 70 and 5%;
+  - "Unicorn draught" (the unicorn hair of B2, silver thistle, a phial; 20–30): a `UsableItem` with `cleanses` washes away the harmful
+    effects (tagged `debuff`) when used, like the Purge spell (`use_item()`), and this one leaves a weak antipoison for an hour.
+- **Balance**:
+  - The combat model checks the healing goal at B and A now (`healing_checked_classes` from E to A, with the two potions), so 42 goals:
+    all hold. Mend against the draught and the tonic: 1.12 and 0.98 at B (wand, staff), 1.07 and 0.93 at A.
+  - The median defenses stay at 400 (B) and 600 (A). Low-defense creatures and magic resistance make spells weaker than blows, so the
+    B− creatures sit at the top of their band (200) and the whispering mass's resistance is 300: B's average ratio is 0.95 (it was 1.00).
+  - Souls: twelve more kinds at full value made the B, A and S souls come at 120, 300 and 2820 h (180, 480 and 3180 before). The soul
+    thresholds of B, A and S went from 320k, 2.5M and 23.5M to 450k, 3.5M and 26M, which gives 180, 480 and 3180 h again; the first A
+    and S kills come at 220 and 480 h (222 and 514 before).
 - **Saves**: nothing new is saved.
