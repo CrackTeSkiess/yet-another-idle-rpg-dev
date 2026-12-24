@@ -942,7 +942,10 @@ There's another gate on the wall in front of you, but you have a strange feeling
     locations["Bandit camp"] = new CombatZone({
         //docs/bestiary.md, B3: class E, opened by 2 clears of the Deep forest
         description: "A camp of tents and stolen carts hidden off the forest road, where a band of robbers waits for travellers",
-        enemies_list: [{enemy: "Highway bandit", weight: 2}, "Bandit archer"],
+        enemies_list: [{enemy: "Highway bandit", weight: 2}, "Bandit archer",
+            //docs/bestiary.md, B6: crows pick at the camp's leftovers, day and night (so that class F has ten farmable creatures)
+            {enemy: "Carrion crow", weight: 0.4},
+        ],
         enemy_groups_list: [{enemies: ["Bandit chief", "Highway bandit", "Bandit archer"]}],
         predefined_lineup_on_nth_group: 5, //the chief comes out every fifth group
         types: [{type: "open", stage: 1, xp_gain: 2}],
@@ -1276,7 +1279,10 @@ There's another gate on the wall in front of you, but you have a strange feeling
 
     locations["Miasma meadow"] = new CombatZone({
         description: "A beautiful, sunlit meadow opens in the middle of the dark woods. The plants that grow here are deathly poisonous, and the creatures that graze on them are just as deadly",
-        enemies_list: ["Catoblepas"],
+        enemies_list: ["Catoblepas",
+            //docs/bestiary.md, B6: wraiths gather out of the fumes at night
+            {enemy: "Miasma wraith", weight: 0.5, conditions: {hours: {from: 20, to: 4}}},
+        ],
         enemy_count: 50,
         is_unlocked: false,
         enemy_stat_variation: 0.2,
@@ -1335,12 +1341,40 @@ There's another gate on the wall in front of you, but you have a strange feeling
         },
         rewards_with_clear_requirement: [
             {
+                //docs/bestiary.md, B6
+                required_clear_count: 3,
+                messages: ["With fewer scarabs on the veins, you notice the heat rising from a rift in the crater floor. Far below, something still burns"],
+                locations: [{location: "Crater heart"}],
+            },
+            {
                 required_clear_count: 5,
                 locations: [{location: "Fight the starfall colossus"}],
             }
         ],
     });
     locations["Starfall crater"].connected_locations.push({location: locations["Crater floor"], travel_time: 30});
+
+    //docs/bestiary.md, B6: class S, under the crater floor
+    locations["Crater heart"] = new CombatZone({
+        description: "A rift under the crater floor, down to where the fallen star still glows. The rock is warm to the touch, worms of star metal bore through it, and phoenixes nest in the heat",
+        enemies_list: ["Star-eater worm", {enemy: "Ember phoenix", weight: 0.6}],
+        enemy_count: 50,
+        enemy_group_size: [1,2],
+        is_unlocked: false,
+        enemy_stat_variation: 0.2,
+        name: "Crater heart",
+        types: [{type: "open", stage: 2, xp_gain: 7}, {type: "perilous", stage: 2, xp_gain: 7}],
+        parent_location: locations["Starfall crater"],
+        leave_text: "Climb back out of the rift",
+        first_reward: {
+            xp: 35000,
+        },
+        repeatable_reward: {
+            xp: 9000,
+        },
+        temperature_modifier: 12,
+    });
+    locations["Starfall crater"].connected_locations.push({location: locations["Crater heart"], custom_text: "Climb down into the [Crater heart]", travel_time: 60, travel_time_skills: ["Climbing"]});
 
     locations["Fight the starfall colossus"] = new ChallengeZone({
         description: "At the very heart of the crater, the ground itself gets up: a scarab of solid star metal, as large as a house",
@@ -1378,7 +1412,10 @@ There's another gate on the wall in front of you, but you have a strange feeling
 
     locations["Giants' boneyard"] = new CombatZone({
         description: "A field of bones so large that you walk between ribs like between trees. Something has been gnawing on them for a very long time",
-        enemies_list: ["Bone gnawer"],
+        enemies_list: ["Bone gnawer",
+            //docs/bestiary.md, B6: at night, some of the bones get up
+            {enemy: "Boneyard revenant", weight: 0.6, conditions: {hours: {from: 20, to: 4}}},
+        ],
         enemy_count: 50,
         enemy_group_size: [1,2],
         is_unlocked: true,
@@ -1405,7 +1442,10 @@ There's another gate on the wall in front of you, but you have a strange feeling
 
     locations["Nightmane pasture"] = new CombatZone({
         description: "A wide cavern where no light ever reaches. Pale grass grows here somehow, and the nightmanes that graze on it hunt anything else that comes in",
-        enemies_list: ["Nightmane"],
+        enemies_list: ["Nightmane",
+            //docs/bestiary.md, B6
+            {enemy: "Hart of ages", weight: 0.6},
+        ],
         enemy_count: 50,
         enemy_group_size: [1,2],
         is_unlocked: false,
@@ -1424,7 +1464,10 @@ There's another gate on the wall in front of you, but you have a strange feeling
 
     locations["Silken galleries"] = new CombatZone({
         description: "Narrow tunnels lined with webs that look as fresh as if they were spun yesterday, though the husks caught in them are older than any kingdom",
-        enemies_list: ["Aeon weaver"],
+        enemies_list: ["Aeon weaver",
+            //docs/bestiary.md, B6
+            {enemy: "Timeworn sentinel", weight: 0.5},
+        ],
         enemy_count: 50,
         enemy_group_size: [1,2],
         is_unlocked: false,
@@ -1442,12 +1485,38 @@ There's another gate on the wall in front of you, but you have a strange feeling
         },
         rewards_with_clear_requirement: [
             {
+                //docs/bestiary.md, B6
+                required_clear_count: 2,
+                messages: ["Behind a curtain of silk, one gallery slopes down into black water. Something breathes down there, with more than one throat"],
+                locations: [{location: "Drowned hollow"}],
+            },
+            {
                 required_clear_count: 5,
                 locations: [{location: "Fight the first weaver"}],
             }
         ],
     });
     locations["Hollow of ages"].connected_locations.push({location: locations["Silken galleries"], travel_time: 90});
+
+    //docs/bestiary.md, B6: class S, the hydra's lair
+    locations["Drowned hollow"] = new CombatZone({
+        description: "A flooded cave at the bottom of the hollow, where the water is as still as glass and as black as ink. The hydra lies in it, and the bones on the shore are not all a giant's",
+        enemies_list: ["Hydra"],
+        enemy_count: 40,
+        is_unlocked: false,
+        enemy_stat_variation: 0.2,
+        name: "Drowned hollow",
+        types: [{type: "dark", stage: 2, xp_gain: 7}, {type: "wet", stage: 1, xp_gain: 3}],
+        parent_location: locations["Hollow of ages"],
+        leave_text: "Wade back to the hollow",
+        first_reward: {
+            xp: 35000,
+        },
+        repeatable_reward: {
+            xp: 9000,
+        },
+    });
+    locations["Hollow of ages"].connected_locations.push({location: locations["Drowned hollow"], custom_text: "Wade into the [Drowned hollow]", travel_time: 120});
 
     locations["Fight the first weaver"] = new ChallengeZone({
         //two phases, in order; leaving between them starts the fight over
@@ -1724,7 +1793,10 @@ There's another gate on the wall in front of you, but you have a strange feeling
     locations["Town sewers"] = new CombatZone({
         //docs/bestiary.md, B3: class E, open once the hero reaches the Slums
         description: "Brick tunnels under the town, knee-deep in foul water. Something big moves in it, and the rats keep their distance from it",
-        enemies_list: [{enemy: "Giant leech", weight: 2}, "Wolf rat"],
+        enemies_list: [{enemy: "Giant leech", weight: 2}, "Wolf rat",
+            //docs/bestiary.md, B6: stray dogs come down from the slums to scavenge (so that class F has ten farmable creatures)
+            {enemy: "Stray dog", weight: 0.4},
+        ],
         enemy_groups_list: [{enemies: ["Rat king", "Wolf rat", "Wolf rat", "Wolf rat"]}],
         predefined_lineup_on_nth_group: 5, //the rat king comes out every fifth group
         types: [{type: "narrow", stage: 1, xp_gain: 2}, {type: "dark", stage: 1, xp_gain: 2}],
@@ -1841,6 +1913,8 @@ There's another gate on the wall in front of you, but you have a strange feeling
                     + `functions as a private museum. There are paintings, furniture, ancient weapons and armors, as well as some things you cannot even recognize.`,
         name: "Antique store",
         is_unlocked: true,
+        npcs: ["antiquarian"], //docs/bestiary.md, B6: old books, the field guide among them
+        market_region: "Town",
         getBackgroundNoises: function() {
             let noises = [
                 "*Clock ticking*"
@@ -2250,7 +2324,9 @@ There's another gate on the wall in front of you, but you have a strange feeling
     locations["Rocky ledge"] = new CombatZone({
         //docs/bestiary.md, B3: class E, open from the Mountain path
         description: "A narrow shelf of rock above the path, littered with old bones. The lynxes watch it from above, and the eagles from higher still",
-        enemies_list: ["Mountain lynx", {enemy: "Cliff eagle", weight: 1, conditions: {hours: {from: 4, to: 20}}}],
+        //docs/bestiary.md, B6: the eagles nest on the ledge, so a few are there at any hour, and more hunt by day (class E's tenth
+        //farmable creature)
+        enemies_list: ["Mountain lynx", {enemy: "Cliff eagle", weight: 0.4}, {enemy: "Cliff eagle", weight: 0.6, conditions: {hours: {from: 4, to: 20}}}],
         types: [{type: "narrow", stage: 1, xp_gain: 2}, {type: "open", stage: 1, xp_gain: 2}],
         enemy_count: 30,
         enemy_group_size: [1,2],
@@ -2429,9 +2505,40 @@ There's another gate on the wall in front of you, but you have a strange feeling
         repeatable_reward: {
             xp: 6000,
         },
+        rewards_with_clear_requirement: [
+            {
+                //docs/bestiary.md, B6
+                required_clear_count: 3,
+                messages: ["Above the eyrie, on the highest ledge of the mountain, something huge and grey is breathing in its sleep. The gryphons never fly over it"],
+                locations: [{location: "Wyrm's roost"}],
+            }
+        ],
         temperature_modifier: -6,
     });
     locations["Mountain camp"].connected_locations.push({location: locations["Eyrie"], custom_text: "Climb past the high pass to the [Eyrie]", travel_time: 240, travel_time_skills: ["Climbing", "Running"]});
+
+    //docs/bestiary.md, B6: class S, the elder wyrm's ledge; the guild keeps it to adventurers of rank A (data/guilds.js)
+    locations["Wyrm's roost"] = new CombatZone({
+        description: "The highest ledge of the mountain, above the clouds, scattered with grey scales the size of shields. The elder wyrm sleeps here, and wakes for anyone who comes",
+        enemies_list: ["Elder wyrm"],
+        enemy_count: 30,
+        is_unlocked: false,
+        enemy_stat_variation: 0.2,
+        name: "Wyrm's roost",
+        types: [{type: "open", stage: 2, xp_gain: 7}, {type: "thin air", stage: 2, xp_gain: 7}, {type: "perilous", stage: 2, xp_gain: 7}],
+        parent_location: locations["Mountain camp"],
+        leave_text: "Climb back down, as quietly as you can",
+        first_reward: {
+            xp: 40000,
+        },
+        repeatable_reward: {
+            xp: 10000,
+        },
+        start_conditions: {guild_ranks: {Adventurer: 5}},
+        unlock_text: "The guild has heard of the wyrm's ledge, and put a warning at the camp: only adventurers of rank A may climb that high",
+        temperature_modifier: -8,
+    });
+    locations["Mountain camp"].connected_locations.push({location: locations["Wyrm's roost"], custom_text: "Climb past the eyrie to the [Wyrm's roost]", travel_time: 300, travel_time_skills: ["Climbing", "Running"]});
 	
     locations["Downstream from the village"] = new SafeLocation({       //start of the new content
         connected_locations: [{location: locations["Village"], custom_text: "Make the long hike back to the [Village]", travel_time: 2160}], 

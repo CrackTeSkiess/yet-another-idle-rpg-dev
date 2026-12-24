@@ -210,6 +210,17 @@ class ActiveEffect {
         },
         tags: {"buff": true, "medicine": true},
     });
+    effect_templates["Phoenix draught"] = new ActiveEffect({
+        //the healing of class S (docs/bestiary.md, B6)
+        name: "Phoenix draught",
+        effects: {
+            stats: {
+                health_regeneration_flat: {flat: 90},
+                health_regeneration_percent: {flat: 6},
+            }
+        },
+        tags: {"buff": true, "medicine": true},
+    });
     effect_templates["Weak healing balm"] = new ActiveEffect({
         name: "Weak healing balm",
         effects: {
@@ -697,6 +708,31 @@ class ActiveEffect {
         },
         tags: { "debuff": true, "poison": true },
         group_tags: {lindworm_venom: 1},
+    });
+    //class S (docs/bestiary.md, B6)
+    effect_templates["Weight of years"] = new ActiveEffect({
+        //the hart of ages: a moment of old age, a curse rather than a poison
+        name: "Weight of years",
+        description: "Your arms move like an old man's, slow and careful",
+        effects: {
+            stats: {
+                attack_speed: {multiplier: 0.75},
+            }
+        },
+        tags: { "debuff": true, "curse": true },
+        group_tags: {weight_of_years: 1},
+    });
+    effect_templates["Phoenix fire"] = new ActiveEffect({
+        //the ember phoenix's talons; a burn, not a poison, so poison resistance doesn't help
+        name: "Phoenix fire",
+        description: "Flames that cling to you and won't go out",
+        effects: {
+            stats: {
+                health_loss_flat: {flat: -80},
+            }
+        },
+        tags: { "debuff": true },
+        group_tags: {phoenix_fire: 1},
     });
 
     //zone guardians (see the guardians in enemies.js)

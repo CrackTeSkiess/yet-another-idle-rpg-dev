@@ -150,6 +150,15 @@ const claimed_item_count_rewards = {};
             recipes: [{category: "alchemy", subcategory: "items", recipe_id: "Dragonblood tonic"}],
         },
     };
+    //docs/bestiary.md, B6
+    item_count_rewards["phoenix ash"] = {
+        item_id: "Phoenix ash",
+        count: 3,
+        message: "The phoenix ash glows again each time you breathe on it. Stirred into a draught, it might bring a body back from the brink",
+        rewards: {
+            recipes: [{category: "alchemy", subcategory: "items", recipe_id: "Phoenix draught"}],
+        },
+    };
 })();
 
 export { item_count_rewards, claimed_item_count_rewards };

@@ -56,6 +56,13 @@ const enemy_traits = {
         description: "The first time it falls, it gets back up with 40% of its health",
         health_share: 0.4,
     },
+    heads: {
+        //the hydra (docs/bestiary.md, B6)
+        name: "Many heads",
+        description: "For each quarter of its health lost, another head bites: one more blow each time it attacks",
+        health_step: 0.25,
+        max_extra_heads: 3,
+    },
     unnatural: {
         name: "Unnatural",
         description: "Its presence is wrong: while it stands, your intuition is 10% lower (less with Strength of mind)",
@@ -96,6 +103,22 @@ function is_enraged(enemy) {
     }
     const stats = enemy.getFullStats();
     return stats.health > 0 && stats.health < enemy_traits.enrages.health_below * stats.max_health;
+}
+
+/**
+ * @param {Enemy} enemy
+ * @returns {Number} the blows its heads add to each attack: one for each quarter of its health lost (the "heads" trait)
+ */
+function get_extra_heads(enemy) {
+    if(!has_trait(enemy, "heads")) {
+        return 0;
+    }
+    const stats = enemy.getFullStats();
+    if(!(stats.max_health > 0) || stats.health <= 0) {
+        return 0;
+    }
+    const lost = 1 - stats.health / stats.max_health;
+    return Math.min(enemy_traits.heads.max_extra_heads, Math.floor(lost / enemy_traits.heads.health_step + 1e-9));
 }
 
 /**
@@ -150,5 +173,5 @@ function get_unnatural_intuition_multiplier(opponents, skill_share) {
     return 1 - enemy_traits.unnatural.intuition_penalty * (1 - Math.min(Math.max(skill_share, 0), 1));
 }
 
-export { enemy_traits, has_trait, get_pack_multiplier, is_enraged, get_shell_defense_bonus, get_flying_evasion_multiplier, heal_enemy,
+export { enemy_traits, has_trait, get_pack_multiplier, is_enraged, get_extra_heads, get_shell_defense_bonus, get_flying_evasion_multiplier, heal_enemy,
          get_unnatural_intuition_multiplier };

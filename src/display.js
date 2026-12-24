@@ -6485,6 +6485,13 @@ function update_bestiary_unknown_entries() {
         set_HTML(tooltip, `An unknown creature: you've never fought one.<br><br>Class: ${get_monster_class_label(enemy.rank)} (${monster_subtiers[get_monster_subtier(enemy.rank)].id} ${get_monster_class(enemy.rank).id})`
                           + (family ? `<br>Family: ${family.name}` : "")
                           + `<br>Lives in: ${habitats.map(habitat => describe_habitat(habitat, false)).join(", ")}`);
+        //a read book tells when the rare ones come out, before the hero meets one (docs/bestiary.md, B6)
+        if(enemy.book_note && is_book_read(enemy.book_note.book)) {
+            const tooltip_book = document.createElement("div");
+            tooltip_book.classList.add("bestiary_book_note");
+            tooltip_book.innerText = `${enemy.book_note.book}: ${translate(enemy.book_note.text)}`;
+            tooltip.appendChild(tooltip_book);
+        }
 
         entry_div.append(name_div, kill_counter, tooltip);
         if(!bestiary_unknown_divs[enemy.name]) {

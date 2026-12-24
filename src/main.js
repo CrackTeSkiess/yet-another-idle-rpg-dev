@@ -177,6 +177,7 @@ import { traders } from "./data/traders.js";
 import { dialogue_owners } from "./components/dialogue_component.js";
 import { delayed_rewards } from "./delayed_rewards.js";
 import { achievements } from "./data/achievements.js";
+import { get_earned_bestiary_achievements, knowledge_levels } from "./bestiary_knowledge.js";
 import interactableRegistry from "./data/interactables.js";
 
 fill_availability_methods();
@@ -1458,6 +1459,10 @@ function on_book_effects_changed(book_id) {
     Object.keys(enemy_killcount).filter(enemy_id => enemy_templates[enemy_id]?.book_note?.book === book_id).forEach(enemy_id => {
         update_bestiary_entry_tooltip(enemy_id);
     });
+    //the "???" entries of the creatures it tells about (docs/bestiary.md, B6)
+    if(Object.values(enemy_templates).some(enemy => enemy.book_note?.book === book_id)) {
+        update_bestiary_unknown_entries();
+    }
 }
 
 function get_current_book() {
@@ -2694,7 +2699,9 @@ function kill_target({target_index, fighter_index, is_target_an_attacker, do_que
     if(fighter.tags.main_character && target.add_to_bestiary && !is_target_an_attacker && !is_special_combat) {
         add_loop_souls(get_souls_for_kill({rank: target.rank, lifetime_kills: enemy_killcount[target.name] || 0}));
         //by_spell: the id of the spell that dealt the killing blow, if any (contracts that ask for kills by spells, data/contracts.js)
-        report_game_event("kill", {class_index: get_monster_class(target.rank).index, enemy: target.name, soul_pressure: target.soul_pressure || 0, by_spell},
+        //first_kill: that kind was never killed in any life (the "First sight" omen, docs/bestiary.md B6)
+        report_game_event("kill", {class_index: get_monster_class(target.rank).index, enemy: target.name, soul_pressure: target.soul_pressure || 0, by_spell,
+                                   first_kill: !enemy_killcount[target.name]},
                           {update_display: false});
         //the kind of monster that killed the hero at their last death: the first one killed since avenges them
         const vengeance = avenge_nemesis(target.name, get_soul_value(target.rank));
@@ -2716,6 +2723,10 @@ function kill_target({target_index, fighter_index, is_target_an_attacker, do_que
         } else {
             enemy_killcount[target.name] = 1;
             create_new_bestiary_entry(target.name);
+        }
+        //a new kind, or a kind newly studied, can complete an achievement of the bestiary (docs/bestiary.md, B6)
+        if(enemy_killcount[target.name] === 1 || enemy_killcount[target.name] === knowledge_levels.find(level => level.id === "studied").kills) {
+            grant_bestiary_achievements();
         }
     }
 
@@ -4847,11 +4858,21 @@ function get_omen_known_enemies() {
 }
 
 /**
+ * @returns {Array} [{name, class_index}] of the farmable bestiary monsters never killed in any life, for the "First sight" omen
+ */
+function get_omen_unknown_enemies() {
+    const farmable = new Set(Object.values(locations).filter(location => !location.is_challenge)
+                            .flatMap(location => location.get_farmable_enemy_ids?.() || []));
+    return [...farmable].filter(enemy_id => enemy_templates[enemy_id]?.add_to_bestiary && !enemy_killcount[enemy_id])
+                        .map(enemy_id => ({name: enemy_id, class_index: get_monster_class(enemy_templates[enemy_id].rank).index}));
+}
+
+/**
  * rerolls an omen of the next life, in the limbo
  * @param {Number} index 
  */
 function reroll_loop_omen(index) {
-    if(reroll_omen(index, {known_enemies: get_omen_known_enemies(), awakened: is_awakened()})) {
+    if(reroll_omen(index, {known_enemies: get_omen_known_enemies(), unknown_enemies: get_omen_unknown_enemies(), awakened: is_awakened()})) {
         update_limbo_screen();
         update_displayed_souls();
     }
@@ -4964,7 +4985,7 @@ function regress({cause = "hourglass", location_id = null, killer = null} = {}) 
     record_character_level(character.getCurrentLvl());
     close_loop({cause, character_level: character.getCurrentLvl(), playtime: game_stats.total_playtime, kills: game_stats.total_kills, location_id, killer,
                 skill_levels: get_skill_levels_by_category()});
-    draw_omens({known_enemies: get_omen_known_enemies(), awakened: is_awakened()});
+    draw_omens({known_enemies: get_omen_known_enemies(), unknown_enemies: get_omen_unknown_enemies(), awakened: is_awakened()});
     const save = create_save();
     if(!save) {
         //create_save() already reported the problem; don't leave the souls half-moved
@@ -5270,6 +5291,17 @@ function catch_up_mages_exam_unlocks() {
         const {locations: unlocked_locations, recipes: unlocked_recipes} = exam.repeatable_reward;
         process_rewards({rewards: {locations: unlocked_locations, recipes: unlocked_recipes}, inform_overall: false, only_unlocks: true, is_from_loading: true});
     });
+}
+
+/**
+ * gives the achievements of the bestiary (bestiary_knowledge.js) whose condition is met and that aren't finished yet; called on startup
+ * (kills are kept by a regression, and older saves may already have earned them) and when a kill completes one
+ */
+function grant_bestiary_achievements() {
+    const earned = get_earned_bestiary_achievements().filter(achievement_id => achievements[achievement_id] && !achievements[achievement_id].isFinished());
+    if(earned.length) {
+        process_rewards({rewards: {achievements: earned}, source_type: "bestiary", source_name: "bestiary"});
+    }
 }
 
 /**
@@ -8440,6 +8472,7 @@ function run() {
     update_displayed_mana();
     update_displayed_spells();
     grant_regression_achievements();
+    grant_bestiary_achievements();
     if(regression_state.is_in_limbo) {
         open_limbo();
     }

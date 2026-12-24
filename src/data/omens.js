@@ -8,7 +8,8 @@
     (before the death loss); the omens of a life are gone when it ends, fulfilled or not
 
     event: what moves an omen forward, reported by main.js with details:
-        kill ({class_index, enemy, soul_pressure}): a bestiary kill by the hero, outside of special combats
+        kill ({class_index, enemy, soul_pressure, first_kill}): a bestiary kill by the hero, outside of special combats; first_kill
+            when that kind was never killed in any life before (enemy_killcount, kept by a regression)
         clear ({class_index}): a combat zone cleared, not a story fight
         craft ({amount}), gather ({amount}), level ({level}): the hero's character level after a level up, and on waking up
         lingering: souls of the last death taken back
@@ -18,8 +19,8 @@
         end ({cause, kills}): the life ends, with the kills of the whole loop
     fail_event: an event that makes the omen fail for good (the "Unbroken" omen fails at the first wound)
     target: how much progress fulfils it; prepare(context) can override it and set details that the omen keeps
-            (context: {soul_index, highest_level, known_enemies: [{name, class_index}], lingering: {location_id} or null,
-            nemesis: {enemy} or null, awakened: Boolean})
+            (context: {soul_index, highest_level, known_enemies: [{name, class_index}], unknown_enemies: [{name, class_index}],
+            lingering: {location_id} or null, nemesis: {enemy} or null, awakened: Boolean})
     advance(omen, details): progress after the event
     start(omen, {character_level}): on waking up, before any event
     getParams(omen, {get_location_name}): params of the description (a translation key, like the name)
@@ -194,6 +195,17 @@ omens["Arcana"] = new Omen({
     event: "cast",
     target: 250,
     isAvailable: (context) => !!context.awakened,
+});
+
+omens["First sight"] = new Omen({
+    //docs/bestiary.md, B6: kinds never killed in any life; drawn while there are enough of them that can be farmed, up to one class
+    //above the soul's
+    name: "omen first sight name",
+    description: "omen first sight desc",
+    event: "kill",
+    target: 3,
+    advance: (omen, {first_kill}) => omen.progress + (first_kill ? 1 : 0),
+    isAvailable: (context) => (context.unknown_enemies || []).filter(enemy => enemy.class_index <= (context.soul_index || 0) + 1).length >= 3,
 });
 
 Object.keys(omens).forEach(omen_id => {

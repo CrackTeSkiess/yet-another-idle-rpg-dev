@@ -51,6 +51,8 @@ const config = {
     soul_first_kill_multiplier: 5, //bonus for the first kill of an enemy type ever, as a multiplier of its soul value
     soul_first_clear_multiplier: 20, //bonus for the first clear of a combat zone ever (story fights included), as a multiplier of the highest soul value among its enemies
     guardian_soul_multiplier: 100, //the same for zone guardians (classes C to S, data/locations.js), whose zones set it as their first_clear_soul_multiplier
+    bestiarist_studied_kinds: 50, //kinds of creatures studied (50 kills each, bestiary_knowledge.js) for the achievement "Bestiarist"
+    bestiary_min_per_class: 10, //the verifier wants at least this many farmable bestiary creatures in each monster class (docs/bestiary.md)
     soul_value_rank_multiplier: 1.4, //soul value of each sub-tier of the last class (S) above its lowest, as a multiplier (the other classes step towards the next one, data/monster_classes.js)
     //soul pressure: monsters of a class above the hero's soul class are stronger, once per class of difference;
     //monsters up to the free class never are, so a hero without souls can still go through that part of the game

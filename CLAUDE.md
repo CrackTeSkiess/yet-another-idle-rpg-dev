@@ -354,7 +354,7 @@ src/
   thresholds, upgrades or challenges. Soul decay is counted per monster kind, so new monsters of a class make that class faster:
   re-run the model after adding monsters too (the S threshold went from 15M to 18M when the Hollow of ages added three S monsters, and
   B, A and S went to 320k, 2.5M and 23.5M with the sub-tiers, which raised the souls of most monsters, then to 450k, 3.5M and 26M with
-  B5's twelve B and A creatures).
+  B5's twelve B and A creatures, and S to 34.5M with B6's eight S creatures).
   **Families** (`enemy_families` in `enemies.js`: beast, bird, reptile, insect, aquatic, fabled, dragon, human, eldritch, construct,
   spirit, undead): `Enemy.family`, required on bestiary enemies (the verifier checks it), shown in the bestiary tooltip. The bestiary
   list is grouped by class: `refresh_bestiary_layout()` sorts the entries by rank and rebuilds the `.bestiary_class_header`s
@@ -366,7 +366,8 @@ src/
   weather, world events, regression, flags; the verifier checks the keys and that each zone keeps an unconditional entry);
   `set_new_combat()` passes `get_context()`. `get_farmable_enemy_ids()` leaves out what only comes out at times (the unicorn, full moon
   nights on the Gentle mountain slope): the combat model and the omens use it. **Traits** (`src/enemy_traits.js`, `Enemy.traits`): pack,
-  flying, shell, regenerates, enrages, venomous (a name for its `on_hit`), drains, ambush, rises again, unnatural; `Combat` applies them
+  flying, shell, regenerates, enrages, venomous (a name for its `on_hit`), drains, ambush, rises again, heads (one more blow per quarter of
+  health lost, `get_extra_heads()`), unnatural; `Combat` applies them
   (`setAttackLoop()`, `doAttackLoop()`, `doCombatAction()`; unnatural through the hero's `enemy_traits` stat source,
   `updateUnnaturalPresence()`). `trait_conditions: {trait_id: conditions}` (spawn keys) makes a trait conditional: `get_next_enemies()`
   keeps it only when they hold with the context (the stag enrages in autumn). A shell gives ×1.5 defense against blows but not a hammer's nor magic, so the shelled creatures carry
@@ -390,6 +391,17 @@ src/
   depths" (Nearby cave, 3 clears of the Writhing tunnel) and "Sunken grove" (Swampland tribe, the Swamp reputation tier 600). Their healing
   potions (Troll-blood draught, Dragonblood tonic) let the combat model check healing from E to A; a `UsableItem` with `cleanses` (the
   Unicorn draught) removes the `debuff` effects when used, like the Purge spell.
+  B6 content: 8 S creatures in the Miasma meadow and Giants' boneyard (at night), Nightmane pasture and Silken galleries, and three zones:
+  "Crater heart" (Starfall crater, 3 clears of the Crater floor), "Drowned hollow" (Hollow of ages, 2 clears of the Silken galleries, the
+  hydra) and "Wyrm's roost" (Mountain camp, 3 clears of the Eyrie, and guild rank A through `start_conditions`); the "Phoenix draught" (holding
+  3 phoenix ash), so healing is checked from E to S. Every class holds 12 creatures, and the verifier wants `config.bestiary_min_per_class`
+  (10) farmable ones per class (non-guardian bestiary creatures of an unconditional entry of a non-challenge combat zone). Bestiary
+  achievements ("Naturalist" F–D, "Monster hunter" C–A, "Slayer of ages" S: every creature killed in any life; "Bestiarist": 50 kinds
+  studied) are `bestiary_achievements` in `bestiary_knowledge.js`, granted by `grant_bestiary_achievements()` (startup, a kind's first
+  kill and its 50th). The kill event's `first_kill` (no kill of that kind before) drives the omen "First sight", drawn with
+  `unknown_enemies`. The guild has kill contracts for the new creatures and bounties (weight 0.3) on the rare ones. Two books ("Field guide
+  to lesser beasts", sold by the antiquarian of the Antique store; "Bestiary of the far wilds", the mages' library for adepts) carry the
+  `book_note`s of twelve rare creatures, also shown on their "???" entries.
 - **Gems** (`src/data/gems.js`): six types (ruby, emerald, topaz, sapphire, diamond, amethyst) in seven tiers that match the monster
   classes (Cracked F … Aeonic S); `gem_list` maps each id (`"Cracked ruby"`) to `{type_id, tier_index}`, and `add_gems()` in items.js
   makes their templates (class `Gem`, item_type `"GEM"`, tag `gem`; value ×`config.gem_fuse_count` per tier). An `Equippable` has
