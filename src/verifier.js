@@ -2273,9 +2273,35 @@ function Verify_Game_Objects() {
         if(!spell.combat && !spell.utility) {
             magic_issue(`Spell "${spell_id}" is neither a combat nor a utility spell`);
         }
-        //an element is a kind of damage of enemy_weaknesses.js, on a spell that deals damage (B7)
-        if(spell.element !== null && spell.element !== undefined && (!damage_kinds[spell.element]?.element || !spell.damage)) {
+        //an element is a kind of damage of enemy_weaknesses.js, on a spell that deals damage (B7) or a brand (M6)
+        if(spell.element !== null && spell.element !== undefined && (!damage_kinds[spell.element]?.element || (!spell.damage && !spell.brand))) {
             magic_issue(`Spell "${spell_id}" has an element "${spell.element}" that isn't one of the elements of enemy_weaknesses.js, or deals no damage`);
+        }
+        //a weapon brand (M6, docs/magic.md): a hit of its element on each blow, for mana, while its effect (group tag "brand") is active
+        if(spell.brand !== null && spell.brand !== undefined) {
+            const brand = spell.brand;
+            if(typeof brand !== "object" || Array.isArray(brand)) {
+                magic_issue(`Spell "${spell_id}" has a brand that isn't an object`);
+            } else {
+                if(!(typeof brand.power === "number" && brand.power > 0)) {
+                    magic_issue(`Spell "${spell_id}" has a brand without a power above 0`);
+                }
+                if(!(typeof brand.mana_per_hit === "number" && brand.mana_per_hit > 0)) {
+                    magic_issue(`Spell "${spell_id}" has a brand without a mana_per_hit above 0`);
+                }
+                if(brand.xp !== undefined && !(typeof brand.xp === "number" && brand.xp >= 0)) {
+                    magic_issue(`Spell "${spell_id}" has a brand whose xp isn't a number of at least 0`);
+                }
+                if(!damage_kinds[spell.element]?.element) {
+                    magic_issue(`Spell "${spell_id}" is a brand without an element of enemy_weaknesses.js`);
+                }
+                if(!spell.effect || !effect_templates[spell.effect.id]?.group_tags?.brand) {
+                    magic_issue(`Spell "${spell_id}" is a brand without an effect that has the group tag "brand"`);
+                }
+                if(spell.damage || spell.heal) {
+                    magic_issue(`Spell "${spell_id}" is a brand with damage or a heal of its own`);
+                }
+            }
         }
         if(!(typeof spell.mana_cost === "number" && spell.mana_cost > 0)) {
             magic_issue(`Spell "${spell_id}" should cost more than 0 mana, not "${spell.mana_cost}"`);

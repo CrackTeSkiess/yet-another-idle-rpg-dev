@@ -1306,7 +1306,9 @@ One more spell slot at level ${config.spell_slots_spellcasting_level}`;
         milestones: {
             3: {stats: {magic: {flat: 1}}},
             10: {stats: {magic: {flat: 1}}, unlocks: {spells: ["Frost lance"]}},
-            20: {stats: {magic: {flat: 2}}},
+            14: {unlocks: {spells: ["Flame brand"]}}, //weapon brands (M6, docs/magic.md): from class C at the combat model's frontier
+            20: {stats: {magic: {flat: 2}}, unlocks: {spells: ["Frost brand"]}},
+            25: {unlocks: {spells: ["Storm brand"]}},
             35: {stats: {magic: {flat: 2}}},
             40: {unlocks: {spells: ["Starfall"]}}, //cast only with the memory "Falling star" (data/spells.js)
             50: {stats: {magic: {flat: 3}}},

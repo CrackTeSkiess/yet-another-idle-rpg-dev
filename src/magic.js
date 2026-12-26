@@ -21,6 +21,9 @@
     or staff in hand (Weapon.getFocusPower(), M3), without one config.unfocused_spell_power_share of a focus of the held weapon's tier
     (get_focus_power()); the numbers come from the combat balance model (combat_balance.js, M5)
     the casting itself is in main.js (cast_spell(), resolve_spell_cast()) and models/combat.js (a spell instead of an attack)
+    weapon brands (M6): a spell with a brand gives an effect; while it is active, each blow of the hero that lands (not a wand's nor a
+    staff's) takes get_brand_mana_cost() and adds a hit of the spell's element, get_brand_damage() (use_brand_on_blow() in main.js,
+    models/combat.js)
 
     a spell's required conditions and its damage modifiers (the weather) are checked against get_context() (main.js), which main.js
     passes in with set_magic_context_provider(), as this file can't import main.js
@@ -224,6 +227,30 @@ function get_spell_damage(spell) {
         return 0;
     }
     return get_spell_power(spell) * spell.damage.power * get_spell_damage_multiplier(spell);
+}
+
+/**
+ * @param {Object} active_effects the hero's
+ * @returns {Spell|null} the brand whose effect is active (M6), if any: one at a time, as their effects share the group tag "brand"
+ */
+function get_active_brand(active_effects = {}) {
+    return Object.values(spells).find(spell => spell.brand && spell.effect && active_effects[spell.effect.id]) || null;
+}
+
+/**
+ * @param {Spell} spell a brand
+ * @returns {Number} mana a branded blow takes, after mana efficiency
+ */
+function get_brand_mana_cost(spell) {
+    return Math.round(10 * spell.brand.mana_per_hit / (character.getFullStats().mana_efficiency || 1)) / 10;
+}
+
+/**
+ * @param {Spell} spell a brand
+ * @returns {Number} damage of the hit a branded blow adds, before the target's magic resistance, its weaknesses and the crit
+ */
+function get_brand_damage(spell) {
+    return get_spell_power(spell) * spell.brand.power;
 }
 
 /**
@@ -534,7 +561,7 @@ function load_magic_state(data) {
 
 export { magic_state, spell_cooldowns, mages_guild_id, set_magic_context_provider, is_awakened, knows_spell, get_magic_stat_bonus,
     get_meditation_mana_regen, get_mana_regen_multiplier, get_mana_regeneration, get_focus_power, get_unfocused_spell_power, get_level_magic, get_school_multiplier,
-    get_held_focus_weapon, get_focus_affinity_multiplier,
+    get_held_focus_weapon, get_focus_affinity_multiplier, get_active_brand, get_brand_mana_cost, get_brand_damage,
     get_spell_duration_multiplier, get_spell_power, get_active_spell_modifiers, get_spell_damage_multiplier, get_spell_damage,
     are_spell_requirements_met, get_spell_effect_duration, get_spell_combat_effect_actions, get_spell_mana_cost, get_spell_mana_spent, get_spell_slots, has_debuff,
     is_cast_condition_met, get_cast_obstacle, pick_combat_spell, start_spell_cooldown, tick_spell_cooldowns, reset_spell_cooldowns,

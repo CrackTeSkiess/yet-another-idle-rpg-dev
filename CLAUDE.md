@@ -63,7 +63,7 @@ help.html           in-game help page
 changelog.html      player-facing changelog (collapsible sections per version)
 docs/               design notes (materials.md: materials by monster class and their sources; crafting.md: their recipes and stations;
                     zones.md: the class C to S zones added for the last sources; gameplay.md: the plan of the next
-                    gameplay improvements; magic.md: the plan of magic, in phases M1 to M5, and what each did;
+                    gameplay improvements; magic.md: the plan of magic, in phases M1 to M8, and what each did (M1 to M6);
                     bestiary.md: the plan of the bestiary: sub-tiers, families, traits, spawn tables, knowledge, 45 new creatures, phases B1 to B7)
 build.js            esbuild bundling + version string rewrite in index.html
 locales/english.js  all translatable text (dialogues, UI, skills, locations, achievements...)
@@ -573,8 +573,14 @@ src/
   and staff per tier, skills, spells, potions), it finds each class's frontier and compares a wand, a staff and a sword with spells to a
   sword user against the goals of `docs/magic.md` (`magic_balance_report(assumptions)` in the dev console). Re-run it after changing magic
   numbers, weapons, skills' stat milestones or enemies' defense and magic resistance; it leaves out equipment bonuses, stances and effects.
+  M6, weapon brands: a `Spell` with `brand: {power, mana_per_hit, xp}` ("Flame brand", "Frost brand", "Storm brand", Elementalism 14, 20
+  and 25) gives an effect of the group tag `brand` (one at a time); while it's active, each landed blow of the hero that isn't a spell nor a
+  wand's or a staff's takes `get_brand_mana_cost()` and adds a magic hit of the spell's element (`use_brand_on_blow()` in main.js, called by
+  `doCombatAction()`; the element's weakness instead of the weapon's, the blow's crit; fire sears, `Combat.searTarget()`). The combat model's
+  "spellblade" build checks it (goals `spellblade` and `brand_bar_blows`, from the class where the brand's milestone is reached at the
+  frontier, `learned_at`). Plan of M7 (magic in gathering and crafting) and M8 (the magic dungeon) in `docs/magic.md`.
   The verifier checks spells, rewards, conditions, guilds, the magic config, foci, wands and staffs, station locations, extra materials,
-  enemies' `attack_damage_type`, spells' combat modifiers and `skill_stat_multipliers`.
+  enemies' `attack_damage_type`, spells' combat modifiers, brands and `skill_stat_multipliers`.
 - **Inline HTML handlers**: `index.html` and the generated HTML call functions through `window.*`
   assignments at the bottom of `main.js`. A function used from markup must be exported there.
 - **Save / load** (`create_save` / `load` in `main.js`): JSON in localStorage. The keys are

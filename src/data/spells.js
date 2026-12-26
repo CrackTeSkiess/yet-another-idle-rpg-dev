@@ -28,6 +28,10 @@
             all of them) for their next actions in this fight (models/combat.js, addFighterModifier()); stats: attack_speed and attack_power
             ({multiplier}), attack_count ({flat}); actions × the school's duration multiplier; text: a translation key shown on the target
     caster_effect: {stats, actions, text}: the same on the hero, for their next actions (Echo: attack_count adds hits to weapon attacks)
+    brand: {power, mana_per_hit, xp}: a weapon brand (M6, docs/magic.md); while its effect is active, each blow of the hero that lands (not a
+            wand's nor a staff's) takes mana_per_hit (÷ mana efficiency) and adds one hit of magic damage of the spell's element, spell power
+            × power (get_brand_damage() in magic.js, use_brand_on_blow() in main.js); xp: school xp per branded blow; the effects of brands
+            share the group tag "brand", so a new one replaces the old one
     xp: school xp per cast (a damage spell also gives the xp value of the enemies it hits, like weapon skills)
     name and description are translation keys
 */
@@ -42,7 +46,7 @@ const cast_conditions = {
 class Spell {
     constructor({id, name, description, school, combat = false, utility = false, mana_cost, drains_mana = false, cooldown = 0, recast_minutes = 0,
                  cast_condition = cast_conditions.always, required = null, required_text = null, damage = null, heal = null, heals_wounds = 0,
-                 cleanse = false, effect = null, enemy_effect = null, caster_effect = null, xp = 1, element = null}) {
+                 cleanse = false, effect = null, enemy_effect = null, caster_effect = null, xp = 1, element = null, brand = null}) {
         this.id = id;
         this.name = name;
         this.description = description;
@@ -65,6 +69,7 @@ class Spell {
         this.caster_effect = caster_effect;
         this.xp = xp;
         this.element = element;
+        this.brand = brand;
     }
 
     /**
@@ -317,6 +322,50 @@ spells["Unravel"] = new Spell({
     required_text: "spell unravel required",
     damage: {power: 4, target_count: 1, ignores_resistance: true},
     xp: 12,
+});
+
+//from M6 (docs/magic.md): weapon brands, Elementalism milestones 14, 20 and 25 (skills.js); in the loadout, cast when the brand is down
+
+spells["Flame brand"] = new Spell({
+    name: "spell flame brand name",
+    description: "spell flame brand desc",
+    school: "Elementalism",
+    element: "fire",
+    combat: true,
+    utility: true,
+    mana_cost: 8,
+    cast_condition: cast_conditions.effect_inactive,
+    effect: {id: "Flame brand", duration: 30},
+    brand: {power: 0.45, mana_per_hit: 3, xp: 1},
+    xp: 3,
+});
+
+spells["Frost brand"] = new Spell({
+    name: "spell frost brand name",
+    description: "spell frost brand desc",
+    school: "Elementalism",
+    element: "frost",
+    combat: true,
+    utility: true,
+    mana_cost: 8,
+    cast_condition: cast_conditions.effect_inactive,
+    effect: {id: "Frost brand", duration: 30},
+    brand: {power: 0.45, mana_per_hit: 3, xp: 1},
+    xp: 3,
+});
+
+spells["Storm brand"] = new Spell({
+    name: "spell storm brand name",
+    description: "spell storm brand desc",
+    school: "Elementalism",
+    element: "lightning",
+    combat: true,
+    utility: true,
+    mana_cost: 8,
+    cast_condition: cast_conditions.effect_inactive,
+    effect: {id: "Storm brand", duration: 30},
+    brand: {power: 0.45, mana_per_hit: 3, xp: 1},
+    xp: 3,
 });
 
 Object.keys(spells).forEach(spell_id => {

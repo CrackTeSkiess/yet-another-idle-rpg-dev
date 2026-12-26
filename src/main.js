@@ -159,7 +159,8 @@ import { garden_state, is_garden_available, get_plant_obstacle, plant_crop, tick
 import { get_crop_by_seed } from "./data/garden.js";
 import { magic_state, set_magic_context_provider, is_awakened, get_mana_regeneration, get_spell_power, get_spell_effect_duration, get_spell_mana_cost,
     get_spell_mana_spent, get_cast_obstacle, has_debuff, start_spell_cooldown, reset_spell_cooldowns, start_spell_recast, tick_spell_recasts, awaken,
-    learn_spell, set_loadout_slot, toggle_keep_up, get_spells_to_keep_up, get_magic_save_data, load_magic_state } from "./magic.js";
+    learn_spell, set_loadout_slot, toggle_keep_up, get_spells_to_keep_up, get_magic_save_data, load_magic_state,
+    get_active_brand, get_brand_mana_cost, get_brand_damage } from "./magic.js";
 import { spells } from "./data/spells.js";
 import NPCRegistry from "./data/npcs.js";
 import { inventories } from "./components/inventory_component.js";
@@ -4308,6 +4309,35 @@ function resolve_spell_cast({spell, in_combat = false, quiet = false, xp_bonus =
     if(has_school_leveled || has_control_leveled || has_recast_started) {
         update_displayed_spells();
     }
+}
+
+/**
+ * a blow of the hero landed with a brand active (M6, docs/magic.md): takes the brand's mana and gives its xp
+ * (models/combat.js calls it for blows that aren't a wand's or a staff's)
+ * @param {Object} [options]
+ * @param {Boolean} [options.give_xp] false in story fights, where weapon skills get no xp either
+ * @returns {Object|null} {spell, damage} of the hit to add (before resistance, weaknesses and the crit), null without a brand or the mana
+ */
+function use_brand_on_blow({give_xp = true} = {}) {
+    const spell = get_active_brand(active_effects);
+    if(!spell) {
+        return null;
+    }
+    const cost = get_brand_mana_cost(spell);
+    if(full_stats.mana < cost) {
+        return null;
+    }
+    full_stats.mana = Math.max(0, full_stats.mana - cost);
+    let has_leveled = false;
+    if(give_xp) {
+        has_leveled = add_xp_to_skill({skill: skills[spell.school], xp_to_add: spell.brand.xp || 1}) || has_leveled;
+        has_leveled = add_xp_to_skill({skill: skills["Mana control"], xp_to_add: cost * config.mana_control_xp_per_mana}) || has_leveled;
+    }
+    update_displayed_mana();
+    if(has_leveled) {
+        update_displayed_spells();
+    }
+    return {spell, damage: get_brand_damage(spell)};
 }
 
 /**
@@ -8722,12 +8752,23 @@ function get_combat_balance_data() {
         skill_data[skill_id] = {max_level: skills[skill_id].max_level, max_level_coefficient: skills[skill_id].max_level_coefficient, milestones};
     });
 
+    //the milestone that teaches a spell, if one does: {skill, level}
+    const spell_milestones = {};
+    Object.keys(skills).forEach(skill_id => {
+        Object.keys(skills[skill_id].milestones || {}).forEach(level => {
+            (skills[skill_id].milestones[level].unlocks?.spells || []).forEach(spell_id => {
+                spell_milestones[spell_id] = {skill: skill_id, level: Number(level)};
+            });
+        });
+    });
     const spell_data = {};
     Object.keys(spells).forEach(spell_id => {
         const spell = spells[spell_id];
         spell_data[spell_id] = {school: spell.school, mana_cost: spell.mana_cost, cooldown: spell.cooldown, damage_power: spell.damage?.power || 0,
                                 target_count: spell.damage?.target_count || 1, all_targets: !!spell.damage?.all_targets,
-                                ignores_resistance: !!spell.damage?.ignores_resistance, heal_power: spell.heal?.power || 0, element: spell.element};
+                                ignores_resistance: !!spell.damage?.ignores_resistance, heal_power: spell.heal?.power || 0, element: spell.element,
+                                brand: spell.brand ? {power: spell.brand.power, mana_per_hit: spell.brand.mana_per_hit} : null,
+                                learned_at: spell_milestones[spell_id] || null};
     });
 
     const healing = {};
@@ -9179,5 +9220,6 @@ export {
     get_location_boards, get_contract_description, get_contract_rewards, get_guild_exam_rank, get_board_place_name,
     report_game_event,
     resolve_spell_cast,
+    use_brand_on_blow,
     translate
 };

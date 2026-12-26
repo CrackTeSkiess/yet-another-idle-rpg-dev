@@ -70,7 +70,8 @@ import { is_garden_available, get_garden_plots, get_plot_progress, get_plot_time
 import { crops } from "./data/garden.js";
 import { get_market_demand, get_market_rush, is_item_in_market_rush, get_next_market_rushes } from "./data/market_demand.js";
 import { magic_state, is_awakened, knows_spell, get_spell_slots, get_spell_power, get_spell_mana_cost, get_spell_effect_duration, get_mana_regen_multiplier,
-    get_meditation_mana_regen, get_focus_power, get_school_multiplier, get_spell_damage, get_active_spell_modifiers, are_spell_requirements_met, get_spell_combat_effect_actions } from "./magic.js";
+    get_meditation_mana_regen, get_focus_power, get_school_multiplier, get_spell_damage, get_active_spell_modifiers, are_spell_requirements_met, get_spell_combat_effect_actions,
+    get_brand_damage, get_brand_mana_cost } from "./magic.js";
 import { spells } from "./data/spells.js";
 let activity_anim; //for the activity and gameAction animation interval
 
@@ -4543,6 +4544,11 @@ function get_spell_effect_text(spell) {
     }
     if(spell.effect) {
         parts.push(`${spell.effect.id} for ${format_working_time(get_spell_effect_duration(spell))}`);
+    }
+    if(spell.brand) {
+        //a weapon brand (M6, docs/magic.md): the hit it adds to each blow that lands, and what that blow takes
+        const element = spell.element ? ` of ${spell.element}${spell.element === "fire" ? " (stops regeneration)" : ""}` : "";
+        parts.push(`each blow that lands: +${Math.round(10 * get_brand_damage(spell))/10} magic damage${element} for ${get_brand_mana_cost(spell)} mana (not with a wand or a staff)`);
     }
     if(spell.enemy_effect) {
         const targets = spell.enemy_effect.all_targets ? "every enemy" : (spell.enemy_effect.target_count > 1 ? `up to ${spell.enemy_effect.target_count} enemies` : "the last enemy standing");

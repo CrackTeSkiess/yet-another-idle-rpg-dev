@@ -340,6 +340,9 @@ Each phase is one pull request with its tests, docs and changelog.
 | M3 (done) | Equipment: focus components from gems, wands and staffs (Weapon combinations, names, stats), the guild's workshop, mana tonics (Alchemy), silver jewelry with magic resistance, the "Channeling" stance, the "Soul magic" and "Soul reservoir" attributes. | Gear multiplies the numbers: after the spells exist |
 | M4 (done) | The world: magic resistance on magical creatures, enemy casters, combat modifiers on enemies, weather modifiers, Chronomancy (Stillness, Echo, Borrowed moment, Unravel) gated by regression and the Hollow of ages, the bestiary. | Needs the engine and the gear to be tested against |
 | M5 (done) | Balance: the combat script with reference builds, tuning of `config.js`, the soul model re-run, docs. | Last, with everything in place |
+| M6 (done) | Enchanting: weapon brands (Flame, Frost and Storm brand), a hit of the element's magic damage on each blow for mana; the "spellblade" build of the combat model. | The sword user's side of magic, now that B7's weaknesses give the elements a use |
+| M7 | Magic at work: effects that speed up gathering, heat a forge (a crafting station one tier higher) and grow a garden; Light in the dark, and four new utility spells. | Utility spells beyond Warmth and Light, once combat is settled |
+| M8 | The magic dungeon: the second gate of the Mysterious depths, opened by magic, and three zones below it where Strength of mind holds off the eldritch; a mind ward, a guardian and its rewards. | Content, last: it uses the brands, the work spells and every school |
 
 ## Done (M1)
 
@@ -652,12 +655,113 @@ Each phase is one pull request with its tests, docs and changelog.
   model and the dev console command, a group with Chain lightning, the real stats of a class A wand user against the model, save and
   load). `t_magic_verifier` has five more injected errors; `t_magicA` and `t_magicD` follow the new numbers.
 
+## Done (M6)
+
+- **Brands** (`data/spells.js`): "Flame brand" (fire), "Frost brand" (frost) and "Storm brand" (lightning), Elementalism, combat and
+  utility, 8 mana, cast when their effect is down (`effect_inactive`), an effect of 30 minutes × the school's duration multiplier, and
+  `brand: {power: 0.45, mana_per_hit: 3, xp: 1}`. A `Spell` takes `brand`; their effects (`active_effects.js`) have no stats, the tag
+  `brand` and the group tag `brand` at 1, so a new brand replaces the old one.
+- **Learned** at Elementalism 14, 20 and 25 (milestones, replayed on load). **Deviation:** the plan had 15, 25 and 30. At the combat
+  model's frontier the school stands at 14 in class C, 23 in B and 26 in A, so the three brands come in at C, B and A.
+- **In combat** (`models/combat.js`, `doCombatAction()`): after a blow of the hero lands (not a spell, not a wand's or a staff's blow,
+  not on a target the blow felled), `use_brand_on_blow()` (main.js) finds the active brand (`get_active_brand()` in magic.js), takes
+  `get_brand_mana_cost()` (3 ÷ mana efficiency) and gives 1 Elementalism xp and Mana control's xp for the mana (none in story fights).
+  The hit is `get_brand_damage()` (spell power × 0.45, the focus power being the unfocused share of the weapon's tier) × the blow's
+  modifiers (the skills against the kind of enemy, nemesis, knowledge) with the element's weakness instead of the weapon's, ±20%, the
+  blow's crit, and it's reduced by magic resistance (`takeDamage({damage_type: "magic"})`). It can fell the target (rising again
+  still applies). A Flame brand sears a regenerating creature (`Combat.searTarget()`, shared with fire spells). The log adds "X was hit
+  by Flame brand for N dmg". Without the mana, the blow stays plain.
+- **The Magic tab** gives the hit: "each blow that lands: +N magic damage of fire (stops regeneration) for 3 mana (not with a wand or
+  a staff)". The help page and the changelog explain brands.
+- **The combat model** (`combat_balance.js`): a fifth build, "spellblade" (a sword with the caster's skills, `assumptions.brand`,
+  Flame brand by default). Its brand counts once the school's level at the frontier reaches the milestone that teaches it
+  (`learned_at`, which `get_combat_balance_data()` now gives each spell). Over a session of 600 actions, the share of landed blows the
+  brand pays for is (full bar + the regeneration) ÷ (cost × landed blows): 0.64 to 0.76. Two goals: `spellblade` 1.1–1.35 (damage ÷
+  the sword alone, against enemies of average defense) and `brand_bar_blows` 25–60.
+  **Deviation:** the plan said nothing of the cost. At 1.5 mana per blow, the regeneration of the model's hero paid for every blow
+  without the bar, so the cost meant nothing; at 3 it takes the bar down over a long stay.
+- **Result** (`magic_balance_report()`, 100 of 100 goals with Flame brand, 98 with Frost brand, 96 with Storm brand), the spellblade
+  ÷ the sword alone (share of branded blows, blows a full bar pays for):
+
+  | Class | Flame brand | Frost brand | Storm brand |
+  |---|---|---|---|
+  | C | 1.27 (0.71, 28) | - | - |
+  | B | 1.24 (0.76, 36) | 1.23 | - |
+  | A | 1.26 (0.69, 36) | 1.30 | 1.24 |
+  | S | 1.28 (0.64, 40) | 1.27 | 1.25 |
+
+  The elements differ only through the weaknesses of each class's enemies (B7's `weakness_spread` keeps them close).
+- **Saves:** nothing new: known spells and active effects are already saved.
+- **Verifier:** a brand is an object with a `power` and a `mana_per_hit` above 0 and an `xp` of at least 0, has an element of
+  `enemy_weaknesses.js`, an effect with the group tag `brand`, and no damage or heal of its own; a spell's element may be on a brand.
+- Test: `t_magicF` in the harness (26 checks: the data and milestones, the cast and the replacement, a branded blow in a real fight
+  (mana, xp, the hit's damage and crit, the weakness to fire, the log), no brand on a spell, a wand's blow or without mana, searing,
+  story fights, the loadout, the Magic tab, the model with each brand, the verifier with broken brands, the effect in a save).
+  `t_bestiaryE`, `F` and `G` count 100 goals now, and `G` lists the brands' elements.
+
+## Later: plan (M6 to M8)
+
+The "Later" list of M1, planned. The same rules as above apply to each phase.
+
+### M6, enchanting: weapon brands
+
+Decisions (recommended):
+
+1. **A brand is a spell, not a property of the item.** Elementalism teaches "Flame brand" (14), "Frost brand" (20) and "Storm
+   brand" (25), milestones replayed on load (see "Done (M6)" for the levels).
+   - Rejected: imbuing an item for good (one more part of the item key, like gems). Gems already make the bonuses of items, and a
+     brand that costs mana on each blow is a choice made per fight, not per item.
+2. **It lasts and can be kept up.** Its effect lasts 30 minutes, × the school's duration multiplier, like Warmth. One brand at a
+   time: the effects share the group tag `brand`, so a new one replaces the old one. It can also go in the loadout, cast when its
+   effect isn't active (like Ward), so it comes back in a long fight.
+3. **Each blow that lands takes mana and adds a hit of the element.** While the brand lasts, each blow of the hero that lands, with
+   a weapon that isn't a wand or a staff (their blows are magic already) or bare-handed:
+   - takes `brand.mana_per_hit` ÷ mana efficiency; without enough mana, the blow is plain;
+   - adds one hit of magic damage: the spell's power (as for any spell: magic, the focus power without a focus, the school) ×
+     `brand.power`, reduced by magic resistance;
+   - with the target's weakness to the element (B7), the blow's crit, and the nemesis and knowledge multipliers; fire sears a
+     regenerating creature, as a fire spell does.
+   One hit per blow, whatever its number of hits (Flurry, Echo), so that the cost stays readable.
+4. **Xp:** each branded blow gives the spell's xp to Elementalism and Mana control's xp for the mana spent, as a cast does.
+5. **Balance:** the combat model gets a "spellblade" build: a sword, Swords, Elementalism, Spellcasting, Mana control and the
+   common skills, with the brand of its class. Goals: 1.1 to 1.35 × the weapon user's damage against enemies of average defense over
+   a session, and a full bar paying for 25 to 60 branded blows. The brand's power and cost are tuned to them.
+6. **UI:** the Magic tab and the loadout, as for the other spells; the spell's text gives the hit's damage and the cost per blow;
+   the combat log adds the hit ("X was burned by Flame brand for N dmg"); the effect shows with the other active effects.
+7. **Saves:** nothing new (known spells and active effects are already saved).
+8. **Verifier:** a brand has a power and a cost above 0, an element, an effect whose group tag is `brand`, and no damage or heal of
+   its own.
+
+### M7, magic at work
+
+1. **Effects get `work`** (`ActiveEffect.work`), so potions and food can use it too:
+   - `gathering: {activity_id | "all": time multiplier}`, read by `getActivityEfficiency()`;
+   - `in_the_dark`: the gathering multiplier only applies in a dark place (a location of the `dark` type, or outside at night);
+   - `station_tiers: {category: bonus}`, added to the station's tier in `use_recipe()` (success chance and quality), up to the
+     highest tier;
+   - `garden_growth`: a multiplier of the growth in `tick_garden()`.
+2. **Light** (exists): ×0.85 gathering time in the dark while it lasts.
+3. **Four utility spells**, kept up like the others:
+   - "Forge heart" (Elementalism, fire): smithing and smelting stations one tier higher;
+   - "Deep sight" (Elementalism): mining and digging ×0.8 time in the dark;
+   - "Verdant touch" (Mending): garden growth ×1.3, herbalism ×0.85 time;
+   - "Quickened hands" (Chronomancy, after a regression): all gathering ×0.85 time.
+4. **Mana:** costs that the regeneration outside combat pays for, so that keeping one up never needs meditating.
+5. **Sources:** school milestones and the Mages' library.
+
+### M8, the magic dungeon
+
+1. **The second gate** of the Mysterious depths ("you won't be able to open it with brute strength") opens to a location action
+   that needs Spellcasting, Strength of mind and a full bar of mana.
+2. **Three zones** below it, of growing eldritch stages, where Strength of mind is the related skill: B, A, and an S guardian at
+   the bottom. Unnatural creatures, some of them casters; new creatures only if the classes need them.
+3. **A Warding spell, "Mind ward"**: levels of Strength of mind while it lasts, and a smaller penalty from unnatural creatures.
+4. **Rewards:** the guardian's trophy and achievement, a grimoire, and a memory that lets a later life open the gate without the
+   test.
+
 ## Later
 
-- **Enchanting:** imbuing a weapon with an element, which adds magic damage to hits for mana. Gems cover equipment bonuses
-  for now.
+- ~~**Enchanting**~~, ~~**magic in gathering and crafting**~~ and ~~**the Mysterious gate as a magic dungeon**~~: planned above, M6
+  to M8.
 - ~~**Elemental weaknesses** per enemy kind, beyond the generic magic resistance.~~ Done in the bestiary's B7 (`docs/bestiary.md`): families are
   weak to or resist weapon types and the elements of Frost lance, Chain lightning and Firestorm.
-- **Magic in gathering and crafting:** a spell that speeds up mining in the dark, or that keeps a forge hot. Light and
-  Warmth start this.
-- **The Mysterious gate** and the Writhing tunnel as a magic dungeon (Strength of mind against "unnatural influence").
