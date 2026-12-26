@@ -896,6 +896,29 @@ effect_templates["Spark of Inspiration"] = new ActiveEffect({
         tags: {"buff": true, "spell": true},
         affected_by_travel: false,
     });
+    //weapon brands (M6, docs/magic.md): what they do is their spell's brand (data/spells.js), read in combat while the effect is active;
+    //they share the group tag "brand" at the same value, so a new brand replaces the old one
+    effect_templates["Flame brand"] = new ActiveEffect({
+        name: "Flame brand",
+        description: "Flames run along your weapon: each blow that lands takes a little mana and burns",
+        effects: {},
+        group_tags: {brand: 1},
+        tags: {"buff": true, "spell": true, "brand": true},
+    });
+    effect_templates["Frost brand"] = new ActiveEffect({
+        name: "Frost brand",
+        description: "Rime covers your weapon: each blow that lands takes a little mana and freezes",
+        effects: {},
+        group_tags: {brand: 1},
+        tags: {"buff": true, "spell": true, "brand": true},
+    });
+    effect_templates["Storm brand"] = new ActiveEffect({
+        name: "Storm brand",
+        description: "Sparks crawl over your weapon: each blow that lands takes a little mana and shocks",
+        effects: {},
+        group_tags: {brand: 1},
+        tags: {"buff": true, "spell": true, "brand": true},
+    });
     //M2 spells (data/spells.js)
     //mana tonics (M3, docs/magic.md): brewed by alchemy, the everbloom one wins over the moonpetal one (group_tags)
     effect_templates["Mana flow"] = new ActiveEffect({

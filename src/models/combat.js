@@ -6,7 +6,7 @@ import { skills, weapon_type_to_skill } from "../data/skills.js";
 import { log_message, update_displayed_health, update_stance_tooltip } from "../display.js";
 import { enemy_tag_to_skill_mapping } from "../enemies.js";
 import { item_templates } from "../items.js";
-import { active_effects, add_xp_to_character, add_xp_to_skill, change_stance, current_stance, get_active_stance, finish_combat_round, game_options, game_stats, kill_target, kill_player, process_current_loot, resolve_spell_cast, roll_gem_drop, selected_stance, tickrate, translate, use_stamina } from "../main.js";
+import { active_effects, add_xp_to_character, add_xp_to_skill, change_stance, current_stance, get_active_stance, finish_combat_round, game_options, game_stats, kill_target, kill_player, process_current_loot, resolve_spell_cast, roll_gem_drop, selected_stance, tickrate, translate, use_stamina, use_brand_on_blow } from "../main.js";
 import { get_hit_chance } from "../misc.js";
 import { do_onhit_animation, do_onstart_animation, do_effect_animation, fill_fighter_divs, remove_onhit_animation, update_attack_bar, update_displayed_health_of_fighter } from "../ui/combat_display.js";
 import { get_nemesis_damage_multiplier } from "../regression.js";
@@ -521,15 +521,13 @@ class Combat {
         }
         //weaknesses (docs/bestiary.md, B7): the kind of the hero's hit, a spell's element or the weapon type of a blow (a wand's or a staff's
         //blows are magic, of no kind), against the target's family and its own differences; story fights too, it's the creature's nature
+        let kind_multiplier = 1;
         if(fighter.tags.main_character && !target.tags.main_character) {
             const damage_kind = spell ? spell.element : (is_magic_blow ? null : blow_weapon_type);
-            damage_modifier *= get_weakness_multiplier(target, damage_kind);
-            //fire stops a regenerating creature's healing for its next few actions
-            if(damage_kind === "fire" && has_trait(target, "regenerates")) {
-                if(!this.seared_actions.get(target)) {
-                    do_effect_animation({fighter_index: opponents.indexOf(target), is_attacker: !is_attacker, message: "Seared!"});
-                }
-                this.seared_actions.set(target, enemy_traits.regenerates.fire_stop_actions);
+            kind_multiplier = get_weakness_multiplier(target, damage_kind);
+            damage_modifier *= kind_multiplier;
+            if(damage_kind === "fire") {
+                this.searTarget({target, opponents, is_attacker});
             }
         }
         //an ambusher's first blow of the fight hits twice as hard
@@ -633,6 +631,27 @@ class Combat {
         let {damage_taken, fainted} = target.takeDamage({damage_values: damages_dealt, defense_modifier, give_skill_xp: (!this.is_special_combat && target.tags.main_character),
                                                          damage_type: (spell || is_magic_blow) ? "magic" : "physical", ignore_resistance: !!spell?.damage?.ignores_resistance});
 
+        //a weapon brand (M6, docs/magic.md): a landed blow of the hero, not a spell nor a wand's or a staff's, adds one hit of the brand's
+        //element for mana: magic damage with the blow's modifiers (skills against the kind of enemy, nemesis, knowledge), the element's
+        //weakness instead of the weapon's, and the blow's crit
+        let brand_hit = null;
+        if(fighter.tags.main_character && !target.tags.main_character && !spell && !is_magic_blow && !fainted) {
+            const brand = use_brand_on_blow({give_xp: !this.is_special_combat});
+            if(brand) {
+                const element_multiplier = get_weakness_multiplier(target, brand.spell.element);
+                let brand_damage = Math.round(10 * brand.damage * damage_modifier / kind_multiplier * element_multiplier * (1.2 - Math.random() * 0.4)) / 10;
+                if(critted) {
+                    brand_damage *= fighter.getFullStats().crit_multiplier;
+                }
+                const result = target.takeDamage({damage_values: [brand_damage], damage_type: "magic", give_skill_xp: false});
+                fainted = result.fainted;
+                brand_hit = {spell: brand.spell, damage_taken: result.damage_taken};
+                if(brand.spell.element === "fire") {
+                    this.searTarget({target, opponents, is_attacker});
+                }
+            }
+        }
+
         //a draining creature heals by a share of the damage it dealt
         if(!fighter.tags.main_character && has_trait(fighter, "drains") && damage_taken > 0) {
             if(heal_enemy(fighter, enemy_traits.drains.heal_share * damage_taken) > 0) {
@@ -690,6 +709,10 @@ class Combat {
             }
         }
 
+        if(brand_hit) {
+            log_message(`${target.name} was hit by ${translate(brand_hit.spell.name)} for ${Math.ceil(10 * brand_hit.damage_taken) / 10} dmg`, "enemy_attacked");
+        }
+
         if(game_options.do_enemy_onhit_animations) {
             do_onhit_animation({fighter_index: (is_attacker ? this.defenders : this.attackers).findIndex(x => x === target), is_attacker: !is_attacker});
         }
@@ -741,6 +764,24 @@ class Combat {
                 update_displayed_health_of_fighter({fighter_index: target_index, is_attacker: !is_attacker});
             }
         }
+    }
+
+    /**
+     * @description fire stops a regenerating creature's healing for its next few actions (B7, docs/bestiary.md): a fire spell's hit or a
+     * Flame brand's (M6, docs/magic.md)
+     * @param {Object} data
+     * @param {Object} data.target
+     * @param {Array} data.opponents the side of the target
+     * @param {Boolean} data.is_attacker if the one hitting it is an attacker
+     */
+    searTarget({target, opponents, is_attacker}) {
+        if(!has_trait(target, "regenerates")) {
+            return;
+        }
+        if(!this.seared_actions.get(target)) {
+            do_effect_animation({fighter_index: opponents.indexOf(target), is_attacker: !is_attacker, message: "Seared!"});
+        }
+        this.seared_actions.set(target, enemy_traits.regenerates.fire_stop_actions);
     }
 
     clearAllAttackLoops() {

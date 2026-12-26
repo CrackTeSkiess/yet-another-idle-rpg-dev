@@ -15,6 +15,9 @@ import { enemy_traits } from "./enemy_traits.js";
         first, as pick_combat_spell() does), and blows of the focus weapon otherwise; the school, the focus weapon's skill,
         Spellcasting, Mana control and the common skills;
       - "hybrid": a sword, and the same spells without a focus (config.unfocused_spell_power_share of a focus of the sword's tier)
+      - "spellblade" (M6): a sword and a weapon brand (assumptions.brand), learned once the school's level at the frontier reaches its
+        milestone: each blow that lands adds a hit of the brand's element while the mana lasts; over a session, the share of branded
+        blows is what a full bar and the regeneration pay for
     - stats come from the base stats, the awakening, the skills' milestones and the skills whose coefficient multiplies a stat
       (skill_stat_multipliers in data/skills.js); equipment bonuses, stances, gems, effects and soul upgrades are left out on both sides
     - a hit deals max(power × u − protection, 5% of power × u), u uniform in [0.8, 1.2], with the base crit; blows land with
@@ -41,6 +44,7 @@ const default_combat_assumptions = {
     enemy_actions_per_hero_action: 1, //actions of a regenerating enemy for each hit of the hero (traits, enemy_traits.js)
     focus_affinity: true,       //the focus favours the school of the damage spells (a ruby for Elementalism)
     weaknesses: true,           //the enemies' weaknesses count for the sword and the spells' elements (B7)
+    brand: "Flame brand",       //the brand of the spellblade (M6), the same at every class: the three brands share their numbers
     //the hero's level at the frontier of each class (index): levels add strength, intuition, health, and magic once awakened
     //(LevelableComponent.getLevelBonus(), magic.js get_level_magic())
     character_levels: [3, 8, 12, 16, 20, 24, 28],
@@ -74,6 +78,8 @@ const default_combat_assumptions = {
         healing: [0.7, 1.4],     //Mend's healing per minute (with all the regeneration) / the consumable's
         hybrid: [0.95, 1.3],     //a sword with spells cast without a focus / the sword alone, against enemies of average defense
         weakness_spread: [0.85, 1.2], //geometric mean of a kind of damage's multiplier over the class's enemies (each kind, B7)
+        spellblade: [1.1, 1.35], //a sword with a brand / the sword alone, against enemies of average defense, over a session (M6)
+        brand_bar_blows: [25, 60], //branded blows a full bar pays for (M6)
     },
 };
 
@@ -254,7 +260,7 @@ function get_geometric_mean(values) {
 function get_build({data, assumptions, kind, tier_index, share}) {
     const weapons = data.weapons[tier_index];
     const caster = kind !== "weapon";
-    const weapon_kind = kind === "hybrid" ? "sword" : kind === "weapon" ? "sword" : kind;
+    const weapon_kind = ["weapon", "hybrid", "spellblade"].includes(kind) ? "sword" : kind;
     const weapon = weapons[weapon_kind];
     const blow_skill = weapon_kind === "sword" ? assumptions.weapon_skill : (kind === "wand" ? "Wands" : "Staffs");
     let skill_ids = [...assumptions.common_skills, blow_skill];
@@ -309,7 +315,13 @@ function get_damage_per_minute({data, assumptions, build, casting, enemy}) {
     const crit = {rate: data.base_stats.crit_rate || 0, multiplier: data.base_stats.crit_multiplier || 1};
     const blow_protection = build.blow_protection === "defense" ? get_blow_defense(enemy) : get_enemy_magic_resistance(data, enemy);
     const blow_multiplier = get_weakness_multiplier(data, assumptions, enemy, build.blow_protection === "defense" ? "sword" : null);
-    const blow = assumptions.blow_hit_chance * get_expected_hit(build.blow_power * blow_multiplier, blow_protection, crit);
+    let blow = assumptions.blow_hit_chance * get_expected_hit(build.blow_power * blow_multiplier, blow_protection, crit);
+    //a brand (M6): the share of the landed blows it pays for adds a hit of its element, against magic resistance
+    if(build.brand?.learned) {
+        const spell = build.brand.spell;
+        const multiplier = get_weakness_multiplier(data, assumptions, enemy, spell.element);
+        blow += assumptions.blow_hit_chance * build.brand.share * get_expected_hit(build.spell_power * spell.brand.power * multiplier, get_enemy_magic_resistance(data, enemy), crit);
+    }
     if(!casting) {
         return build.speed * blow;
     }
@@ -322,6 +334,22 @@ function get_damage_per_minute({data, assumptions, build, casting, enemy}) {
         total += casting.casts[spell_id] * targets * get_expected_hit(build.spell_power * spell.damage_power * multiplier, protection, crit);
     });
     return build.speed * total / casting.actions;
+}
+
+/**
+ * @returns {Object|null} the spellblade's brand (M6): {spell, learned, cost, bar_blows, share}, share being the part of the landed blows
+ * of a session that a full bar and the regeneration pay for; learned once the school's level at the frontier reaches the milestone
+ */
+function get_brand_use({data, assumptions, build}) {
+    const spell = data.spells[assumptions.brand];
+    if(!spell?.brand) {
+        return null;
+    }
+    const cost = spell.brand.mana_per_hit / (build.mana_efficiency || 1);
+    const learned = !spell.learned_at || (build.levels[spell.learned_at.skill] || 0) >= spell.learned_at.level;
+    const landed = assumptions.blow_hit_chance * assumptions.session_actions;
+    const share = Math.min(1, (build.max_mana + build.regen_per_action * assumptions.session_actions) / (cost * landed));
+    return {spell, learned, cost, bar_blows: build.max_mana / cost, share};
 }
 
 /**
@@ -395,11 +423,14 @@ function simulate_combat_balance({data, assumptions = {}}) {
         };
 
         const builds = {};
-        ["weapon", "wand", "staff", "hybrid"].forEach(kind => {
+        ["weapon", "wand", "staff", "hybrid", "spellblade"].forEach(kind => {
             const build = get_build({data, assumptions, kind, tier_index: class_index, share});
             const loadout = (assumptions.loadouts[class_index] || []).filter(spell_id => data.spells[spell_id]);
-            build.casting = kind === "weapon" ? null : simulate_casting({loadout, spells: data.spells, max_mana: build.max_mana,
+            build.casting = ["weapon", "spellblade"].includes(kind) ? null : simulate_casting({loadout, spells: data.spells, max_mana: build.max_mana,
                 regen_per_action: build.regen_per_action, mana_efficiency: build.mana_efficiency, actions: assumptions.session_actions});
+            if(kind === "spellblade") {
+                build.brand = get_brand_use({data, assumptions, build});
+            }
             if(build.casting) {
                 const cast_count = Object.values(build.casting.casts).reduce((sum, count) => sum + count, 0);
                 build.actions_per_spell = cast_count ? build.casting.actions / cast_count : Infinity;
@@ -415,12 +446,12 @@ function simulate_combat_balance({data, assumptions = {}}) {
                 damage[kind] = get_damage_per_minute({data, assumptions, build: builds[kind], casting: builds[kind].casting, enemy});
             });
             const ratios = {};
-            ["wand", "staff", "hybrid"].forEach(kind => ratios[kind] = damage[kind] / damage.weapon);
+            ["wand", "staff", "hybrid", "spellblade"].forEach(kind => ratios[kind] = damage[kind] / damage.weapon);
             return {name: enemy.name, guardian: enemy.guardian, category: category(enemy), defense: get_blow_defense(enemy), magic_resistance: get_enemy_magic_resistance(data, enemy), damage, ratios};
         });
 
         const ratios = {};
-        ["wand", "staff", "hybrid"].forEach(kind => {
+        ["wand", "staff", "hybrid", "spellblade"].forEach(kind => {
             ratios[kind] = {};
             ["average", "armoured", "resistant"].forEach(group => {
                 ratios[kind][group] = get_geometric_mean(per_enemy.filter(entry => entry.category === group).map(entry => entry.ratios[kind]));
@@ -467,6 +498,11 @@ function simulate_combat_balance({data, assumptions = {}}) {
             check(class_id, "actions_per_spell", "wand", builds.wand.actions_per_spell);
         }
         check(class_id, "hybrid", "hybrid", ratios.hybrid.average);
+        //the spellblade, once the brand is learned at this frontier
+        if(builds.spellblade.brand?.learned) {
+            check(class_id, "spellblade", "spellblade", ratios.spellblade.average);
+            check(class_id, "brand_bar_blows", "spellblade", builds.spellblade.brand.bar_blows);
+        }
         Object.keys(weakness_spread).forEach(kind => check(class_id, "weakness_spread", kind, weakness_spread[kind]));
     });
     return {assumptions, classes, checks};
@@ -478,7 +514,7 @@ function simulate_combat_balance({data, assumptions = {}}) {
  */
 function format_combat_balance_report(result) {
     const round = (value, digits = 2) => value === null || value === undefined ? "-" : (Math.round(value * 10 ** digits) / 10 ** digits).toString();
-    const lines = ["class | share | str / magic | mana (regen/min) | wand avg/arm/res | staff avg/arm/res | hybrid avg | act/spell | bar | heal"];
+    const lines = ["class | share | str / magic | mana (regen/min) | wand avg/arm/res | staff avg/arm/res | hybrid avg | blade avg (branded, bar) | act/spell | bar | heal"];
     result.classes.forEach(entry => {
         const {builds, ratios, healing} = entry;
         lines.push([
@@ -489,6 +525,7 @@ function format_combat_balance_report(result) {
             `${round(ratios.wand.average)} / ${round(ratios.wand.armoured)} / ${round(ratios.wand.resistant)}`,
             `${round(ratios.staff.average)} / ${round(ratios.staff.armoured)} / ${round(ratios.staff.resistant)}`,
             round(ratios.hybrid.average),
+            builds.spellblade.brand?.learned ? `${round(ratios.spellblade.average)} (${round(builds.spellblade.brand.share)}, ${round(builds.spellblade.brand.bar_blows, 0)})` : "-",
             round(builds.wand.actions_per_spell, 1),
             round(builds.wand.bar_spells, 1),
             round(healing.wand?.ratio),

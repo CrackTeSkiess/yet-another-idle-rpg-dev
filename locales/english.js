@@ -1582,6 +1582,12 @@ const achievements = {
     "spell unravel required": "Needs the memory of the first weaver, and a soul that has turned back time",
     "spell effect slowed": "Slowed",
     "spell effect echo": "Echo",
+    "spell flame brand name": "Flame brand",
+    "spell flame brand desc": "Sets your weapon alight: each blow that lands takes a little mana and adds a hit of fire, which also stops a creature's regeneration for a while. Not with a wand or a staff, whose blows are magic already.",
+    "spell frost brand name": "Frost brand",
+    "spell frost brand desc": "Covers your weapon in rime: each blow that lands takes a little mana and adds a hit of frost. Not with a wand or a staff, whose blows are magic already.",
+    "spell storm brand name": "Storm brand",
+    "spell storm brand desc": "Makes sparks crawl over your weapon: each blow that lands takes a little mana and adds a hit of lightning. Not with a wand or a staff, whose blows are magic already.",
 }
 
 const english = {...dialogues, ...racial, ...ui, ...stats, ...skills, ...bio, ...misc_texts, ...locations, ...location_types, ...achievements};
