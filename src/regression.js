@@ -290,7 +290,7 @@ function get_upgrade_bonuses() {
  *      pocket: how many favourite stacks of the carried inventory; level_share: share of the highest character level to start at
  */
 function get_kept_material(upgrades = regression_state.upgrades) {
-    const kept = {money: 0, equipment: false, storage: false, properties: false, paths: false, pocket: 0, level_share: 0};
+    const kept = {money: 0, equipment: false, storage: false, properties: false, paths: false, pocket: 0, level_share: 0, waystones: false};
     Object.keys(upgrades || {}).forEach(upgrade_id => {
         const keeps = soul_upgrades[upgrade_id]?.getBonus(upgrades[upgrade_id] || 0).keeps;
         if(!keeps) {
@@ -301,6 +301,7 @@ function get_kept_material(upgrades = regression_state.upgrades) {
         kept.storage ||= !!keeps.storage;
         kept.properties ||= !!keeps.properties;
         kept.paths ||= !!keeps.paths;
+        kept.waystones ||= !!keeps.waystones;
         kept.pocket += keeps.pocket || 0;
         kept.level_share = Math.min(1, kept.level_share + (keeps.level_share || 0));
     });
@@ -1055,6 +1056,7 @@ const kept_save_keys = [
     //statistics
     "total_playtime", "total_deaths", "total_crafting_attempts", "total_crafting_successes", "total_kills", "total_crits_done",
     "total_crits_taken", "total_hits_done", "total_hits_taken", "strongest_hit", "gathered_materials", "altar_offerings",
+    "passages_taken", "waysteps",
     //knowledge
     "books", "enemy_killcount", "item_log", "picked_textlines", "claimed_item_count_rewards",
     //the awakening, known spells, the loadout and spells kept up (magic.js): magic belongs to the soul; mana is full on waking up
@@ -1171,6 +1173,10 @@ function build_regressed_save({fresh, previous, hero_id, property_ids = [], path
                 save.availabilities.location[location_id] = (save.availabilities.location[location_id] ?? 0) | 1;
             }
         });
+    }
+    if(kept.waystones && previous.waystones) {
+        //the stones the hero was attuned to (docs/world.md, W3, waystones.js), on top of those of an anchor
+        save.waystones = {attuned: {...(save.waystones?.attuned || {}), ...(previous.waystones.attuned || {})}};
     }
     if(kept.pocket > 0) {
         //favourite stacks of the carried inventory, in inventory order, added to what the new start has

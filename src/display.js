@@ -21,6 +21,7 @@ import { game_options,
     get_location_boards, get_contract_description, get_contract_rewards, get_guild_exam_rank, get_board_place_name,
     get_garden_condition_checker,
     get_exploration_rate, get_next_discovery_at, get_conditions_checker,
+    get_best_travel, get_waystep_cost, get_waystone_shard_count,
     translate} from "./main.js";
 import { contract_boards, contract_templates } from "./data/contracts.js";
 import { contract_state, get_board_offers, get_board_contracts, get_guild_contracts, get_contract_slots, get_contract_progress,
@@ -33,7 +34,10 @@ import { favourite_locations, location_types, locations, get_properties_for_sale
 import { regions, get_location_region_id } from "./data/regions.js";
 import { get_reputation_tier } from "./data/reputation_tiers.js";
 import { get_location_type_penalty } from "./models/location.js";
-import { is_connection_open, get_connection_toll } from "./pathfinding.js";
+import { is_connection_open, get_connection_toll, is_passage_open } from "./pathfinding.js";
+import { passages as passages_registry, passage_kinds, week_days, get_week_minute, format_week_minute, get_passages_from } from "./data/passages.js";
+import { waystones } from "./data/waystones.js";
+import { is_waystone_attuned, get_attuned_waystones } from "./waystones.js";
 import { get_rent_minutes_left } from "./inns.js";
 import { exploration_sites, discoveries } from "./data/exploration.js";
 import { exploration_state, get_site_progress, is_discovery_charted, get_discovery_cost, get_region_discoveries } from "./exploration.js";
@@ -2459,7 +2463,8 @@ function update_displayed_normal_location(location) {
     //add butttons to change location
 
     const available_locations = location.connected_locations.filter(loc => (loc.location.canBeStarted(get_context()) && !loc.location.is_challenge));
-    if(available_locations.length > 0) {
+    const has_passages = get_passages_from(location.id).some(passage => passage_has_known_target(passage)); //docs/world.md, W3: a passage can be the only way out
+    if(available_locations.length > 0 || has_passages) {
         location_choice_divs["locations"] = create_location_choice_dropdown({name: "Move somewhere else", icon: "directions", class_name: "choice_travel"});
 
         location_choice_divs["locations"].append(...create_location_choices({location: location, category: "travel"}));
@@ -2669,6 +2674,15 @@ function update_displayed_normal_location(location) {
         location_choice_divs["explorations"] = create_location_choice_dropdown({name: "Explore", icon: "explore", class_name: "choice_explore"});
 
         location_choice_divs["explorations"].append(...create_location_choices({location: location, category: "explore"}));
+    }
+
+    ////////////////////////////////
+    //a waystone (docs/world.md, W3)
+
+    if(waystones[location.id]) {
+        location_choice_divs["waystone"] = create_location_choice_dropdown({name: "Waystone", icon: "auto_awesome", class_name: "choice_waystone"});
+
+        location_choice_divs["waystone"].append(...create_location_choices({location: location, category: "waystone"}));
     }
 
     ////////////////////////////////
@@ -3023,8 +3037,8 @@ function update_displayed_atlas() {
             let way;
             if(region.id === here) {
                 way = "you are here";
-            } else if(Number.isFinite(travel_times[current_location?.id]?.[region.hub])) {
-                way = `${format_time({time: {minutes: travel_times[current_location.id][region.hub]}})} to ${locations[region.hub]?.name || region.hub}`;
+            } else if(Number.isFinite(travel_times[current_location?.id]?.[region.hub]) || Number.isFinite(get_best_travel(region.hub).time)) {
+                way = `${format_fast_travel_time(region.hub)} to ${locations[region.hub]?.name || region.hub}`;
             } else {
                 way = "no known way from here";
             }
@@ -3465,6 +3479,7 @@ function create_location_choices({location, category, is_combat = false}) {
         
                 choice_list.push(action);
             } 
+            choice_list.push(...create_passage_choices(location));
         } else {
             const action = document.createElement("div");
             let action_html_content = "";
@@ -3553,6 +3568,8 @@ function create_location_choices({location, category, is_combat = false}) {
         });
     } else if (category === "fast_travel") {
         choice_list = create_fast_travel_choices();
+    } else if (category === "waystone") {
+        choice_list = create_waystone_choices(location);
     }
 
     return choice_list;
@@ -3566,7 +3583,180 @@ function create_location_choices({location, category, is_combat = false}) {
 function is_fast_travel_target(location_id) {
     return location_id !== current_location.id 
         && locations[location_id]?.canBeStarted(get_context())
-        && Number.isFinite(travel_times[current_location.id]?.[location_id]);
+        && (Number.isFinite(travel_times[current_location.id]?.[location_id]) || Number.isFinite(get_best_travel(location_id).time));
+}
+
+/**
+ * @param {String} location_id 
+ * @returns {String} the time of the fastest way there, and its passages and their fares when it takes some (docs/world.md, W3)
+ */
+function format_fast_travel_time(location_id) {
+    const best = get_best_travel(location_id);
+    let text = format_time({time: {minutes: best.time}});
+    if(best.with_passages) {
+        const names = [...new Set(best.passages.map(passage_id => get_passage_short_name(passage_id)))];
+        text += `, by ${names.join(" and ")}` + (best.cost > 0 ? `, ${format_money(best.cost)}` : "");
+    }
+    return text;
+}
+
+/**
+ * @param {String} passage_id 
+ * @returns {String} its name without the article ("river barge")
+ */
+function get_passage_short_name(passage_id) {
+    const name = passages_by_id(passage_id)?.name || passage_id;
+    return name.replace(/^the /, "");
+}
+
+/**
+ * @param {String} passage_id 
+ * @returns {Passage} 
+ */
+function passages_by_id(passage_id) {
+    return passages_registry[passage_id];
+}
+
+/**
+ * @param {Passage} passage 
+ * @returns {String} when it leaves next and how long until then, e.g. "leaves Thu 06:00, in 20h"
+ */
+function get_passage_departure_text(passage) {
+    const now = get_week_minute(current_game_time);
+    const wait = passage.getWait(now);
+    if(!Number.isFinite(wait)) {
+        return "doesn't run";
+    }
+    if(wait < 1) {
+        return "leaves now";
+    }
+    return `leaves ${format_week_minute(now + wait)}, in ${format_time({time: {minutes: wait}})}`;
+}
+
+/**
+ * @param {Passage} passage 
+ * @returns {String} its timetable, e.g. "Mon, Thu at 06:00"
+ */
+function format_passage_timetable(passage) {
+    const days = passage.departures.days_of_week.length === 7 ? "every day" 
+                : (passage.departures.days_of_week.length === 6 && !passage.departures.days_of_week.includes("Sun")) ? "every day but Sunday"
+                : week_days.filter(day => passage.departures.days_of_week.includes(day)).join(", ");
+    const hours = passage.departures.hours.map(hour => `${String(Math.floor(hour)).padStart(2, "0")}:${String(Math.round((hour % 1) * 60)).padStart(2, "0")}`);
+    return `${days} at ${hours.join(", ")}`;
+}
+
+/**
+ * @param {Location} location 
+ * @returns {Array} the choices of the passages that leave from there (docs/world.md, W3), greyed when they won't take the hero
+ */
+/**
+ * a passage is offered once its destination is known (unlocked)
+ */
+function passage_has_known_target(passage) {
+    return !!locations[passage.to]?.canBeStarted(get_context());
+}
+
+function create_passage_choices(location) {
+    const choices = [];
+    get_passages_from(location.id).forEach(passage => {
+        const target = locations[passage.to];
+        if(!passage_has_known_target(passage)) {
+            return;
+        }
+        const icon = passage_kinds[passage.kind]?.icon || "directions_boat";
+        const action = document.createElement("div");
+        action.setAttribute("data-passage", passage.id);
+        const tooltip = document.createElement("div");
+        tooltip.classList.add("job_tooltip", "passage_tooltip");
+        set_HTML(tooltip, (passage.description ? `${passage.description}<br>` : "")
+                         + `Leaves ${format_passage_timetable(passage)}, ${format_time({time: {minutes: passage.duration}})} on the way`
+                         + `<br>Fare: ${format_money(passage.fare)}`);
+        if(!is_passage_open(passage)) {
+            action.classList.add("travel_normal", "travel_closed", "travel_passage", "location_choice");
+            insert_HTML(action, `<div class='location_choice_icon_box'><i class="material-icons location_choice_icon">block</i></div> `
+                              + `Take ${passage.name} to [${target.name}]`
+                              + (passage.conditions_text ? ` <span class="travel_conditions_text">(${passage.conditions_text})</span>` : ""));
+            action.appendChild(tooltip);
+            choices.push(action);
+            return;
+        }
+        action.classList.add("travel_normal", "action_travel", "travel_passage", "location_choice");
+        insert_HTML(action, `<div class='location_choice_icon_box'><i class="material-icons location_choice_icon">${icon}</i></div> `
+                          + `Take ${passage.name} to [${target.name}] [<span class="passage_departure">${get_passage_departure_text(passage)}</span>; `
+                          + `${format_time({time: {minutes: passage.duration}})}, ${format_money(passage.fare)}]`);
+        action.appendChild(tooltip);
+        action.setAttribute("onclick", "take_passage(this.getAttribute('data-passage'));");
+        choices.push(action);
+    });
+    return choices;
+}
+
+/**
+ * updates when the passages shown in the travel list leave (the clock moves while the hero stands there)
+ */
+function update_displayed_passage_departures() {
+    const travel = location_choice_divs["locations"];
+    if(!travel) {
+        return;
+    }
+    travel.querySelectorAll("[data-passage] .passage_departure").forEach(element => {
+        const passage = passages_by_id(element.closest("[data-passage]").getAttribute("data-passage"));
+        if(passage) {
+            element.textContent = get_passage_departure_text(passage);
+        }
+    });
+}
+
+/**
+ * @param {Location} location 
+ * @returns {Array} the waystone's choices (docs/world.md, W3): attuning to it, then a step to each other attuned stone
+ */
+function create_waystone_choices(location) {
+    const choices = [];
+    const waystone = waystones[location.id];
+    if(!waystone) {
+        return choices;
+    }
+    if(!is_waystone_attuned(location.id)) {
+        const action = document.createElement("div");
+        action.classList.add("location_choice", "waystone_choice");
+        action.setAttribute("onclick", "attune_to_waystone();");
+        insert_HTML(action, `<i class="material-icons location_choice_icon">touch_app</i> Lay your hand on ${waystone.name}`);
+        const tooltip = document.createElement("div");
+        tooltip.classList.add("job_tooltip", "waystone_tooltip");
+        set_HTML(tooltip, `An old standing stone, worn smooth, with a hum you feel more than hear.<br>Attuning to it asks that ${waystone.attune_conditions_text}`);
+        action.appendChild(tooltip);
+        choices.push(action);
+        return choices;
+    }
+    const targets = get_attuned_waystones().filter(location_id => location_id !== location.id);
+    const cost = get_waystep_cost();
+    const cost_text = cost.mana ? `${cost.mana} mana` : (cost.shard ? `a waystone shard (${get_waystone_shard_count()} left)` 
+                                                                    : (is_awakened() ? `${config.waystep_mana_cost} mana or a waystone shard` : "a waystone shard"));
+    if(targets.length === 0) {
+        const action = document.createElement("div");
+        action.classList.add("location_choice", "waystone_choice", "activity_unavailable");
+        insert_HTML(action, `<i class="material-icons location_choice_icon">auto_awesome</i> ${capitalize_first_letter(waystone.name)} hums. Attune to another stone to step to it`);
+        choices.push(action);
+        return choices;
+    }
+    targets.forEach(location_id => {
+        const target = locations[location_id];
+        const action = document.createElement("div");
+        action.classList.add("location_choice", "waystone_choice", "travel_normal");
+        action.setAttribute("data-waystep", location_id);
+        const is_open = target?.canBeStarted(get_context());
+        if(cost.missing || !is_open) {
+            action.classList.add("activity_unavailable");
+        } else {
+            action.classList.add("action_travel");
+            action.setAttribute("onclick", "waystep(this.getAttribute('data-waystep'));");
+        }
+        insert_HTML(action, `<i class="material-icons location_choice_icon">auto_awesome</i> Waystep to [${target?.name || location_id}] `
+                          + `[${format_time({time: {minutes: config.waystep_minutes}})}, ${is_open ? cost_text : "closed"}]`);
+        choices.push(action);
+    });
+    return choices;
 }
 
 function create_fast_travel_choices() {
@@ -3628,7 +3818,7 @@ function create_fast_travel_choices() {
 
         const action = document.createElement("div");
         let action_html_content = "";
-        const travel_time = format_time({time: {minutes: travel_times[current_location.id][available_fast_travel[i]]}});
+        const travel_time = format_fast_travel_time(available_fast_travel[i]);
 
         if(locations[available_fast_travel[i]].tags.safe_zone) {
         
@@ -3642,7 +3832,7 @@ function create_fast_travel_choices() {
             
             action.classList.add("action_travel", "location_choice");
             action.setAttribute("data-travel", locations[available_fast_travel[i]].id);
-            action.setAttribute("onclick", "change_location({location_id:this.getAttribute('data-travel'), event});");
+            action.setAttribute("onclick", "change_location({location_id:this.getAttribute('data-travel'), event, fast_travel: true});");
         } else {            
             action.classList.add("travel_combat");
             
@@ -3650,7 +3840,7 @@ function create_fast_travel_choices() {
             
             action.classList.add("action_travel", "location_choice");
             action.setAttribute("data-travel", locations[available_fast_travel[i]].id);
-            action.setAttribute("onclick", "change_location({location_id: this.getAttribute('data-travel'), event});");
+            action.setAttribute("onclick", "change_location({location_id: this.getAttribute('data-travel'), event, fast_travel: true});");
         }
 
         insert_HTML(action, action_html_content);
@@ -8971,6 +9161,7 @@ export {
     update_displayed_reputation,
     update_displayed_guilds,
     update_displayed_atlas,
+    update_displayed_passage_departures,
     update_displayed_contracts,
     hide_loading_screen, set_loading_screen_versions, set_loading_screen_errors_warning, 
     set_loading_screen_progress, hide_loading_text, show_play_button, set_loading_screen_warnings_warning, set_play_button_text,

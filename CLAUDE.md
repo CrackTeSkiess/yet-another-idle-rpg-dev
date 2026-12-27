@@ -66,7 +66,7 @@ docs/               design notes (materials.md: materials by monster class and t
                     gameplay improvements; magic.md: the plan of magic, in phases M1 to M8, and what each did (M1 to M6);
                     bestiary.md: the plan of the bestiary: sub-tiers, families, traits, spawn tables, knowledge, 45 new creatures, phases B1 to B7;
                     world.md: the plan of a far larger world: regions and the atlas, exploration, ways of travel, the Undercroft,
-                    other cradles, 14 new regions, phases W1 to W14, and what W1 and W2 did)
+                    other cradles, 14 new regions, phases W1 to W14, and what W1, W2 and W3 did)
 build.js            esbuild bundling + version string rewrite in index.html
 locales/english.js  all translatable text (dialogues, UI, skills, locations, achievements...)
 resources/          fonts, images, HackTimer (keeps timers running in background tabs)
@@ -86,12 +86,14 @@ src/
   garden.js (garden plots and crops), magic.js (mana, spells, casting state),
                     enemy_traits.js (traits of creatures), bestiary_knowledge.js (knowledge levels from the kill counts),
                     enemy_weaknesses.js (weaknesses of families against weapon types and spell elements),
-                    inns.js (rented beds), exploration.js (what was explored, charted discoveries)
+                    inns.js (rented beds), exploration.js (what was explored, charted discoveries),
+                    waystones.js (the attuned waystones)
   data/             content definitions and registries: locations, dialogues, skills, npcs,
                     traders, inventory_templates, interactables, achievements, guilds,
                     storage, character, component_references, soul_upgrades, monster_classes,
                     loop_challenges, memories, omens, world_events, gems, contracts,
-                    market_demand, property_upgrades, garden, spells, regions, exploration (discoveries)
+                    market_demand, property_upgrades, garden, spells, regions, exploration (discoveries),
+                    passages (ships, caravans, wagons on timetables), waystones
   models/           classes: Location types, Person/Hero/NPC, Interactable, Skill, Combat,
                     GameAction/DialogueAction, Achievement, StatHaver, TradeItem, Story
   components/       composable parts: availability, dialogue, inventory, equipment,
@@ -618,6 +620,19 @@ src/
   achievement "Cartographer"); with it, arriving at a site of the region finds its charted discoveries at once
   (`find_charted_discoveries()`, in `change_location()` and `leave_limbo()`). The atlas counts the secrets and keeps the charted lore.
   The verifier checks sites, discoveries, survey templates, `chart` and `charted_memory`.
+- **Ways of travel** (`src/data/passages.js`, `src/data/waystones.js`, `src/waystones.js`, "Done (W3)" in `docs/world.md`): a `Passage`
+  (`kind` from `passage_kinds`, `from`, `to`, `fare`, `duration`, `departures: {days_of_week, hours}`, `conditions` + `conditions_text`)
+  leaves on a timetable; `getWait(week_minute)` (`get_week_minute()`: day_count 0 is a Sunday). `Pathfinder.find_shortest_paths(start,
+  {with_passages, start_week_minute})` weighs a passage with its wait from the moment the hero reaches its start plus its duration; the
+  road buttons keep the road-only `travel_times`, and fast travel (`change_location({fast_travel: true})`) and the atlas use
+  `get_best_travel()` (main.js; road unless passages are faster; fares are tolls; no money for them: on foot). The travel list of a
+  passage's start lists it ("Take …", `take_passage(id)`: fare, wait, trip, Wanderlust xp for the trip only), refreshed each tick by
+  `update_displayed_passage_departures()`; `game_stats.passages_taken` and `waysteps` are kept by regressions. Waystones (a registry,
+  their own "Waystone" menu): `attune_to_waystone()` (`attune_conditions`, default soul class `config.waystone_soul_class`),
+  `waystone_state` saved as `waystones`, reset by a regression unless "Attuned soul" (`keeps.waystones`); `waystep(id)` costs
+  `config.waystep_mana_cost` mana once awakened, else a "Waystone shard" (`get_waystep_cost()`). A location with `milestone_of: [ids]`
+  opens with the first of them (`open_milestones()`, in `unlock_location()` and at startup): the "Riverside waycamp". The verifier
+  checks passages, waystones and milestones.
 - **Inline HTML handlers**: `index.html` and the generated HTML call functions through `window.*`
   assignments at the bottom of `main.js`. A function used from markup must be exported there.
 - **Save / load** (`create_save` / `load` in `main.js`): JSON in localStorage. The keys are

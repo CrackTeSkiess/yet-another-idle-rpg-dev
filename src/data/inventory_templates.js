@@ -714,6 +714,13 @@ inventory_templates["Antiquarian"] =
             new TradeItem({item_name: "Wayfarer's atlas", count: [1]}),
         ],
     }),
+    //waystone shards (docs/world.md, W3), for a soul the stones answer
+    new TradeItemGroup({
+        items: [
+            new TradeItem({item_name: "Waystone shard", count: [2,4]}),
+        ],
+        start_conditions: {regression: {soul_class: {at_least: "C"}}},
+    }),
 ]
 
 //the summer fair in the town square ("Summer fair" world event, data/world_events.js): rare herbs, gems and fine glass

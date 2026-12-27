@@ -2004,6 +2004,13 @@ book_stats["Bestiary of the far wilds"] = new BookData({
         saturates_market: false,
         tags: {unique: true, unsellable: true},
     });
+    item_templates["Waystone shard"] = new OtherItem({
+        //docs/world.md, W3: a Waystep without mana takes one (main.js, waystep())
+        name: "Waystone shard",
+        description: "A sliver of the same grey stone as the old waystones, cold and faintly humming. Pressed against an attuned stone, it lets you "
+                    +"step to another one, and crumbles",
+        value: 2000,
+    });
     item_templates["Rat fang"] = new OtherItem({
         name: "Rat fang",
         description: "Fang of a huge rat, not very sharp, but can still pierce a human skin if enough force is applied",

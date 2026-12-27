@@ -708,3 +708,62 @@ or two regions, with their creatures, items, events, a guardian and a balance pa
   the stop with what's out of reach, the skill, the pace and its factors, the charted cost, the deep vault with Swimming 40, the
   region memory and its finds on arrival in a new life, the regressed save, the atlas (secrets, lore), the book's chart, the
   hermit, a survey in a fully found place, the omen and the Cartographer, a reload and the loading of bad data.
+
+## Done (W3)
+
+- **Passages** (`src/data/passages.js`, pure data): `add_passage(new Passage({id, name, kind, from, to, fare, duration, departures:
+  {days_of_week, hours}, conditions, conditions_text, description}))`.
+  - `kind` is one of `passage_kinds`: barge, ship, caravan, wagon and flight, each with an icon and the verb of the log ("board",
+    "join", "climb onto").
+  - `departures.days_of_week` takes the names of `week_days` ("Sun" … "Sat"; all days when left out), and `hours` the hours of the day
+    (fractions allowed). Day 0 of `current_game_time.day_count` is a Sunday, so the game starts on a Monday.
+  - `getWait(week_minute)` is the wait for the next departure, from a minute of the week (`get_week_minute()`); Infinity when the
+    passage never leaves. `format_week_minute()` writes "Thu 06:00".
+  - A passage is open (`is_passage_open()` in pathfinding.js) when both ends are unlocked (or the hero stands at its start) and its
+    `conditions` hold.
+- **The pathfinding with passages** (`Pathfinder.find_shortest_paths(start, {with_passages, start_week_minute})`): a passage is one
+  more edge, whose weight is the wait for its next departure, from the moment the hero would reach its start, plus its duration. The
+  search is a Dijkstra that depends on the time, so a passage is only faster when it leaves soon enough. Fares count as tolls.
+  `get_route()` gives the steps (`{from, to, passage, wait}`), and `get_travel_cost()` takes `with_passages` too.
+  - **Deviation:** the road buttons keep the road times (`travel_times`), as before. Passages are used by the "Take …" choices, by
+    fast travel and by the atlas, which ask `get_best_travel(location_id)` (main.js): the road, unless the passages are faster
+    (`get_passage_travel_times()`, cached by place and minute).
+- **Taking a passage:** the travel list of its start ("Move somewhere else", shown even when no road is open) lists each passage whose
+  destination is known: "Take the river barge to [Riverbank] [leaves Thu 06:00, in 20h; 8h, 30C]", with a tooltip (description,
+  timetable, fare). A closed one is greyed, with its `conditions_text`. The departure text is refreshed every tick while the hero
+  stands there (`update_displayed_passage_departures()`).
+  - `take_passage(id)`: it refuses a closed passage and a fare the hero can't pay, ends the activity, takes the fare, logs "You wait 20h,
+    then board the river barge to Riverbank (30C)", passes the wait and the duration, gives Wanderlust 1 xp per minute of the trip (not
+    of the wait) and arrives.
+  - **Fast travel** (`change_location({fast_travel: true})`): along the fastest way, passages included. Each passage step is logged;
+    without the money for the fares, the hero walks with a message, or stays when there's no road. Its list and the atlas say "1d4h,
+    by river barge, 30C".
+  - `game_stats.passages_taken` (kept by regressions) and the event `passage`; at `config.seasoned_traveller_passages` (10),
+    "Seasoned traveller" (a title, +10% Wanderlust xp).
+- **The first passages:** the millers' "river barge" (Village → Riverbank, Mon and Thu at 06:00, 8 h, 30C; back up on Tue and Fri at
+  07:00, 14 h) beats the 36 h hike when it leaves within a day; the carter's wagon (Village ⇄ Town square, Mon to Sat, 07:00 from the
+  Village and 15:00 from the Town, 5 h, 12C). Far regions bring ships, caravans and flights (W5 on).
+- **Waystones** (`src/data/waystones.js`, state in `src/waystones.js`): seven stones (Town square, Riverbank, Mountain camp, Swampland
+  tribe, Motherwood, Starfall crater, Hollow of ages); each far region will add its own.
+  - **Deviation:** the stones are a registry with their own "Waystone" menu (icon `auto_awesome`), not interactables, which have only
+    dialogues.
+  - "Lay your hand on the … waystone" attunes it (`attune_to_waystone()`), when its `attune_conditions` hold: by default a soul of
+    class `config.waystone_soul_class` (C). `waystone_state.attuned` is saved as `waystones`; `load_waystone_state()` drops unknown
+    stones (older saves: none).
+  - "Waystep to [X] [5m, 40 mana]" goes to another attuned stone (`waystep(id)`) in `config.waystep_minutes` (5): for
+    `config.waystep_mana_cost` (40) mana once awakened, or a "Waystone shard". The choice is greyed when neither is at hand, or when the
+    way to that place is closed. `game_stats.waysteps` (kept) and the events `attune` and `waystep`.
+  - Every stone attuned: "Stonewalker" (a title, +5% Mana control and Wanderlust xp).
+  - **Deviation:** the shard (2S) is sold by the antiquarian, 2 to 4 at a time, to a soul of class C; crafting it waits for the far
+    towns.
+  - A regression forgets the stones. "Attuned soul" (class B, 60k souls, one level) keeps them: the `keeps` key `waystones`, merged into
+    the new save by `build_regressed_save()`.
+- **Milestones:** a location with `milestone_of: [ids]` opens with the first of those places to be unlocked (`open_milestones()`, from
+  `unlock_location()`, and at startup for older saves): "You know a place to stop on the long road now: the …".
+  - The "Riverside waycamp" (River) is halfway on the 36 h hikes from the Village to the Riverbank and to Downstream from the village
+    (18 h from each), with a lean-to to sleep in. Its bed becomes a fast travel target once the hero has been there, like any bed.
+  - **Deviation:** there's no auto-travel, so a milestone is only a place to break a trip and sleep; the plan's "places to stop at
+    night" will come with it if it's ever added.
+- **The verifier** checks passages (id, kind, both ends safe and different, duration, fare, days, hours, conditions and their text),
+  waystones (a safe place, the conditions), milestones (connected both ways with each place they serve), the config values and the
+  `waystones` key of upgrades.

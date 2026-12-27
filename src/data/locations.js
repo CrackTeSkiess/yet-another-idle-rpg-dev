@@ -5541,6 +5541,35 @@ You almost muster the courage to venture in, but hesitate at the last moment`],
     });
 })();
 
+//milestones (docs/world.md, W3): places halfway along a long road, where a trip can be broken up for the night; a milestone has
+//milestone_of, the places the road leads to, and opens with the first of them (open_milestones() in main.js)
+(function(){
+    locations["Riverside waycamp"] = new SafeLocation({
+        connected_locations: [
+            {location: locations["Village"], custom_text: "Hike back up the river to the [Village]", travel_time: 1080},
+            {location: locations["Downstream from the village"], custom_text: "Hike on down the river", travel_time: 1080},
+            {location: locations["Riverbank"], custom_text: "Hike on down to the [Riverbank]", travel_time: 1080},
+        ],
+        description: "A ring of blackened stones on a dry bank above the river, halfway between the village and the crabs' shore. "
+                    + "Whoever hikes along the river stops here, and some left a lean-to of branches behind",
+        name: "Riverside waycamp",
+        region: "River",
+        is_unlocked: false,
+        getBackgroundNoises: function() {
+            return ["*The river runs past*", "*An owl, across the water*", "*The embers of an old fire settle*"];
+        },
+        housing: new LocationHousing({
+            is_unlocked: true,
+            sleeping_xp_per_tick: 1,
+            text_to_sleep: "sleep text lean-to",
+        }),
+    });
+    locations["Riverside waycamp"].milestone_of = ["Downstream from the village", "Riverbank"];
+    locations["Village"].connected_locations.push({location: locations["Riverside waycamp"], custom_text: "Hike down the river to the [Riverside waycamp]", travel_time: 1080, azimuth: -170});
+    locations["Downstream from the village"].connected_locations.push({location: locations["Riverside waycamp"], custom_text: "Hike back up to the [Riverside waycamp]", travel_time: 1080});
+    locations["Riverbank"].connected_locations.push({location: locations["Riverside waycamp"], custom_text: "Hike back up to the [Riverside waycamp]", travel_time: 1080});
+})();
+
 //exploration (docs/world.md, W2): every place with discoveries (data/exploration.js) can be explored
 (function(){
     Object.keys(exploration_sites).forEach(location_id => {

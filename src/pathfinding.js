@@ -4,6 +4,7 @@ import { skills } from "./data/skills.js";
 import { character } from "./data/character.js";
 import { get_context, current_location } from "./main.js";
 import { process_conditions } from "./conditions.js";
+import { passages } from "./data/passages.js";
 
 
 const speed_modifiers_from_skills = {};
@@ -27,6 +28,25 @@ function is_connection_open(connection, context = get_context()) {
     }
     return !!process_conditions([connection.start_conditions], context);
 }
+
+/**
+ * @param {Passage} passage data/passages.js (docs/world.md, W3)
+ * @param {Object} [context] get_context()
+ * @returns {Boolean} true if the passage runs for the hero: its places are known (where it leaves from may be the hero's own place) and
+ *                    its conditions hold
+ */
+function is_passage_open(passage, context = get_context()) {
+    const from = locations_ref?.[passage.from];
+    const to = locations_ref?.[passage.to];
+    if(!from || !to) {
+        return false;
+    }
+    if(!(from.canBeStarted(context) || from.id === current_location?.id) || !to.canBeStarted(context)) {
+        return false;
+    }
+    return !passage.conditions || !!process_conditions([passage.conditions], context);
+}
+let locations_ref = null; //the locations the last fill_connections was given, for is_passage_open
 
 /**
  * @param {Object} connection 
@@ -70,7 +90,25 @@ class Pathfinder {
     constructor() {
         this.adjacent = {};
         this.vertice_count = 0;
-        this.costs = {}; //starting location id: {target id: tolls along the fastest way there}, filled by find_shortest_paths
+        this.costs = {}; //path key: {target id: tolls (and fares) along the fastest way there}, filled by find_shortest_paths
+        this.routes = {}; //path key: {target id: {from, passage, wait}}, the step that reaches the target on the fastest way
+        this.passage_edges = {}; //location id: [passages that leave from there and run for the hero] (docs/world.md, W3)
+    }
+
+    /**
+     * @param {String} starting_location 
+     * @param {Boolean} with_passages 
+     * @returns {String} key of the paths found from there, with or without passages
+     */
+    get_path_key(starting_location, with_passages) {
+        return with_passages ? `${starting_location}|passages` : starting_location;
+    }
+
+    /**
+     * @returns {Boolean} true if some passage runs for the hero
+     */
+    has_passages() {
+        return Object.keys(this.passage_edges).length > 0;
     }
 
     /**
@@ -143,6 +181,16 @@ class Pathfinder {
         this.update_time_skill_modifiers();
         const global_modifier = this.get_global_travel_modifier();
         const context = get_context();
+        locations_ref = locations;
+        //passages (docs/world.md, W3) are kept apart: only paths found with_passages take them, with their wait
+        Object.values(passages).forEach(passage => {
+            if(is_passage_open(passage, context)) {
+                if(!this.passage_edges[passage.from]) {
+                    this.passage_edges[passage.from] = [];
+                }
+                this.passage_edges[passage.from].push(passage);
+            }
+        });
         Object.values(locations).forEach(location => {
             //don't bother if it's unavailable, unless the hero is there (a location closed while they're in it can still be left)
             if(location.canBeStarted(get_context()) || location.id === current_location?.id) {
@@ -177,12 +225,19 @@ class Pathfinder {
     /**
      * Finds shortest paths from starting location to all using Dijkstra with priority queue; 
      * as of v0.5 it's a bit too much as there's only a single connection between any given A and B, but routes are likely to become more complicated in future
+     * with passages (docs/world.md, W3), a passage's weight is the wait for its next departure after the hero gets there, plus its duration:
+     * leaving later never arrives earlier, so the search stays right
      * @param {String} starting_location location id
+     * @param {Object} [options]
+     * @param {Boolean} [options.with_passages] also take the passages that run for the hero
+     * @param {Number} [options.start_week_minute] minute of the week of the departure (get_week_minute()), for the waits
      */
-    find_shortest_paths(starting_location) {
+    find_shortest_paths(starting_location, {with_passages = false, start_week_minute = 0} = {}) {
         const priority_queue = new PriorityQueue();
         const distance = {};
-        const cost = {}; //tolls along the fastest way
+        const cost = {}; //tolls and fares along the fastest way
+        const route = {}; //target: {from, passage, wait}
+        const done = new Set();
 
         priority_queue.add_to_queue([0,starting_location]);
         distance[starting_location] = 0;
@@ -190,17 +245,27 @@ class Pathfinder {
 
         while(!priority_queue.is_queue_empty()) {
             const [, loc1] = priority_queue.shift_from_queue();
-            if(this.adjacent[loc1]) { //a minor check for that singular case of having only 1 location, therefore no adjacents, which would throw an error in next line
-                for(const [loc2, weight, toll] of this.adjacent[loc1]) {
+            if(done.has(loc1)) {
+                continue;
+            }
+            done.add(loc1);
+            const edges = [...(this.adjacent[loc1] || [])];
+            if(with_passages) {
+                (this.passage_edges[loc1] || []).forEach(passage => {
+                    const wait = passage.getWait(start_week_minute + (distance[loc1] || 0));
+                    edges.push([passage.to, wait + passage.duration, passage.fare, passage.id, wait]);
+                });
+            }
+            for(const [loc2, weight, toll, passage_id, wait] of edges) {
 
-                    if(distance[loc1] == undefined) distance[loc1] = Infinity;
-                    if(distance[loc2] == undefined) distance[loc2] = Infinity;
+                if(distance[loc1] == undefined) distance[loc1] = Infinity;
+                if(distance[loc2] == undefined) distance[loc2] = Infinity;
 
-                    if(distance[loc2] > distance[loc1] + weight) {
-                        distance[loc2] = distance[loc1] + weight;
-                        cost[loc2] = (cost[loc1] || 0) + (toll || 0);
-                        priority_queue.add_to_queue([distance[loc2], loc2]);
-                    }
+                if(distance[loc2] > distance[loc1] + weight) {
+                    distance[loc2] = distance[loc1] + weight;
+                    cost[loc2] = (cost[loc1] || 0) + (toll || 0);
+                    route[loc2] = {from: loc1, passage: passage_id || null, wait: wait || 0};
+                    priority_queue.add_to_queue([distance[loc2], loc2]);
                 }
             }
         }
@@ -208,7 +273,9 @@ class Pathfinder {
         Object.keys(distance).forEach(target => {
             distance[target] = Math.round(distance[target]);
         });
-        this.costs[starting_location] = cost;
+        const key = this.get_path_key(starting_location, with_passages);
+        this.costs[key] = cost;
+        this.routes[key] = route;
         return distance;
     } 
 
@@ -217,9 +284,28 @@ class Pathfinder {
      * @param {String} to location id
      * @returns {Number} tolls along the fastest way
      */
-    get_travel_cost(from, to) {
-        return this.costs[from]?.[to] || 0;
+    get_travel_cost(from, to, {with_passages = false} = {}) {
+        return this.costs[this.get_path_key(from, with_passages)]?.[to] || 0;
+    }
+
+    /**
+     * @param {String} from location id, whose paths were found
+     * @param {String} to location id
+     * @param {Object} [options]
+     * @param {Boolean} [options.with_passages] the paths found with passages
+     * @returns {Array} the steps of the fastest way, in order: [{from, to, passage, wait}] (passage: an id, or null for a road; wait: minutes
+     *                  waited for it)
+     */
+    get_route(from, to, {with_passages = false} = {}) {
+        const route = this.routes[this.get_path_key(from, with_passages)];
+        const steps = [];
+        let current = to;
+        while(route && route[current] && current !== from && steps.length < 1000) {
+            steps.unshift({from: route[current].from, to: current, passage: route[current].passage, wait: route[current].wait || 0});
+            current = route[current].from;
+        }
+        return current === from ? steps : [];
     }
 }
 
-export {Pathfinder, speed_modifiers_from_skills, is_connection_open, get_connection_toll};
+export {Pathfinder, speed_modifiers_from_skills, is_connection_open, get_connection_toll, is_passage_open};

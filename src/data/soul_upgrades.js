@@ -14,7 +14,7 @@
         anchor_slots is added to config.anchor_slots (applies right away)
         imprint_slots: how many items of the life that ended can be imprinted in a limbo (applies right away, see get_imprint_slots)
         keeps says what else survives a regression (see build_regressed_save), from the next regression on:
-            money: share of the money that is kept (0 to 1); equipment, storage, properties, paths: true if kept;
+            money: share of the money that is kept (0 to 1); equipment, storage, properties, paths, waystones: true if kept;
             pocket: how many favourite stacks of the carried inventory are kept; level_share: share of the highest character level to start at
     name and description are translation keys
     category "attribute" marks the repeatable flat bonuses to the basic stats (no max level, each level costs more),
@@ -187,6 +187,18 @@ soul_upgrades["Remembered paths"] = new SoulUpgrade({
     cost_scaling: 1,
     getBonus: (level) => ({keeps: {paths: level > 0}}),
     getEffectText: () => "keeps the places you discovered",
+});
+
+soul_upgrades["Attuned soul"] = new SoulUpgrade({
+    //docs/world.md, W3: the waystones (data/waystones.js) stay attuned through regressions
+    name: "soul upgrade attuned soul name",
+    description: "soul upgrade attuned soul desc",
+    max_level: 1,
+    required_class: "B",
+    base_cost: 60000,
+    cost_scaling: 1,
+    getBonus: (level) => ({keeps: {waystones: level > 0}}),
+    getEffectText: () => "keeps the waystones you are attuned to",
 });
 
 soul_upgrades["Enduring soul"] = new SoulUpgrade({

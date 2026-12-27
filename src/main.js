@@ -1,6 +1,6 @@
 "use strict";
 
-import { current_game_time, is_night } from "./game_time.js";
+import { current_game_time, is_night, format_time } from "./game_time.js";
 import { item_templates, item_log, getItem, book_stats, rarity_multipliers, getArmorSlot, getItemFromKey, getItemRarity, get_book_effect, Weapon} from "./items.js";
 import { loot_sold_count, market_region_mapping, recover_item_prices, trickle_market_saturations, set_loot_sold_count, capped_at } from "./market_saturation.js";
 import { locations, favourite_locations, location_types, get_property_price } from "./data/locations.js";
@@ -107,7 +107,7 @@ import { end_activity_animation,
          dialogue_div_to_talkable,
          get_article,
          update_bestiary_entry_name,
-         update_displayed_guilds, update_displayed_atlas,
+         update_displayed_guilds, update_displayed_atlas, update_displayed_passage_departures,
          update_displayed_contracts,
          update_displayed_mana,
          update_displayed_spells, update_displayed_spell_recasts,
@@ -146,7 +146,10 @@ import { omens } from "./data/omens.js";
 import { world_events, get_world_minutes, format_world_date } from "./data/world_events.js";
 import { quests, questManager, active_quests } from "./quests.js";
 import { get_current_temperature_smoothed, is_raining, has_rained_recently, is_hero_in_rain } from "./weather.js";
-import { Pathfinder, speed_modifiers_from_skills, is_connection_open, get_connection_toll } from "./pathfinding.js";
+import { Pathfinder, speed_modifiers_from_skills, is_connection_open, get_connection_toll, is_passage_open } from "./pathfinding.js";
+import { passages, passage_kinds, get_week_minute, format_week_minute } from "./data/passages.js";
+import { waystones } from "./data/waystones.js";
+import { waystone_state, is_waystone_attuned, attune_waystone, get_attuned_waystones, load_waystone_state } from "./waystones.js";
 import { translationManager } from "./translation.js";
 import { characterCreator } from "./character_creation.js";
 import { config } from "./config.js";
@@ -245,6 +248,8 @@ const game_stats = {
     strongest_hit: 0,
     gathered_materials: {},
     altar_offerings: 0, //offerings at the temple altar, in all lives (kept by a regression, like the other statistics)
+    passages_taken: 0, //passages boarded, in all lives (docs/world.md, W3)
+    waysteps: 0, //steps between waystones, in all lives (docs/world.md, W3)
 }
 
 
@@ -773,6 +778,183 @@ function refresh_conditional_ways() {
     }
 }
 
+const passage_origins = new Set(Object.values(passages).map(passage => passage.from)); //places where a passage leaves (W3)
+let passage_paths_cache = null; //{pathfinder, location_id, minute, distances}: the paths with passages found last (docs/world.md, W3)
+
+/**
+ * @returns {Object|null} {target id: minutes} from where the hero stands, passages and their waits included (docs/world.md, W3),
+ *                        or null if no passage runs for the hero
+ */
+function get_passage_travel_times() {
+    if(!pathfinder || !current_location || !pathfinder.has_passages()) {
+        return null;
+    }
+    const minute = get_world_minutes(current_game_time);
+    if(passage_paths_cache?.pathfinder === pathfinder && passage_paths_cache.location_id === current_location.id && passage_paths_cache.minute === minute) {
+        return passage_paths_cache.distances;
+    }
+    const distances = pathfinder.find_shortest_paths(current_location.id, {with_passages: true, start_week_minute: get_week_minute(current_game_time)});
+    passage_paths_cache = {pathfinder, location_id: current_location.id, minute, distances};
+    return distances;
+}
+
+/**
+ * the fastest way from where the hero stands, for fast travel and the atlas: by road, or by passages when they are faster (with the wait
+ * for their departures, docs/world.md, W3)
+ * @param {String} location_id 
+ * @returns {Object} {time, cost (tolls and fares), steps (of the route with passages), passages (ids), with_passages}
+ */
+function get_best_travel(location_id) {
+    const road_time = travel_times[current_location?.id]?.[location_id] ?? Infinity;
+    const road = {time: road_time, cost: pathfinder?.get_travel_cost(current_location?.id, location_id) || 0, steps: [], passages: [], with_passages: false};
+    const by_passage = get_passage_travel_times();
+    if(!by_passage || !(by_passage[location_id] < road_time)) {
+        return road;
+    }
+    const steps = pathfinder.get_route(current_location.id, location_id, {with_passages: true});
+    const used = steps.filter(step => step.passage).map(step => step.passage);
+    if(used.length === 0) {
+        return road;
+    }
+    return {time: by_passage[location_id], cost: pathfinder.get_travel_cost(current_location.id, location_id, {with_passages: true}),
+            steps, passages: used, with_passages: true};
+}
+
+/**
+ * boards a passage that leaves from where the hero stands (docs/world.md, W3): pays the fare, waits for the departure, then travels its
+ * duration, and arrives
+ * @param {String} passage_id 
+ */
+function take_passage(passage_id) {
+    const passage = passages[passage_id];
+    if(!passage || current_location?.id !== passage.from || !current_location.tags.safe_zone) {
+        return;
+    }
+    const target = locations[passage.to];
+    if(!target?.canBeStarted(get_context())) {
+        return;
+    }
+    if(!pathfinder) {
+        update_pathing();
+    }
+    if(!is_passage_open(passage)) {
+        log_message(`${passage.name.charAt(0).toUpperCase() + passage.name.slice(1)} won't take you${passage.conditions_text ? ` (${passage.conditions_text})` : ""}`, "location_unlocked");
+        return;
+    }
+    if(character.money < passage.fare) {
+        log_message(`You can't pay the fare of ${format_money(passage.fare)} for ${passage.name}`, "location_unlocked");
+        return;
+    }
+    if(current_activity) {
+        end_activity();
+    }
+    character.money -= passage.fare;
+    update_displayed_money();
+
+    const wait = passage.getWait(get_week_minute(current_game_time));
+    const verb = passage_kinds[passage.kind]?.verb || "board";
+    log_message(`${wait >= 1 ? `You wait ${format_time({time: {minutes: wait}})}, then ${verb}` : `You ${verb}`} ${passage.name} to ${target.name}`
+              + (passage.fare > 0 ? ` (${format_money(passage.fare)})` : ""), "message_travel");
+    record_passage_taken(passage);
+    progress_time({value: wait + passage.duration, source: "travel"});
+    //habit skill: the minutes on the way, not the wait
+    add_xp_to_skill({skill: skills["Wanderlust"], xp_to_add: passage.duration});
+    change_location({location_id: passage.to, skip_travel_time: true});
+}
+
+/**
+ * counts a passage taken (game_stats.passages_taken) and reports it
+ * @param {Passage} passage 
+ */
+function record_passage_taken(passage) {
+    game_stats.passages_taken = (game_stats.passages_taken || 0) + 1;
+    report_game_event("passage", {passage_id: passage.id, kind: passage.kind, from: passage.from, to: passage.to});
+    if(game_stats.passages_taken >= config.seasoned_traveller_passages) {
+        process_rewards({rewards: {achievements: ["Seasoned traveller"]}, source_type: "location", source_name: passage.from});
+    }
+}
+
+/**
+ * @returns {Number} waystone shards the hero carries (docs/world.md, W3)
+ */
+function get_waystone_shard_count() {
+    return Object.values(character.getItems()).filter(stack => stack.item.id === "Waystone shard").reduce((sum, stack) => sum + stack.count, 0);
+}
+
+/**
+ * @returns {Object} what a Waystep would take now: {mana} once awakened with enough of it, else {shard: true} with a shard, else
+ *                   {missing: true}; mana goes first, so a mage keeps the shards
+ */
+function get_waystep_cost() {
+    if(is_awakened() && full_stats.mana >= config.waystep_mana_cost) {
+        return {mana: config.waystep_mana_cost};
+    }
+    if(get_waystone_shard_count() > 0) {
+        return {shard: true};
+    }
+    return {missing: true};
+}
+
+/**
+ * attunes the hero to the waystone where they stand (docs/world.md, W3), if its conditions hold
+ */
+function attune_to_waystone() {
+    const waystone = waystones[current_location?.id];
+    if(!waystone || is_waystone_attuned(waystone.location_id)) {
+        return;
+    }
+    if(waystone.attune_conditions && !process_conditions([waystone.attune_conditions], get_context())) {
+        log_message(`You lay your hand on ${waystone.name}, but it stays cold: ${waystone.attune_conditions_text}`, "location_unlocked");
+        return;
+    }
+    attune_waystone(waystone.location_id);
+    const count = get_attuned_waystones().length;
+    log_message(`You lay your hand on ${waystone.name}. It hums, and you feel the other stones you know, far away`
+              + (count > 1 ? ` (${count} stones attuned)` : ""), "location_unlocked");
+    report_game_event("attune", {location_id: waystone.location_id});
+    if(count === Object.keys(waystones).length) {
+        process_rewards({rewards: {achievements: ["Stonewalker"]}, source_type: "location", source_name: waystone.location_id});
+    }
+    if(content_stack.length === 0 && !is_in_trade() && !is_sleeping && !is_reading && !current_dialogue_source?.id && !current_game_action) {
+        reload_normal_location();
+    }
+}
+
+/**
+ * goes from the attuned waystone where the hero stands to another attuned one at once (docs/world.md, W3), for mana or a shard
+ * @param {String} location_id where the other stone stands
+ */
+function waystep(location_id) {
+    const here = current_location?.id;
+    if(!waystones[here] || !is_waystone_attuned(here) || location_id === here || !is_waystone_attuned(location_id)) {
+        return;
+    }
+    if(!locations[location_id]?.canBeStarted(get_context())) {
+        log_message(`${waystones[location_id].name} doesn't answer: the way there is closed`, "location_unlocked");
+        return;
+    }
+    const cost = get_waystep_cost();
+    if(cost.missing) {
+        log_message(`Stepping between the stones takes ${is_awakened() ? `${config.waystep_mana_cost} mana or ` : ""}a waystone shard`, "location_unlocked");
+        return;
+    }
+    if(current_activity) {
+        end_activity();
+    }
+    if(cost.mana) {
+        full_stats.mana = Math.max(0, full_stats.mana - cost.mana);
+        update_displayed_mana();
+    } else {
+        remove_matching_items(item => item.id === "Waystone shard", 1);
+    }
+    log_message(`You step into ${waystones[here].name} and out of ${waystones[location_id].name}`
+              + (cost.mana ? ` (${cost.mana} mana)` : " (a waystone shard crumbles)"), "message_travel");
+    game_stats.waysteps = (game_stats.waysteps || 0) + 1;
+    report_game_event("waystep", {from: here, to: location_id});
+    progress_time({value: config.waystep_minutes, source: "travel"});
+    change_location({location_id, skip_travel_time: true});
+}
+
 /**
  * Changes current_location value without triggering a full location change
  * @param {String} location_key 
@@ -787,7 +969,7 @@ function change_current_location(location_key) {
  * @param {Event} params.event
  * @param {Boolean} params.skip_combat used to not call start_combat function, used in loading as it's only called after 'PLAY' button is clicked
  */
-function change_location({location_id, event, skip_travel_time = false, do_quest_events = true, skip_combat = false}) {
+function change_location({location_id, event, skip_travel_time = false, do_quest_events = true, skip_combat = false, fast_travel = false}) {
     if(event?.target.classList.contains("fast_travel_removal_button")) {
         return;
     }
@@ -814,8 +996,26 @@ function change_location({location_id, event, skip_travel_time = false, do_quest
         }
     }
 
+    //fast travel takes passages when they are faster, with their waits and fares (docs/world.md, W3); without the money for the fares,
+    //the hero goes by road if there's one
+    let passage_travel = null;
+    if(fast_travel && previous_location && previous_location.id !== location.id && !skip_travel_time) {
+        const best = get_best_travel(location.id);
+        if(best.with_passages) {
+            if(character.money >= best.cost) {
+                passage_travel = best;
+            } else if(!Number.isFinite(travel_times[previous_location.id]?.[location.id])) {
+                log_message(`You can't pay the fares of ${format_money(best.cost)} on the way to ${location.name}`, "location_unlocked");
+                return;
+            } else {
+                log_message(`You can't pay the fares of ${format_money(best.cost)}, so you go to ${location.name} on foot`, "message_travel");
+            }
+        }
+    }
+
     //tolls along the way are paid on departure
-    const toll = (previous_location && previous_location.id !== location.id && !skip_travel_time) ? (pathfinder?.get_travel_cost(previous_location.id, location.id) || 0) : 0;
+    const toll = (previous_location && previous_location.id !== location.id && !skip_travel_time) 
+                    ? (passage_travel ? passage_travel.cost : (pathfinder?.get_travel_cost(previous_location.id, location.id) || 0)) : 0;
     if(toll > 0) {
         if(character.money < toll) {
             log_message(`You can't pay the toll of ${format_money(toll)} on the way to ${location.name}`, "location_unlocked");
@@ -823,7 +1023,23 @@ function change_location({location_id, event, skip_travel_time = false, do_quest
         }
         character.money -= toll;
         update_displayed_money();
-        log_message(`You pay a toll of ${format_money(toll)} on the way to ${location.name}`, "message_travel");
+        if(passage_travel) {
+            const fares = passage_travel.passages.reduce((sum, passage_id) => sum + (passages[passage_id]?.fare || 0), 0);
+            if(toll - fares > 0) {
+                log_message(`You pay a toll of ${format_money(toll - fares)} on the way to ${location.name}`, "message_travel");
+            }
+        } else {
+            log_message(`You pay a toll of ${format_money(toll)} on the way to ${location.name}`, "message_travel");
+        }
+    }
+    if(passage_travel) {
+        passage_travel.steps.filter(step => step.passage).forEach(step => {
+            const passage = passages[step.passage];
+            const verb = passage_kinds[passage.kind]?.verb || "board";
+            log_message(`${step.wait >= 1 ? `You wait ${format_time({time: {minutes: step.wait}})}, then ${verb}` : `You ${verb}`} ${passage.name}`
+                      + ` to ${locations[passage.to]?.name || passage.to}` + (passage.fare > 0 ? ` (${format_money(passage.fare)})` : ""), "message_travel");
+            record_passage_taken(passage);
+        });
     }
 
     if(current_combat) {
@@ -874,11 +1090,12 @@ function change_location({location_id, event, skip_travel_time = false, do_quest
     }
 
     if(previous_location && !skip_travel_time) {
-        const travel_time = travel_times[previous_location.id][current_location.id];
+        const travel_time = passage_travel ? passage_travel.time : travel_times[previous_location.id][current_location.id];
         progress_time({value: travel_time, source: "travel"});
-        if(travel_time > 0 && Number.isFinite(travel_time)) {
-            //habit skill: each minute of travel
-            add_xp_to_skill({skill: skills["Wanderlust"], xp_to_add: travel_time});
+        //habit skill: each minute of travel, not the waits for passages
+        const waits = passage_travel ? passage_travel.steps.reduce((sum, step) => sum + (step.wait || 0), 0) : 0;
+        if(travel_time - waits > 0 && Number.isFinite(travel_time)) {
+            add_xp_to_skill({skill: skills["Wanderlust"], xp_to_add: travel_time - waits});
         }
     }
 
@@ -3467,6 +3684,30 @@ function clear_loot_information() {
  * @param location game location object 
  * @returns whether it was actually unlocked (false meaning it was already available before)
  */
+/**
+ * opens the milestones (docs/world.md, W3: places halfway along a long road, with milestone_of) of the places the hero knows
+ * (unlocked or finished), without reloading the location; called when a location is unlocked, and at startup for older saves
+ * @param {Object} [param0]
+ * @param {Boolean} [param0.skip_message]
+ * @returns {Array} the milestones opened
+ */
+function open_milestones({skip_message = false} = {}) {
+    const opened = [];
+    Object.values(locations).forEach(location => {
+        if(!location.milestone_of || location.isUnlocked()) {
+            return;
+        }
+        if(location.milestone_of.some(location_id => locations[location_id]?.isUnlocked() || locations[location_id]?.isFinished?.())) {
+            location.setUnlocked(); //its bed becomes a fast travel target once the hero has been there, like any other bed
+            opened.push(location);
+            if(!skip_message) {
+                log_message(`You know a place to stop on the long road now: the ${location.name}`, "location_unlocked");
+            }
+        }
+    });
+    return opened;
+}
+
 function unlock_location({location, skip_message}) {
     let was_unlocked = false;
     if(!location.isUnlocked()){
@@ -3479,6 +3720,9 @@ function unlock_location({location, skip_message}) {
             const message = location.unlock_text || `Unlocked location "${location.name}"`;
             log_message(message, "location_unlocked");
         }
+
+        //a milestone on the road to it opens with it (docs/world.md, W3)
+        open_milestones({skip_message});
 
         //reloads the current location just in case it needs the new unlock to be added to current display
         //current action check most probably unnecessary
@@ -6002,6 +6246,8 @@ function create_save() {
         save_data.strongest_hit = game_stats.strongest_hit;
         save_data.gathered_materials = game_stats.gathered_materials;
         save_data.altar_offerings = game_stats.altar_offerings;
+        save_data.passages_taken = game_stats.passages_taken;
+        save_data.waysteps = game_stats.waysteps;
         save_data.global_flags = global_flags;
         save_data.claimed_item_count_rewards = Object.keys(claimed_item_count_rewards);
         save_data.claimed_reputation_tiers = Object.keys(claimed_reputation_tiers);
@@ -6012,6 +6258,7 @@ function create_save() {
         save_data.garden = garden_state;
         save_data.rented_beds = inn_state.rented;
         save_data.exploration = exploration_state;
+        save_data.waystones = waystone_state;
         save_data.magic = get_magic_save_data();
         save_data.picked_textlines = Object.keys(picked_textlines);
         save_data.world_events = {
@@ -6360,6 +6607,8 @@ function load(save_data) {
         game_stats.strongest_hit = save_data.strongest_hit || 0;
         game_stats.gathered_materials = save_data.gathered_materials || {};
         game_stats.altar_offerings = save_data.altar_offerings || 0;
+        game_stats.passages_taken = save_data.passages_taken || 0; //older saves: none (docs/world.md, W3)
+        game_stats.waysteps = save_data.waysteps || 0;
 
         (save_data.picked_textlines || []).forEach(key => {
             picked_textlines[key] = true;
@@ -6403,6 +6652,7 @@ function load(save_data) {
         //beds rented at inns (missing in older saves: none)
         load_inn_state(save_data.rented_beds);
         load_exploration_state(save_data.exploration); //older saves: nothing explored yet
+        load_waystone_state(save_data.waystones); //older saves: no stone attuned (docs/world.md, W3)
         //the awakening and spells (missing in older saves: not awakened); the stat bonuses come with the stat update below
         load_magic_state(save_data.magic);
         //tiers reached before: their unlocks are given again, without their messages and items (same as item count rewards)
@@ -8477,6 +8727,9 @@ function update() {
         check_item_count_rewards();
         check_reputation_tiers();
         tick_rented_beds();
+        if(current_location?.tags.safe_zone && passage_origins.has(current_location.id)) {
+            update_displayed_passage_departures();
+        }
 
         if(start_date - last_rewarded_export > config.time_between_export_rewards) {
             document.getElementById("save_to_file_button").classList.add("export_button_with_reward");
@@ -8922,6 +9175,9 @@ function run() {
     catch_up_memories();
     catch_up_finished_textlines();
     catch_up_mages_exam_unlocks();
+    if(open_milestones({skip_message: true}).length && pathfinder && current_location) { //saves from before the milestones (docs/world.md, W3)
+        update_pathing();
+    }
     update_bestiary_unknown_entries(); //creatures of the unlocked zones never killed show as "???" (docs/bestiary.md, B2)
     update_displayed_guilds();
     update_displayed_mana();
@@ -8964,6 +9220,9 @@ window.set_anchor_here = set_anchor_here;
 window.release_current_anchor = release_current_anchor;
 window.buy_property = buy_property;
 window.rent_bed = rent_bed;
+window.take_passage = take_passage;
+window.attune_to_waystone = attune_to_waystone;
+window.waystep = waystep;
 window.update_displayed_atlas = update_displayed_atlas;
 window.take_contract = take_contract;
 window.cast_spell = cast_spell;
@@ -9637,6 +9896,7 @@ export {
     process_current_loot, roll_gem_drop,
     socket_gem, fuse_gems, salvage_item, get_socket_obstacle, buy_property_upgrade, plant_seed, harvest_garden_plot, dig_up_garden_plot,
     get_garden_condition_checker, get_exploration_rate, get_next_discovery_at, get_conditions_checker,
+    get_best_travel, get_waystep_cost, get_waystone_shard_count,
     flag_unlock_texts,
     remove_location_from_favourites,
     change_location, change_current_location, update_pathing,

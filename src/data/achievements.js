@@ -235,6 +235,31 @@ const achievements = {};
         }
     });
 
+    achievements["Seasoned traveller"] = new Achievement({
+        //for config.seasoned_traveller_passages passages taken, in all lives (docs/world.md, W3; data/passages.js)
+        name: "achievement seasoned traveller name",
+        description: "achievement seasoned traveller desc",
+        title: "achievement seasoned traveller title",
+        bonuses: {
+            xp_multipliers: {
+                Wanderlust: 1.1,
+            }
+        }
+    });
+
+    achievements["Stonewalker"] = new Achievement({
+        //for being attuned to every waystone at once (docs/world.md, W3; data/waystones.js)
+        name: "achievement stonewalker name",
+        description: "achievement stonewalker desc",
+        title: "achievement stonewalker title",
+        bonuses: {
+            xp_multipliers: {
+                "Mana control": 1.05,
+                Wanderlust: 1.05,
+            }
+        }
+    });
+
     //reputation tiers (data/reputation_tiers.js)
     achievements["Pride of the village"] = new Achievement({
         //for reaching the "Honoured" tier in the village

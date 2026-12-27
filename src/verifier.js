@@ -45,6 +45,8 @@ import { crops, gardens } from "./data/garden.js";
 import { spells, cast_conditions } from "./data/spells.js";
 import { stat_names } from "./misc.js";
 import { exploration_sites, discoveries, discovery_kinds } from "./data/exploration.js";
+import { passages, passage_kinds, week_days } from "./data/passages.js";
+import { waystones } from "./data/waystones.js";
 
 const trc = 1000000; //time rounding precision
 
@@ -1063,6 +1065,138 @@ function Verify_Game_Objects() {
         console.log(`Finished verifying exploration in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound ${exploration_results[1]} issue(s) in ${exploration_results[0]} discoveries`);
     } else {
         console.log(`Finished verifying ${exploration_results[0]} discoveries in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
+    }
+
+    start_time = performance.now();
+    let travel_results = [0,0];
+    console.log("Began verifying passages, waystones and milestones.");
+    {
+        //docs/world.md, W3: passages run between two safe places on a timetable
+        Object.keys(passages).forEach(passage_id => {
+            const passage = passages[passage_id];
+            const where = `Passage "${passage_id}"`;
+            let has_issue = false;
+            if(passage.id !== passage_id) {
+                console.error(`${where} has a mismatched id "${passage.id}"`);
+                has_issue = true;
+            }
+            if(!passage.name) {
+                console.error(`${where} has no name`);
+                has_issue = true;
+            }
+            if(!passage_kinds[passage.kind]) {
+                console.error(`${where} has an unknown kind "${passage.kind}" (should be one of ${Object.keys(passage_kinds).join(", ")})`);
+                has_issue = true;
+            }
+            ["from", "to"].forEach(end => {
+                if(!locations[passage[end]] || !locations[passage[end]].tags?.["safe_zone"]) {
+                    console.error(`${where} has "${passage[end]}" as its ${end}, which isn't an existing safe location`);
+                    has_issue = true;
+                }
+            });
+            if(passage.from === passage.to) {
+                console.error(`${where} goes from a place to itself`);
+                has_issue = true;
+            }
+            if(!(Number.isFinite(passage.duration) && passage.duration > 0)) {
+                console.error(`${where} has an invalid duration "${passage.duration}" (minutes, more than 0)`);
+                has_issue = true;
+            }
+            if(!(Number.isFinite(passage.fare) && passage.fare >= 0)) {
+                console.error(`${where} has an invalid fare "${passage.fare}" (money, at least 0)`);
+                has_issue = true;
+            }
+            passage.departures.days_of_week.forEach(day => {
+                if(!week_days.includes(day)) {
+                    console.error(`${where} leaves on an unknown day "${day}" (should be one of ${week_days.join(", ")})`);
+                    has_issue = true;
+                }
+            });
+            if(!passage.departures.hours.length) {
+                console.error(`${where} has no departure hours`);
+                has_issue = true;
+            }
+            passage.departures.hours.forEach(hour => {
+                if(!(Number.isFinite(hour) && hour >= 0 && hour < 24)) {
+                    console.error(`${where} leaves at an invalid hour "${hour}" (from 0 to under 24)`);
+                    has_issue = true;
+                }
+            });
+            if(passage.conditions) {
+                if(!passage.conditions_text) {
+                    console.error(`${where} has conditions but no conditions_text`);
+                    has_issue = true;
+                }
+                verify_time_conditions([passage.conditions]).forEach(issue => {
+                    console.error(`${where} has ${issue}`);
+                    has_issue = true;
+                });
+            }
+            travel_results[0]++;
+            travel_results[1] += has_issue;
+        });
+        //waystones stand in safe places, and what attuning asks for is valid
+        Object.keys(waystones).forEach(location_id => {
+            const waystone = waystones[location_id];
+            const where = `Waystone of "${location_id}"`;
+            let has_issue = false;
+            if(!locations[location_id] || !locations[location_id].tags?.["safe_zone"]) {
+                console.error(`${where} isn't in an existing safe location`);
+                has_issue = true;
+            }
+            if(waystone.location_id !== location_id || !waystone.name) {
+                console.error(`${where} has a mismatched location id "${waystone.location_id}" or no name`);
+                has_issue = true;
+            }
+            if(waystone.attune_conditions) {
+                verify_time_conditions([waystone.attune_conditions]).forEach(issue => {
+                    console.error(`${where} has ${issue}`);
+                    has_issue = true;
+                });
+            }
+            travel_results[0]++;
+            travel_results[1] += has_issue;
+        });
+        if(!get_class_by_id(config.waystone_soul_class)) {
+            console.error(`config.waystone_soul_class "${config.waystone_soul_class}" isn't a monster class`);
+            travel_results[1]++;
+        }
+        [["waystep_mana_cost", 0], ["waystep_minutes", 0], ["seasoned_traveller_passages", 1]].forEach(([key, min]) => {
+            if(!(Number.isFinite(config[key]) && config[key] >= min)) {
+                console.error(`config.${key} should be a number of at least ${min}`);
+                travel_results[1]++;
+            }
+        });
+        //a milestone is a safe place connected both ways with the places it's on the road to
+        Object.values(locations).filter(location => location.milestone_of).forEach(location => {
+            const where = `Milestone "${location.id}"`;
+            let has_issue = false;
+            if(!location.tags?.["safe_zone"]) {
+                console.error(`${where} isn't a safe location`);
+                has_issue = true;
+            }
+            location.milestone_of.forEach(location_id => {
+                const target = locations[location_id];
+                if(!target) {
+                    console.error(`${where} is on the road to a non-existent location "${location_id}"`);
+                    has_issue = true;
+                } else if(!location.connected_locations.some(connection => connection.location === target)
+                       || !target.connected_locations?.some(connection => connection.location === location)) {
+                    console.error(`${where} isn't connected both ways with "${location_id}"`);
+                    has_issue = true;
+                }
+            });
+            travel_results[0]++;
+            travel_results[1] += has_issue;
+        });
+    }
+    results[0] += travel_results[0];
+    results[1] += travel_results[1];
+    end_time = performance.now();
+    if(travel_results[1] > 0) {
+        console.log(`Finished verifying passages, waystones and milestones in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound ${travel_results[1]} issue(s) in ${travel_results[0]} of them`);
+    } else {
+        console.log(`Finished verifying ${travel_results[0]} passages, waystones and milestones in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
     }
 
     start_time = performance.now();
@@ -2155,11 +2289,11 @@ function Verify_Game_Objects() {
             } else if(material === "pocket") {
                 is_valid = Number.isInteger(value) && value >= 0;
             } else {
-                is_valid = ["equipment", "storage", "properties", "paths"].includes(material) && typeof value === "boolean";
+                is_valid = ["equipment", "storage", "properties", "paths", "waystones"].includes(material) && typeof value === "boolean";
             }
             if(!is_valid) {
                 console.error(`Soul upgrade "${upgrade_id}" keeps "${material}" with an invalid value "${value}" `
-                            + `(money and level_share take a share from 0 to 1; pocket a whole number; equipment, storage, properties and paths take true or false)`);
+                            + `(money and level_share take a share from 0 to 1; pocket a whole number; equipment, storage, properties, paths and waystones take true or false)`);
                 has_issue = true;
             }
         });
