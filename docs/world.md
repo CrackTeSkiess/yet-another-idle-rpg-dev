@@ -1,0 +1,479 @@
+# World: plan
+
+The goal is a world too big for one life. Today, one loop crosses the whole map, and the next loop crosses it again by the
+same roads. Over the thousands of hours it takes to reach an S-class soul, the hero lives about fifty lives in the same
+twenty places. This plan has three aims:
+
+- make the world several times larger;
+- make each life a different journey;
+- give it a depth that outlasts regressions.
+
+It puts most of the new content where the hours go, at classes B to S.
+
+Rules for every phase:
+
+- **The world replays the same way in every loop.** The regression is built on it: world events are foreseen, memories
+  shorten what was learned, and anchors return to a moment. Variety comes from the size of the world and from the hero's
+  choices, never from random seeds.
+- **No class above S.** The new regions sit in the classes F to S and their sub-tiers. A creature keeps to its stat band
+  (`docs/bestiary.md`), and drops the materials of its class (`docs/materials.md`).
+- **Original content.** Places, peoples and creatures are original, or come from old folklore, written in the game's own words.
+- **A region's content lives in its own file.** `src/data/regions/<id>.js` holds its places, NPCs, traders and dialogues. Its
+  creatures go in `src/data/bestiary/<id>.js`. The core files register what each one exports, so no module imports the core
+  file that imports it.
+- **The usual checks.** New text keys go in `locales/english.js`. The verifier checks every new id and reference. Each phase
+  gets one headless test, then a run of the whole suite. Each visible change gets one changelog line, spoilers wrapped.
+
+## What exists
+
+| | Now |
+|---|---|
+| Locations | 110: 42 safe places, 44 combat zones, 24 challenges (story fights, exams, guardians) |
+| Settlements with traders | 3: the Village, the Town (square, districts, slums, farms), the Swampland tribe |
+| Market and reputation regions | 4: Village, Slums, Town, Swamp |
+| Traders, NPCs, quests, world events | 14, 36, 20, 11 |
+| Bestiary | 84 creatures, 12 per class |
+| Crafting stations | Village (1), Swampland tribe (2), Mages' workshop (2), Artisans' quarter (3), Townhouse workshop (4), Overgrown workshop (5–6), Timeless forge (7) |
+
+**The geography.** Five branches leave the Village:
+
+- the caves, and through them the mountains (Mountain camp: classes D to S);
+- the forest road, to the Town, the canyon, the lake, then the Motherwood and its two hubs (Starfall crater, Hollow of ages);
+- the river, down to the lake beach, the waterfall and the swamp.
+
+At one game minute per second, the farthest place (the Swampland tribe) is about 42 game hours away. That is 42 real minutes.
+The Hollow of ages is under 10 game hours away.
+
+**The time.** The soul model (`balance_report()`, default assumptions) gives:
+
+- **Each loop climbs F to C in its first 18 hours.** Over 53 loops, that's about 950 hours on the same early road.
+- **The hero can farm A at 60 hours into a loop, and S at 100 hours.**
+- **The soul class gets to A at 480 hours (loop 8), and to S at 3180 hours (loop 53).** About 2700 hours, 45 lives, pass at
+  soul class A. They're spent in the same thirteen A and S zones of five hubs: the Eyrie, Starfall crater, Hollow of ages,
+  Miasma meadow and Wyrm's roost.
+- **A 60-hour loop lasts about 150 game days**, from 1 April (summer) to the end of August (autumn). Winter starts on day 183, so
+  it's only reached in long loops or from an anchor. All eleven world events fall between 3 and 22 April.
+
+**Unused.** The Town's "Dungeon entrance" is an empty place from upstream. Heat resistance is a skill that nothing uses.
+
+## Goals
+
+1. **A world bigger than a life.** At the A–S stage, one loop should reach about a third of the world. Neighbouring regions
+   are one to three game days apart (24 to 72 real minutes); far ones are a week or more.
+2. **Different lives.** Several regions of each class are open at once, and fresh loops can start from other places
+   ("Other cradles"). Events are spread over the whole 150 days of a loop. So each life is planned: where to go, and when.
+3. **Depth that persists.** A deep dungeon whose record survives regressions. Exploration whose knowledge is kept as memories.
+   A first visit to a region pays souls once in all lives.
+4. **Breadth where the hours are.** Most new zones and creatures are at classes B to S.
+
+| | Now | After the plan |
+|---|---|---|
+| Regions (atlas) | none (4 market regions) | 25: the 11 existing groups named, 14 new |
+| Settlements with traders | 3 | 16 |
+| Locations | 110 | about 310, plus the Undercroft's 100 floors in one place |
+| Combat zones | 44 | about 150 |
+| Bestiary | 84 (12 per class) | about 210 (F 18, E 24, D 24, C 30, B 36, A 39, S 39) |
+| Traders / NPCs | 14 / 36 | about 45 / 110 |
+| World events | 11, all in April | about 30, from April to winter |
+| Crafting stations of tier 7 | 1 | 2 |
+
+## Decisions (recommended)
+
+1. **Regions are data.** `src/data/regions.js` defines `regions[id] = new Region({...})`. Every location gets an explicit
+   `region`, and `get_location_region()` keeps its role for markets and reputation. A region and a market region are two
+   things:
+   - every place belongs to a region of the atlas;
+   - only settlements have a reputation and market rules.
+2. **Travel times grow with the map.**
+   - Within a region, places are minutes to hours apart, as now. Between regions, it's days.
+   - Ships, caravans and flights run on fixed timetables (the world is deterministic) and charge a fare.
+   - Waystones, late in the game, make the far regions reachable in minutes, for mana or a shard.
+   - Travel stays idle time, shortened by Wanderlust.
+3. **Places are found, not listed.** Hidden places, resources and secrets come from exploring: an activity that takes time
+   and skill. Where things are is a memory ("charted"), kept by regressions, so a later life finds a known place at a
+   fraction of the cost. "Remembered paths" keeps what exploring unlocked, like any other unlocked place.
+4. **Every new region has:**
+   - a settlement (an inn, traders, a guild branch's board, a crafting station of its tier, a property);
+   - 4 to 7 combat zones over its class range, and a guardian if it reaches class C;
+   - 4 to 6 hidden places found by exploring (W2): a secret zone, a hermit, a shrine, a cache;
+   - 2 to 4 gathering resources and 1 to 3 world events;
+   - a reputation with tiers and its market rules;
+   - 8 to 12 creatures of its own, one memory, and two achievements ("Charted …", "… guardian") with titles;
+   - one mechanical twist, so it isn't the same zones with new names (see "Regions").
+5. **Gates are varied.** Each region asks for one to three things among:
+   - a soul class, a guild rank or a reputation;
+   - an item (a passage, climbing gear, a warm coat, a water-breathing draught);
+   - a skill level (Climbing, Swimming, Cold resistance, Heat resistance);
+   - a quest or a memory.
+
+   Two or three regions of each class are open at once, so the order is the player's choice.
+6. **The calendar fills the loop.** New world events are spread from April to winter, mostly in the regions far from the
+   Village. Seasonal places (a lake that freezes in winter, a desert bloom after the autumn rains) reward long loops and late anchors.
+7. **The interface stays readable.** No place lists more than about eight exits: a region's hub leads to its sub-areas. Fast
+   travel and the atlas group places by region.
+8. **Balance after each region.**
+   - Souls decay per kind of creature, so more kinds per class make souls come faster. Re-tune the thresholds after each
+     region phase, to keep the S soul at about 3200 hours.
+   - The soul model gains a `travel_hours` assumption: the hours a loop spends reaching its frontier.
+   - The combat model takes the new creatures into each class's median.
+9. **What this plan leaves out:** mounts, procedural or random regions, classes above S, settlements the player builds,
+   and naval combat.
+
+## Regions
+
+The existing places are grouped into eleven named regions in W1, with no change to them: the Village, the caves, the
+mountains, the forest road, the Town, the slums, the river, the swamp, the Motherwood, Starfall crater and the Hollow of
+ages. The fourteen new regions:
+
+| Region | Classes | Reached from | Travel | Gate | Settlement | Twist |
+|---|---|---|---|---|---|---|
+| The Kingsway | E–D | Town outskirts | 1 day | a toll (or Town reputation 300) | Crossroads inn | road toll, an inn's rented bed, highwaymen |
+| Brinemouth | D–C | the Kingsway | 1 day | none | the port city | ships, tides, imports and exports |
+| The Saltmarsh coast | C | Brinemouth, Gullhaven | 1 day | none | Gullhaven (origin) | zones open at low tide only |
+| Gullhaven (origin) | F–E | the coast | — | memory | fishing hamlet | another start for a fresh loop |
+| Stillpeak cloister (origin) | F–E | Mountain path | 1 day | memory, or Climbing 10 | the cloister | another start; meditation, early magic |
+| Duneveil | C–B | Town farms | 2 days | a desert guide, or Town reputation 600 | Mirage well (oasis town) | heat, sandstorms, cold nights, a buried city |
+| The Scattered isles | B–A | Brinemouth, by ship | 2–3 days | a passage, guild rank C | Shellharbour | underwater zones, storms, island hopping |
+| Frostmarch | B–A | Mountain camp, over the High pass | 2 days | a warm coat or Cold resistance 15, 3 clears of the High pass | Rimehold (fort town) | cold, frozen places, a winter-only crossing, migrating herds |
+| The Gloamwood | B–A | the Motherwood | 1 day | follow the wisps at night, Strength of mind 10 | the Thorn court (fey) | endless dusk, illusions, bargains, the wild hunt |
+| Mirefen | A | the Sunken grove | 1 day | Swamp reputation 1000 | the bog witch's stilt-house | leeches, rot, a drowned keep |
+| The Underdeep | B–S | the Mysterious depths' second gate | 1 day down | the gate's test (was M8) | Glimmerhold (the lantern-keepers) | no daylight, crystal mining, eldritch depths |
+| The Cinder reaches | A–S | Starfall crater | 2 days | Heat resistance 20, guild rank B | the Ember forge (smiths' enclave) | ash and heat, eruptions, a second tier 7 forge |
+| Skyreach | A–S | the Eyrie, by griffon flight | half a day | guild rank A, a flight's fare | the Windward abbey | flights at dawn, gales, falls |
+| The Unwound lands | S | the Hollow of ages | 2 days | the memory "The first weaver", soul class A | the Still hour (a village stuck in one hour) | broken time; where the cracked hourglass was cast |
+
+Plus **the Undercroft**: a deep dungeon of 100 floors under the Town (F to S), at the old "Dungeon entrance".
+
+### The Kingsway (E–D)
+
+The high road from the Town to the coast. It's the first long walk: a day out to the Crossroads inn, a day on to Brinemouth.
+
+- **Safe:** Crossroads inn (a rented bed, a pedlar, the innkeeper's rumours), Toll bridge (a fee, or a Town reputation that
+  waives it), Warden's fort (the road warden's bounties, a guild board).
+- **Zones:**
+  - Highwaymen's copse (E, human), Old quarry (E–D: stone, iron, quarry beasts);
+  - Barrowfield, an old battlefield of the restless dead (D, undead), Reedmere ford (D, aquatic);
+  - Burned farmstead (D: only after the "Raiders on the road" event ends badly).
+- **Fight:** the highwayman captain (a story fight, D).
+- **Event:** "Raiders on the road" (a date in May). Clearing the copse first means it ends "the road held"; otherwise it ends
+  "the road burned".
+
+### Brinemouth (D–C)
+
+The second city, a harbour at the river's mouth.
+
+- **Safe:** Harbour, Fish market, Shipwrights' yard (passages), Lighthouse point, Old town (the guild branch, a temple of the
+  tides with an altar), Sailors' rest (inn), Harbour loft (a property, with a tier 4 dockside forge to buy as an upgrade).
+- **Zones:** Brinemouth sewers (D), Drowned quarter (C: flooded streets, drowned dead), Smugglers' caves (C, human),
+  Lighthouse rocks (C, birds).
+- **Twists:**
+  - **Tides:** some coastal zones open at low tide only, with `hours` conditions on a fixed table, so the same in every loop.
+  - **Imports and exports:** goods bought cheap here sell high inland, and back. These are new trade goods with
+    `market_demand` rules.
+  - **Passages** to the Scattered isles, to Gullhaven, and along the coast.
+- **Event:** "The regatta" (June: contests like the summer fair's).
+
+### The Saltmarsh coast (C) and Gullhaven (F–E, an origin)
+
+- **Coast zones:** Tide pools (C, low tide), Gull cliffs (C, birds), Wreck cove (C, aquatic and human), Kelp shallows (C+,
+  wet). Gathering: salt flats (salt), driftwood, a seaweed harvest.
+- **Gullhaven:** a fishing hamlet. As an origin (see "Other cradles") it gets the early content a start needs: the
+  net-mender who takes the hero in, a first weapon, four F–E zones (Crab beach, Gull rocks, the Smugglers' cellar, Seal
+  skerry) and a few small quests.
+- **Guardian:** "the Old Shellback" (C+, a vast crab), five clears of the Kelp shallows.
+
+### Stillpeak cloister (F–E, an origin)
+
+- **Safe:** a monastery on the heights above the Mountain path, reached by a climb.
+- **Zones:** four F–E zones (Goat trails, Hare fields, the Wolf pass, the Ice cellar).
+- **Teachings:** meditation, Strength of mind and Mana control.
+- **The abbot:** opens an early way to the awakening, for a fee and a long sitting, as an alternative to the magus.
+- **The road down:** leads to the Mountain camp once the hero is strong enough.
+
+### Duneveil (C–B)
+
+A desert south of the Town farms.
+
+- **Safe:** Mirage well (the oasis town: a spice merchant, a glassblower, water-sellers, the guild board), the caravanserai
+  (inn).
+- **Zones:**
+  - Red dunes (C, scorching 1), Scorpion rocks (C+);
+  - the Sandsea (B, scorching 2, sandstorms);
+  - the Buried city in three parts: Gate, Halls, Sunken palace (B to B+, undead and constructs; the palace with
+    `resets_progress_on_leave`).
+- **Gathering:** the Salt pan, the Glass flats (sand for glassmaking).
+- **Twists:**
+  - **Heat:** a new location type, "scorching", gives Heat resistance a use.
+  - **Sandstorms:** a regional weather, so the region's weather reads its own climate. During a storm, the Sandsea's
+    spawns change and gathering slows.
+  - **Cold nights:** a wide day–night temperature range.
+- **Guardian:** "the Sun-eaten king" (B+), in the Sunken palace.
+- **Events:** "The great caravan" (July, rare goods); "The autumn rains" (October, the desert blooms: herbs found nowhere else).
+
+### The Scattered isles (B–A)
+
+Reached by ship from Brinemouth (two sailings a week, 2–3 days).
+
+- **Safe:** Shellharbour on Turtleback isle (hub: fishers, a pearl trader).
+- **Zones:**
+  - Turtleback shallows (B), the Coral shelf (B+, underwater);
+  - Thunderhead isle (A, always stormy: lightning creatures), Wrecker's atoll (A, pirates);
+  - the Sunken temple (A+, underwater, three parts).
+- **Twists:**
+  - **Underwater zones:** a new location type, "submerged", drains health quickly unless the hero has a water-breathing effect.
+    That comes from a new draught brewed from kelp and pearl, or from a Warding spell, "Tidebreath".
+  - **Island hopping:** small boats between the isles, on timetables.
+- **Guardian:** "the Maw" (A+), a whirlpool beast.
+- **Event:** "The pearl moon" (a full moon in August: pearls in the shallows).
+
+### Frostmarch (B–A)
+
+North over the High pass.
+
+- **Safe:** Rimehold (a fort town of the marches: a furrier, an ice-fisher, a smith, the march-warden's bounties).
+- **Zones:**
+  - the Glacier tongue (B, frozen 1), the Ice caves (B+, frozen 2, dark);
+  - the Tundra (A: the herds move with the seasons, as spawn entries with `season` conditions);
+  - the Aurora fields (A, at night only), the Barrow of the old kings (A, undead).
+- **Twists:**
+  - **Cold:** a new location type, "frozen", read against Cold resistance and the cold status. A warm coat counts.
+  - **The Frozen lake:** crossable in winter only. It leads to an island with a hermit and a hidden zone, so it rewards long
+    loops and winter anchors.
+- **Guardian:** "the Frostback" (A+), a giant ice-shelled beast.
+- **Events:** "The long night" (winter: the aurora creatures come out); "The thaw" (spring: floods close the lower zones).
+
+### The Gloamwood (B–A)
+
+A forest of endless dusk beyond the Motherwood. It's reached by following the wisps at night: an `hours` condition and a
+Strength of mind level.
+
+- **Safe:** the Thorn court, where the fey trade in favours and riddles (bargains in dialogue: a price in health, mana,
+  souls or a day's time for a boon).
+- **Zones:** the Wisp-lit path (B), the Hollow oaks (B), the Mirror pools (B+, illusions), the Moonlit glade (A, full moon).
+- **Twists:**
+  - **Illusions:** a new location type, "bewildering", read against Strength of mind, with "unnatural" creatures.
+  - **The wild hunt:** an event (September) that sends the hero running or fighting. Its outcome changes the court's mood
+    for the rest of the loop.
+- **Guardian:** "the Lantern widow" (A+, a spirit).
+
+### Mirefen (A)
+
+The deep bog beyond the Sunken grove.
+
+- **Safe:** the bog witch's stilt-house: an alchemist with rare reagents and a tier 6 alchemy station.
+- **Zones:** the Leech fields (A, drains), the Wisp marsh (A, night), the Drowned keep (A to A+, undead, three parts).
+- **Gathering:** peat cuttings, bog iron.
+- **Guardian:** "the Mire-mother" (A+).
+- **Event:** "The rot bloom" (August: the miasma spreads, and the Sunken grove is closed for three days).
+
+### The Underdeep (B–S)
+
+This takes the place of M8 (`docs/magic.md`). The Mysterious depths' second gate, opened by the test M8 planned, leads to a
+whole underground world.
+
+- **Safe:** Glimmerhold (the lantern-keepers' town: deep traders, a crystal cutter, their reputation, an inn).
+- **Zones:**
+  - the Fungal forest (B), the Underground sea (A, aquatic, dark), the Crystal galleries (A: crystals, gems);
+  - the Eldritch fault (S−, eldritch 3), the Abyssal stair (S, three parts).
+- **Twist:** no day or night; the time conditions don't apply there.
+- **Guardian:** "the Thing below" (S+); the reward is the memory and the grimoire M8 planned. M8's "Mind ward" spell
+  (Warding) is taught here.
+
+### The Cinder reaches (A–S)
+
+A volcanic land beyond Starfall crater.
+
+- **Safe:** the Ember forge (a smiths' enclave at the caldera: a second tier 7 forge and smelting station, an obsidian
+  trader).
+- **Zones:** the Ashfall plain (A, a new type "ashfall"), the Obsidian fields (A+), the Lava tubes (S−, scorching 3, dark),
+  the Caldera rim (S).
+- **Twist:** eruptions, as world events on fixed dates, close the lava tubes and burn the plain's herbs for a few days.
+- **Guardian:** "the Slag king" (S+).
+
+### Skyreach (A–S)
+
+Isles of rock that float above the Wyrm's roost. Griffon flights leave the Eyrie at dawn (guild rank A and a fare); the
+alternative is the Wind stair (Climbing 40).
+
+- **Safe:** the Windward abbey (sky-monks: a library of storm magic, and lessons in Breathing and Balancing).
+- **Zones:** the Drifting isles (A, a new type "gale"), the Storm crown (S, lightning), the Sunspire (S, three parts).
+- **Twist:** gales throw the hero between isles (perilous), and storms change the spawns.
+- **Guardian:** "the Thunder roc" (S+).
+
+### The Unwound lands (S)
+
+Past the Hollow of ages, where time has come apart.
+
+- **Safe:** the Still hour, a village whose people live the same hour again and again. They are a mirror of the hero's
+  loops, and its people remember the hero across them.
+- **Zones:** the Fields of the last dawn (S), the Broken orrery (S, constructs), the Hourglass foundry (S+, three parts).
+- **Twists:**
+  - Chronomancy works differently there: cheaper, and with stronger effects.
+  - Some zones replay their last fight when left.
+- **The story:** the foundry is where the cracked hourglass was cast; its keeper tells why the hero loops.
+- **Guardian:** "the Unwinder" (S+). Beating it gives the achievement "Unwound", a title, and a memory that changes the
+  limbo's introduction. The loop goes on: the game has no end.
+
+## Engine
+
+### Regions and the atlas (W1)
+
+- **Regions:** `src/data/regions.js` defines `new Region({id, name, description, classes: {from, to}, hub, climate:
+  {temperature_modifier, temperature_range_modifier, weather}, reputation_region, memory, achievements})`. Every location gets
+  `region`.
+- **The verifier checks:**
+  - every location has a region that exists;
+  - the hub is a safe place of that region;
+  - the region's class range covers its zones' creatures.
+- **The atlas:** a new journal tab. For each region the hero has visited, it shows:
+  - places found out of the total (unfound places count as "?");
+  - the travel time from where the hero stands, and the class range;
+  - the gates the hero has learned of, and the region's achievements.
+
+  Regions never visited show as rumours once an NPC has spoken of them.
+- **Connections:** they get `travel_cost` (money taken on departure) and `start_conditions` (gear, item, skill, rank). A
+  connection that fails its conditions shows greyed, with its `conditions_text`.
+- **Inns:** a `LocationHousing` can have `rent: {price, nights}`. Renting gives a bed until a date. While rented, the bed is
+  a fast travel target and heals wounds like any bed.
+- **Reputation:** a new settlement adds its region to `reputation_tiers` and to `character.reputation`. Rebuilding on load
+  stays the same; each new source of reputation is replayed there.
+- **Fast travel:** its list is grouped by region.
+- **Content:** W1 moves no existing place into a new file. It only names the eleven groups of the existing places.
+
+### Exploration (W2)
+
+- **Discoveries:** a safe place or a wilderness hub gets `exploration: {discoveries: [{id, kind, target, effort,
+  conditions, conditions_text, rewards}]}`.
+  - `kind` is one of `location`, `resource`, `item`, `textline` or `lore`.
+  - `effort` is in minutes of exploring at the base rate.
+- **"Explore the surroundings":** an activity. Each minute adds effort, multiplied by:
+  - a new skill, "Exploration" (habit-like: it grows by exploring);
+  - the light (the dark halves it, a light source cancels that), the rain (×0.8), and Wanderlust's coefficient.
+- **Order:** discoveries come in order, the lowest effort first among those whose conditions hold. It's deterministic: the
+  same place is found at the same point in every loop.
+- **State:** `exploration_state` (`{location_id: {effort, found: [ids]}}`) is saved and reset by a regression, like the rest
+  of the world.
+- **What's kept:** `regression_state.charted` (the discoveries ever found) is kept.
+  - A charted discovery costs `config.charted_effort_share` (0.25) of its effort, and shows as "known" in the atlas.
+  - A region's memory, "Charted <region>", is given once every place there is found.
+- **Books:** regional atlases (the antiquarian, the cartographers of Brinemouth and Rimehold) chart discoveries without
+  exploring.
+- **Omens and contracts:**
+  - an omen "Wayfarer": find N places in this life;
+  - "survey" contracts: explore N hours in a region;
+  - a `discover` event in `report_game_event()`.
+- **Content:** W2 hides about fifteen secrets in the existing world: a hermit in the forest, a shrine in the canyon, a third
+  cave tunnel, a sunken boat on the lake and others. So the existing world gets something to find too.
+
+### Ways of travel (W3)
+
+- **Passages:** a passage is `{id, from, to, fare, duration, departures: {days_of_week, hours}, conditions}`. Ships, caravans
+  and flights are passages.
+  - "Take a passage" at the dock or the caravanserai waits until the next departure, then travels the duration.
+  - The pathfinding counts a passage with its duration plus the wait.
+- **Waystones:** an interactable in about ten hubs (one per far region and the Town). Touching one attunes it, which goes
+  into `waystone_state`.
+  - "Waystep" goes between attuned stones at once. It costs mana once awakened, or a "waystone shard" (crafted, or sold in
+    the far towns).
+  - A regression clears the attunements. A soul upgrade, "Attuned soul", keeps them: a new `keeps` key, `waystones`.
+- **Milestones:** long roads get intermediate places (a ford, a shrine), so a trip can be broken up and auto-travel has places
+  to stop at night.
+
+### The Undercroft (W4)
+
+- **One place, many floors:** a `DungeonZone` (a `CombatZone` subclass) at the "Dungeon entrance", with a floor table. It has
+  100 floors in ten strata.
+  - Floor f has rank ≈ 1 + 20·(f − 1)/99, so the dungeon covers F− to S+.
+  - Each stratum has its location types (dark, narrow, wet, eldritch, miasma, scorching) and a pool: bestiary creatures of
+    that rank, and ten creatures found only in the dungeon.
+- **The descent:**
+  - Clearing a floor's fights opens "Descend".
+  - Every tenth floor is a landing: a camp with a bed, and a stratum guardian.
+  - Leaving and coming back starts at the last landing reached.
+- **State:**
+  - `dungeon_state` (`{floor, landing}`) is saved and reset by a regression.
+  - `regression_state.dungeon_record` (the deepest floor ever) is kept.
+  - A new record pays souls: `config.soul_first_clear_multiplier` × the floor's soul value.
+  - The memory "Undercroft landings" lets a later life start at the landing ten floors above its record.
+- **Rewards:** chests on landings (gems and materials of the stratum's class, a unique item every 25 floors), achievements
+  at 25, 50, 75 and 100, with titles.
+- **Balance:** the floors are farmable. The combat model reads their pools, and the verifier's farmable minimum per class
+  doesn't count them.
+
+### Other cradles (W6)
+
+- **How it opens:** once a past life has reached Gullhaven or Stillpeak cloister (the memories "Gullhaven", "Stillpeak"), the
+  limbo offers where a fresh loop starts, whenever the destination is the awakening: the Village or one of them.
+- **In the save:** `regression_state.origin`. `build_regressed_save()` starts the hero at the origin's first place, with its
+  `origin_unlocks` (its places, its first textlines) instead of the Village's.
+- **The story:** the hourglass's introduction is told by the origin's first NPC. Each origin has its "deja vu" lines, like
+  the elder's.
+- **Getting back:** the Village stays reachable from every origin, by road.
+
+## Creatures, materials and items
+
+- **Creatures:** about 125 new ones, spread by region (8 to 12 each) and into the Undercroft (10).
+  - Most are new kinds of the twelve families. Some regions bring a new subtype: sand, frost, ash, deep, sky.
+  - Each gets its family's weaknesses (B7), traits, habits, a `book_note` where it's rare, and kill contracts and bounties.
+- **Materials:** the existing tiers stay (one per class). Each far region adds one or two regional materials of its tier:
+  - Duneveil: sunglass;
+  - the Scattered isles: pearl and coral;
+  - Frostmarch: rime-iron and frostfur;
+  - the Gloamwood: moonbark;
+  - the Underdeep: deepcrystal;
+  - the Cinder reaches: obsidian and emberglass;
+  - Skyreach: stormfeather;
+  - the Unwound lands: aeon sand.
+
+  Each has its recipes, and the regional prices make them worth carrying away.
+- **Gear for the gates:** a warm coat (frostfur or bear fur), climbing gear, a water-breathing draught, sun veils, lanterns,
+  a light that lasts.
+- **Healing:** the existing potions cover E to S, so the new regions add no new healing tier.
+
+## Balance
+
+- **The soul model, after each region phase:**
+  - more kinds per class speed up souls, so raise the thresholds from the region's classes up, to keep the S soul at about
+    3200 hours;
+  - `travel_hours`: the hours a loop spends reaching its frontier region (1 to 3 at A–S).
+- **The combat model:** each class's median takes the new creatures. Keep them inside their bands and the goals hold.
+- **Regions of one class are alternatives, not a ladder.** The B regions are about as hard as one another, and so are the A
+  ones. A region's "twist" asks for preparation (gear, a skill), not for a higher class.
+- **Exploration:** a region's discoveries take 10 to 30 hours of exploring at the base rate in the first life, and a quarter
+  of that once charted.
+- **The Undercroft:** about one floor an hour at the frontier. A record from floor 50 to 100 is a goal over many lives.
+
+## Saves, regression, verifier
+
+- **New saved state:** `exploration_state`, `waystone_state`, `dungeon_state` and region reputations. A save without them gets
+  none; regions are data and need nothing saved.
+- **The regression:**
+  - resets the world: exploration, waystones (unless "Attuned soul"), the dungeon's floor, rented beds, reputation;
+  - keeps `charted`, `dungeon_record`, `origin`, the regions visited (first-visit souls) and the memories.
+- **The verifier checks:**
+  - regions, connections' costs and conditions, passages (places, departures), discoveries (targets exist, efforts above 0,
+    known kinds);
+  - waystones, dungeon floors (strata cover the floors, pools in rank), origins (a start place, unlocks);
+  - the new location types and their skills.
+
+## Phases
+
+| Phase | Content |
+|---|---|
+| W1 | Regions and the atlas: `Region`, a region on every place, the atlas tab, connection costs and conditions, inns, fast travel by region, the existing world in eleven regions |
+| W2 | Exploration: discoveries, "Explore the surroundings", the skill Exploration, charted memories, regional atlases, the omen and survey contracts, fifteen secrets in the existing world |
+| W3 | Ways of travel: passages (ships, caravans, flights), waystones, "Waystep", "Attuned soul", milestones |
+| W4 | The Undercroft: `DungeonZone`, 100 floors in ten strata, landings, records kept by regressions, ten dungeon creatures, rewards |
+| W5 | The Kingsway and Brinemouth (E–C): the second city, tides, imports and exports, the first passages, about 14 creatures |
+| W6 | Other cradles: origins in the limbo, Gullhaven and the Saltmarsh coast, Stillpeak cloister, about 16 creatures |
+| W7 | Duneveil (C–B): scorching, sandstorms, the Buried city, about 12 creatures |
+| W8 | The Scattered isles (B–A): submerged zones, water breathing, island hopping, about 12 creatures |
+| W9 | Frostmarch (B–A): frozen places, the winter crossing, migrating herds, about 12 creatures |
+| W10 | The Gloamwood and Mirefen (B–A): illusions, fey bargains, the wild hunt, the bog, about 18 creatures |
+| W11 | The Underdeep (B–S), which takes the place of M8: Glimmerhold, the second gate, Mind ward, about 12 creatures |
+| W12 | The Cinder reaches (A–S): ashfall, eruptions, the second tier 7 forge, about 10 creatures |
+| W13 | Skyreach (A–S): griffon flights, gales, the Windward abbey, about 10 creatures |
+| W14 | The Unwound lands (S): the Still hour, the foundry, the Unwinder, the end of the story, about 9 creatures; a last balance pass |
+
+W1 to W4 are the engine, and give the existing world its regions, secrets, travel and the dungeon. Each later phase is one
+or two regions, with their creatures, items, events, a guardian and a balance pass. M7 (`docs/magic.md`) can go in any time.
