@@ -1002,3 +1002,74 @@ or two regions, with their creatures, items, events, a guardian and a balance pa
   against the resistant in class E, which the rime spirit makes count: at a magic resistance of 50 the staff's ratio was 0.599, against a
   ceiling of 0.6, so the spirit has 60 (0.43 and 0.49). The class medians of defense and health don't move (F 4/70, E 23/430, C 40/2000).
   More kinds sped the S soul up to 3120 h: its threshold went from 36M to 36.5M, which gives 3180 h again (A stays at 480 h).
+
+## Done (W7)
+
+- **Climates** (`Region`'s `climate`, data/regions.js; weather.js): a region can have its own weather, read for every place in it
+  (`get_climate()`). The first world has none, and nothing changes there.
+  - `temperature` is added to its places' temperature; `season_scale` and `day_scale` scale how far the seasons and the hours move it
+    (`combine_temperature_components()`).
+  - `dry`: no rain (`is_raining()`, `has_rained_recently()`, and the almanac's forecast), except while one of its `rain_events` (world event
+    ids) runs, by its dates; `has_rained_recently()` also holds the day after.
+  - `sandstorms: {cycle, days, hours: {from, to}}`: a storm on the days whose day_count modulo `cycle` is in `days`, between those hours
+    (`is_sandstorm()`). `is_hero_in_sandstorm()` is false under a roof. The weather shows a sandstorm, and its tooltip says when the next one
+    blows (`get_next_sandstorm()`).
+  - The condition `weather: {sandstorm: true | false}` reads `context.weather.sandstorm`, so spawn entries can follow it. In a sandstorm,
+    gathering takes `config.sandstorm_gathering_multiplier` (1.5) × the time and exploring goes at `config.exploration_sandstorm_multiplier`
+    (0.5) × the pace.
+  - The verifier checks a climate's keys and values.
+- **Scorching** (location type `scorching`, two stages, skill Heat resistance): weaker blows and slower attacks, and stamina goes faster; stage
+  2 also takes health. It only weighs on the hero while it's hot: a `LocationType` takes `is_active`, and `is_scorching_now()` holds when the
+  smoothed temperature is at least `get_scorching_threshold()` (`config.scorching_temperature`, 35°C, plus the hero's heat tolerance).
+  - `get_total_effect()` and the zones' skill xp skip an inactive type, so Heat resistance only grows while it scorches. The penalties are
+    applied again when the place starts or stops scorching (`was_scorching`, in `update()`).
+  - The display greys out an inactive type and says why, colours the temperature while it scorches, and the temperature's tooltip gives the
+    threshold and the heat tolerance's breakdown.
+  - Heat resistance had no source before, so its curve was free to change: `base_xp_cost` 60, `xp_scaling` 1.3.
+  - Heat tolerance comes from a sun hat (+2), a Waterskin ("Quenched", +4 for 3 hours) and a Cooling draught ("Cooled", +8 for 5 hours,
+    which water doesn't replace).
+- **Recipes hook:** a region module's `recipes({recipes, ItemRecipe})` runs in crafting_recipes.js before `register_recipes()`, so its
+  recipes are registered and their unlocks saved with the others. The bestiary hook also gets `add_active_effect`.
+- **Duneveil** (C–B, `src/data/regions/duneveil.js`): a desert two days south of the Town farms. Days scorch from about 10:00 to 19:00 in
+  summer (up to 48°C) and spring; autumn days barely do; winter days don't; nights fall to about 10°C (the cold statuses). No rain, except
+  during the autumn rains. Sandstorms blow on two days in nine, from 10:00 to 20:00.
+  - **The desert road** (Town farms ↔ Mirage well, 2 days) is closed to a stranger. The desert guide at the Town farms ("desert", then the
+    dialogue action "hire", `config.desert_guide_fee`, 4 silver) sets `has_desert_guide`. Heat resistance
+    `config.desert_road_heat_resistance` (15), or the memory "The desert road" (the well-keeper's map, her line "wells"), open it too
+    (`alternative_conditions`). The way back is free.
+  - **Mirage well** (the hub):
+    - the well-keeper ("wells", "city" for reputation, "king" after the palace, "king remember" in a later life);
+    - the water-seller (a trader; "draughts" teaches the Cooling draught, Alchemy 18–28);
+    - the spice merchant (a trader; desert spice and rock salt, `desert goods`, cheap here, dear in the Town, Brinemouth and the Kingsway);
+    - the glassblower (a trader; "sunglass" teaches the Sunglass lens, Crafting 25–35; commissions of sand, raw glass and sunglass from
+      Digging 10);
+    - the guild's branch (kill, delivery, survey and bounty contracts, ranks C and B);
+    - the salt pan (Rock salt) and the oasis gardens (Desert sage; Rainbloom during the autumn rains).
+  - **Other places:** the Caravanserai (an inn, 80 copper for three nights); the Shaded courtyard (a property, 55 silver: a bed, crafting,
+    cooking and alchemy 2, smelting 1; its "Sun kiln" upgrade, 50 silver, 30 stone bricks, 10 raw glass and 2 sunglass, makes it a tier 5
+    kiln and workbench); the Glass flats (half a day out, scorching: sand for glass and sunglass, and a star glass seam found by exploring).
+  - **Zones:** the Red dunes (C, scorching 1: dune jackals, sand vipers, glassback beetles), Scorpion rocks (C+: giant scorpions, sand
+    raiders), the Sandsea (B, scorching 2: sandworms, sand lions, more at night, and dust devils only in a sandstorm), and three clears each
+    open the Buried city's gate, halls and Sunken palace (not scorching; mummies, tomb guardians, hollow priests, gilded sentinels). The
+    palace starts over when the hero leaves it (`resets_progress_on_leave`).
+  - **The Sun-eaten king** (B+, guardian, undead, drains, a caster): three clears of the palace open his fight. He gives the Sun-eaten crown
+    (an artifact: +10% intuition and health), "Sunbreaker", the memory "The Sun-eaten king" (the well-keeper's "king remember" opens the
+    whole Buried city and the fight in a later life) and the guardian's souls.
+  - **Events:** "The great caravan" (25/06/999, three days at Mirage well: a trader of rare goods) and "The autumn rains" (05/09/999, a week:
+    it rains in the desert, and rainbloom grows).
+  - **Exploration:** six secrets (the old cistern, a caravan's cache, the salt-eaters' shrine at Heat resistance 15, the star glass seam,
+    the broken obelisk, and the deep vault of the sun at Heat resistance 30). Charting them gives "Charted duneveil" and "Sand-walker".
+  - **Passages:** the spice caravan from Mirage well to the Town square (Sunday at 5, 40 h, 2 silver 50 copper), and back from the Town square on
+    Wednesday for those Mirage well knows (Duneveil reputation 100).
+  - **Reputation** (first clears, the well-keeper's "city", contracts): waterskins at 100, the courtyard 10%, 15% and 20% cheaper at 300,
+    600 and 1000, a Brilliant topaz at 600, and "Friend of the wells" at 1000. Wood and food are dear in Mirage well.
+- **Creatures** (thirteen, inside their stat bands, `src/data/bestiary/duneveil.js`): Dune jackal (C−, pack), Sand viper (C−, venomous,
+  ambush), Glassback beetle (C, shell), Giant scorpion (C, venomous), Sand raider (C+, pack), Dust devil (B−, flying, a caster), Sand lion
+  (B−, ambush), Sand mummy (B−, rises again), Sandworm (B, ambush), Tomb guardian (B, shell), Hollow priest (B+, drains, a caster), Gilded
+  sentinel (B+), and the Sun-eaten king (B+, guardian).
+- **Balance:** the combat model holds 106/106 goals; the class medians of defense and health stay (C 40/2000, B 400/6800). Thirteen more
+  kinds sped the soul classes up (B 120 h, A 420 h, S 3060 h): their thresholds went to 520k, 4.4M and 38M, which gives B 180 h, A 480 h and
+  S 3240 h again.
+- **Deviations:** the events of the plan were in July and October, but the calendar's seasons run 1–3 spring, 4–6 summer, 7–9 autumn and
+  10–12 winter, so the great caravan is in June (summer) and the autumn rains in September (autumn). The desert guide is a paid dialogue
+  action, not a quest. The plan's "Salt pan" is gathered at Mirage well, not a place of its own.

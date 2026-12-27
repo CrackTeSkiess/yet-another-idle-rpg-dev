@@ -2951,6 +2951,9 @@ i {
 			float: left;
 			width: 50px;
 		}
+		.location_type_inactive {
+			opacity: 0.4;
+		}
 
 			.location_type_tooltip {
 				display: none;
@@ -3001,6 +3004,9 @@ i {
 		}
 		.cold_temperature {
 			color: #00acc1;
+		}
+		.hot_temperature {
+			color: #e65100;
 		}
 		#temperature_tooltip {
 			display: none;

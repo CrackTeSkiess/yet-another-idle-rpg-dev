@@ -9,6 +9,7 @@ import { availabilities, availability_havers } from "./data/component_references
 import AvailabilityComponent from "./components/availability_component.js";
 import { config } from "./config.js";
 import { gem_list, focus_settings, get_focus_id } from "./data/gems.js";
+import { region_modules } from "./data/regions/index.js";
 
 availabilities["recipe"] = {};
 
@@ -3026,6 +3027,9 @@ function register_recipes() {
         });
     });
 }
+
+//the recipes of the regions added from W5 on (data/regions/index.js, W7), before they are registered
+region_modules.forEach(module => module.recipes?.({recipes, ItemRecipe}));
 
 register_recipes();
 

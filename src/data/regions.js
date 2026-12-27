@@ -19,14 +19,22 @@ import { region_modules } from "./regions/index.js";
         value of its creatures (regression_state.visited_regions); off for the regions of the world as it was before W1, whose
         first clears already pay
     achievements: ids of its achievements, which the atlas counts
+    climate (W7): the region's own weather, read by weather.js for its places (none: the first world's):
+        temperature: added to its places' temperature
+        season_scale, day_scale: how much the seasons and the hours move it (1: as in the first world; the desert: mild seasons, wide
+            days and nights)
+        dry: no rain, except while one of rain_events (world event ids) is under way, by its dates (the desert's autumn rains)
+        sandstorms: {cycle, days, hours: {from, to}}: storms on the days whose day_count modulo cycle is in days, between those hours
 
     the atlas (journal) lists the regions the hero is in, has visited in any life (regression_state.visited_regions), has heard of
     (rewards.rumours, regression_state.region_rumours) or has a place unlocked in
 */
 
 class Region {
-    constructor({id, name, description, classes, hub, first_visit_souls = false, achievements = [], charted_memory = null, charted_achievement = null}) {
+    constructor({id, name, description, classes, hub, first_visit_souls = false, achievements = [], charted_memory = null, charted_achievement = null,
+                 climate = null}) {
         this.id = id;
+        this.climate = climate;
         //the achievement given with the charted memory (docs/world.md, W5)
         this.charted_achievement = charted_achievement;
         //exploration (docs/world.md, W2): the memory given once every discovery of the region is charted; with it, arriving at one of its

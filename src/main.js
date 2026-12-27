@@ -148,7 +148,8 @@ import { omens } from "./data/omens.js";
 import { world_events, get_world_minutes, format_world_date } from "./data/world_events.js";
 import { get_tide } from "./tides.js";
 import { quests, questManager, active_quests } from "./quests.js";
-import { get_current_temperature_smoothed, is_raining, has_rained_recently, is_hero_in_rain } from "./weather.js";
+import { is_location_type_active } from "./models/location.js";
+import { get_current_temperature_smoothed, is_raining, has_rained_recently, is_hero_in_rain, is_sandstorm, is_hero_in_sandstorm, is_scorching_now } from "./weather.js";
 import { Pathfinder, speed_modifiers_from_skills, is_connection_open, get_connection_toll, is_passage_open } from "./pathfinding.js";
 import { passages, passage_kinds, get_week_minute, format_week_minute } from "./data/passages.js";
 import { waystones } from "./data/waystones.js";
@@ -278,6 +279,7 @@ let is_regression_under_way = false;
 
 //temperature
 let current_temperature = 20;
+let was_scorching = false; //whether the hero was scorched at the last minute (W7), to redraw when it changes
 
 let rain_counter = 0;
 const cold_status_counters = [0,0,0,0];
@@ -1184,7 +1186,9 @@ function get_exploration_rate() {
         dark = config.exploration_dark_multiplier + (1 - config.exploration_dark_multiplier) * share;
     }
     const rain = (current_location && !current_location.is_under_roof && is_hero_in_rain()) ? config.exploration_rain_multiplier : 1;
-    return {rate: skill * wanderlust * dark * rain, skill, wanderlust, dark, rain};
+    //a sandstorm (W7, weather.js) hides what's a few steps away
+    const sandstorm = is_hero_in_sandstorm() ? config.exploration_sandstorm_multiplier : 1;
+    return {rate: skill * wanderlust * dark * rain * sandstorm, skill, wanderlust, dark, rain, sandstorm};
 }
 
 /**
@@ -2905,6 +2909,7 @@ function get_context() {
     context.weather = {
         raining: is_raining(),
         rained_recently: has_rained_recently(),
+        sandstorm: is_sandstorm(),
         temperature: current_temperature,
     };
     //for the condition magic (magic.js)
@@ -9074,6 +9079,14 @@ function update() {
         
         current_temperature = new_temperature;
 
+        //a scorching place (W7, weather.js) weighs on the hero only while it's hot: when that changes, the stats and the types are redrawn
+        const scorching = is_scorching_now();
+        if(scorching !== was_scorching) {
+            was_scorching = scorching;
+            character.updateStatsAndDisplay();
+            update_displayed_location_types(current_location);
+        }
+
         //add cold status if applicable (not while sleeping by a hearth, properties.js)
         let was_effect_added = false;
         const is_kept_warm = is_sleeping && get_property_upgrade_effects(current_location.id).warm_sleep;
@@ -9348,6 +9361,10 @@ function update() {
             const skills = current_location.gained_skills;
             let leveled = false;
             for(let i = 0; i < skills?.length; i++) {
+                //a type that weighs only at times (W7: scorching, while it's hot) trains its skill only then
+                if(skills[i].type && !is_location_type_active(skills[i].type)) {
+                    continue;
+                }
                 leveled = add_xp_to_skill({skill: current_location.gained_skills[i].skill, xp_to_add: current_location.gained_skills[i].xp}) || leveled;
             }
             if(leveled){

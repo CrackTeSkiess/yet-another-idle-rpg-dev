@@ -12,7 +12,8 @@ import { availability_havers } from "../data/component_references.js";
 import { get_soul_pressure_multipliers } from "../data/monster_classes.js";
 import { get_enemy_soul_pressure } from "../regression.js";
 import { Rewards } from "../rewards.js";
-import { is_hero_in_rain } from "../weather.js";
+import { is_hero_in_rain, is_hero_in_sandstorm } from "../weather.js";
+import { config } from "../config.js";
 import { process_conditions } from "../conditions.js";
 import { is_bed_rented } from "../inns.js";
 import { strata } from "../data/dungeon.js";
@@ -186,7 +187,7 @@ class BaseLocation {
         for(let i = 0; i < this.types.length; i++) {
             const type = location_types[this.types[i].type].stages[this.types[i].stage];
 
-            if(!type.related_skill || !type.effects) { 
+            if(!type.related_skill || !type.effects || !is_location_type_active(this.types[i].type)) { 
                 continue; 
             }
 
@@ -387,7 +388,7 @@ class CombatZone extends BaseLocation {
 
         //skills and their xp gain on every tick, based on location types;
         this.gained_skills = this.types
-            ?.map(type => {return {skill: skills[location_types[type.type].stages[type.stage || 1].related_skill], xp: type.xp_gain}})
+            ?.map(type => {return {skill: skills[location_types[type.type].stages[type.stage || 1].related_skill], xp: type.xp_gain, type: type.type}})
             .filter(skill => skill.skill);
        
         const temp_types = this.types.map(type => type.type);
@@ -574,7 +575,7 @@ class DungeonZone extends CombatZone {
     set types(value) {
     }
     get gained_skills() {
-        return this.types.map(type => ({skill: skills[location_types[type.type].stages[type.stage || 1].related_skill], xp: type.xp_gain}))
+        return this.types.map(type => ({skill: skills[location_types[type.type].stages[type.stage || 1].related_skill], xp: type.xp_gain, type: type.type}))
                          .filter(skill => skill.skill);
     }
     set gained_skills(value) {
@@ -723,9 +724,10 @@ class LocationActivity {
             skill_modifier = (skill_level_sum/(activities[this.activity_name].base_skills_names?.length || 1));
         }
         //Patience (a habit skill) shortens all gathering, by up to 10% at max level
-        //rain slows some gathering outside (woodcutting and mining, rain_time_multiplier in activities.js)
+        //rain slows some gathering outside (woodcutting and mining, rain_time_multiplier in activities.js), a sandstorm all of it (W7)
         const rain_multiplier = is_hero_in_rain() ? (activities[this.activity_name]?.rain_time_multiplier || 1) : 1;
-        gathering_time_needed = Math.floor(slerp(this.gained_resources.time_period, skill_modifier) * character.getTotalSkillCoefficient({skill_id: "Patience", scaling_type: "multiplicative"}) * rain_multiplier);
+        const sandstorm_multiplier = is_hero_in_sandstorm() ? config.sandstorm_gathering_multiplier : 1;
+        gathering_time_needed = Math.floor(slerp(this.gained_resources.time_period, skill_modifier) * character.getTotalSkillCoefficient({skill_id: "Patience", scaling_type: "multiplicative"}) * rain_multiplier * sandstorm_multiplier);
 
         for (let resource of this.gained_resources.resources) {
             const chance = slerp(resource.chance, skill_modifier);
@@ -773,9 +775,12 @@ class LocationGatheringActivity extends LocationActivity{
 }
 
 class LocationType{
-    constructor({name, related_skill, scaling_lvl, stages = {}}) {
+    constructor({name, related_skill, scaling_lvl, stages = {}, is_active}) {
         this.name = name;
         this.scaling_lvl = scaling_lvl;
+        //a type that only weighs on the hero at times (W7: "scorching", only while it's hot): a function, read where the hero is; while it
+        //returns false, the type gives neither its effects nor its skill's xp
+        this.is_active = is_active;
 
         if(related_skill) {
             if(!skills[related_skill]) {
@@ -817,6 +822,14 @@ function pick_weighted(entries) {
     return entries[entries.length - 1];
 }
 
+/**
+ * @param {String} type id of a location type
+ * @returns {Boolean} whether it weighs on the hero now (always, unless the type has is_active)
+ */
+function is_location_type_active(type) {
+    return !location_types[type]?.is_active || !!location_types[type].is_active();
+}
+
 function get_location_type_penalty(type, stage, stat, category) {
     
     const skill = skills[location_types[type].stages[stage].related_skill];
@@ -843,5 +856,5 @@ availability_havers.push(BaseLocation, LocationHousing, LocationCrafting, Locati
 export {
     LocationHousing, LocationCrafting, LocationProperty, LocationGatheringActivity, LocationType, LocationActivity,
     SafeLocation, CombatZone, ChallengeZone, DungeonZone,
-    get_location_type_penalty
+    get_location_type_penalty, is_location_type_active
 };

@@ -971,11 +971,17 @@ Adds ${skills["Unarmed"].getCurrentLvl()/10} base damage to unarmed attacks`;
     });
 
     skills["Heat resistance"] = new Skill({
+        //trained in scorching places while they're hot (docs/world.md, W7: the desert of Duneveil); it had no source before, so its
+        //cost could change: it lightens the location type "scorching" (fully at 20 for its first stage, 30 for its second)
         names: {0: "Heat resistance"},
         description: "Ability to survive and function in high temperatures",
-        base_xp_cost: 100,
+        base_xp_cost: 60,
+        xp_scaling: 1.3,
         max_level: 40,
         category: "Environmental",
+        get_effect_description: ()=>{
+            return `Lightens the weight of scorching places`;
+        },
     });
     skills["Cold resistance"] = new Skill({
         names: {0: "Cold resistance"},

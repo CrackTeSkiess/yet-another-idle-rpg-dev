@@ -2561,7 +2561,7 @@ const enemy_abilites = {
 })();
 
 //the creatures of the regions added from W5 on (data/bestiary/index.js)
-bestiary_modules.forEach(module => module.enemies?.({enemy_templates, Enemy, enemy_sizes}));
+bestiary_modules.forEach(module => module.enemies?.({enemy_templates, Enemy, enemy_sizes, add_active_effect}));
 
 Object.keys(enemy_templates).forEach(enemy_key => {
     enemy_templates[enemy_key].id = enemy_key;

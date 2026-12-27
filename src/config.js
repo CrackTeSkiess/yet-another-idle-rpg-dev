@@ -140,6 +140,14 @@ const config = {
     //tides at Brinemouth (docs/world.md, W5, tides.js): a cycle of high and low water, of which low water is the first share
     tide_cycle_minutes: 745,
     tide_low_share: 0.35,
+    //heat and sandstorms (docs/world.md, W7, weather.js): a "scorching" place weighs on the hero while its temperature is at least
+    //scorching_temperature + the hero's heat tolerance (Heat resistance lightens it, like Breathing thin air); a sandstorm, where the
+    //hero is out in it, makes gathering take longer and exploring slower
+    scorching_temperature: 35,
+    sandstorm_gathering_multiplier: 1.5,
+    exploration_sandstorm_multiplier: 0.5,
+    desert_guide_fee: 4000, //4 silver: the desert guide at the Town farms takes a hero to Mirage well (data/regions/duneveil.js)
+    desert_road_heat_resistance: 15, //a hero this used to the heat takes the desert road without a guide
     //the Undercroft (docs/world.md, W4, data/dungeon.js)
     dungeon_floor_fights: 15, //fights that clear a floor (a guardian's floor: the guardian alone)
     dungeon_group_size: [1, 3], //enemies in a fight, from the floor's pool

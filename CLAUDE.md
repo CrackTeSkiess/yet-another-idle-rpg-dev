@@ -66,7 +66,7 @@ docs/               design notes (materials.md: materials by monster class and t
                     gameplay improvements; magic.md: the plan of magic, in phases M1 to M8, and what each did (M1 to M6);
                     bestiary.md: the plan of the bestiary: sub-tiers, families, traits, spawn tables, knowledge, 45 new creatures, phases B1 to B7;
                     world.md: the plan of a far larger world: regions and the atlas, exploration, ways of travel, the Undercroft,
-                    other cradles, 14 new regions, phases W1 to W14, and what W1 to W6 did)
+                    other cradles, 14 new regions, phases W1 to W14, and what W1 to W7 did)
 build.js            esbuild bundling + version string rewrite in index.html
 locales/english.js  all translatable text (dialogues, UI, skills, locations, achievements...)
 resources/          fonts, images, HackTimer (keeps timers running in background tabs)
@@ -97,7 +97,7 @@ src/
                     passages (ships, caravans, wagons on timetables), waystones, dungeon (the Undercroft's strata, relics),
                     origins (where a fresh life can begin),
                     regions/ (one module per region of the new world: kingsway.js, brinemouth.js, gullhaven.js, saltmarsh.js,
-                    stillpeak.js; index.js lists them),
+                    stillpeak.js, duneveil.js; index.js lists them),
                     bestiary/ (their creatures, one file per region)
   models/           classes: Location types, Person/Hero/NPC, Interactable, Skill, Combat,
                     GameAction/DialogueAction, Achievement, StatHaver, TradeItem, Story
@@ -137,9 +137,9 @@ src/
 - **Time conditions**: besides `season`, conditions support `moon_phase` and `day_of_week` (`{yes, not}`,
   each a string or an array of strings) and `hours` (`{from, to}`, wraps past midnight). Gathering
   resources can carry `conditions` plus a `conditions_text` that is shown in the tooltip.
-  `weather: {raining, rained_recently, temperature: {min, max}}` reads `get_context().weather` (`is_raining()`,
-  `has_rained_recently()`: today or yesterday, and the temperature shown where the hero is); a context without it meets no weather
-  condition. Other conditions: `items_by_tag` and `items_by_material_type` (`{key: {count, remove_on_success}}`, all stacks counted
+  `weather: {raining, rained_recently, temperature: {min, max}, sandstorm}` reads `get_context().weather` (`is_raining()`,
+  `has_rained_recently()`: today or yesterday, the temperature shown where the hero is, and `is_sandstorm()`); a context without it meets no
+  weather condition. Other conditions: `items_by_tag` and `items_by_material_type` (`{key: {count, remove_on_success}}`, all stacks counted
   together; a game action takes the cheapest first, `remove_matching_items()`), and `effect_groups: {active, inactive}` (group tags of
   the active effects, `context.active_effect_groups`). The verifier checks them. Mining and woodcutting have a
   `rain_time_multiplier` (1.2; 1 for other gathering) applied in `getActivityEfficiency()` when `is_hero_in_rain()` (raining, and the
@@ -366,7 +366,8 @@ src/
   re-run the model after adding monsters too (the S threshold went from 15M to 18M when the Hollow of ages added three S monsters, and
   B, A and S went to 320k, 2.5M and 23.5M with the sub-tiers, which raised the souls of most monsters, then to 450k, 3.5M and 26M with
   B5's twelve B and A creatures, and S to 34.5M with B6's eight S creatures, then A and S to 3.9M and 36M with the Undercroft's ten
-  denizens, and S to 36.5M with W6's nineteen F, E and C creatures).
+  denizens, and S to 36.5M with W6's nineteen F, E and C creatures, then B, A and S to 520k, 4.4M and 38M with W7's thirteen C and B
+  creatures).
   **Families** (`enemy_families` in `enemies.js`: beast, bird, reptile, insect, aquatic, fabled, dragon, human, eldritch, construct,
   spirit, undead): `Enemy.family`, required on bestiary enemies (the verifier checks it), shown in the bestiary tooltip. The bestiary
   list is grouped by class: `refresh_bestiary_layout()` sorts the entries by rank and rebuilds the `.bestiary_class_header`s
@@ -659,7 +660,7 @@ src/
 - **Region modules** (`src/data/regions/`, `src/data/bestiary/`, "Done (W5)" in `docs/world.md`): each region of the new world is one file that
   imports nothing and exports `{id, region, reputation_tiers, market_neighbours, market_demand, npcs, interactables}` plus hooks (`memories`,
   `achievements`, `items`, `effects`, `dialogues`, `inventory_templates`, `traders`, `locations`, `world_events`, `exploration`, `passages`,
-  `contracts`, `property_upgrades`), all optional, documented in `regions/index.js`. Each core registry file imports `region_modules` (or
+  `contracts`, `property_upgrades`, `recipes`), all optional, documented in `regions/index.js`. Each core registry file imports `region_modules` (or
   `bestiary_modules`, whose `enemies()` runs in enemies.js) and calls its hook before its ids are set, with the registry and the classes it
   needs, so a new region needs no edit of the core: add its module to `index.js`, its texts in a section of `locales/english.js` (spread into
   `english` and `translations_for_verifier`). The `locations` hook runs after the first world's places, so it can push connections onto them.
@@ -668,8 +669,11 @@ src/
   Crossroads inn, the highwayman captain, "Raiders on the road") and Brinemouth (D–C: the harbour, the Harbour loft with its "Dockside forge",
   the tide altar, Old Brinejaw, "The regatta", the river packet and the Kingsway coach, sea goods dear inland), and W6's Gullhaven (F–E, an
   origin: the net-mender, the Net loft, four zones, the smack from the Harbour), the Saltmarsh coast (C: the Saltpans, salt raking, four zones,
-  the Old Shellback) and Stillpeak (F–E, an origin above the Mountain path: the abbot's teachings and early awakening, four zones).
-  The `dialogues` hook also gets `config`.
+  the Old Shellback) and Stillpeak (F–E, an origin above the Mountain path: the abbot's teachings and early awakening, four zones), and W7's
+  Duneveil (C–B, a desert two days south of the Town farms: the desert guide, Mirage well, the Shaded courtyard and its Sun kiln, sunglass,
+  six zones with the three-part Buried city, the Sun-eaten king, "The great caravan" and "The autumn rains").
+  The `dialogues` hook also gets `config`, the bestiary's `enemies()` gets `add_active_effect`, and `recipes({recipes, ItemRecipe})` runs in
+  crafting_recipes.js before `register_recipes()`, so a region's recipes are registered and their unlocks saved.
 - **Origins** (`src/data/origins.js`, "Done (W6)" in `docs/world.md`): an `Origin` (`id`, `name`, `description`, `location`, `memory`, `rewards`,
   `wake_text`); the Village (`village_origin_id`) needs no memory, and a region module adds one with its `origin` part. Once its memory
   is remembered (`is_origin_available()`), the limbo's "Where you wake up" lists it next to the anchors; `choose_wake_origin(id)` (main.js)
@@ -685,6 +689,16 @@ src/
   `tide: "low"` (the verifier checks the value) closes a way at high tide (with a `conditions_text`), or a challenge through its own
   `start_conditions`. `check_tide_turn()` (main.js, every tick) refreshes the ways when the tide turns. `get_tide_description()` describes it
   (Lighthouse point's `getDescription`, through the `locations` hook's `get_tide_text`).
+- **Climates and heat** (weather.js, "Done (W7)" in `docs/world.md`): a `Region` takes `climate` (`{temperature, season_scale, day_scale, dry,
+  rain_events, sandstorms: {cycle, days, hours: {from, to}}}`; the verifier checks it), read for every place of the region (`get_climate()`;
+  none in the first world, which doesn't change). A dry climate has no rain but during its `rain_events` (world events, by their dates).
+  `is_sandstorm()` (days whose day_count modulo the cycle is listed, between the hours) slows gathering (`config.sandstorm_gathering_multiplier`)
+  and exploring (`config.exploration_sandstorm_multiplier`) out of doors (`is_hero_in_sandstorm()`), and spawn entries read it through the
+  condition `weather: {sandstorm}`. The location type `scorching` (skill Heat resistance) only weighs while it's hot: a `LocationType` takes
+  `is_active`, and `is_scorching_now()` holds when the smoothed temperature reaches `get_scorching_threshold()` (`config.scorching_temperature`
+  + the hero's heat tolerance: a sun hat, the Waterskin, the Cooling draught). `get_total_effect()` and the zones' skill xp skip an inactive
+  type, `update()` reapplies the penalties when it flips (`was_scorching`), and the display greys it out. The calendar's seasons are months
+  1–3 spring, 4–6 summer (the game starts on the 1st of April), 7–9 autumn and 10–12 winter (`getSeason()`, game_time.js).
 - **Inline HTML handlers**: `index.html` and the generated HTML call functions through `window.*`
   assignments at the bottom of `main.js`. A function used from markup must be exported there.
 - **Save / load** (`create_save` / `load` in `main.js`): JSON in localStorage. The keys are

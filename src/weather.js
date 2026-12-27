@@ -1,10 +1,14 @@
 "use strict";
 import { current_game_time, Game_Time, night_time } from "./game_time.js";
 import { current_location } from "./main.js";
+import { regions, get_location_region_id } from "./data/regions.js";
+import { character } from "./data/character.js";
+import { config } from "./config.js";
+import { world_events, get_world_minutes } from "./data/world_events.js";
 
 const base_temperature = 20; //in celsius
 
-let previous_temperature_modifier;
+let previous_temperature_components;
 
 const seasonal_temperature_modifiers = {
     Winter: -20,
@@ -60,13 +64,43 @@ function get_temperature_peak_time(time) {
         else return "Minus";
 }
 
-function get_nonlocational_temperature_modifier(time) {    
-    return (seasonal_temperature_modifiers[time.getSeason()] 
-                            + daytime_temperature_modifiers[get_temperature_peak_time(time)] 
-                            + daycount_temperature_modifier[time.day_count%11]
-                            + rain_cycle[time.day_count%13]
-                        );
+/**
+ * @param {Game_Time} time 
+ * @returns {Object} {season, daytime, daycount, rain}: the parts of the temperature's change from the base, before a climate scales them
+ */
+function get_temperature_components(time) {
+    return {
+        season: seasonal_temperature_modifiers[time.getSeason()],
+        daytime: daytime_temperature_modifiers[get_temperature_peak_time(time)],
+        daycount: daycount_temperature_modifier[time.day_count%11],
+        rain: rain_cycle[time.day_count%13],
+    };
 }
+
+/**
+ * @description the climate of a place (docs/world.md, W7): its region's (data/regions.js, Region's climate), or none (the first world's)
+ * @param {Object} location 
+ * @returns {Object|null} {temperature, season_scale, day_scale, dry, sandstorms}
+ */
+function get_climate(location = current_location) {
+    if(!location) {
+        return null;
+    }
+    return regions[get_location_region_id(location)]?.climate || null;
+}
+
+/**
+ * @param {Object} components from get_temperature_components()
+ * @param {Object|null} climate 
+ * @returns {Number} the change from the base temperature, before the place's range modifier; without a climate, the sum of the parts
+ */
+function combine_temperature_components(components, climate) {
+    return components.season * (climate?.season_scale ?? 1)
+         + components.daytime * (climate?.day_scale ?? 1)
+         + components.daycount
+         + (climate?.dry ? 0 : components.rain);
+}
+
 
 function get_temperature_at(time) {
     if(!current_location) {
@@ -86,13 +120,10 @@ function get_temperature_at(time) {
     if(isNaN(location_modifier)) {
         throw new Error(`Temperature modifier for "${current_location.name}" is not a number!`);
     }
-        
-    let total_modifier = current_location.temperature_modifier
-                           + location_modifier*(seasonal_temperature_modifiers[time.getSeason()] 
-                                                 + daytime_temperature_modifiers[get_temperature_peak_time(time)] 
-                                                 + daycount_temperature_modifier[time.day_count%11]
-                                                 + rain_cycle[time.day_count%13]
-                                                );
+
+    const climate = get_climate();
+    let total_modifier = current_location.temperature_modifier + (climate?.temperature || 0)
+                           + location_modifier*combine_temperature_components(get_temperature_components(time), climate);
 
     return base_temperature + total_modifier;
 }
@@ -114,8 +145,8 @@ function get_current_temperature_smoothed() {
         return 0;
     }
 
-    if(!previous_temperature_modifier) {
-        previous_temperature_modifier = get_nonlocational_temperature_modifier(current_game_time);
+    if(!previous_temperature_components) {
+        previous_temperature_components = get_temperature_components(current_game_time);
     }
 
     let prev_temperature_time;
@@ -127,7 +158,7 @@ function get_current_temperature_smoothed() {
         next_temperature_time = {hours: 5, days: 1};
         prev_temperature_time = {hour: 14};
         total_minutes_betwen_changes = 900;
-        previous_temperature_modifier = get_nonlocational_temperature_modifier(current_game_time);
+        previous_temperature_components = get_temperature_components(current_game_time);
     } else if(current_game_time.hour < 5) {
         //next change is at 5 same day
         next_temperature_time = {hours: 5, days: 0};
@@ -139,7 +170,7 @@ function get_current_temperature_smoothed() {
         next_temperature_time = {hours: 14, days: 0};
         prev_temperature_time = {hour: 5};
         total_minutes_betwen_changes = 540;
-        previous_temperature_modifier = get_nonlocational_temperature_modifier(current_game_time);
+        previous_temperature_components = get_temperature_components(current_game_time);
     }
 
     if(current_location.is_temperature_static) {
@@ -159,7 +190,7 @@ function get_current_temperature_smoothed() {
     const ratio = minutes_passed/total_minutes_betwen_changes;
     
     //grab the next temperature modifier at adequately incremented time
-    const next_temperature_modifier = get_nonlocational_temperature_modifier(new Game_Time({
+    const next_temperature_components = get_temperature_components(new Game_Time({
                                                         year: current_game_time.year,
                                                         month: current_game_time.month,
                                                         day: current_game_time.day + next_temperature_time.days,
@@ -175,12 +206,18 @@ function get_current_temperature_smoothed() {
         throw new Error(`Temperature modifier for "${current_location.name}" is not a number!`);
     }
 
+    //the climate of the place's region scales the parts (seasons, day and night, rain) and adds its own temperature (W7)
+    const climate = get_climate();
+    const previous_temperature_modifier = combine_temperature_components(previous_temperature_components, climate);
+    const next_temperature_modifier = combine_temperature_components(next_temperature_components, climate);
+
     //calculate from prev, next and how close timewise it is, include location modifiers
 
     return Math.round(
             10*(
                 base_temperature 
                 + (current_location.temperature_modifier || 0) 
+                + (climate?.temperature || 0)
                 + location_modifier
                     * (previous_temperature_modifier
                         +
@@ -189,10 +226,28 @@ function get_current_temperature_smoothed() {
 }
 
 /**
- * based on a simple 13-long cycle
+ * based on a simple 13-long cycle; never in a dry climate (W7, the desert)
  */
 function is_raining() {
+    const climate = get_climate();
+    if(climate?.dry) {
+        return is_climate_rain_event(climate);
+    }
     return is_rain_day(current_game_time.day_count);
+}
+
+/**
+ * @param {Object} climate a region's climate
+ * @param {Number} minutes_before how long ago it may have ended
+ * @returns {Boolean} one of the climate's rain_events (world events, e.g. "The autumn rains") is under way, or ended less than minutes_before ago:
+ *          the only rain a dry climate gets (only the event's dates count, not its conditions)
+ */
+function is_climate_rain_event(climate, minutes_before = 0) {
+    const now = get_world_minutes(current_game_time);
+    return (climate?.rain_events || []).some(id => {
+        const event = world_events[id];
+        return event && now >= event.getStartMinutes() && now < event.getEndMinutes() + minutes_before;
+    });
 }
 
 /**
@@ -207,7 +262,85 @@ function is_rain_day(day_count) {
  * @returns {Boolean} it rains, or it rained the day before (for what grows after rain, the condition weather.rained_recently)
  */
 function has_rained_recently() {
+    const climate = get_climate();
+    if(climate?.dry) {
+        return is_climate_rain_event(climate, 1440);
+    }
     return is_rain_day(current_game_time.day_count) || is_rain_day(current_game_time.day_count - 1);
+}
+
+/**
+ * @description sandstorms (docs/world.md, W7): a climate's sandstorms: {cycle, days, hours: {from, to}} blow on the days whose day_count
+ *              modulo cycle is in days, between those hours, the same in every loop
+ * @param {Number} day_count 
+ * @param {Object} climate 
+ * @returns {Boolean} whether that day has a sandstorm in that climate
+ */
+function is_sandstorm_day(day_count, climate = get_climate()) {
+    const storms = climate?.sandstorms;
+    if(!storms) {
+        return false;
+    }
+    return storms.days.includes(((day_count % storms.cycle) + storms.cycle) % storms.cycle);
+}
+
+/**
+ * @returns {Boolean} a sandstorm blows where the hero is (outside or not: the zones' spawns read it, weather.sandstorm)
+ */
+function is_sandstorm() {
+    const climate = get_climate();
+    if(!climate?.sandstorms || !is_sandstorm_day(current_game_time.day_count, climate)) {
+        return false;
+    }
+    const {from, to} = climate.sandstorms.hours;
+    return current_game_time.hour >= from && current_game_time.hour < to;
+}
+
+/**
+ * @returns {Boolean} the hero is out in a sandstorm (gathering and exploring are slower)
+ */
+function is_hero_in_sandstorm() {
+    return is_sandstorm() && !!current_location && !current_location.is_under_roof;
+}
+
+/**
+ * @returns {Object|null} the next sandstorm where the hero is: {days, from, to} (days: 0 today), within two cycles; null without any
+ */
+function get_next_sandstorm() {
+    const climate = get_climate();
+    const storms = climate?.sandstorms;
+    if(!storms) {
+        return null;
+    }
+    for(let days = 0; days < 2 * storms.cycle; days++) {
+        if(!is_sandstorm_day(current_game_time.day_count + days, climate)) {
+            continue;
+        }
+        if(days === 0 && current_game_time.hour >= storms.hours.to) {
+            continue;
+        }
+        return {days, from: storms.hours.from, to: storms.hours.to};
+    }
+    return null;
+}
+
+/**
+ * @returns {Number} the temperature above which a scorching place weighs on the hero (W7): config.scorching_temperature, raised by
+ *          the hero's heat tolerance (a sun hat, a veil, water)
+ */
+function get_scorching_threshold() {
+    return config.scorching_temperature + (character?.getHeatTolerance?.() || 0);
+}
+
+/**
+ * @returns {Boolean} the hero is in a scorching place (location type "scorching") while it's hot enough to scorch: by day; the desert's
+ *          nights are cold, and the type then does nothing (models/location.js, LocationType's is_active)
+ */
+function is_scorching_now() {
+    if(!current_location?.types?.some(type => type.type === "scorching")) {
+        return false;
+    }
+    return get_current_temperature_smoothed() >= get_scorching_threshold();
 }
 
 /**
@@ -276,4 +409,5 @@ function get_current_light_level_for_roofed_location() {
 export {
     get_current_temperature_smoothed, is_raining, get_current_light_level, get_current_light_level_for_roofed_location,
     is_rain_day, has_rained_recently, is_hero_in_rain,
+    get_climate, is_sandstorm, is_sandstorm_day, is_hero_in_sandstorm, get_next_sandstorm, get_scorching_threshold, is_scorching_now,
 };

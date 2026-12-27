@@ -154,11 +154,11 @@ function verify_time_conditions(conditions) {
         if(condition.weather) {
             const weather = condition.weather;
             Object.keys(weather).forEach(key => {
-                if(!["raining", "rained_recently", "temperature"].includes(key)) {
-                    issues.push(`unknown weather condition "${key}" (should be one of: raining, rained_recently, temperature)`);
+                if(!["raining", "rained_recently", "sandstorm", "temperature"].includes(key)) {
+                    issues.push(`unknown weather condition "${key}" (should be one of: raining, rained_recently, sandstorm, temperature)`);
                 }
             });
-            ["raining", "rained_recently"].forEach(key => {
+            ["raining", "rained_recently", "sandstorm"].forEach(key => {
                 if(key in weather && typeof weather[key] !== "boolean") {
                     issues.push(`weather ${key} should be true or false, not "${weather[key]}"`);
                 }
@@ -961,6 +961,36 @@ function Verify_Game_Objects() {
         if(region.charted_memory && !memories[region.charted_memory]) {
             console.error(`Region "${key}" has a non-existent charted_memory "${region.charted_memory}"`);
             has_issue = true;
+        }
+        //its climate (W7, weather.js)
+        if(region.climate) {
+            const {temperature, season_scale, day_scale, dry, sandstorms, rain_events, ...rest} = region.climate;
+            Object.keys(rest).forEach(climate_key => {
+                console.error(`Region "${key}" has an unknown climate key "${climate_key}" (temperature, season_scale, day_scale, dry, sandstorms, rain_events)`);
+                has_issue = true;
+            });
+            if(rain_events !== undefined && (!Array.isArray(rain_events) || rain_events.some(id => !world_events[id]) || !dry)) {
+                console.error(`Region "${key}" has climate rain_events that aren't a list of world event ids of a dry climate: ${JSON.stringify(rain_events)}`);
+                has_issue = true;
+            }
+            [["temperature", temperature], ["season_scale", season_scale], ["day_scale", day_scale]].filter(([, value]) => value !== undefined)
+                .filter(([name, value]) => typeof value !== "number" || isNaN(value) || (name !== "temperature" && value < 0)).forEach(([name, value]) => {
+                    console.error(`Region "${key}" has a climate ${name} that isn't a number${name === "temperature" ? "" : " of 0 or more"}: "${value}"`);
+                    has_issue = true;
+                });
+            if(dry !== undefined && typeof dry !== "boolean") {
+                console.error(`Region "${key}" has a climate dry that isn't true or false: "${dry}"`);
+                has_issue = true;
+            }
+            if(sandstorms) {
+                const {cycle, days, hours} = sandstorms;
+                if(!Number.isInteger(cycle) || cycle < 1 || !Array.isArray(days) || !days.length
+                   || days.some(day => !Number.isInteger(day) || day < 0 || day >= cycle)
+                   || !hours || !(hours.from >= 0 && hours.from < hours.to && hours.to <= 24)) {
+                    console.error(`Region "${key}" has climate sandstorms that need {cycle, days (0 to cycle - 1), hours: {from, to} with from below to, within 0 to 24}, got ${JSON.stringify(sandstorms)}`);
+                    has_issue = true;
+                }
+            }
         }
         region_results[0]++;
         region_results[1]+=has_issue;

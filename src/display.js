@@ -33,7 +33,7 @@ import { book_stats, item_templates, Weapon, Armor, Shield, rarity_multipliers, 
 import { favourite_locations, location_types, locations, get_properties_for_sale, get_property_price, get_region_locations } from "./data/locations.js";
 import { regions, get_location_region_id } from "./data/regions.js";
 import { get_reputation_tier } from "./data/reputation_tiers.js";
-import { get_location_type_penalty } from "./models/location.js";
+import { get_location_type_penalty, is_location_type_active } from "./models/location.js";
 import { is_connection_open, get_connection_toll, is_passage_open } from "./pathfinding.js";
 import { passages as passages_registry, passage_kinds, week_days, get_week_minute, format_week_minute, get_passages_from } from "./data/passages.js";
 import { waystones } from "./data/waystones.js";
@@ -52,7 +52,8 @@ import { recipes, get_recipe_xp_value, find_recipe_material, get_component_stats
 import { effect_templates } from "./active_effects.js";
 import { player_storage } from "./data/storage.js";
 import { quests } from "./quests.js";
-import { get_current_light_level, get_current_light_level_for_roofed_location, get_current_temperature_smoothed, is_raining, is_rain_day } from "./weather.js";
+import { get_current_light_level, get_current_light_level_for_roofed_location, get_current_temperature_smoothed, is_raining, is_rain_day,
+         is_sandstorm, get_next_sandstorm, get_scorching_threshold, is_scorching_now, get_climate } from "./weather.js";
 import { PointyStarParticle, RainParticle, SnowParticle } from "./particles.js";
 import { get_game_version } from "./game_version.js";
 import { playable_races } from "./races.js";
@@ -2986,6 +2987,9 @@ function get_exploration_summary_html(location_id) {
     if(pace.dark !== 1) {
         factors.push(`the dark ×${pace.dark.toFixed(2)}`);
     }
+    if(pace.sandstorm !== 1) {
+        factors.push(`the sandstorm ×${pace.sandstorm.toFixed(2)}`);
+    }
     if(pace.rain !== 1) {
         factors.push(`the rain ×${pace.rain.toFixed(2)}`);
     }
@@ -3993,11 +3997,19 @@ function create_location_types_display(current_location){
     for(let i = 0; i < current_location.types?.length; i++) {
         const type_div = document.createElement("div");
 
+        //a type that weighs only at times (W7: scorching, while it's hot) is greyed out when it doesn't
+        const is_active = is_location_type_active(current_location.types[i].type);
         insert_HTML(type_div, current_location.types[i].type + (current_location.types[i].stage>1?` ${"I".repeat(current_location.types[i].stage)}`:""));
         type_div.classList.add("location_type_div");
+        if(!is_active) {
+            type_div.classList.add("location_type_inactive");
+        }
 
         const type_tooltip = document.createElement("div");
         let type_tooltip_html_content = translate(location_types[current_location.types[i].type].stages[current_location.types[i].stage].description);
+        if(!is_active) {
+            type_tooltip_html_content += `<br><i>It doesn't weigh on you now${current_location.types[i].type === "scorching" ? `: it's cooler than ${Math.round(10*get_scorching_threshold())/10}°C` : ""}</i>`;
+        }
         type_tooltip.classList.add("location_type_tooltip");
 
         const {type, stage} = current_location.types[i];
@@ -5491,6 +5503,9 @@ function update_displayed_temperature() {
     let temperature_class = "normal_temperature";
     if(is_cold) {
         temperature_class = "cold_temperature";
+    } else if(is_scorching_now()) {
+        //a scorching place while it's hot (W7)
+        temperature_class = "hot_temperature";
     }
 
     displayed_temperature = displayed_temperature.toString();
@@ -5504,7 +5519,10 @@ function update_displayed_temperature() {
     if(current_location.is_under_roof) {
         html_content = displayed_temperature + temperature_unit;
     } else {
-        if(is_raining()) {
+        if(is_sandstorm()) {
+            //a sandstorm (W7, the climate of the region)
+            html_content = `<span class="material-icons icon">air</span><span class="${temperature_class}">` + displayed_temperature + temperature_unit+"</span>";
+        } else if(is_raining()) {
             if(temperature > 0) {
                 //rain/clouds
                 html_content = `<span class="material-icons icon">cloud</span><span class="${temperature_class}">` + displayed_temperature + temperature_unit+"</span>";
@@ -5531,14 +5549,31 @@ function create_temperature_tooltip() {
     tooltip.id = "temperature_tooltip";
     clear_HTML_content(tooltip);
     let html_content = `Moon phase: <strong>${current_game_time.getMoonPhaseName(current_game_time.getMoonPhase())}</strong><br><br>`;
-    //the "Almanac of rains" (book): the rain cycle (weather.js) of the next days
+    //the climate of the region (W7): its sandstorms, and the heat where it scorches
+    const climate = get_climate();
+    //the "Almanac of rains" (book): the rain cycle (weather.js) of the next days, which a dry climate doesn't get
     const forecast_days = get_book_effect("rain_forecast_days");
-    if(forecast_days > 0) {
+    if(forecast_days > 0 && !climate?.dry) {
         const days = [];
         for(let i = 1; i <= forecast_days; i++) {
             days.push(`${i === 1 ? "tomorrow" : `in ${i} days`}: ${is_rain_day(current_game_time.day_count + i) ? "<strong>rain</strong>" : "dry"}`);
         }
         html_content += `Forecast: ${days.join(", ")}<br><br>`;
+    }
+    if(climate?.sandstorms) {
+        const storm = get_next_sandstorm();
+        if(storm) {
+            const when = storm.days === 0 ? (is_sandstorm() ? "<strong>blowing now</strong>, until " + storm.to + ":00" : `today, ${storm.from}:00 to ${storm.to}:00`)
+                                           : `${storm.days === 1 ? "tomorrow" : `in ${storm.days} days`}, ${storm.from}:00 to ${storm.to}:00`;
+            html_content += `Sandstorm: ${when}<br><br>`;
+        }
+    }
+    if(climate || current_location.types?.some(type => type.type === "scorching")) {
+        const threshold = get_scorching_threshold();
+        const heat_tolerance = character.getHeatTolerance();
+        const to_scale = value => Math.round(10*(game_options.use_uncivilised_temperature_scale ? celsius_to_fahrenheit(value) : value))/10;
+        html_content += `Scorching above: <strong>${to_scale(threshold)}</strong> (<strong>${to_scale(config.scorching_temperature)}</strong> base plus <strong>${Math.round(10*heat_tolerance)/10}°C</strong> heat protection)<br>`;
+        html_content += create_stat_breakdown("heat_tolerance") + "<br>";
     }
     if(!game_options.use_uncivilised_temperature_scale) {
         html_content += `Lowest tolerable temperature: <strong>${Math.round(10*(lowest_tolerable_temperature - cold_tolerance))/10}</strong>`;
@@ -6908,6 +6943,11 @@ function describe_spawn_conditions(spawn) {
         }
         if(conditions.weather.rained_recently === true) {
             parts.push("after rain");
+        }
+        if(conditions.weather.sandstorm === true) {
+            parts.push("in sandstorms");
+        } else if(conditions.weather.sandstorm === false) {
+            parts.push("when the air is still");
         }
         if(typeof conditions.weather.temperature?.min === "number") {
             parts.push(`above ${conditions.weather.temperature.min}°C`);

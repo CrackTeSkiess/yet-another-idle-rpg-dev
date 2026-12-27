@@ -1225,6 +1225,7 @@ const locations = {
     "craft loft": "Work at the bench of your loft",
     "craft overgrown": "Work at the ancient anvils and benches",
     "craft timeless": "Work at the timeless forge",
+    "craft courtyard": "Work in the shade of your courtyard",
 }
 
 const location_types = {
@@ -1268,6 +1269,8 @@ const location_types = {
     "miasma desc 1": "While not harmful, the stench of this area makes you instinctively hold your breath",
     "miasma desc 2": "Noxious fumes are hurting your lungs and irritating your body",
     "miasma desc 3": "Highly poisonous gas fills the area",
+    "scorching desc 1": "The sun beats down on the sand and the air shimmers. Every step costs twice the sweat (only while it's hot)",
+    "scorching desc 2": "A furnace of a place, where the sand burns through boots and the air hurts to breathe (only while it's hot)",
 }
 
 const achievements = {
@@ -1985,11 +1988,102 @@ const origin_texts = {
     "origin village wake": "You wake up in the village, with a lingering feeling that you have lived through this before",
 }
 
+//Duneveil (docs/world.md, W7, data/regions/duneveil.js): a desert two days south of the Town farms
+const duneveil = {
+    "region duneveil name": "Duneveil",
+    "region duneveil desc": "A desert two days south of the Town farms: red dunes and black rocks, the oasis of Mirage well, flats of white sand fused into glass, and beyond them the Sandsea, where a city lies buried. Burning days, cold nights, no rain, and sandstorms.",
+
+    "memory charted duneveil name": "Duneveil charted",
+    "memory charted duneveil desc": "You know every secret of the desert, from the old cistern to the vault of the sun. When you come back, you'll find them at once.",
+    "memory desert road name": "The desert road",
+    "memory desert road desc": "You remember the well-keeper's map: the wells, the landmarks, the road over the sand. In any life, you can cross to Mirage well without a guide.",
+    "memory sun-eaten king name": "The Sun-eaten king",
+    "memory sun-eaten king desc": "You beat the last king of the Buried city. You remember the way down to his throne, and the well-keeper will believe you in any life.",
+    "memory great caravan name": "The great caravan",
+    "memory great caravan desc": "Every summer, a great caravan from beyond the sands stops at Mirage well for three days, with goods you can find nowhere else.",
+    "memory autumn rains name": "The autumn rains",
+    "memory autumn rains desc": "In autumn, the rains come to the desert for a week, and the oasis gardens bloom with rainbloom, which grows nowhere else.",
+
+    "achievement sand-walker name": "Sand-walker",
+    "achievement sand-walker desc": "Charted every secret of Duneveil",
+    "achievement sand-walker title": "Sand-walker",
+    "achievement sunbreaker name": "Sunbreaker",
+    "achievement sunbreaker desc": "Beat the Sun-eaten king, the guardian of Duneveil",
+    "achievement sunbreaker title": "Sunbreaker",
+    "achievement friend of the wells name": "Friend of the wells",
+    "achievement friend of the wells desc": "Reached 1000 reputation in Duneveil",
+    "achievement friend of the wells title": "Friend of the wells",
+
+    "desert guide description": "A woman wrapped in indigo from head to foot, sitting in the shade of a cart with a camel that chews and stares. Her eyes are creased from looking at the sun.",
+    "desert guide hello": "Are you waiting for someone?",
+    "desert guide hello answ": "For a caravan that's three days late. *[She shrugs]* The sand doesn't care about calendars. I guide people to Mirage well, two days south, across Duneveil. Those who go alone walk in circles until the water runs out, and the jackals do the rest.",
+    "desert guide desert": "Could you take me to Mirage well?",
+    "desert guide desert answ": "I could. Four silver, and you walk when I say walk and rest when I say rest, even if you think you're not tired. We cross at night and in the morning, and we lie in the shade at noon. Pay me once, and I'll take you across whenever you want to go.",
+    "desert guide heat": "Is the heat really that bad?",
+    "desert guide heat answ": "By day, the sand burns through your boots, and the air burns your lungs. Out on the dunes, it saps your strength and makes your arms heavy. Those who've lived with it long enough learn to bear it, but that takes years, or a lot of walking in the sun. Water helps. A hat helps. And at night you'll freeze, so bring a coat.",
+    "desert guide remember": "I know the wells already.",
+    "desert guide remember answ": "*[She looks at you for a long moment]* You do, don't you? The well with the broken pulley, the two rocks like camels' humps, the dead palm. Then you don't need me. Go with the wind at your back.",
+    "desert guide hire": "Pay the guide (4 silver)",
+    "desert guide hire answ": "*[She counts the coins, then ties them into her sleeve]* Good. The road is yours. Walk at night, drink before you're thirsty, and don't follow the lights you see over the dunes.",
+
+    "well-keeper description": "An old woman with a face like a dried fig and a ring of bronze keys at her belt, who sits by the well and knows how much water every family drew today.",
+    "well-keeper hello": "Who are you?",
+    "well-keeper hello answ": "I keep the well. Everyone in Mirage well drinks because I let them, and they all know it. *[She laughs]* You crossed the sand. That's a good start. Most strangers come in on a camel, half dead, and leave the same way.",
+    "well-keeper wells": "How does anyone find their way over the sand?",
+    "well-keeper wells answ": "By the wells. *[She unrolls a map of goatskin, drawn in brown ink]* This one, half a day from the farms, with the broken pulley. This one, by the two rocks. This one, by the dead palm. Remember them, and you'll never need a guide. Most people forget. You look like someone who doesn't.",
+    "well-keeper city": "What lies under the sand out on the flats?",
+    "well-keeper city answ": "A city. Older than the oasis, older than the town. Its king was so afraid of dying that he swallowed the sun, and the city never saw another evening, until the sand came over it. Out past the flats, in the Sandsea, the worms sometimes dig down to its towers. Nobody who goes in to look for the gold comes back richer.",
+    "well-keeper king": "The palace under the sand is empty of guards.",
+    "well-keeper king answ": "*[Her keys stop jingling]* Then he's awake. The king who ate the sun. Our grandmothers left salt for him so that he'd sleep. If his sentinels have fallen, he'll stand up from his throne. His fire burns those who touch it, and he drinks the warmth of the living. Go carefully, or don't go.",
+    "well-keeper king remember": "I know the way to the throne of the Sun-eaten king.",
+    "well-keeper king remember answ": "*[She listens to you describe the painted halls, the golden sentinels, the throne at the bottom]* You've been down there. I don't know how, but you have. Then take the old road: past the obelisk, follow its shadow at noon, and the sand will open for you.",
+
+    "water-seller description": "A boy with a goatskin over each shoulder and a brass cup on a chain, who sings the price of water as he walks.",
+    "water-seller hello": "How much for water?",
+    "water-seller hello answ": "Two coppers a cup in town, a skin for three! Out on the dunes, a skin is worth your life, and I'll sell it to you for the same price. *[He grins]* Drink it before you're thirsty, and the sun bites less.",
+    "water-seller storms": "What happens in a sandstorm?",
+    "water-seller storms answ": "The sky goes yellow, then red, then you can't see your hand. Two days out of every nine, near enough, from late morning to evening. The salt cutters stop working, the caravans wait, and out on the Sandsea the dust devils dance and the worms come up. Stay inside, if you're clever.",
+    "water-seller draughts": "Is there anything stronger than water against the heat?",
+    "water-seller draughts answ": "Sage. *[He holds up a bundle of grey leaves]* Brewed strong with a drop of honey, it keeps your blood cool all day. I'll tell you how my mother made it, if you buy the sage from me.",
+
+    "glassblower description": "A broad man with singed eyebrows and arms covered in little burn scars, who turns a glowing bulb of glass on the end of a pipe.",
+    "glassblower hello": "Where does your glass come from?",
+    "glassblower hello answ": "The Glass flats, half a day out. White sand, the best for glass in the whole world. *[He puffs the bulb into a bottle]* And sometimes, where the lightning struck, you find sunglass: glass that the sky made, yellow and warm. Worth more than anything I can blow.",
+    "glassblower sunglass": "What can be made from sunglass?",
+    "glassblower sunglass answ": "Lenses. Ground right, a lens of sunglass gathers the light into a point that lights a pipe or burns through leather. The scholars in the town pay a fortune for them. *[He shows you how to grind one]* Three shards for a lens, and patience. A lot of patience.",
+
+    "caravanserai keeper description": "A tall man in a white robe with a curved knife at his belt, who counts the camels in his courtyard twice a day.",
+    "caravanserai keeper hello": "Do you have a room?",
+    "caravanserai keeper hello answ": "Eighty coppers for three nights, and the walls are thick enough that you won't hear the camels. Much. *[He hands you a key]* The caravans come and go at dawn, so don't be surprised by the noise.",
+    "caravanserai keeper caravan": "When do the caravans come?",
+    "caravanserai keeper caravan answ": "The spice caravan leaves for the town every Sunday before dawn, and starts back from the town every Wednesday. But in summer, the great caravan comes from beyond the sands: a hundred camels, silks, gems, things you've never seen. Three days, then it's gone for a year.",
+    "caravanserai keeper rains": "Does it ever rain here?",
+    "caravanserai keeper rains answ": "Once a year, in autumn, for a week. The whole town goes out to stand in it. And the morning after the first rain, the gardens are white with rainbloom, a flower you won't find anywhere else in the world. It's gone in a week.",
+
+    "duneveil guild clerk description": "A guild clerk in a white turban, with ink-stained fingers and a ledger weighed down with a stone against the wind.",
+    "duneveil guild clerk hello": "The guild has a branch here?",
+    "duneveil guild clerk hello answ": "In the old watchtower, yes. The caravans pay well to have the roads cleared of raiders and the worse things in the sand. The board's on the wall, and contracts here count with the guild like anywhere else.",
+
+    "board guild duneveil": "The guild's board in Mirage well",
+    "board glassblower": "The glassblower's orders",
+
+    "world event great caravan name": "The great caravan",
+    "world event great caravan desc": "Once a year, a great caravan from beyond the sands stops at Mirage well for three days, with rare goods.",
+    "world event great caravan notice": "A line of camels winds over the dunes towards Mirage well: the great caravan has come!",
+    "world event great caravan witness": "The square of Mirage well is full of camels, tents and merchants shouting in languages you don't know.",
+    "world event autumn rains name": "The autumn rains",
+    "world event autumn rains desc": "For a week every autumn, rain falls on the desert, and the oasis gardens of Mirage well bloom.",
+    "world event autumn rains notice": "Grey clouds pile up over Duneveil: the autumn rains have come to the desert!",
+    "world event autumn rains witness": "The whole of Mirage well stands in the rain, laughing, and the gardens are turning white with flowers.",
+
+    "bestiary sun-eaten king memory note": "You remember his fight: the sun in his chest dims for a moment after each blow he lands, and his guard drops with it",
+}
+
 const english = {...dialogues, ...racial, ...ui, ...stats, ...skills, ...bio, ...misc_texts, ...locations, ...location_types, ...achievements,
-                 ...kingsway, ...brinemouth, ...gullhaven, ...saltmarsh, ...stillpeak, ...origin_texts};
+                 ...kingsway, ...brinemouth, ...gullhaven, ...saltmarsh, ...stillpeak, ...duneveil, ...origin_texts};
 //separation exists purely for easier management
 
-const translations_for_verifier = { dialogues, racial, ui, stats, skills, bio, misc_texts, locations, location_types, achievements, kingsway, brinemouth, gullhaven, saltmarsh, stillpeak, origin_texts };
+const translations_for_verifier = { dialogues, racial, ui, stats, skills, bio, misc_texts, locations, location_types, achievements, kingsway, brinemouth, gullhaven, saltmarsh, stillpeak, duneveil, origin_texts };
 //kept separately so that it's also possible to check for accidental overwrites
 
 export default english;
