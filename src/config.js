@@ -137,6 +137,12 @@ const config = {
     waystep_mana_cost: 40,
     waystep_minutes: 5,
     seasoned_traveller_passages: 10, //passages taken in all lives for the achievement "Seasoned traveller"
+    //the Undercroft (docs/world.md, W4, data/dungeon.js)
+    dungeon_floor_fights: 15, //fights that clear a floor (a guardian's floor: the guardian alone)
+    dungeon_group_size: [1, 3], //enemies in a fight, from the floor's pool
+    dungeon_denizen_weight: 1.5, //weight of the stratum's denizen in a floor's pool (an echo of the floor's rank weighs about 1)
+    dungeon_descend_minutes: 5, //time to take the stairs down to the next floor
+    dungeon_chest_gems: 3, //gems of the stratum's class in a landing's chest
     village_garden_herbalism_level: 20, //a herbalist this skilled gets the Village garden without its reputation (data/garden.js, docs/world.md, W1)
     guard_respect_combat_level: 20, //the village guard's "hi" line, for a fighter this skilled, at Village reputation 50 instead of 200 (W1)
     guild_reinstatement_fee_per_rank: 4000, //a guild reinstates a member who remembers its exams at their highest past rank for this × the rank index (docs/world.md, W1)

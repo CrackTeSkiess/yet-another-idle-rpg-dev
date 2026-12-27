@@ -2242,6 +2242,320 @@ const enemy_abilites = {
         size: enemy_sizes.LARGE,
     });
 
+    /*
+        the Undercroft (docs/world.md, W4, data/dungeon.js): the denizen of each stratum lives only down there, among the echoes of the
+        creatures of the world above; the guardian of each landing is fought once per life, the first time the hero reaches it
+    */
+    enemy_templates["Lantern moth"] = new Enemy({
+        name: "Lantern moth",
+        description: "A moth as large as a hand, whose belly glows with a soft yellow light. It flutters at your face as if you were the light",
+        xp_value: 3,
+        rank: 2,
+        family: "insect",
+        habits: "Swarms in the root cellars, drawn to any light. The cellars' dust is the powder of its wings",
+        traits: ["flying"],
+        size: enemy_sizes.SMALL,
+        tags: ["living", "insect"],
+        stats: {health: 80, attack: 18, agility: 34, dexterity: 24, intuition: 18, magic: 0, attack_speed: 1.3, defense: 4},
+        loot_list: [],
+    });
+    enemy_templates["Rattling bones"] = new Enemy({
+        name: "Rattling bones",
+        description: "A skeleton held together by nothing you can see, its jaw clattering as it walks. Its bones are brown with age",
+        xp_value: 8,
+        rank: 4,
+        family: "undead",
+        habits: "Climbs out of the niches of the old crypts when the living pass. Knocked apart, it pulls itself together again, once",
+        traits: ["rises_again"],
+        size: enemy_sizes.MEDIUM,
+        tags: ["undead", "monster"],
+        stats: {health: 300, attack: 42, agility: 35, dexterity: 45, intuition: 30, magic: 0, attack_speed: 1.1, defense: 18},
+        loot_list: [
+            {item_name: "Weak monster bone", chance: 0.02},
+        ],
+    });
+    enemy_templates["Blind eel"] = new Enemy({
+        name: "Blind eel",
+        description: "A pale eel as long as a man, without eyes, whose mouth opens wider than its head",
+        xp_value: 15,
+        rank: 6,
+        family: "aquatic",
+        habits: "Hunts by touch in the black water of the sunken halls, and strikes at whatever wades past it",
+        traits: ["ambush"],
+        size: enemy_sizes.MEDIUM,
+        tags: ["living", "beast", "aquatic"],
+        stats: {health: 600, attack: 65, agility: 60, dexterity: 60, intuition: 40, magic: 0, attack_speed: 1.3, defense: 26},
+        loot_list: [],
+    });
+    enemy_templates["Sporeling"] = new Enemy({
+        name: "Sporeling",
+        description: "A mushroom that walks on a tangle of pale roots, puffing spores with every step. It has no face, but it turns towards you",
+        xp_value: 15,
+        rank: 8,
+        family: "fabled",
+        habits: "Wanders the fungal deeps in small herds. Cut, it grows back what it lost before your eyes",
+        traits: ["regenerates"],
+        size: enemy_sizes.SMALL,
+        tags: ["living", "monster"],
+        stats: {health: 900, attack: 100, agility: 60, dexterity: 80, intuition: 60, magic: 0, attack_speed: 1, defense: 40},
+        loot_list: [
+            {item_name: "Bloodroot", chance: 0.03},
+        ],
+    });
+    enemy_templates["Forge golem"] = new Enemy({
+        name: "Forge golem",
+        description: "A figure of black iron plates riveted together, with a cold furnace for a chest. Something still glows deep inside it",
+        xp_value: 25,
+        rank: 10,
+        family: "construct",
+        habits: "Still guards the forgotten forge for masters long dead. Its plates turn most blades, but a hammer rings through them",
+        traits: ["shell"],
+        size: enemy_sizes.LARGE,
+        tags: ["inanimate", "construct"],
+        stats: {health: 1300, attack: 170, agility: 80, dexterity: 150, intuition: 60, magic: 0, attack_speed: 0.8, defense: 30, magic_resistance: 30},
+        loot_list: [
+            {item_name: "White iron ore", chance: 0.03},
+            {item_name: "Black iron ore", chance: 0.03},
+        ],
+    });
+    enemy_templates["Ossuary hound"] = new Enemy({
+        name: "Ossuary hound",
+        description: "A hound of bare bones bound with dried sinew, with embers for eyes. It hunts in silence, and never alone",
+        xp_value: 35,
+        rank: 12,
+        family: "undead",
+        habits: "Runs through the bone galleries in packs, following the smell of the living through passages too narrow to turn in",
+        traits: ["pack"],
+        size: enemy_sizes.MEDIUM,
+        tags: ["undead", "monster"],
+        stats: {health: 3000, attack: 420, agility: 220, dexterity: 120, intuition: 150, magic: 0, attack_speed: 1.1, defense: 40},
+        loot_list: [
+            {item_name: "Monster bone", chance: 0.02},
+        ],
+    });
+    enemy_templates["Vault lurker"] = new Enemy({
+        name: "Vault lurker",
+        description: "A thing like a giant crayfish without a shell, pale and soft, whose hide is as tough as old leather. Its claws close like a vice",
+        xp_value: 65,
+        rank: 14,
+        family: "aquatic",
+        habits: "Hides among the rotten chests of the drowned vault and seizes whoever swims past. It has grown fat on the vault's guards",
+        traits: ["ambush"],
+        size: enemy_sizes.LARGE,
+        tags: ["living", "beast", "aquatic"],
+        stats: {health: 7000, attack: 520, agility: 200, dexterity: 250, intuition: 140, magic: 0, attack_speed: 1.1, defense: 520},
+        loot_list: [
+            {item_name: "Gold ore", chance: 0.04},
+            {item_name: "Crab chitin", chance: 0.03},
+        ],
+    });
+    enemy_templates["Name-caller"] = new Enemy({
+        name: "Name-caller",
+        description: "A shape of darker dark, at the edge of your light. It whispers your name in the voice of someone you lost",
+        xp_value: 130,
+        rank: 16,
+        family: "spirit",
+        habits: "Haunts the whispering dark and calls to the living to lure them from the light. Its touch chills the mind more than the flesh",
+        traits: ["unnatural"],
+        size: enemy_sizes.MEDIUM,
+        tags: ["monster"],
+        stats: {health: 10000, attack: 720, agility: 380, dexterity: 300, intuition: 320, magic: 0, attack_speed: 1.2, defense: 600, magic_resistance: 900},
+        attack_damage_type: "magic",
+        loot_list: [
+            {item_name: "Gloomcap", chance: 0.02},
+        ],
+    });
+    enemy_templates["Root horror"] = new Enemy({
+        name: "Root horror",
+        description: "A knot of roots and pale flesh as large as a cart, with too many mouths along its length. It feeds on the roots of the mountains",
+        xp_value: 260,
+        rank: 18,
+        family: "eldritch",
+        habits: "Burrows between the starless roots and gnaws at them. Wounds close over in it, and its mere presence weighs on the mind",
+        traits: ["regenerates", "unnatural"],
+        size: enemy_sizes.LARGE,
+        tags: ["living", "monster", "eldritch"],
+        stats: {health: 20000, attack: 900, agility: 220, dexterity: 380, intuition: 240, magic: 0, attack_speed: 0.9, defense: 750},
+        loot_list: [
+            {item_name: "Ironwood log", chance: 0.03},
+            {item_name: "Ageless heartwood", chance: 0.005},
+        ],
+    });
+    enemy_templates["Echo knight"] = new Enemy({
+        name: "Echo knight",
+        description: "A knight of grey light in armour of a fashion no one has worn in a thousand years. Its blows are real enough",
+        xp_value: 380,
+        rank: 20,
+        family: "spirit",
+        habits: "An echo of one of the delvers who reached the heart of the Undercroft and never left. Struck down, it gathers itself again",
+        traits: ["rises_again"],
+        size: enemy_sizes.MEDIUM,
+        tags: ["monster"],
+        stats: {health: 24000, attack: 950, agility: 420, dexterity: 480, intuition: 360, magic: 0, attack_speed: 1.2, defense: 720},
+        loot_list: [
+            {item_name: "Aeonite ore", chance: 0.02},
+            {item_name: "Ancient bone", chance: 0.01},
+        ],
+    });
+
+    //the guardians of the landings (one per stratum, data/dungeon.js)
+    enemy_templates["Gnaw-mother"] = new Enemy({
+        name: "Gnaw-mother",
+        description: "A rat as large as a pig, bald and scarred, with a litter swarming at her feet. She has gnawed through every door of the cellars",
+        xp_value: 15,
+        rank: 3,
+        family: "beast",
+        habits: "Nests at the bottom of the root cellars, on the first landing, and grows wild when her litter is threatened",
+        traits: ["enrages"],
+        size: enemy_sizes.MEDIUM,
+        tags: ["living", "beast", "guardian"],
+        stats: {health: 400, attack: 40, agility: 35, dexterity: 30, intuition: 25, magic: 0, attack_speed: 1.2, defense: 12},
+        loot_list: [
+            {item_name: "Rat pelt", chance: 1},
+        ],
+    });
+    enemy_templates["Crypt warden"] = new Enemy({
+        name: "Crypt warden",
+        description: "A tall skeleton in the rags of a priest's robe, with a heavy key hanging from its neck. It still keeps the crypts' door",
+        xp_value: 30,
+        rank: 5,
+        family: "undead",
+        habits: "Stands before the landing of the old crypts, and lets no one of the living through. It doesn't stay down at the first blow",
+        traits: ["rises_again"],
+        size: enemy_sizes.MEDIUM,
+        tags: ["undead", "guardian"],
+        stats: {health: 800, attack: 70, agility: 50, dexterity: 55, intuition: 50, magic: 0, attack_speed: 1.1, defense: 28},
+        loot_list: [
+            {item_name: "Weak monster bone", chance: 1},
+        ],
+    });
+    enemy_templates["Drowned knight"] = new Enemy({
+        name: "Drowned knight",
+        description: "A knight in armour green with age, water pouring from the joints of its plates. What is left inside doesn't need to breathe",
+        xp_value: 45,
+        rank: 7,
+        family: "undead",
+        habits: "Walks the bottom of the sunken halls, where it drowned guarding the landing. Its armour turns blades, but not a hammer",
+        traits: ["shell"],
+        size: enemy_sizes.MEDIUM,
+        tags: ["undead", "guardian"],
+        stats: {health: 1100, attack: 90, agility: 55, dexterity: 70, intuition: 60, magic: 0, attack_speed: 1, defense: 30, magic_resistance: 20},
+        loot_list: [
+            {item_name: "Atratan ore", chance: 1},
+        ],
+    });
+    enemy_templates["Mother of spores"] = new Enemy({
+        name: "Mother of spores",
+        description: "A mushroom as tall as a house, whose cap breathes clouds of spores. Sporelings bud from its roots as you watch",
+        xp_value: 80,
+        rank: 9,
+        family: "fabled",
+        habits: "Grows over the landing of the fungal deeps, and all the deeps' sporelings come from it. It heals faster than most can cut",
+        traits: ["regenerates"],
+        size: enemy_sizes.LARGE,
+        tags: ["living", "monster", "guardian"],
+        stats: {health: 3600, attack: 300, agility: 60, dexterity: 100, intuition: 100, magic: 0, attack_speed: 0.8, defense: 70},
+        loot_list: [
+            {item_name: "Bloodroot", chance: 1},
+        ],
+    });
+    enemy_templates["Anvil warden"] = new Enemy({
+        name: "Anvil warden",
+        description: "A golem twice the height of a man, with an anvil for a head and hammers for hands. The forge's fire still burns in its chest",
+        xp_value: 150,
+        rank: 11,
+        family: "construct",
+        habits: "The last work of the forgotten forge's masters, set to guard its landing. Each of its blows rings like a hammer on an anvil",
+        traits: ["shell"],
+        size: enemy_sizes.LARGE,
+        tags: ["inanimate", "construct", "guardian"],
+        stats: {health: 3800, attack: 380, agility: 100, dexterity: 200, intuition: 100, magic: 0, attack_speed: 0.9, defense: 100, magic_resistance: 60},
+        loot_list: [
+            {item_name: "White iron ore", chance: 1},
+            {item_name: "Black iron ore", chance: 1},
+        ],
+    });
+    enemy_templates["Bone mason"] = new Enemy({
+        name: "Bone mason",
+        description: "A giant of bones of many kinds, built as carefully as the walls around it. It is still building, and it needs more bones",
+        xp_value: 250,
+        rank: 13,
+        family: "undead",
+        habits: "Built the bone galleries, one bone at a time, and guards their landing. Knocked apart, it rebuilds itself",
+        traits: ["rises_again"],
+        size: enemy_sizes.LARGE,
+        tags: ["undead", "guardian"],
+        stats: {health: 7000, attack: 760, agility: 160, dexterity: 250, intuition: 160, magic: 0, attack_speed: 1, defense: 180},
+        loot_list: [
+            {item_name: "Monster bone", chance: 1},
+        ],
+    });
+    enemy_templates["Vault leviathan"] = new Enemy({
+        name: "Vault leviathan",
+        description: "A serpent of the deep sea, trapped in the drowned vault when the sea withdrew. It has grown in the dark for ages, and it is hungry",
+        xp_value: 700,
+        rank: 15,
+        family: "aquatic",
+        habits: "Coils around the landing of the drowned vault, under the water. It strikes before you see it",
+        traits: ["ambush"],
+        size: enemy_sizes.LARGE,
+        tags: ["living", "beast", "aquatic", "guardian"],
+        stats: {health: 18000, attack: 780, agility: 200, dexterity: 320, intuition: 160, magic: 0, attack_speed: 0.9, defense: 580},
+        loot_list: [
+            {item_name: "Gold ore", chance: 1},
+            {item_name: "Crab chitin", chance: 1},
+        ],
+    });
+    enemy_templates["The many-mouthed"] = new Enemy({
+        name: "The many-mouthed",
+        description: "A mass of darkness full of mouths, each speaking a different word. The more of it you cut away, the more mouths open",
+        xp_value: 1200,
+        rank: 17,
+        family: "eldritch",
+        habits: "Fills the landing of the whispering dark. Every wound you deal it opens another mouth, and every mouth bites",
+        traits: ["heads", "unnatural"],
+        size: enemy_sizes.LARGE,
+        tags: ["monster", "eldritch", "guardian"],
+        stats: {health: 25000, attack: 900, agility: 300, dexterity: 400, intuition: 300, magic: 0, attack_speed: 1.2, defense: 600, magic_resistance: 700},
+        attack_damage_type: "magic",
+        loot_list: [
+            {item_name: "Gloomcap", chance: 1},
+            {item_name: "Polished gastrolith", chance: 0.5},
+        ],
+    });
+    enemy_templates["Rootbound titan"] = new Enemy({
+        name: "Rootbound titan",
+        description: "A giant of stone held fast by the roots of the mountains, which grow through it. It has been waking for a thousand years",
+        xp_value: 1800,
+        rank: 19,
+        family: "fabled",
+        habits: "Holds up the landing of the starless roots. The roots that bind it heal it as fast as they hold it",
+        traits: ["regenerates"],
+        size: enemy_sizes.LARGE,
+        tags: ["living", "monster", "guardian"],
+        stats: {health: 34000, attack: 1100, agility: 200, dexterity: 450, intuition: 250, magic: 0, attack_speed: 0.8, defense: 700},
+        loot_list: [
+            {item_name: "Ironwood log", chance: 1},
+            {item_name: "Ageless heartwood", chance: 1},
+        ],
+    });
+    enemy_templates["The king of echoes"] = new Enemy({
+        name: "The king of echoes",
+        description: "A figure on a throne of grey light, made of the echoes of every creature that died in the Undercroft. When it rises, they rise with it",
+        xp_value: 3000,
+        rank: 21,
+        family: "spirit",
+        habits: "Rules the heart of the Undercroft, at the bottom of the hundred floors. Each blow it lands draws a little of your life into it",
+        traits: ["drains"],
+        size: enemy_sizes.LARGE,
+        tags: ["monster", "guardian"],
+        stats: {health: 45000, attack: 1500, agility: 450, dexterity: 600, intuition: 450, magic: 0, attack_speed: 1.3, defense: 950, magic_resistance: 1200},
+        loot_list: [
+            {item_name: "Aeon crystal", chance: 1},
+            {item_name: "Ancient bone", chance: 1},
+        ],
+    });
+
 })();
 
 Object.keys(enemy_templates).forEach(enemy_key => {

@@ -157,6 +157,13 @@ memories["The first weaver"] = new Memory({
     description: "memory first weaver desc",
 });
 
+memories["Undercroft landings"] = new Memory({
+    //from the first landing of the Undercroft reached (docs/world.md, W4); a later life knows the way down to the landing ten floors above
+    //the deepest floor ever cleared (get_remembered_landing() in dungeon.js)
+    name: "memory undercroft landings name",
+    description: "memory undercroft landings desc",
+});
+
 memories["Market rushes"] = new Memory({
     //the weekly rushes (data/market_demand.js) come from the date, so they're the same in every loop; the limbo's chronicle lists the next ones
     name: "memory market rushes name",

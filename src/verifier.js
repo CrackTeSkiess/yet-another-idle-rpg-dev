@@ -6,7 +6,7 @@ import { enemy_templates, attack_damage_types, enemy_families } from "./enemies.
 import { enemy_traits } from "./enemy_traits.js";
 import { damage_kinds, weakness_levels, family_weaknesses, has_own_weaknesses } from "./enemy_weaknesses.js";
 import { item_templates, book_stats, book_effect_kinds, Weapon } from "./items.js";
-import { locations, get_region_locations } from "./data/locations.js";
+import { locations, get_region_locations, location_types } from "./data/locations.js";
 import { regions, get_location_region_id } from "./data/regions.js";
 import { skills, skill_categories, weapon_type_to_skill, skill_stat_multipliers } from "./data/skills.js";
 import { quests } from "./quests.js";
@@ -47,6 +47,8 @@ import { stat_names } from "./misc.js";
 import { exploration_sites, discoveries, discovery_kinds } from "./data/exploration.js";
 import { passages, passage_kinds, week_days } from "./data/passages.js";
 import { waystones } from "./data/waystones.js";
+import { strata, dungeon_floor_count, floors_per_stratum, dungeon_relics, dungeon_record_achievements } from "./data/dungeon.js";
+import { get_floor_rank, get_floor_pool } from "./dungeon.js";
 
 const trc = 1000000; //time rounding precision
 
@@ -740,8 +742,9 @@ function Verify_Game_Objects() {
             }
         }
 
-        //a zone guardian is fought in a ChallengeZone that gives the guardian's souls on its first clear
-        if(enemy.tags.guardian) {
+        //a zone guardian is fought in a ChallengeZone that gives the guardian's souls on its first clear; the guardians of the Undercroft's
+        //landings (docs/world.md, W4) are fought there, and checked below with the dungeon
+        if(enemy.tags.guardian && !strata.some(stratum => stratum.guardian === key)) {
             const zones = Object.values(locations).filter(location => location.is_challenge
                 && [...(location.enemies_list || []), ...(location.enemy_groups_list || []).flatMap(group => group.enemies)].includes(key));
             if(!zones.length) {
@@ -761,7 +764,7 @@ function Verify_Game_Objects() {
     //at least config.bestiary_min_per_class farmable creatures in each class (docs/bestiary.md, B6): bestiary creatures, guardians left
     //out, that a combat zone (not a challenge) spawns whatever the conditions
     {
-        const farmable = new Set(Object.values(locations).filter(location => location.tags?.["combat_zone"] && !location.is_challenge)
+        const farmable = new Set(Object.values(locations).filter(location => location.tags?.["combat_zone"] && !location.is_challenge && !location.is_dungeon)
                                                        .flatMap(location => location.get_farmable_enemy_ids?.() || []));
         monster_classes.forEach(monster_class => {
             const count = Object.keys(enemy_templates).filter(key => enemy_templates[key].add_to_bestiary && !enemy_templates[key].tags.guardian
@@ -1197,6 +1200,125 @@ function Verify_Game_Objects() {
         console.log(`Finished verifying passages, waystones and milestones in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound ${travel_results[1]} issue(s) in ${travel_results[0]} of them`);
     } else {
         console.log(`Finished verifying ${travel_results[0]} passages, waystones and milestones in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
+    }
+
+    start_time = performance.now();
+    let dungeon_results = [0,0];
+    console.log("Began verifying the Undercroft.");
+    {
+        //docs/world.md, W4: ten strata of ten floors, each with its location types, its denizen and the guardian of its landing
+        const dungeon_issue = (message) => {
+            console.error(message);
+            dungeon_results[1]++;
+        };
+        if(strata.length * floors_per_stratum !== dungeon_floor_count) {
+            dungeon_issue(`The Undercroft has ${strata.length} strata of ${floors_per_stratum} floors, but ${dungeon_floor_count} floors`);
+        }
+        const dungeon_only = new Set(strata.flatMap(stratum => [stratum.denizen, stratum.guardian]));
+        strata.forEach((stratum, index) => {
+            dungeon_results[0]++;
+            const where = `Stratum "${stratum.id}" of the Undercroft`;
+            const first_rank = Math.round(get_floor_rank(index * floors_per_stratum + 1));
+            const landing_rank = Math.round(get_floor_rank((index + 1) * floors_per_stratum));
+            if(!stratum.description) {
+                dungeon_issue(`${where} has no description`);
+            }
+            if(!stratum.types.length) {
+                dungeon_issue(`${where} has no location types`);
+            }
+            stratum.types.forEach(type => {
+                if(!location_types[type.type]?.stages?.[type.stage || 1]) {
+                    dungeon_issue(`${where} has an unknown location type "${type.type}" (stage ${type.stage})`);
+                }
+                if(!(type.xp_gain > 0)) {
+                    dungeon_issue(`${where} has no xp gain for its type "${type.type}"`);
+                }
+            });
+            const denizen = enemy_templates[stratum.denizen];
+            if(!denizen) {
+                dungeon_issue(`${where} has a non-existent denizen "${stratum.denizen}"`);
+            } else {
+                if(denizen.tags.guardian || !denizen.add_to_bestiary) {
+                    dungeon_issue(`${where} has a denizen "${stratum.denizen}" that is a guardian or not in the bestiary`);
+                }
+                if(denizen.rank < first_rank || denizen.rank > landing_rank) {
+                    dungeon_issue(`${where}: its denizen "${stratum.denizen}" has the rank ${denizen.rank}, outside the ranks of its floors (${first_rank} to ${landing_rank})`);
+                }
+            }
+            const guardian = enemy_templates[stratum.guardian];
+            if(!guardian) {
+                dungeon_issue(`${where} has a non-existent guardian "${stratum.guardian}"`);
+            } else {
+                if(!guardian.tags.guardian || !guardian.add_to_bestiary) {
+                    dungeon_issue(`${where} has a guardian "${stratum.guardian}" without the tag "guardian", or not in the bestiary`);
+                }
+                if(guardian.rank !== landing_rank) {
+                    dungeon_issue(`${where}: its guardian "${stratum.guardian}" has the rank ${guardian.rank}, not the rank of its landing (${landing_rank})`);
+                }
+            }
+            stratum.chest.forEach(entry => {
+                if(!item_templates[entry.item] || !(entry.count >= 1)) {
+                    dungeon_issue(`${where} has a chest with a non-existent item "${entry.item}" or no count`);
+                }
+            });
+        });
+        //what the strata hold is found only there, and every floor has something to fight
+        Object.values(locations).filter(location => location.tags?.combat_zone && !location.is_dungeon).forEach(location => {
+            [...(location.enemies_list || []), ...(location.enemy_groups_list || []).flatMap(group => group.enemies)].filter(enemy_id => dungeon_only.has(enemy_id)).forEach(enemy_id => {
+                dungeon_issue(`"${enemy_id}" lives only in the Undercroft, but the zone "${location.id}" spawns it`);
+            });
+        });
+        for(let floor = 1; floor <= dungeon_floor_count; floor++) {
+            if(!get_floor_pool(floor).some(entry => entry.weight > 0 && enemy_templates[entry.enemy])) {
+                dungeon_issue(`Floor ${floor} of the Undercroft has no creature to fight`);
+            }
+        }
+        Object.keys(dungeon_relics).forEach(floor => {
+            const relic = item_templates[dungeon_relics[floor]];
+            if(!relic || relic.equip_slot !== "artifact" || !relic.tags.unique) {
+                dungeon_issue(`The relic of floor ${floor} of the Undercroft, "${dungeon_relics[floor]}", isn't a unique artifact`);
+            }
+            if(!(Number(floor) >= 1 && Number(floor) <= dungeon_floor_count)) {
+                dungeon_issue(`The Undercroft has a relic on a floor that doesn't exist (${floor})`);
+            }
+        });
+        Object.keys(dungeon_record_achievements).forEach(floor => {
+            const achievement_id = dungeon_record_achievements[floor];
+            if(!achievements[achievement_id] || !regression_achievement_checks[achievement_id]) {
+                dungeon_issue(`The achievement of floor ${floor} of the Undercroft, "${achievement_id}", doesn't exist or has no check`);
+            }
+        });
+        if(!memories["Undercroft landings"]) {
+            dungeon_issue(`The memory "Undercroft landings" doesn't exist`);
+        }
+        const zones = Object.values(locations).filter(location => location.is_dungeon);
+        if(zones.length !== 1) {
+            dungeon_issue(`There should be one Undercroft (DungeonZone), there are ${zones.length}`);
+        }
+        zones.forEach(zone => {
+            const camp = zone.landing_camp;
+            if(!camp?.housing || !camp.tags?.safe_zone) {
+                dungeon_issue(`The landing camp of "${zone.id}" isn't a safe place with a bed`);
+            }
+            [zone.entrance, camp].filter(Boolean).forEach(parent => {
+                if(!parent.connected_locations?.some(connection => connection.location === zone)) {
+                    dungeon_issue(`"${parent.id}" leads out of "${zone.id}", but isn't connected to it`);
+                }
+            });
+        });
+        if(!(config.dungeon_floor_fights >= 1) || !Array.isArray(config.dungeon_group_size) || !(config.dungeon_group_size[0] >= 1)
+            || config.dungeon_group_size[1] < config.dungeon_group_size[0] || config.dungeon_group_size[1] > 8 || !(config.dungeon_denizen_weight > 0)
+            || !(config.dungeon_descend_minutes >= 0) || !(config.dungeon_chest_gems >= 0)) {
+            dungeon_issue("The Undercroft's config (dungeon_floor_fights, dungeon_group_size, dungeon_denizen_weight, dungeon_descend_minutes, dungeon_chest_gems) is invalid");
+        }
+    }
+    results[0] += dungeon_results[0];
+    results[1] += dungeon_results[1];
+    end_time = performance.now();
+    if(dungeon_results[1] > 0) {
+        console.log(`Finished verifying the Undercroft in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound ${dungeon_results[1]} issue(s) in ${dungeon_results[0]} strata`);
+    } else {
+        console.log(`Finished verifying the ${dungeon_results[0]} strata of the Undercroft in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
     }
 
     start_time = performance.now();

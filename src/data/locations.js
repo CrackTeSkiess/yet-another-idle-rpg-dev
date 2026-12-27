@@ -8,8 +8,10 @@ import { fill_market_regions } from "../market_saturation.js";
 import { global_flags } from "../main.js";
 import { availabilities } from "./component_references.js";
 import { get_property_discount } from "./reputation_tiers.js";
-import { LocationType, SafeLocation, CombatZone, ChallengeZone, LocationCrafting, 
+import { LocationType, SafeLocation, CombatZone, ChallengeZone, DungeonZone, LocationCrafting, 
     LocationHousing, LocationProperty, LocationActivity, LocationGatheringActivity } from "../models/location.js";
+import { set_dungeon_echoes } from "../dungeon.js";
+import { enemy_templates } from "../enemies.js";
 import { config } from "../config.js";
 import { regions, get_location_region_id } from "./regions.js";
 import { exploration_sites } from "./exploration.js";
@@ -2193,7 +2195,8 @@ There's another gate on the wall in front of you, but you have a strange feeling
 
     locations["Dungeon entrance"] = new SafeLocation({
         connected_locations: [{location: locations["Town square"], travel_time: 25}],
-        description: "",
+        description: "An arch of old stone at the end of a lane behind the square, older than any house of the town. Stairs go down into the dark under it, "
+                    + "and a rope with a bell hangs beside them, for whoever comes back up",
         name: "Dungeon entrance",
         is_unlocked: true,
         getBackgroundNoises: function() {
@@ -2204,6 +2207,49 @@ There's another gate on the wall in front of you, but you have a strange feeling
     });
     locations["Town square"].connected_locations.push(
         {location: locations["Dungeon entrance"], travel_time: 25},
+    );
+
+    //the Undercroft (docs/world.md, W4): a hundred floors under the town in ten strata (data/dungeon.js, dungeon.js); the zone's floor,
+    //location types and creatures follow dungeon_state, and its landing camp opens with the first landing reached (or remembered)
+    locations["Undercroft landing"] = new SafeLocation({
+        connected_locations: [{location: locations["Dungeon entrance"], custom_text: "Climb the delvers' ropes up to the [Dungeon entrance]", travel_time: 20}],
+        description: "A dry ledge by the stairs of the Undercroft, where delvers of old made camp. A web of ropes and pulleys runs up the shaft from it, "
+                    + "and their bedrolls are still rolled against the wall. Whatever floor you reached, the ropes bring you here",
+        name: "Undercroft landing",
+        region: "Undercroft",
+        is_unlocked: false,
+        is_under_roof: true,
+        is_temperature_static: true,
+        static_temperature: 12,
+        getBackgroundNoises: function() {
+            return ["*Water drips somewhere below*", "*The ropes creak in the shaft*", "*Something scratches at the stone, far away*"];
+        },
+        housing: new LocationHousing({
+            is_unlocked: true,
+            sleeping_xp_per_tick: 1,
+            text_to_sleep: "sleep text undercroft",
+        }),
+    });
+    locations["Dungeon entrance"].connected_locations.push(
+        {location: locations["Undercroft landing"], custom_text: "Ride the delvers' ropes down to the [Undercroft landing]", travel_time: 20},
+    );
+    locations["Undercroft"] = new DungeonZone({
+        name: "Undercroft",
+        description: "The Undercroft, the old dark under the town",
+        entrance: locations["Dungeon entrance"],
+        region: "Undercroft",
+        is_unlocked: true,
+        is_under_roof: true,
+        is_temperature_static: true,
+        static_temperature: 12,
+        enemy_stat_variation: 0.1,
+    });
+    locations["Undercroft"].landing_camp = locations["Undercroft landing"];
+    locations["Dungeon entrance"].connected_locations.push(
+        {location: locations["Undercroft"], custom_text: "Go down the stairs into the [Undercroft]", travel_time: 10},
+    );
+    locations["Undercroft landing"].connected_locations.push(
+        {location: locations["Undercroft"], custom_text: "Go down below the landing, into the [Undercroft]", travel_time: 5},
     );
 
     ////////////////////////////////////////
@@ -5664,6 +5710,11 @@ Object.keys(existing_region_places).forEach(region_id => {
         }
     });
 });
+
+//the Undercroft echoes the creatures that can be farmed in the world above (docs/world.md, W4, dungeon.js)
+set_dungeon_echoes(Object.values(locations).filter(location => location.tags?.combat_zone && !location.is_challenge && !location.is_dungeon)
+                                           .flatMap(location => location.get_farmable_enemy_ids())
+                                           .filter(enemy_id => enemy_templates[enemy_id]?.add_to_bestiary && !enemy_templates[enemy_id].tags?.guardian));
 
 /**
  * @param {String} region_id 

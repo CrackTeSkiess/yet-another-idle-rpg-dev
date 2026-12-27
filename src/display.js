@@ -38,6 +38,7 @@ import { is_connection_open, get_connection_toll, is_passage_open } from "./path
 import { passages as passages_registry, passage_kinds, week_days, get_week_minute, format_week_minute, get_passages_from } from "./data/passages.js";
 import { waystones } from "./data/waystones.js";
 import { is_waystone_attuned, get_attuned_waystones } from "./waystones.js";
+import { dungeon_state, get_floor_fights, can_descend, is_guardian_floor, get_stratum } from "./dungeon.js";
 import { get_rent_minutes_left } from "./inns.js";
 import { exploration_sites, discoveries } from "./data/exploration.js";
 import { exploration_state, get_site_progress, is_discovery_charted, get_discovery_cost, get_region_discoveries } from "./exploration.js";
@@ -3528,6 +3529,10 @@ function create_location_choices({location, category, is_combat = false}) {
             choice_list.push(action);
         }
 
+        if(location.is_dungeon) {
+            choice_list.push(...create_dungeon_choices());
+        }
+
         choice_list.sort((a,b) => b.classList.contains("travel_normal") - a.classList.contains("travel_normal"));
     } else if (category === "challenge") {
         const available_challenges = location.connected_locations.filter(loc => (loc.location.is_challenge && loc.location.canBeDisplayed(get_context())));
@@ -3877,7 +3882,47 @@ function remove_fast_travel_choice({location_id}) {
     }
 }
 
-function update_displayed_combat_location(location) {
+/**
+ * @returns {Array} the Undercroft's choices (docs/world.md, W4): the stairs down once the floor is cleared, and going down on one's own
+ */
+function create_dungeon_choices() {
+    const choices = [];
+    if(can_descend()) {
+        const action = document.createElement("div");
+        action.classList.add("travel_normal", "action_travel", "location_choice", "dungeon_descend_choice");
+        insert_HTML(action, `Take the stairs down to floor [${dungeon_state.floor + 1}]`
+                            + ` [${format_time({time: {minutes: config.dungeon_descend_minutes}})}]`);
+        action.setAttribute("onclick", "descend_dungeon();");
+        choices.push(action);
+    }
+    const toggle = document.createElement("div");
+    toggle.classList.add("travel_normal", "action_travel", "location_choice", "dungeon_auto_descend_choice");
+    insert_HTML(toggle, `<i class="material-icons location_choice_icon">${dungeon_state.auto_descend ? "check_box" : "check_box_outline_blank"}</i> `
+                        + "Go down on your own once a floor is cleared");
+    toggle.setAttribute("onclick", "toggle_dungeon_auto_descend();");
+    choices.push(toggle);
+    return choices;
+}
+
+/**
+ * the Undercroft's counts: the fights left on the floor, and the floor with the deepest one ever cleared
+ */
+function update_dungeon_counts() {
+    const floor = dungeon_state.floor;
+    let left;
+    if(dungeon_state.cleared) {
+        left = "cleared";
+    } else if(is_guardian_floor(floor)) {
+        left = `the guardian of the ${get_stratum(floor).id.toLowerCase()}`;
+    } else {
+        const fights = get_floor_fights(floor);
+        left = `${Math.max(0, fights - dungeon_state.fights)} / ${fights}`;
+    }
+    enemy_count_div.children[0].children[1].innerText = left;
+    clear_count_div.children[0].children[0].innerText = `Floor [${floor}], deepest ever [${regression_state.dungeon_record || 0}]`;
+}
+
+function update_displayed_combat_location(location, {keep_tab = false} = {}) {
 
     document.documentElement.style.setProperty('--location_desc_tooltip_visibility', "visible");
     clear_action_div();
@@ -3890,7 +3935,7 @@ function update_displayed_combat_location(location) {
     enemy_count_div.style.display = "block";
     combat_div.style.display = "block";
 
-    if(!game_options.disable_combat_autoswitch) {
+    if(!game_options.disable_combat_autoswitch && !keep_tab) {
         combat_switch.click();
         combat_switch.classList.add("active_selection_button");
         inventory_switch.classList.remove("active_selection_button");
@@ -3903,14 +3948,18 @@ function update_displayed_combat_location(location) {
     document.documentElement.style.setProperty('--actions_div_top', getComputedStyle(document.body).getPropertyValue('--actions_div_top_combat'));
 
 
-    enemy_count_div.children[0].children[1].innerText = location.enemy_count - location.enemy_groups_killed % location.enemy_count + " / " + location.enemy_count;
-    clear_count_div.children[0].children[0].innerText = "Clears: [" + Math.floor(location.enemy_groups_killed / location.enemy_count) +"]";
+    if(location.is_dungeon) {
+        update_dungeon_counts();
+    } else {
+        enemy_count_div.children[0].children[1].innerText = location.enemy_count - location.enemy_groups_killed % location.enemy_count + " / " + location.enemy_count;
+        clear_count_div.children[0].children[0].innerText = "Clears: [" + Math.floor(location.enemy_groups_killed / location.enemy_count) +"]";
+    }
 
     action = create_location_choices({location: location, category: "travel", is_combat: true});
 
     action_div.append(...action);
 
-    location_name_span.innerText = current_location.name;
+    location_name_span.innerText = current_location.get_display_name?.() || current_location.name;
     if(current_location.types.length == 0) {
         document.documentElement.style.setProperty('--location_name_div_width', '390px');
     } else {
@@ -3930,6 +3979,10 @@ function update_displayed_combat_location(location) {
 }
 
 function update_location_kill_count(location) {
+    if(location.is_dungeon) {
+        update_dungeon_counts();
+        return;
+    }
     enemy_count_div.children[0].children[1].innerText = location.enemy_count - location.enemy_groups_killed % location.enemy_count + " / " + location.enemy_count;
     clear_count_div.children[0].children[0].innerText = "Clears: [" + Math.floor(location.enemy_groups_killed / location.enemy_count) +"]";
 }

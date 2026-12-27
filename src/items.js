@@ -3981,6 +3981,67 @@ function add_gear() {
 
         //zone guardians' trophies (see the guardians in enemies.js and their zones in data/locations.js): unique, between the pendants and
         //the best gear of their class; not hunting trophies, so the altar doesn't take them
+        //relics of the Undercroft (docs/world.md, W4, dungeon_relics in data/dungeon.js): found the first time in a life the hero clears floor 25, 50, 75 or 100
+        item_templates["Undercroft lantern"] = new Artifact({
+            name: "Undercroft lantern",
+            description: "A delver's lantern of brass, lit by someone who went down long before you. It has never gone out, and its light reaches a little further than it should",
+            value: 800,
+            tags: {unique: true, unsellable: true},
+            stats: {
+                attack_points: {
+                    multiplier: 1.05,
+                },
+                evasion_points: {
+                    multiplier: 1.05,
+                },
+            }
+        });
+        item_templates["Crypt-iron signet"] = new Artifact({
+            name: "Crypt-iron signet",
+            description: "A heavy ring of black iron, with the seal of a town that stood here before this one. Wearing it, you feel the weight of all who wore it before",
+            value: 2500,
+            tags: {unique: true, unsellable: true},
+            stats: {
+                defense: {
+                    multiplier: 1.08,
+                },
+                max_health: {
+                    multiplier: 1.05,
+                },
+            }
+        });
+        item_templates["Abyssal pearl"] = new Artifact({
+            name: "Abyssal pearl",
+            description: "A pearl as black as the water of the drowned vault, as large as an eye. Something moves inside it when you look away",
+            value: 6000,
+            tags: {unique: true, unsellable: true},
+            stats: {
+                magic_resistance: {
+                    multiplier: 1.1,
+                },
+                intuition: {
+                    multiplier: 1.08,
+                },
+            }
+        });
+        item_templates["Crown of echoes"] = new Artifact({
+            name: "Crown of echoes",
+            description: "A circlet of grey light that weighs nothing at all. When you put it on, you hear, very far away, every voice that ever echoed in the Undercroft",
+            value: 15000,
+            tags: {unique: true, unsellable: true},
+            stats: {
+                strength: {
+                    multiplier: 1.08,
+                },
+                agility: {
+                    multiplier: 1.08,
+                },
+                dexterity: {
+                    multiplier: 1.08,
+                },
+            }
+        });
+
         item_templates["Horned elder's horn"] = new Artifact({
             name: "Horned elder's horn",
             description: "The spiralling horn of the oldest almiraj of the meadow. Holding it, you feel the urge to run",

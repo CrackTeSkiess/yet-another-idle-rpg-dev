@@ -767,3 +767,67 @@ or two regions, with their creatures, items, events, a guardian and a balance pa
 - **The verifier** checks passages (id, kind, both ends safe and different, duration, fare, days, hours, conditions and their text),
   waystones (a safe place, the conditions), milestones (connected both ways with each place they serve), the config values and the
   `waystones` key of upgrades.
+
+## Done (W4)
+
+- **The strata** (`src/data/dungeon.js`, pure data): ten `Stratum`s of `floors_per_stratum` (10) floors, `dungeon_floor_count` (100) in
+  all. Each has an id (its name), a description, its location types, its `denizen` (a creature found only there), the `guardian` of its
+  landing and the `chest` of that landing (`[{item, count}]`).
+  - Root cellars (dark), Old crypts (dark, narrow), Sunken halls (dark, wet), Fungal deeps (dark II, miasma), Forgotten forge (dark II,
+    rough), Bone galleries (dark II, narrow II), Drowned vault (dark II, aquatic), Whispering dark (dark III, eldritch), Starless roots
+    (dark III, eldritch II), Heart of echoes (dark III, eldritch II, miasma II).
+  - **Deviation:** there's no "scorching" type yet (it comes with the Cinder reaches, W7), so no stratum has it.
+- **The floors** (`src/dungeon.js`): floor f has the rank `get_floor_rank(f)` = 1 + 20·(f − 1)/99. Its pool (`get_floor_pool()`) holds
+  the echoes, the bestiary creatures that can be farmed above (`set_dungeon_echoes()`, called at the end of data/locations.js with the
+  farmable creatures of the other combat zones, guardians left out) whose rank is within one of the floor's, weighted by how close
+  (1 − the gap), and the stratum's denizen (`config.dungeon_denizen_weight`, 1.5). A fight has 1 to 3 of them
+  (`config.dungeon_group_size`), and `config.dungeon_floor_fights` (15) fights clear a floor.
+  - **Echoes come whatever the conditions:** creatures that only come out at times (the unicorn on full moon nights) aren't farmable, so
+    they aren't echoed.
+- **The zone** (`DungeonZone` in models/location.js, "Undercroft", region "Undercroft"): a `CombatZone` whose `types`, `gained_skills`,
+  `light_level` and description follow the floor the hero is on, and whose title is "Undercroft, floor 12". Its `enemies_list` holds
+  the denizens and guardians, for the bestiary and the zone's tooltip; `get_farmable_enemy_ids()` gives the denizens; `CombatZone` now
+  draws a group with `draw_enemy_group()` and builds it with `create_enemies()` (stat variation, soul pressure, traits), so the zone
+  only replaces the draw. Soul pressure applies, as in any combat zone.
+  - `parent_location` is a getter: the "Undercroft landing" once it's open, else the "Dungeon entrance". Both list the zone in their
+    connections (stairs from the entrance, 10 min; from the camp, 5 min), and the camp is 20 min from the entrance by the delvers' ropes.
+- **The descent** (main.js): `finish_combat_round()` hands a fight of the Undercroft to `finish_dungeon_fight()`. The last fight of a
+  floor calls `clear_dungeon_floor()`: the floor is cleared, the stairs open ("Take the stairs down to floor [13] [5m]",
+  `descend_dungeon()`, `config.dungeon_descend_minutes`), and the hero keeps fighting the floor until they go down. "Go down on your
+  own once a floor is cleared" (`toggle_dungeon_auto_descend()`, saved) goes down at the end of the fight that clears it.
+  - Going down into the Undercroft (`enter_dungeon()`, in `change_location()`) starts on the floor below the landing
+    (`get_dungeon_landing()`); a save loaded there stays on its floor. A knock-out sends the hero up to the parent, like any zone.
+  - The counts read "Enemy groups left: 7 / 15" (the guardian's name on its floor, "cleared" once done) and "Floor [12], deepest ever
+    [27]".
+- **The landings:** on the last floor of a stratum, the first fight in a life is its guardian alone (`is_guardian_floor()`, one fight
+  clears the floor); beating it is reaching the landing (`reach_dungeon_landing()`): `dungeon_state.landing`, the camp (a bed, a static
+  12°), the memory "Undercroft landings", and the chest found once per life: its materials and `config.dungeon_chest_gems` (3) gems of
+  the floor's class.
+  - The guardians are tagged `guardian` (out of the frontier and the farmable counts) and fought only there; the verifier checks them
+    with the strata, not with the challenge zones.
+- **Records** (`regression_state.dungeon_record`, kept by regressions): a floor cleared deeper than ever in all lives pays
+  `config.soul_first_clear_multiplier` × the soul value of its rank (`register_dungeon_record()`): about 500k souls for the hundred
+  floors, 1.4% of an S soul. The records give the achievements "Delver", "Deep delver", "Abyss walker" and "Heart of the Undercroft"
+  (floors 25, 50, 75 and 100, with titles, in `regression_achievement_checks`), counted in the atlas.
+  - A floor cleared counts as a clear for the omens and contracts (`report_game_event("clear", {class_index, zone_id, floor})`) and
+    masters the loop challenges at its class (`master_challenges_at()`, shared with the zones).
+- **Relics** (`dungeon_relics`): the first clear of floors 25, 50, 75 and 100 in a life gives a unique artifact (Undercroft lantern,
+  Crypt-iron signet, Abyssal pearl, Crown of echoes).
+- **Later lives:** with the memory, `get_remembered_landing()` is the landing at least ten floors above the record (record 27: the
+  landing of floor 10; record 100: floor 90). The camp opens at startup (`open_dungeon_landing_camp()`) and going down starts below that
+  landing, so a stronger life skips the strata it has outgrown. The chests of skipped landings aren't found.
+- **State:** `dungeon_state` (`{floor, fights, cleared, landing, deepest, chests, relics, auto_descend}`) is saved as `dungeon` and reset
+  by a regression with the world (an anchor keeps its own); `load_dungeon_state()` checks the values (older saves: none, the top).
+- **Creatures** (enemies.js): ten denizens inside their stat bands (Lantern moth F, Rattling bones E−, Blind eel E+, Sporeling D,
+  Forge golem C−, Ossuary hound C+, Vault lurker B, Name-caller A−, Root horror A+, Echo knight S) and ten guardians at the ranks of
+  their landings (Gnaw-mother 3, Crypt warden 5, Drowned knight 7, Mother of spores 9, Anvil warden 11, Bone mason 13, Vault leviathan
+  15, The many-mouthed 17, Rootbound titan 19, The king of echoes 21), with traits and materials of their class.
+- **Balance:** the denizens are farmable, so the combat model reads them; three of them first raised the class medians of defense (D
+  and C, from 40 to 45 and 50), which moved the frontier and broke three goals, so their defense went down inside the bands (Sporeling
+  40, Forge golem 30, Ossuary hound 40): 100/100 goals again. The Blind eel's defense went to 26 (the E staff was at 1.1006 without
+  the weaknesses) and the Name-caller's to 600, which keeps the class medians of defense where they were (D 40, C 40, B 400, A 600). More kinds sped the souls up (A at 420 h, S at 3000 h): the thresholds of
+  A and S went from 3.5M and 34.5M to 3.9M and 36M, which gives 480 h and 3180 h again, as before W4. The verifier's farmable minimum
+  per class leaves the Undercroft out.
+- **The verifier** checks the strata (types, denizens and guardians that exist, are in the bestiary, live only there and have the right
+  ranks, the chests), that every floor has something to fight, the relics (unique artifacts), the achievements and their checks, the
+  memory, the zone (one, with its camp, a bed, connected both ways) and the config.

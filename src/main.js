@@ -135,7 +135,7 @@ import { regression_state, get_souls_for_kill, add_loop_souls, buy_upgrade, get_
          get_hero_soul_class, get_earned_regression_achievements, remember, recover_lingering_souls,
          get_current_omens, get_omen_soul_multiplier, draw_omens, reroll_omen, start_omens, advance_omens,
          learn_world_event_outcome, get_imprint_slots, get_imprint_cost, get_saved_item_key, avenge_nemesis,
-         get_resonance_cost, get_resonance_bonus, get_resonance_obstacle, resonate_with_life } from "./regression.js";
+         get_resonance_cost, get_resonance_bonus, get_resonance_obstacle, resonate_with_life, register_dungeon_record } from "./regression.js";
 import { loop_challenges } from "./data/loop_challenges.js";
 import { memories } from "./data/memories.js";
 import { guilds, get_guild_xp_for_rank, get_guild_rank_name } from "./data/guilds.js";
@@ -150,6 +150,9 @@ import { Pathfinder, speed_modifiers_from_skills, is_connection_open, get_connec
 import { passages, passage_kinds, get_week_minute, format_week_minute } from "./data/passages.js";
 import { waystones } from "./data/waystones.js";
 import { waystone_state, is_waystone_attuned, attune_waystone, get_attuned_waystones, load_waystone_state } from "./waystones.js";
+import { dungeon_floor_count } from "./data/dungeon.js";
+import { dungeon_state, enter_dungeon, can_descend, go_down_one_floor, get_floor_fights, get_floor_rank, get_stratum, get_stratum_index, is_landing_floor,
+         get_floor_relic, get_dungeon_landing, load_dungeon_state } from "./dungeon.js";
 import { translationManager } from "./translation.js";
 import { characterCreator } from "./character_creation.js";
 import { config } from "./config.js";
@@ -1077,6 +1080,12 @@ function change_location({location_id, event, skip_travel_time = false, do_quest
     }
 
     clear_loot_information();
+
+    //going down into the Undercroft starts below the deepest landing (docs/world.md, W4); a save loaded there stays on its floor
+    if(location.is_dungeon && previous_location && previous_location.id !== location.id) {
+        enter_dungeon();
+        log_message(`You go down into the Undercroft, to floor ${dungeon_state.floor}`, "message_travel");
+    }
     
     current_location = location;
 
@@ -3169,6 +3178,10 @@ function start_combat() {
 }
 
 function finish_combat_round(was_special_combat) {
+    if(current_location.is_dungeon) {
+        finish_dungeon_fight();
+        return;
+    }
     current_location.enemy_groups_killed += 1;
     if(current_location.enemy_groups_killed > 0 && current_location.enemy_groups_killed % current_location.enemy_count == 0) {
         //a first clear sends the hero back to the parent location, so the zone is remembered first
@@ -3191,21 +3204,161 @@ function finish_combat_round(was_special_combat) {
             //story fights don't count for loop challenges (or omens), as they aren't affected by soul pressure either
             if(!cleared_zone.is_challenge) {
                 report_game_event("clear", {class_index: get_monster_class(get_zone_max_rank(cleared_zone)).index, zone_id: cleared_zone.id});
-                const mastered = register_challenge_clear(get_monster_class(get_zone_max_rank(cleared_zone)).index);
-                if(mastered.length) {
-                    grant_regression_achievements();
-                    const soul_class = get_hero_soul_class();
-                    mastered.forEach(challenge_id => {
-                        log_message(`Challenge mastered at class ${soul_class.id}: ${translate(loop_challenges[challenge_id].name)}. `
-                                    + `Every soul you gather from now on is worth a little more`, "activity_unlocked");
-                    });
-                    update_displayed_souls();
-                }
+                master_challenges_at(get_monster_class(get_zone_max_rank(cleared_zone)).index);
             }
         }
     }
     update_location_kill_count(current_location);
     set_new_combat();
+}
+
+/**
+ * a combat zone (or a floor of the Undercroft) of that class was cleared: the active loop challenges are mastered at that class if it's
+ * at least the soul class
+ * @param {Number} class_index 
+ */
+function master_challenges_at(class_index) {
+    const mastered = register_challenge_clear(class_index);
+    if(mastered.length) {
+        grant_regression_achievements();
+        const soul_class = get_hero_soul_class();
+        mastered.forEach(challenge_id => {
+            log_message(`Challenge mastered at class ${soul_class.id}: ${translate(loop_challenges[challenge_id].name)}. `
+                        + `Every soul you gather from now on is worth a little more`, "activity_unlocked");
+        });
+        update_displayed_souls();
+    }
+}
+
+/**
+ * the end of a fight in the Undercroft (docs/world.md, W4): it counts for the floor, whose last fight opens the stairs down
+ */
+function finish_dungeon_fight() {
+    dungeon_state.fights += 1;
+    if(!dungeon_state.cleared && dungeon_state.fights >= get_floor_fights(dungeon_state.floor)) {
+        clear_dungeon_floor(dungeon_state.floor);
+    }
+    if(!current_location?.is_dungeon) {
+        return;
+    }
+    if(dungeon_state.auto_descend && can_descend()) {
+        descend_dungeon();
+        return;
+    }
+    update_location_kill_count(current_location);
+    set_new_combat();
+}
+
+/**
+ * the hero won the last fight of a floor of the Undercroft: the deepest floor ever pays souls, a landing opens its camp and its chest, and
+ * some floors hold a relic
+ * @param {Number} floor 
+ */
+function clear_dungeon_floor(floor) {
+    const zone = current_location;
+    const class_index = get_monster_class(Math.round(get_floor_rank(floor))).index;
+    dungeon_state.cleared = true;
+    dungeon_state.deepest = Math.max(dungeon_state.deepest || 0, floor);
+    log_message(floor < dungeon_floor_count ? `Floor ${floor} of the Undercroft is cleared: the stairs down are open`
+                                            : `The last floor of the Undercroft is cleared: there is nothing deeper than this`, "activity_unlocked");
+
+    const souls = register_dungeon_record(floor, get_soul_value(Math.round(get_floor_rank(floor))));
+    if(souls !== null) {
+        if(souls > 0) {
+            log_message(`Floor ${floor}, the deepest you have ever been in all your lives: the hourglass draws ${Math.floor(souls)} souls from the dark`, "activity_unlocked");
+        }
+        grant_regression_achievements();
+        update_displayed_souls();
+    }
+
+    const relic = get_floor_relic(floor);
+    if(relic) {
+        dungeon_state.relics[floor] = true;
+        log_message(`In the dust of floor ${floor}, something has waited a long time for you`, "activity_unlocked");
+        process_rewards({rewards: {items: [relic]}, source_type: "location", source_name: zone.name});
+    }
+
+    if(is_landing_floor(floor) && (dungeon_state.landing || 0) < floor) {
+        reach_dungeon_landing(floor);
+    }
+
+    report_game_event("clear", {class_index, zone_id: zone.id, floor});
+    master_challenges_at(class_index);
+    if(current_location === zone) {
+        update_displayed_combat_location(zone, {keep_tab: true});
+    }
+}
+
+/**
+ * the hero reached a landing of the Undercroft (the last floor of a stratum) in this life: its camp opens, with its bed, the hero will
+ * start below it from now on, and its chest is found once
+ * @param {Number} floor 
+ */
+function reach_dungeon_landing(floor) {
+    dungeon_state.landing = floor;
+    const stratum = get_stratum(floor);
+    log_message(`Floor ${floor} is a landing. Delvers of old made camp here, and their ropes still lead up: you will start below it from now on`, "activity_unlocked");
+    const rewards = {memories: ["Undercroft landings"]};
+    if(!dungeon_state.chests[floor]) {
+        dungeon_state.chests[floor] = true;
+        const class_index = get_monster_class(Math.round(get_floor_rank(floor))).index;
+        const gems = {};
+        for(let i = 0; i < config.dungeon_chest_gems; i++) {
+            const gem_id = get_random_gem_id(class_index);
+            gems[gem_id] = (gems[gem_id] || 0) + 1;
+        }
+        rewards.items = [...stratum.chest, ...Object.keys(gems).map(gem_id => ({item: gem_id, count: gems[gem_id]}))];
+        log_message(`The delvers left a chest at the landing of the ${stratum.id.toLowerCase()}`, "activity_unlocked");
+    }
+    process_rewards({rewards, source_type: "location", source_name: current_location?.name});
+    open_dungeon_landing_camp();
+}
+
+/**
+ * opens the camp of the Undercroft's landings once the hero has one (reached in this life, or remembered from an earlier one); leaving
+ * the Undercroft then goes up to it
+ * @param {Object} [param0]
+ * @param {Boolean} [param0.skip_message]
+ */
+function open_dungeon_landing_camp({skip_message = false} = {}) {
+    const camp = locations["Undercroft landing"];
+    if(!camp || camp.isUnlocked() || get_dungeon_landing() < 1) {
+        return;
+    }
+    unlock_location({location: camp, skip_message});
+    if(pathfinder && current_location) {
+        update_pathing(); //the Undercroft's way out is the camp now
+    }
+}
+
+/**
+ * takes the stairs down to the next floor of the Undercroft, once the current one is cleared
+ */
+function descend_dungeon() {
+    if(!current_location?.is_dungeon || !can_descend()) {
+        return;
+    }
+    const previous_stratum = get_stratum_index(dungeon_state.floor);
+    go_down_one_floor();
+    if(current_combat) {
+        end_combat();
+    }
+    const stratum = get_stratum(dungeon_state.floor);
+    log_message(`You go down to floor ${dungeon_state.floor}` + (get_stratum_index(dungeon_state.floor) !== previous_stratum ? `, into the ${stratum.id.toLowerCase()}` : ""), "message_travel");
+    progress_time({value: config.dungeon_descend_minutes, source: "travel"});
+    character.updateStatsAndDisplay(); //the stratum's location types
+    update_displayed_combat_location(current_location, {keep_tab: true});
+    start_combat();
+}
+
+/**
+ * @param {Boolean} [value] whether the hero goes down on their own once a floor is cleared (default: the other way)
+ */
+function toggle_dungeon_auto_descend(value) {
+    dungeon_state.auto_descend = typeof value === "boolean" ? value : !dungeon_state.auto_descend;
+    if(current_location?.is_dungeon) {
+        update_displayed_combat_location(current_location, {keep_tab: true}); //on a cleared floor, the hero goes down at the end of this fight
+    }
 }
 
 /**
@@ -6259,6 +6412,7 @@ function create_save() {
         save_data.rented_beds = inn_state.rented;
         save_data.exploration = exploration_state;
         save_data.waystones = waystone_state;
+        save_data.dungeon = dungeon_state;
         save_data.magic = get_magic_save_data();
         save_data.picked_textlines = Object.keys(picked_textlines);
         save_data.world_events = {
@@ -6653,6 +6807,7 @@ function load(save_data) {
         load_inn_state(save_data.rented_beds);
         load_exploration_state(save_data.exploration); //older saves: nothing explored yet
         load_waystone_state(save_data.waystones); //older saves: no stone attuned (docs/world.md, W3)
+        load_dungeon_state(save_data.dungeon); //older saves: the descent never started (docs/world.md, W4)
         //the awakening and spells (missing in older saves: not awakened); the stat bonuses come with the stat update below
         load_magic_state(save_data.magic);
         //tiers reached before: their unlocks are given again, without their messages and items (same as item count rewards)
@@ -9178,6 +9333,7 @@ function run() {
     if(open_milestones({skip_message: true}).length && pathfinder && current_location) { //saves from before the milestones (docs/world.md, W3)
         update_pathing();
     }
+    open_dungeon_landing_camp({skip_message: true}); //a landing remembered from an earlier life (docs/world.md, W4)
     update_bestiary_unknown_entries(); //creatures of the unlocked zones never killed show as "???" (docs/bestiary.md, B2)
     update_displayed_guilds();
     update_displayed_mana();
@@ -9223,6 +9379,8 @@ window.rent_bed = rent_bed;
 window.take_passage = take_passage;
 window.attune_to_waystone = attune_to_waystone;
 window.waystep = waystep;
+window.descend_dungeon = descend_dungeon;
+window.toggle_dungeon_auto_descend = toggle_dungeon_auto_descend;
 window.update_displayed_atlas = update_displayed_atlas;
 window.take_contract = take_contract;
 window.cast_spell = cast_spell;

@@ -113,6 +113,15 @@ regions["Hollow of ages"] = new Region({
     hub: "Hollow of ages",
 });
 
+//the Undercroft (docs/world.md, W4): a hundred floors under the town, from F to S; its hub is its landing camp
+regions["Undercroft"] = new Region({
+    name: "region undercroft name",
+    description: "region undercroft desc",
+    classes: {from: "F", to: "S"},
+    hub: "Undercroft landing",
+    achievements: ["Delver", "Deep delver", "Abyss walker", "Heart of the Undercroft"],
+});
+
 Object.keys(regions).forEach(region_id => {
     regions[region_id].id = region_id;
 });

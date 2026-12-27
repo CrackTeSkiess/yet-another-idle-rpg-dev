@@ -66,7 +66,7 @@ docs/               design notes (materials.md: materials by monster class and t
                     gameplay improvements; magic.md: the plan of magic, in phases M1 to M8, and what each did (M1 to M6);
                     bestiary.md: the plan of the bestiary: sub-tiers, families, traits, spawn tables, knowledge, 45 new creatures, phases B1 to B7;
                     world.md: the plan of a far larger world: regions and the atlas, exploration, ways of travel, the Undercroft,
-                    other cradles, 14 new regions, phases W1 to W14, and what W1, W2 and W3 did)
+                    other cradles, 14 new regions, phases W1 to W14, and what W1 to W4 did)
 build.js            esbuild bundling + version string rewrite in index.html
 locales/english.js  all translatable text (dialogues, UI, skills, locations, achievements...)
 resources/          fonts, images, HackTimer (keeps timers running in background tabs)
@@ -87,13 +87,13 @@ src/
                     enemy_traits.js (traits of creatures), bestiary_knowledge.js (knowledge levels from the kill counts),
                     enemy_weaknesses.js (weaknesses of families against weapon types and spell elements),
                     inns.js (rented beds), exploration.js (what was explored, charted discoveries),
-                    waystones.js (the attuned waystones)
+                    waystones.js (the attuned waystones), dungeon.js (the descent of the Undercroft, floors' pools)
   data/             content definitions and registries: locations, dialogues, skills, npcs,
                     traders, inventory_templates, interactables, achievements, guilds,
                     storage, character, component_references, soul_upgrades, monster_classes,
                     loop_challenges, memories, omens, world_events, gems, contracts,
                     market_demand, property_upgrades, garden, spells, regions, exploration (discoveries),
-                    passages (ships, caravans, wagons on timetables), waystones
+                    passages (ships, caravans, wagons on timetables), waystones, dungeon (the Undercroft's strata, relics)
   models/           classes: Location types, Person/Hero/NPC, Interactable, Skill, Combat,
                     GameAction/DialogueAction, Achievement, StatHaver, TradeItem, Story
   components/       composable parts: availability, dialogue, inventory, equipment,
@@ -360,7 +360,8 @@ src/
   thresholds, upgrades or challenges. Soul decay is counted per monster kind, so new monsters of a class make that class faster:
   re-run the model after adding monsters too (the S threshold went from 15M to 18M when the Hollow of ages added three S monsters, and
   B, A and S went to 320k, 2.5M and 23.5M with the sub-tiers, which raised the souls of most monsters, then to 450k, 3.5M and 26M with
-  B5's twelve B and A creatures, and S to 34.5M with B6's eight S creatures).
+  B5's twelve B and A creatures, and S to 34.5M with B6's eight S creatures, then A and S to 3.9M and 36M with the Undercroft's ten
+  denizens).
   **Families** (`enemy_families` in `enemies.js`: beast, bird, reptile, insect, aquatic, fabled, dragon, human, eldritch, construct,
   spirit, undead): `Enemy.family`, required on bestiary enemies (the verifier checks it), shown in the bestiary tooltip. The bestiary
   list is grouped by class: `refresh_bestiary_layout()` sorts the entries by rank and rebuilds the `.bestiary_class_header`s
@@ -408,7 +409,7 @@ src/
   B6 content: 8 S creatures in the Miasma meadow and Giants' boneyard (at night), Nightmane pasture and Silken galleries, and three zones:
   "Crater heart" (Starfall crater, 3 clears of the Crater floor), "Drowned hollow" (Hollow of ages, 2 clears of the Silken galleries, the
   hydra) and "Wyrm's roost" (Mountain camp, 3 clears of the Eyrie, and guild rank A through `start_conditions`); the "Phoenix draught" (holding
-  3 phoenix ash), so healing is checked from E to S. Every class holds 12 creatures, and the verifier wants `config.bestiary_min_per_class`
+  3 phoenix ash), so healing is checked from E to S. Every class holds 12 creatures (13 or 14 with the Undercroft's denizens, W4), and the verifier wants `config.bestiary_min_per_class`
   (10) farmable ones per class (non-guardian bestiary creatures of an unconditional entry of a non-challenge combat zone). Bestiary
   achievements ("Naturalist" F–D, "Monster hunter" C–A, "Slayer of ages" S: every creature killed in any life; "Bestiarist": 50 kinds
   studied) are `bestiary_achievements` in `bestiary_knowledge.js`, granted by `grant_bestiary_achievements()` (startup, a kind's first
@@ -633,6 +634,22 @@ src/
   `config.waystep_mana_cost` mana once awakened, else a "Waystone shard" (`get_waystep_cost()`). A location with `milestone_of: [ids]`
   opens with the first of them (`open_milestones()`, in `unlock_location()` and at startup): the "Riverside waycamp". The verifier
   checks passages, waystones and milestones.
+- **The Undercroft** (`src/dungeon.js`, data in `src/data/dungeon.js`, "Done (W4)" in `docs/world.md`): a `DungeonZone` (models/location.js,
+  "Undercroft", off the "Dungeon entrance") of `dungeon_floor_count` (100) floors in ten `strata` of ten. Its `types`, `gained_skills`,
+  `light_level`, description and title (`get_display_name()`) follow `dungeon_state.floor`; `CombatZone.get_next_enemies()` is now
+  `draw_enemy_group()` + `create_enemies()`, and the zone replaces the draw (`draw_floor_group()`): the floor's pool (`get_floor_pool()`: the
+  echoes, farmable bestiary creatures of the world above within one rank of `get_floor_rank(floor)`, fed by `set_dungeon_echoes()` at the end of
+  data/locations.js, and the stratum's `denizen`), or its `guardian` alone on a landing (the tenth floor of a stratum) not reached in this life.
+  `finish_combat_round()` hands its fights to `finish_dungeon_fight()`: `config.dungeon_floor_fights` clear a floor (`clear_dungeon_floor()`),
+  then `descend_dungeon()` ("Take the stairs down", or `toggle_dungeon_auto_descend()`). A landing (`reach_dungeon_landing()`) opens the camp
+  "Undercroft landing" (a bed; the zone's `parent_location` getter is the camp once it's open, else the entrance), gives the memory
+  "Undercroft landings" and its chest once per life; entering (`enter_dungeon()` in `change_location()`) starts below the landing
+  (`get_dungeon_landing()`: the one of this life, or with the memory the one ten floors above the record, `get_remembered_landing()`, so the
+  camp also opens at startup, `open_dungeon_landing_camp()`). `regression_state.dungeon_record` (kept) pays souls for each deeper floor
+  (`register_dungeon_record()`) and gives four achievements (`dungeon_record_achievements`, checks in `regression_achievement_checks`); floors
+  25, 50, 75 and 100 hold a relic once per life (`dungeon_relics`). `dungeon_state` is saved as `dungeon`, reset by a regression. A floor's
+  clear reports `clear` and masters loop challenges (`master_challenges_at()`). The verifier checks the strata, pools, relics, achievements
+  and the zone, and leaves the Undercroft out of the farmable minimum; the dungeon guardians aren't fought in challenge zones.
 - **Inline HTML handlers**: `index.html` and the generated HTML call functions through `window.*`
   assignments at the bottom of `main.js`. A function used from markup must be exported there.
 - **Save / load** (`create_save` / `load` in `main.js`): JSON in localStorage. The keys are

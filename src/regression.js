@@ -92,6 +92,8 @@ const regression_state = {
     //exploration (docs/world.md, W2, exploration.js): discovery_id: life in which it was first found (or charted by a book); a charted
     //discovery is found for a share of its effort in later lives
     charted: {},
+    //the Undercroft (docs/world.md, W4, dungeon.js): the deepest floor cleared in any life; going past it pays souls
+    dungeon_record: 0,
 };
 
 //wounds belong to the current loop: saved on their own and reset by a regression
@@ -555,6 +557,11 @@ const regression_achievement_checks = {
     "Fate-changer": () => (regression_state.changed_fates || 0) >= 1,
     "Avenger": () => (regression_state.vengeances || 0) >= 1,
     "Resonant soul": () => Object.keys(regression_state.resonated_callings || {}).length >= config.resonance_achievement_callings,
+    //the deepest floor of the Undercroft ever cleared (docs/world.md, W4, dungeon_record_achievements in data/dungeon.js)
+    "Delver": () => (regression_state.dungeon_record || 0) >= 25,
+    "Deep delver": () => (regression_state.dungeon_record || 0) >= 50,
+    "Abyss walker": () => (regression_state.dungeon_record || 0) >= 75,
+    "Heart of the Undercroft": () => (regression_state.dungeon_record || 0) >= 100,
 };
 
 /**
@@ -748,7 +755,7 @@ function load_regression_state(saved) {
          loop_history: [], loop_end_counts: {hourglass: 0, death: 0}, best_loop: null, loop_start: null, loop_wounds: 0, memories: {},
          lingering_souls: null, faded_souls: null, omens: null, event_outcomes: {}, changed_fates: 0, limbo_imprints: [],
          nemesis: null, vengeances: 0, resonance: null, resonated_callings: {}, highest_guild_ranks: {},
-         visited_regions: {}, region_rumours: {}, charted: {}}, 
+         visited_regions: {}, region_rumours: {}, charted: {}, dungeon_record: 0}, 
         saved || {});
 }
 
@@ -802,6 +809,22 @@ function register_region_visit(region_id, soul_value) {
     }
     regression_state.visited_regions[region_id] = regression_state.loop_count + 1;
     const souls = config.region_first_visit_soul_multiplier * (soul_value || 0) * get_soul_gain_multiplier();
+    regression_state.loop_souls += souls;
+    return souls;
+}
+
+/**
+ * records a floor of the Undercroft cleared (docs/world.md, W4); going deeper than ever, in all lives, gives souls
+ * @param {Number} floor 
+ * @param {Number} soul_value soul value of the floor's rank
+ * @returns {Number|null} souls given, or null if the hero has been that deep before
+ */
+function register_dungeon_record(floor, soul_value) {
+    if(floor <= (regression_state.dungeon_record || 0)) {
+        return null;
+    }
+    regression_state.dungeon_record = floor;
+    const souls = config.soul_first_clear_multiplier * (soul_value || 0) * get_soul_gain_multiplier();
     regression_state.loop_souls += souls;
     return souls;
 }
@@ -1224,7 +1247,7 @@ export {
     get_souls_for_kill, add_loop_souls, get_soul_gain_multiplier,
     get_upgrade_level, get_upgrade_cost, buy_upgrade, get_upgrade_bonuses, get_kept_material,
     get_hero_soul_class, get_upgrade_max_level, get_upgrade_unlock_class,
-    close_loop, load_regression_state, build_regressed_save, record_character_level, record_guild_rank, register_zone_clear, register_region_visit, add_region_rumour, get_max_wounds,
+    close_loop, load_regression_state, build_regressed_save, record_character_level, record_guild_rank, register_zone_clear, register_region_visit, add_region_rumour, register_dungeon_record, get_max_wounds,
     wound_state, add_wound, heal_wounds, is_next_defeat_deadly, add_sleep_time, reset_sleep_streak,
     get_anchor_cost, set_anchor, release_anchor, get_anchor_slots, get_all_anchors, get_anchor_to_replace, release_spare_anchor, choose_destination,
     get_active_challenges, has_challenge_rule, get_forbidden_slots, get_challenge_soul_multiplier, get_challenge_mastery_count,

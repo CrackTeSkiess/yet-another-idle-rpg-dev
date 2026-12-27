@@ -176,6 +176,48 @@ const achievements = {};
         }
     });
 
+    //the Undercroft (docs/world.md, W4): the deepest floor ever cleared, in all lives (regression_state.dungeon_record, checked in regression.js)
+    achievements["Delver"] = new Achievement({
+        name: "achievement delver name",
+        description: "achievement delver desc",
+        title: "achievement delver title",
+        bonuses: {
+            stats: {
+                attack_points: {multiplier: 1.02},
+            }
+        }
+    });
+    achievements["Deep delver"] = new Achievement({
+        name: "achievement deep delver name",
+        description: "achievement deep delver desc",
+        title: "achievement deep delver title",
+        bonuses: {
+            stats: {
+                evasion_points: {multiplier: 1.02},
+            }
+        }
+    });
+    achievements["Abyss walker"] = new Achievement({
+        name: "achievement abyss walker name",
+        description: "achievement abyss walker desc",
+        title: "achievement abyss walker title",
+        bonuses: {
+            stats: {
+                max_health: {multiplier: 1.03},
+            }
+        }
+    });
+    achievements["Heart of the Undercroft"] = new Achievement({
+        name: "achievement heart of the undercroft name",
+        description: "achievement heart of the undercroft desc",
+        title: "achievement heart of the undercroft title",
+        bonuses: {
+            xp_multipliers: {
+                all_skill: 1.05,
+            }
+        }
+    });
+
     //the bestiary (docs/bestiary.md, B6; checked by get_earned_bestiary_achievements() in bestiary_knowledge.js)
     achievements["Naturalist"] = new Achievement({
         //for killing every creature of classes F to D at least once, in any life
