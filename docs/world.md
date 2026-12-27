@@ -223,7 +223,7 @@ The second city, a harbour at the river's mouth.
 - **Zones:** Brinemouth sewers (D), Drowned quarter (C: flooded streets, drowned dead), Smugglers' caves (C, human),
   Lighthouse rocks (C, birds).
 - **Twists:**
-  - **Tides:** some coastal zones open at low tide only, with `hours` conditions on a fixed table, so the same in every loop.
+  - **Tides:** some coastal zones open at low tide only, on a fixed table, so the same in every loop (done with a `tide` condition, see "Done (W5)").
   - **Imports and exports:** goods bought cheap here sell high inland, and back. These are new trade goods with
     `market_demand` rules.
   - **Passages** to the Scattered isles, to Gullhaven, and along the coast.
@@ -831,3 +831,87 @@ or two regions, with their creatures, items, events, a guardian and a balance pa
 - **The verifier** checks the strata (types, denizens and guardians that exist, are in the bestiary, live only there and have the right
   ranks, the chests), that every floor has something to fight, the relics (unique artifacts), the achievements and their checks, the
   memory, the zone (one, with its camp, a bed, connected both ways) and the config.
+
+## Done (W5)
+
+- **Region modules** (`src/data/regions/`, `src/data/bestiary/`): a region of the new world is one file, which imports nothing (so no
+  import cycle) and exports a default object; `src/data/regions/index.js` lists them in `region_modules` and documents the parts, all
+  optional.
+  - Data: `region` (given to `new Region()`), `reputation_tiers`, `market_neighbours` (markets whose saturation trickles into each
+    other), `market_demand` (rules added to the regions' existing ones), `npcs` and `interactables` (`{id, name, dialogue, trader}`).
+  - Hooks, called by the core file of each registry with what they need: `memories`, `achievements`, `items`, `effects`, `dialogues`,
+    `inventory_templates`, `traders`, `locations` (after the places of the first world, which it can connect to), `world_events`,
+    `exploration`, `passages`, `contracts`, `property_upgrades`.
+  - The creatures are in `src/data/bestiary/<region>.js` (`bestiary_modules`), whose `enemies({enemy_templates, Enemy, enemy_sizes})` runs
+    in enemies.js before the ids are set.
+  - The hero gets a reputation of 0 in every region of `reputation_tiers` (models/hero.js). A `Region` takes a `charted_achievement`,
+    given with its charted memory (`check_charted_progress()`).
+- **Tides** (`src/tides.js`): `get_tide(time)` gives `{state: "low" | "high", next_change}` on a fixed table. A cycle lasts
+  `config.tide_cycle_minutes` (745, so low water comes almost an hour later each day), counted from the first minute of the calendar, and
+  low water is its first `config.tide_low_share` (0.35). So it's the same in every loop.
+  - `get_context()` sets `context.tide`, and the condition `tide: "low" | "high"` (conditions.js; the verifier checks the value) reads it.
+  - A way with `start_conditions: {tide: "low"}` and `conditions_text: "only at low tide"` is greyed and out of the paths at high tide.
+    `check_tide_turn()` (every tick, after the world events) refreshes the ways when the tide turns, so they open and close without moving.
+  - A challenge takes its own `start_conditions` (the sea cave of Old Brinejaw), and is hidden at high tide.
+  - `get_tide_description()` ("Low tide, until 04:46") is in the description of Lighthouse point.
+  - **Deviation:** the plan said `hours` conditions, but a tide drifts an hour a day, which `hours` can't express.
+- **The Kingsway** (E–D, `src/data/regions/kingsway.js`): the Town outskirts lead to the Toll bridge (8 h).
+  - **The toll:** the road on to the Crossroads inn (10 h) costs a toll of 50 copper each way, waived with Town reputation 300.
+  - **The Crossroads inn** is the hub, with a bed rented for 3 nights for 40 copper and the pedlar. The innkeeper opens the Highwaymen's
+    copse and the Reedmere ford, and gives the rumour of Brinemouth.
+  - **The Warden's fort** has the road warden (the Barrowfield, the bounties board, the captain), the warden's bounties and a guild board.
+  - **The highwayman captain:** three clears of the copse open his fight, one fixed group (the captain, a highwayman and a footpad). It
+    gives the spyglass, "Captain's end" and the memory "The highwayman captain"; with that memory, the warden's "captain remember" opens
+    the fight at once in a later life.
+  - **"Raiders on the road"** (10/05/999, 18:00, 12 h, at the Crossroads inn): a clear of the copse before it ends means "held"
+    (reputation, the innkeeper's thanks); otherwise "burned", and the Burned farmstead (D: road raiders) opens.
+  - **Zones:** the Old quarry (its clear opens quarrying at the Toll bridge), the Barrowfield (the cairn shade comes out at night) and the
+    Reedmere ford (its clear opens fishing at the inn).
+  - **Exploration:** five secrets (a milestone, a strongbox after a copse clear, the bridge's arch, the quarry face, the warden's map).
+  - **Reputation tiers** "Kingsway" (powders, a waystone shard, potent powders, "Warden of the Kingsway"). Charting the region gives
+    "Roadwise".
+- **Brinemouth** (D–C, `src/data/regions/brinemouth.js`): the Kingsway goes on from the Crossroads inn to the Old town (18 h).
+  - **The Old town** has the priestess of the tides, the guild clerk (the guild's board, ranks 2 to 4) and the tide altar.
+  - **The Harbour** is the hub: the harbourmaster, the importer, fishing from the pier, and the regatta's contests.
+  - **The other places:** the Fish market (the fishmonger: a trader, and commissions of fish from Fishing 5), the Shipwrights' yard (the
+    passages), the Sailors' rest (an inn, 60 copper for 3 nights), the Harbour loft and Lighthouse point (swimming, the tide pools).
+  - **The Harbour loft** is a property: 60 silver, sold at the Harbour, with a bed and a station of crafting 2, cooking 2, forging 1 and
+    smelting 1. Its upgrade "Dockside forge" (40 silver, 30 stone bricks, 20 iron ingots) adds 3 to forging and smelting, so a tier 4
+    smithy by the sea; "Feather bed" is the town's.
+  - **Zones:**
+    - the Brinemouth sewers (D: bilge rats, sewer eels; the harbourmaster's "sewers");
+    - the Drowned quarter (C: drowned sailors, the Tidecaller, more at night; the priestess's "drowned");
+    - the Smugglers' caves (C, at low tide; the harbourmaster's "smugglers");
+    - the Lighthouse rocks (C, at low tide: storm gulls, crabs).
+  - **Old Brinejaw** (C+, guardian): five clears of the rocks open its sea cave, at low tide only. It gives the fang (an artifact),
+    "Brinejaw's bane", the memory "Old Brinejaw" (the harbourmaster's "brinejaw remember" opens the cave in a later life) and the
+    guardian's souls.
+  - **The tide altar:** once the priestess explained the offerings, three medium fish give a lesser blessing of the moon, and a tide pearl
+    a greater one (`rewards.blessing`, like the town's altar).
+  - **Imports and exports** (`market_demand`):
+    - Sea goods (the tag `sea goods`: sea salt, southern spice, smuggled brandy, coral combs, sold by the importer at a small margin)
+      sell ×0.8 at the harbour and ×1.3 in the Town, ×1.25 in the Village, ×1.15 on the Kingsway.
+    - The harbour pays ×1.3 for timber and ×1.2 for cloth, and ×0.75 for fish.
+  - **Passages** (data/passages.js through the hook):
+    - The river packet (a ship) goes from the Shipwrights' yard to the Riverbank (Tuesday and Saturday at 8, 15 h) and back down (Wednesday
+      and Sunday at 9, 10 h).
+    - The Kingsway coach (a wagon) goes from the Town square to the yard (Monday and Thursday at 6, 25 h) and back (Tuesday and Friday).
+  - **"The regatta"** (14/06/999, 10:00–20:00, the Harbour): rowing (strength), the harbour swim (Swimming) and knots (dexterity), each won
+    once per loop for 3 silver and a polished gem.
+  - **Exploration:** six secrets (the old harbour wall, a bottle, the fresco of the great storm, a merchant's chest at Swimming 15, the tide
+    pools, and a deep wreck at Swimming 40).
+  - **Reputation tiers** "Brinemouth" (skewers, then 10%, 15% and 20% off the loft, a sapphire, "Freedom of Brinemouth"). Charting the
+    region gives "Tidewise".
+  - **Deviation:** the passages to the Scattered isles and Gullhaven come with those regions (W6, W8); the sailors' rest keeper
+    already tells of the isles.
+- **Creatures** (fifteen, inside their stat bands):
+  - Kingsway: Footpad (E), Masked highwayman (E+), Gravelback lizard (D−, shell), Reedmere pike (D−, ambush), Mound walker (D, rises
+    again), Cairn shade (D+, a caster), Road raider (D+), and the Highwayman captain (D, story fight).
+  - Brinemouth: Bilge rat (D−), Sewer eel (D), Smuggler (C−), Storm gull (C−, flying), Drowned sailor (C, rises again), Tidecaller (C+, a
+    caster), and Old Brinejaw (C+, guardian, regenerates).
+- **Reputation** isn't saved, and the rewards of a zone's later clears and of location actions aren't replayed on load, so the new zones
+  give reputation on their first clear only (replayed), the contracts 5 each (`contract_state.reputation`), and the regatta's contests none.
+- **Balance:** the combat model holds 104/104 goals, with and without the weaknesses. The Tidecaller's magic resistance went from 140 to 200:
+  at 140 it counted as resistant (at least twice the C median of defense, 40) but brought the wand's and the staff's ratio against the
+  resistant above 0.6. The class medians of defense don't move (D 40, C 40), and the soul model still gives A at 480 h and S at 3180 h,
+  so the thresholds stay.

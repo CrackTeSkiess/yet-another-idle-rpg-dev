@@ -1,5 +1,7 @@
 "use strict";
 
+import { region_modules } from "./regions/index.js";
+
 /*
     contracts (see src/contracts.js for the state and the logic, docs/gameplay.md items 1 and 12)
 
@@ -330,5 +332,8 @@ function add_template(data) {
         {id: "alchemist potent potions", target: {item: "Potent healing potion"}, count: [3, 6], conditions: {skills: {Alchemy: 20}}},
     ]);
 })();
+
+//the boards and contracts of the regions added from W5 on (data/regions/index.js)
+region_modules.forEach(module => module.contracts?.({add_board, add_template, ContractBoard}));
 
 export { contract_boards, contract_templates, contract_kinds, ContractBoard, ContractTemplate };

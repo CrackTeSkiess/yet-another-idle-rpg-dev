@@ -181,7 +181,7 @@ const condition_keys = [
     "money", "stats", "skills", "hero_level", "items_by_id", "items_by_tag", "items_by_material_type", "tools_by_slot",
     "location_clears", "quests_completed", "quests_not_completed", "season", "moon_phase", "day_of_week", "hours", "weather",
     "flags", "relative_height", "universal_height", "race", "not_race", "race_type", "effect_groups", "reputation",
-    "guild_ranks", "guild_exam", "guild_reinstatement", "regression", "world_events", "magic",
+    "guild_ranks", "guild_exam", "guild_reinstatement", "regression", "world_events", "magic", "tide",
 ];
 
 /**
@@ -384,6 +384,13 @@ const process_conditions = (conditions, context) => {
     //checks hour of the day
     if(conditions[0].hours) {
         if(!is_hour_in_range(context.current_game_time.hour, conditions[0].hours)) {
+            met = 0;
+        }
+    }
+
+    //checks the tide at Brinemouth (docs/world.md, W5; tides.js): "low" or "high"; a context without it meets no tide condition
+    if(conditions[0].tide) {
+        if(context.tide !== conditions[0].tide) {
             met = 0;
         }
     }

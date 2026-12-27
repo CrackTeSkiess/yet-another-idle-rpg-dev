@@ -4,6 +4,7 @@ import Interactable from "../models/interactable.js";
 import { availabilities, talkables } from "./component_references.js";
 import { dialogue_owners } from "../components/dialogue_component.js";
 import { dialogues } from "./dialogues.js";
+import { region_modules } from "./regions/index.js";
 
 dialogue_owners["interactable"] = {};
 availabilities["interactable"] = {};
@@ -45,5 +46,10 @@ class InteractableRegistry {
 const interactableRegistry = new InteractableRegistry();
 
 interactableRegistry.add("altar1", new Interactable({id: "altar1", name: "the altar", dialogue: dialogues["altar 1"]}));
+
+//the interactables of the regions added from W5 on (data/regions/index.js)
+region_modules.forEach(module => (module.interactables || []).forEach(({id, name, dialogue}) => {
+    interactableRegistry.add(id, new Interactable({id, name, dialogue: dialogues[dialogue]}));
+}));
 
 export default interactableRegistry;

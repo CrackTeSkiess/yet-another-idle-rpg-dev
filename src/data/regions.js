@@ -1,5 +1,7 @@
 "use strict";
 
+import { region_modules } from "./regions/index.js";
+
 /*
     regions of the atlas (docs/world.md, W1): every place of the world belongs to one
 
@@ -23,8 +25,10 @@
 */
 
 class Region {
-    constructor({id, name, description, classes, hub, first_visit_souls = false, achievements = [], charted_memory = null}) {
+    constructor({id, name, description, classes, hub, first_visit_souls = false, achievements = [], charted_memory = null, charted_achievement = null}) {
         this.id = id;
+        //the achievement given with the charted memory (docs/world.md, W5)
+        this.charted_achievement = charted_achievement;
         //exploration (docs/world.md, W2): the memory given once every discovery of the region is charted; with it, arriving at one of its
         //places finds there at once what was charted (main.js, find_charted_discoveries())
         this.charted_memory = charted_memory;
@@ -120,6 +124,13 @@ regions["Undercroft"] = new Region({
     classes: {from: "F", to: "S"},
     hub: "Undercroft landing",
     achievements: ["Delver", "Deep delver", "Abyss walker", "Heart of the Undercroft"],
+});
+
+//the regions added from W5 on, each in its own module (data/regions/index.js)
+region_modules.forEach(module => {
+    if(module.region) {
+        regions[module.region.id] = new Region(module.region);
+    }
 });
 
 Object.keys(regions).forEach(region_id => {

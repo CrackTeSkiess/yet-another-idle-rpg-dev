@@ -1211,6 +1211,7 @@ const locations = {
     "sleep text undercroft": "Unroll a delvers' bedroll against the wall of the landing",
     "sleep text bed": "Sleep in your own bed",
     "sleep text guild bunk": "Sleep in a bunk of the guild",
+    "sleep text inn": "Sleep in your room at the inn",
     
     "craft default": "Try to craft something",
     "craft cook": "Cook something on a campfire",
@@ -1218,6 +1219,7 @@ const locations = {
     "craft tribe": "Use the tribe's workhuts to craft something",
     "craft artisans": "Rent a workbench in one of the guild workshops",
     "craft workshop": "Work in your own workshop",
+    "craft loft": "Work at the bench of your loft",
     "craft overgrown": "Work at the ancient anvils and benches",
     "craft timeless": "Work at the timeless forge",
 }
@@ -1694,10 +1696,170 @@ const achievements = {
     "spell storm brand desc": "Makes sparks crawl over your weapon: each blow that lands takes a little mana and adds a hit of lightning. Not with a wand or a staff, whose blows are magic already.",
 }
 
-const english = {...dialogues, ...racial, ...ui, ...stats, ...skills, ...bio, ...misc_texts, ...locations, ...location_types, ...achievements};
+//the Kingsway (docs/world.md, W5; data/regions/kingsway.js)
+const kingsway = {
+    "region kingsway name": "The Kingsway",
+    "region kingsway desc": "The old royal road from the town to Brinemouth: a toll bridge, an inn at the crossroads, a fort of road wardens, and robbers, barrows and fords on either side.",
+
+    "crossroads innkeeper description": "A broad woman with flour on her sleeves and a voice that carries over the whole common room. She knows everyone who has passed through in the last twenty years, and most of their secrets.",
+    "crossroads innkeeper hello": "Busy place you have here.",
+    "crossroads innkeeper hello answ": "Busiest on the Kingsway, and the only one with a roof between the town and the sea. *[She wipes her hands on her apron]* A bed's forty copper for three nights, meals are extra, and fights go outside. What else do you need?",
+    "crossroads innkeeper road": "Is the road safe?",
+    "crossroads innkeeper road answ": "By day, mostly. But there's a copse of hazel a short walk east, right by the road, and the highwaymen have made it their home. They stop coaches, they rob carters, and the wardens up at the fort can't be everywhere. If you can swing that thing on your belt, you'd do us all a favour.",
+    "crossroads innkeeper raiders": "Is it only the highwaymen?",
+    "crossroads innkeeper raiders answ": "*[She lowers her voice]* Carters say there's a band of raiders in the hills, worse than any highwayman, and that the men in the copse are their eyes on the road. If the raiders ever come down, they'll know exactly where to strike. I'd sleep better with that copse empty.",
+    "crossroads innkeeper ford": "Where does the other road go?",
+    "crossroads innkeeper ford answ": "That's the drovers' road, down to the Reedmere ford. The drovers stopped using it since the pike got so big they started taking calves. Good fishing, though, if you can thin them out first.",
+    "crossroads innkeeper rumours": "Heard anything interesting lately?",
+    "crossroads innkeeper rumours answ": "Every day! Brinemouth, at the end of the road, where the river meets the sea: ships from everywhere, a fish market that you can smell from a league away, and an old town half under water since the great storm. Sailors say there are islands out past the lighthouse, too, that you can only reach at the right tide.",
+    "crossroads innkeeper held": "I heard the raiders came down?",
+    "crossroads innkeeper held answ": "They did, and found nobody to tell them where to strike. The wardens drove them back up into the hills before they could burn a single roof. *[She puts a plate in front of you]* Eat. It's on the house, for as long as I remember who cleared that copse.",
+
+    "toll keeper description": "A thin man with ink-stained fingers and a ledger under his arm. He looks at every traveller as if he already knows how much they're carrying.",
+    "toll keeper hello": "Why is there a toll?",
+    "toll keeper hello answ": "Because bridges don't mend themselves, and the king who built this one has been dead a few hundred years. Fifty copper a crossing, either way. *[He taps his ledger]* Unless the town council knows you well enough to vouch for you: then you cross for free. I keep a list.",
+    "toll keeper quarry": "What's upstream?",
+    "toll keeper quarry answ": "The old quarry, where they cut the stone for this bridge. Good iron in the rock too, and seams of coal. Nobody works it since the lizards moved in: grey brutes as long as a cart, that look like the stone until they bite. Clear them out and the face is yours to work.",
+
+    "road warden description": "A grizzled woman in a warden's green cloak, with a crossbow on the table next to her and a map of the road pinned on the wall behind her.",
+    "road warden hello": "Are you in charge here?",
+    "road warden hello answ": "Of twelve wardens, a leaking fort and forty leagues of road, yes. *[She looks you over]* You look like you can handle yourself. That's always welcome on the Kingsway.",
+    "road warden bounties": "Do you need help?",
+    "road warden bounties answ": "Always. I post bounties on the board by the gate every week: robbers, lizards, the dead of the barrows, whatever troubles the road. Do the job, bring proof, and I pay. The town pays me to keep the road safe, and I'd rather pay you than bury carters.",
+    "road warden barrows": "What are those mounds behind the fort?",
+    "road warden barrows answ": "The Barrowfield. Old graves, older than the road. Most nights they're quiet. Some nights the dead climb out and walk, and the shades rise over the cairns. My wardens won't go out there after dark, and I don't blame them.",
+    "road warden captain": "Who leads the highwaymen?",
+    "road warden captain answ": "A man in a red coat that calls himself the captain. He never shows himself while his men can do the work, but he's in that copse somewhere. Beat his men often enough and he'll come out himself: he's too proud not to.",
+    "road warden captain remember": "I know where the captain hides.",
+    "road warden captain remember answ": "*[She raises an eyebrow as you describe the hollow oak, the path behind the thorns, the red coat]* You've never been in that copse, and yet you know it better than my wardens. I won't ask how. Go, and take him down before his men warn him.",
+    "road warden old map": "I found this old map in your store room.",
+    "road warden old map answ": "*[She spreads it on the table, and her eyes go wide]* The first wardens' map! Look, the old waystones along the road, the ones nobody could find. Here, take this: a shard of one of them, which my wardens dug up and nobody could make sense of. You'll make better use of it than me.",
+
+    "board warden": "The road warden's bounties",
+    "board guild kingsway": "The guild's notices at the fort",
+
+    "memory charted kingsway name": "The Kingsway charted",
+    "memory charted kingsway desc": "You know every secret of the Kingsway: in a later life, arriving at one of its places finds them there at once.",
+    "memory raiders on the road name": "Raiders on the road",
+    "memory raiders on the road desc": "Raiders came down on the Kingsway on the 10th of May, at dusk. The highwaymen of the copse were their eyes on the road.",
+    "memory highwayman captain name": "The highwayman captain",
+    "memory highwayman captain desc": "You beat the captain of the Kingsway's highwaymen. In a later life, you know where he hides, and the road warden can take you to him at once.",
+
+    "world event raiders on the road name": "Raiders on the road",
+    "world event raiders on the road desc": "Raiders come down from the hills onto the Kingsway, guided by the highwaymen of the copse.",
+    "world event raiders on the road notice": "Smoke rises over the hills along the Kingsway. Raiders are coming down on the road!",
+    "world event raiders on the road witness": "Carters whip their horses into the inn's yard, shouting about raiders on the road. The wardens ride out from the fort.",
+    "world event raiders on the road outcome held": "the road held",
+    "world event raiders on the road outcome held text": "With nobody left in the copse to guide them, the raiders blunder into the wardens and flee back to the hills. The road held.",
+    "world event raiders on the road outcome burned": "the road burned",
+    "world event raiders on the road outcome burned text": "Guided by the highwaymen, the raiders burn a farmstead by the road and camp in its ashes. The Kingsway is less safe than ever.",
+
+    "achievement roadwise name": "Roadwise",
+    "achievement roadwise desc": "Charted every secret of the Kingsway",
+    "achievement roadwise title": "the Roadwise",
+    "achievement captains end name": "Captain's end",
+    "achievement captains end desc": "Beat the highwayman captain of the Kingsway",
+    "achievement captains end title": "Bane of Highwaymen",
+    "achievement warden of the kingsway name": "Warden of the Kingsway",
+    "achievement warden of the kingsway desc": "Reached the highest reputation on the Kingsway",
+    "achievement warden of the kingsway title": "Warden of the Kingsway",
+}
+
+//Brinemouth (docs/world.md, W5; data/regions/brinemouth.js)
+const brinemouth = {
+    "region brinemouth name": "Brinemouth",
+    "region brinemouth desc": "The second city, a harbour where the river meets the sea: ships from everywhere, a fish market, an old town half under water since the great storm, and caves under the lighthouse that only the low tide uncovers.",
+
+    "harbourmaster description": "A stout man in a blue coat with brass buttons, a speaking trumpet at his belt and a tide table pinned to every wall of his office.",
+    "harbourmaster hello": "Is this your harbour?",
+    "harbourmaster hello answ": "Mine to run, the council's to own, and the sea's to wreck whenever it likes. *[He shakes your hand]* Welcome to Brinemouth. Don't fall off the quays, and don't trust anyone who sells you a map of the caves.",
+    "harbourmaster tides": "Why does everyone here talk about the tide?",
+    "harbourmaster tides answ": "Because it runs the town! Twice a day the sea draws back from the rocks under the lighthouse, for four hours or so, and comes back in. Each day an hour later or near enough, on a table older than the harbour. At low tide you can walk to the rocks and into the caves. At high tide they're under ten feet of angry water, and so is anyone who stayed too long.",
+    "harbourmaster sewers": "Any trouble in town?",
+    "harbourmaster sewers answ": "The sewers. The tide floods them twice a day and leaves eels behind, and rats from every ship that ever docked here live down there. They've started biting the sewermen. There's an entrance in the old town, if you've the stomach for it.",
+    "harbourmaster smugglers": "What's in the caves under the lighthouse?",
+    "harbourmaster smugglers answ": "Smugglers. They row in at low tide, without lights, unload where my customs men can't follow, and row out before the sea comes back. I can't prove a thing. But if someone cleared them out, I wouldn't ask questions.",
+    "harbourmaster brinejaw": "The gulls are gone from the rocks.",
+    "harbourmaster brinejaw answ": "*[He goes pale]* Then Old Brinejaw is awake. The biggest conger that ever lived, older than the lighthouse. It lives in a cave at the foot of the rocks, and when the gulls go quiet, it comes out at low tide to hunt. Fishermen say it's taken a dozen boats. If you go, go at the lowest of the tide, and don't stay when it turns.",
+    "harbourmaster brinejaw remember": "I know where Old Brinejaw lives.",
+    "harbourmaster brinejaw remember answ": "*[He stares at you as you describe the sea cave, the scarred jaw, the harpoon barbs in its fangs]* Nobody has seen that beast in twenty years and come back to describe it. I don't know how you know. But if you mean to go, the next low tide is yours.",
+
+    "fishmonger description": "A woman with arms like a docker's and a knife that never stops moving. Her stall has the best fish in Brinemouth, and she'll tell you so.",
+    "fishmonger hello": "What's good today?",
+    "fishmonger hello answ": "Everything, or it wouldn't be on my table. *[She slaps a mackerel down]* The boats bring in more than the town can eat, so fish is cheap here, love. Inland, they pay double. Bring me good fish and I'll pay you well for it, mind: my customers are fussy.",
+    "fishmonger fish": "Any tips for a fisherman?",
+    "fishmonger fish answ": "Fish the turn of the tide, when the water moves and the fish feed. Keep your line out of the weed. And never fish from the lighthouse rocks: you'll catch a gull, or something worse will catch you.",
+
+    "shipwright description": "A wiry old man covered in sawdust and pitch, who looks at every piece of timber you carry as if he could build a ship from it.",
+    "shipwright hello": "What are you building?",
+    "shipwright hello answ": "A packet boat for the river, and a fishing smack for the Gullhaven run. Timber's dear on the coast, and sailcloth dearer. Bring me good wood or cloth and I'll pay more than anyone inland. *[He spits]* The coach leaves from my gate too, twice a week, for the town.",
+    "shipwright boats": "Where do the boats go?",
+    "shipwright boats answ": "The river packet goes up to the Riverbank twice a week, towed by horses along the bank, and drifts back down the next day. The big ships go to places I've never seen. One day, maybe, someone will build a ship that can reach the islands past the lighthouse. Not me. Not yet.",
+
+    "tide priestess description": "A tall woman in robes the colour of the sea, with shells braided in her grey hair. Her voice is low and carries like the tide.",
+    "tide priestess hello": "What is this temple?",
+    "tide priestess hello answ": "The temple of the tides. We pray to the sea that feeds us and drowns us, and we keep the table of the tides, so the town knows when the sea will come and go. *[She bows]* All are welcome. The sea doesn't choose, and neither do we.",
+    "tide priestess offerings": "Can I make an offering?",
+    "tide priestess offerings answ": "At the tide altar, yes. The sea takes what it takes from us: give it fish from your nets, or a pearl it made, and it may bless you, by the moon that pulls it. Only one blessing at a time. The sea isn't greedy, and neither should you be.",
+    "tide priestess drowned": "What happened to the lower town?",
+    "tide priestess drowned answ": "The great storm, forty years ago. The sea stood up like a wall and the lower streets went under, with everyone who couldn't climb in time. They're still there. At night you can hear one of my sisters, drowned in the temple below, singing to the tide. If you go, let them rest.",
+
+    "brinemouth guild clerk description": "A young clerk with ink on her nose and a stack of contracts taller than she is.",
+    "brinemouth guild clerk hello": "Is this the guild?",
+    "brinemouth guild clerk hello answ": "The Brinemouth branch, yes! Members of the guild can take the contracts on our board, the same as in the town: sewers, smugglers, gulls, and whatever the drowned quarter throws up this week. *[She pushes a stack of papers aside]* Not a member? The guild in the town will register you.",
+
+    "sailors' rest keeper description": "A one-eyed old sailor with a parrot that only knows rude words, and a laugh you can hear from the quay.",
+    "sailors' rest keeper hello": "Do you have a room?",
+    "sailors' rest keeper hello answ": "Sixty copper for three nights, and the bed doesn't rock, which is more than most sailors are used to. *[The parrot says something unrepeatable]* Ignore him. He was a sailor too.",
+    "sailors' rest keeper isles": "Where have you sailed?",
+    "sailors' rest keeper isles answ": "Everywhere and nowhere. But I'll tell you this: past the lighthouse, out where the water turns from green to black, there are islands. Scattered all over the sea like crumbs. Some you can only reach at the right tide. Some, only once a year. I saw one once, in a fog. *[He taps his empty eye socket]* Cost me this.",
+    "sailors' rest keeper regatta": "What's this I hear about a race?",
+    "sailors' rest keeper regatta answ": "The regatta! Every year, in the middle of June: rowing, swimming, knots, and the whole town on the quays. The prizes are good, if you can beat the fishermen, which you can't.",
+
+    "tide altar description": "A great shell of white stone, filled with seawater that rises and falls with the tide outside, though there's no channel to the sea.",
+    "tide altar look": "Take a closer look",
+    "tide altar look answ": "The water in the shell is cold and smells of the sea. As you watch, it rises a finger's breadth, slowly, like breathing. Carvings of fish and waves run around the rim, worn smooth by hands.",
+    "tide altar wait": "Wait",
+    "tide altar wait answ": "The sea's blessing is still with you. The water in the shell lies still.",
+    "tide altar fish": "Offer three fish from your catch",
+    "tide altar fish answ": "You lay the fish in the shell. The water rises over them, and when it falls, they're gone. You feel the pull of the moon on you, like on the tide.",
+    "tide altar fish not": "You need three medium fish to offer",
+    "tide altar pearl": "Offer a tide pearl",
+    "tide altar pearl answ": "You drop the pearl into the shell. The water swirls, glows the colour of the sea at dusk, and the pearl is gone. The moon's pull fills you like a rising tide.",
+    "tide altar pearl not": "You have no tide pearl to offer",
+
+    "board guild brinemouth": "The guild's board in the old town",
+    "board fishmonger": "The fishmonger's orders",
+
+    "memory charted brinemouth name": "Brinemouth charted",
+    "memory charted brinemouth desc": "You know every secret of Brinemouth: in a later life, arriving at one of its places finds them there at once.",
+    "memory regatta name": "The regatta",
+    "memory regatta desc": "The regatta of Brinemouth takes place on the 14th of June, from ten in the morning until eight in the evening, with three contests at the harbour.",
+    "memory old brinejaw name": "Old Brinejaw",
+    "memory old brinejaw desc": "You beat Old Brinejaw, the old conger of the lighthouse rocks. In a later life, you know where its cave is, and the harbourmaster can send you there at once.",
+    "bestiary old brinejaw memory note": "You remember its cave, at the foot of the lighthouse rocks: in another life, you found it without waiting for the gulls to fall silent.",
+
+    "world event regatta name": "The regatta",
+    "world event regatta desc": "Brinemouth's yearly regatta: rowing, swimming and knot-tying contests at the harbour.",
+    "world event regatta notice": "Flags go up all over the harbour of Brinemouth, and boats line up for the regatta!",
+    "world event regatta witness": "The quays are packed with people, the boats are decked with flags, and the judges call for contestants.",
+
+    "achievement tidewise name": "Tidewise",
+    "achievement tidewise desc": "Charted every secret of Brinemouth",
+    "achievement tidewise title": "the Tidewise",
+    "achievement brinejaws bane name": "Brinejaw's bane",
+    "achievement brinejaws bane desc": "Beat Old Brinejaw, the guardian of Brinemouth",
+    "achievement brinejaws bane title": "Brinejaw's Bane",
+    "achievement freedom of brinemouth name": "Freedom of Brinemouth",
+    "achievement freedom of brinemouth desc": "Reached the highest reputation in Brinemouth",
+    "achievement freedom of brinemouth title": "Freeman of Brinemouth",
+}
+
+const english = {...dialogues, ...racial, ...ui, ...stats, ...skills, ...bio, ...misc_texts, ...locations, ...location_types, ...achievements,
+                 ...kingsway, ...brinemouth};
 //separation exists purely for easier management
 
-const translations_for_verifier = { dialogues, racial, ui, stats, skills, bio, misc_texts, locations, location_types, achievements };
+const translations_for_verifier = { dialogues, racial, ui, stats, skills, bio, misc_texts, locations, location_types, achievements, kingsway, brinemouth };
 //kept separately so that it's also possible to check for accidental overwrites
 
 export default english;

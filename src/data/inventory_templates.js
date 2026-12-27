@@ -1,6 +1,7 @@
 "use strict";
 
 import { TradeItem, TradeItemGroup } from "../models/trade_item.js";
+import { region_modules } from "./regions/index.js";
 
 
 const item_conditions = { //key: conditions, for easier assignment
@@ -926,5 +927,8 @@ inventory_templates["Blacksmith"] =
         ],
     }),
 ]
+
+//the stocks of the regions added from W5 on (data/regions/index.js)
+region_modules.forEach(module => module.inventory_templates?.({inventory_templates, TradeItem, TradeItemGroup}));
 
 export default inventory_templates;

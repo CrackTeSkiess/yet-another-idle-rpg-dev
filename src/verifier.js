@@ -49,6 +49,7 @@ import { passages, passage_kinds, week_days } from "./data/passages.js";
 import { waystones } from "./data/waystones.js";
 import { strata, dungeon_floor_count, floors_per_stratum, dungeon_relics, dungeon_record_achievements } from "./data/dungeon.js";
 import { get_floor_rank, get_floor_pool } from "./dungeon.js";
+import { tide_states } from "./tides.js";
 
 const trc = 1000000; //time rounding precision
 
@@ -93,6 +94,10 @@ function verify_time_conditions(conditions) {
                     issues.push(`invalid season ${rule} "${condition.season[rule]}" (should be one of: ${seasons.join(", ")})`);
                 }
             });
+        }
+        if(condition.tide !== undefined && !tide_states.includes(condition.tide)) {
+            //docs/world.md, W5 (tides.js)
+            issues.push(`invalid tide "${condition.tide}" (should be one of: ${tide_states.join(", ")})`);
         }
         if(condition.hours) {
             const {from, to} = condition.hours;

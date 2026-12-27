@@ -1,5 +1,7 @@
 "use strict";
 
+import { region_modules } from "./regions/index.js";
+
 /*
     exploration (docs/world.md, W2): places hide discoveries, found by the activity "Explore the surroundings" (see exploration.js
     for the state and main.js for the rate)
@@ -142,3 +144,6 @@ add_site("Slums", [
      text: "A trapdoor under the rubble of a burned house. The cellar below was a smuggler's: most of it is rotten, but not all",
      rewards: {money: 250}},
 ]);
+
+//the secrets of the regions added from W5 on (data/regions/index.js)
+region_modules.forEach(module => module.exploration?.({add_site}));

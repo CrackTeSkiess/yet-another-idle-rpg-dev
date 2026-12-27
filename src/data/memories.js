@@ -1,5 +1,7 @@
 "use strict";
 
+import { region_modules } from "./regions/index.js";
+
 /*
     memories: knowledge the hero keeps through regressions (see regression.js), unlike flags, which belong to the world of one loop
 
@@ -169,6 +171,9 @@ memories["Market rushes"] = new Memory({
     name: "memory market rushes name",
     description: "memory market rushes desc",
 });
+
+//the memories of the regions added from W5 on (data/regions/index.js)
+region_modules.forEach(module => module.memories?.({memories, Memory}));
 
 Object.keys(memories).forEach(memory_id => {
     memories[memory_id].id = memory_id;

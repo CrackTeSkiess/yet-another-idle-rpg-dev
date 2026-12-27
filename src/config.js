@@ -137,6 +137,9 @@ const config = {
     waystep_mana_cost: 40,
     waystep_minutes: 5,
     seasoned_traveller_passages: 10, //passages taken in all lives for the achievement "Seasoned traveller"
+    //tides at Brinemouth (docs/world.md, W5, tides.js): a cycle of high and low water, of which low water is the first share
+    tide_cycle_minutes: 745,
+    tide_low_share: 0.35,
     //the Undercroft (docs/world.md, W4, data/dungeon.js)
     dungeon_floor_fights: 15, //fights that clear a floor (a guardian's floor: the guardian alone)
     dungeon_group_size: [1, 3], //enemies in a fight, from the floor's pool

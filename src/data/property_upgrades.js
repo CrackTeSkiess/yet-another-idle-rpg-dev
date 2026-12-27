@@ -1,5 +1,7 @@
 "use strict";
 
+import { region_modules } from "./regions/index.js";
+
 /*
     property upgrades (docs/gameplay.md item 14): improvements the hero buys for a home they own, from the home's own menu
 
@@ -66,6 +68,9 @@ property_upgrades["Workbench"] = new PropertyUpgrade({
         crafting_tiers: {crafting: 1, woodworking: 1},
     },
 });
+
+//the upgrades of the regions added from W5 on (data/regions/index.js)
+region_modules.forEach(module => module.property_upgrades?.({property_upgrades, PropertyUpgrade}));
 
 Object.keys(property_upgrades).forEach(upgrade_id => {
     property_upgrades[upgrade_id].id = upgrade_id;

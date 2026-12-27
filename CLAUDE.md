@@ -66,7 +66,7 @@ docs/               design notes (materials.md: materials by monster class and t
                     gameplay improvements; magic.md: the plan of magic, in phases M1 to M8, and what each did (M1 to M6);
                     bestiary.md: the plan of the bestiary: sub-tiers, families, traits, spawn tables, knowledge, 45 new creatures, phases B1 to B7;
                     world.md: the plan of a far larger world: regions and the atlas, exploration, ways of travel, the Undercroft,
-                    other cradles, 14 new regions, phases W1 to W14, and what W1 to W4 did)
+                    other cradles, 14 new regions, phases W1 to W14, and what W1 to W5 did)
 build.js            esbuild bundling + version string rewrite in index.html
 locales/english.js  all translatable text (dialogues, UI, skills, locations, achievements...)
 resources/          fonts, images, HackTimer (keeps timers running in background tabs)
@@ -87,13 +87,16 @@ src/
                     enemy_traits.js (traits of creatures), bestiary_knowledge.js (knowledge levels from the kill counts),
                     enemy_weaknesses.js (weaknesses of families against weapon types and spell elements),
                     inns.js (rented beds), exploration.js (what was explored, charted discoveries),
-                    waystones.js (the attuned waystones), dungeon.js (the descent of the Undercroft, floors' pools)
+                    waystones.js (the attuned waystones), dungeon.js (the descent of the Undercroft, floors' pools),
+                    tides.js (the tide table of the coast)
   data/             content definitions and registries: locations, dialogues, skills, npcs,
                     traders, inventory_templates, interactables, achievements, guilds,
                     storage, character, component_references, soul_upgrades, monster_classes,
                     loop_challenges, memories, omens, world_events, gems, contracts,
                     market_demand, property_upgrades, garden, spells, regions, exploration (discoveries),
-                    passages (ships, caravans, wagons on timetables), waystones, dungeon (the Undercroft's strata, relics)
+                    passages (ships, caravans, wagons on timetables), waystones, dungeon (the Undercroft's strata, relics),
+                    regions/ (one module per region of the new world: kingsway.js, brinemouth.js; index.js lists them),
+                    bestiary/ (their creatures, one file per region)
   models/           classes: Location types, Person/Hero/NPC, Interactable, Skill, Combat,
                     GameAction/DialogueAction, Achievement, StatHaver, TradeItem, Story
   components/       composable parts: availability, dialogue, inventory, equipment,
@@ -650,6 +653,22 @@ src/
   25, 50, 75 and 100 hold a relic once per life (`dungeon_relics`). `dungeon_state` is saved as `dungeon`, reset by a regression. A floor's
   clear reports `clear` and masters loop challenges (`master_challenges_at()`). The verifier checks the strata, pools, relics, achievements
   and the zone, and leaves the Undercroft out of the farmable minimum; the dungeon guardians aren't fought in challenge zones.
+- **Region modules** (`src/data/regions/`, `src/data/bestiary/`, "Done (W5)" in `docs/world.md`): each region of the new world is one file that
+  imports nothing and exports `{id, region, reputation_tiers, market_neighbours, market_demand, npcs, interactables}` plus hooks (`memories`,
+  `achievements`, `items`, `effects`, `dialogues`, `inventory_templates`, `traders`, `locations`, `world_events`, `exploration`, `passages`,
+  `contracts`, `property_upgrades`), all optional, documented in `regions/index.js`. Each core registry file imports `region_modules` (or
+  `bestiary_modules`, whose `enemies()` runs in enemies.js) and calls its hook before its ids are set, with the registry and the classes it
+  needs, so a new region needs no edit of the core: add its module to `index.js`, its texts in a section of `locales/english.js` (spread into
+  `english` and `translations_for_verifier`). The `locations` hook runs after the first world's places, so it can push connections onto them.
+  Reputation isn't saved: give a new region's reputation on first clears (replayed on load), textlines, contracts or event outcomes, not on a
+  zone's later clears nor on location actions. A `Region` takes `charted_achievement`. Content: the Kingsway (E–D: the toll bridge, the
+  Crossroads inn, the highwayman captain, "Raiders on the road") and Brinemouth (D–C: the harbour, the Harbour loft with its "Dockside forge",
+  the tide altar, Old Brinejaw, "The regatta", the river packet and the Kingsway coach, sea goods dear inland).
+- **Tides** (`src/tides.js`): `get_tide(time)` (`{state: "low" | "high", next_change}`) follows a fixed table, `config.tide_cycle_minutes`
+  (745) a cycle, its first `config.tide_low_share` low water, the same in every loop. `get_context()` sets `context.tide`; the condition
+  `tide: "low"` (the verifier checks the value) closes a way at high tide (with a `conditions_text`), or a challenge through its own
+  `start_conditions`. `check_tide_turn()` (main.js, every tick) refreshes the ways when the tide turns. `get_tide_description()` describes it
+  (Lighthouse point's `getDescription`, through the `locations` hook's `get_tide_text`).
 - **Inline HTML handlers**: `index.html` and the generated HTML call functions through `window.*`
   assignments at the bottom of `main.js`. A function used from markup must be exported there.
 - **Save / load** (`create_save` / `load` in `main.js`): JSON in localStorage. The keys are

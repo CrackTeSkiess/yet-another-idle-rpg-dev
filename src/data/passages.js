@@ -1,5 +1,7 @@
 "use strict";
 
+import { region_modules } from "./regions/index.js";
+
 /*
     passages (docs/world.md, W3): ways between two places that run on a timetable and charge a fare, like ships, barges, caravans
     and flights; the world is the same in every loop, so they leave at the same hours of the week in every loop
@@ -173,5 +175,8 @@ add_passage(new Passage({
     departures: {days_of_week: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], hours: [15]},
     description: "The carter goes home in the afternoon, the wagon lighter than in the morning.",
 }));
+
+//the passages of the regions added from W5 on (data/regions/index.js)
+region_modules.forEach(module => module.passages?.({add_passage, Passage}));
 
 export { Passage, passages, passage_kinds, week_days, minutes_per_week, add_passage, get_week_minute, format_week_minute, get_passages_from };

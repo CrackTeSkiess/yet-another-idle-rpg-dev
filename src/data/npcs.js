@@ -9,6 +9,7 @@ import { levels } from "./component_references.js";
 //import { bios } from "../models/person.js";
 import { dialogues } from "./dialogues.js";
 import { traders } from "./traders.js";
+import { region_modules } from "./regions/index.js";
 
 dialogue_owners["npc"] = {};
 availabilities["person"] = {};
@@ -113,5 +114,10 @@ NPCRegistry.add("rat1", new NPC({name: "strange short person", dialogue: dialogu
 NPCRegistry.add("rat2", new NPC({name: "strange short person", dialogue: dialogues["rat 2"]}));
 NPCRegistry.add("rat3", new NPC({name: "strange short person", dialogue: dialogues["rat 3"]}));
 NPCRegistry.add("rat4", new NPC({name: "strange tall person", dialogue: dialogues["rat 4"]}));
+
+//the people of the regions added from W5 on (data/regions/index.js)
+region_modules.forEach(module => (module.npcs || []).forEach(({id, name, dialogue, trader}) => {
+    NPCRegistry.add(id, new NPC({name, dialogue: dialogue ? dialogues[dialogue] : undefined, trader: trader ? traders[trader] : undefined}));
+}));
 
 export default NPCRegistry;

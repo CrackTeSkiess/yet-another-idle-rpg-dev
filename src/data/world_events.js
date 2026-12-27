@@ -1,5 +1,7 @@
 "use strict";
 
+import { region_modules } from "./regions/index.js";
+
 /*
     world events: things that happen at a fixed date, in every loop, because each loop replays the same days (see regression.js);
     that's what the hero can know in advance: the first time, they come upon an event by chance, and in later loops they can wait for it
@@ -330,6 +332,9 @@ world_events["Ruined mill"] = new WorldEvent({
     follows: {event: "River flood", outcome: "flooded"},
     witness_rewards: {memories: ["River flood"]}, //the villagers tell the hero when the river rose
 });
+
+//the events of the regions added from W5 on (data/regions/index.js)
+region_modules.forEach(module => module.world_events?.({world_events, WorldEvent}));
 
 Object.keys(world_events).forEach(event_id => {
     world_events[event_id].id = event_id;

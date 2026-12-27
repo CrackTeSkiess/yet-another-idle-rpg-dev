@@ -2,6 +2,7 @@
 
 import Achievement from "../models/achievement.js";
 import { availabilities } from "./component_references.js";
+import { region_modules } from "./regions/index.js";
 
 availabilities["achievement"] = {};
 availabilities["achievement_notification"] = {};
@@ -461,6 +462,9 @@ const achievements = {};
 
 
 
+
+//the achievements of the regions added from W5 on (data/regions/index.js)
+region_modules.forEach(module => module.achievements?.({achievements, Achievement}));
 
 Object.keys(achievements).forEach(id => {
     achievements[id].achievement_id = id;

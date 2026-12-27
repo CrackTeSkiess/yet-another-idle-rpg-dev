@@ -144,6 +144,7 @@ import { contract_state, load_contract_state, get_contract_slots, refresh_boards
          get_delivery, is_contract_ready, advance_contracts, complete_contract, get_board_contracts } from "./contracts.js";
 import { omens } from "./data/omens.js";
 import { world_events, get_world_minutes, format_world_date } from "./data/world_events.js";
+import { get_tide } from "./tides.js";
 import { quests, questManager, active_quests } from "./quests.js";
 import { get_current_temperature_smoothed, is_raining, has_rained_recently, is_hero_in_rain } from "./weather.js";
 import { Pathfinder, speed_modifiers_from_skills, is_connection_open, get_connection_toll, is_passage_open } from "./pathfinding.js";
@@ -767,6 +768,23 @@ function has_conditional_connections() {
                                                     connection.start_conditions || connection.travel_cost_waived));
 }
 
+let last_tide_state = null; //the tide at the last tick (tides.js), to see it turn
+
+/**
+ * when the tide turns (docs/world.md, W5), the ways that need low or high water open or close: the hero's location is drawn again
+ */
+function check_tide_turn() {
+    const state = get_tide(current_game_time).state;
+    if(state === last_tide_state) {
+        return;
+    }
+    const was_known = last_tide_state !== null;
+    last_tide_state = state;
+    if(was_known) {
+        refresh_conditional_ways();
+    }
+}
+
 /**
  * the ways out of the hero's location that have conditions may have opened or closed (a skill level, a piece of gear): finds the paths
  * again and redraws the location if nothing is shown on top of it
@@ -1264,6 +1282,14 @@ function check_charted_progress() {
                                                .map(region => region.charted_memory);
     if(new_memories.length) {
         process_rewards({rewards: {memories: new_memories}, source_type: "exploration", source_name: "exploration"});
+    }
+    //a region's own achievement for charting it (docs/world.md, W5), also for a hero who had its memory before the achievement existed
+    const new_achievements = Object.values(regions).filter(region => region.charted_achievement && achievements[region.charted_achievement]
+                                                                   && !achievements[region.charted_achievement].isFinished()
+                                                                   && regression_state.memories?.[region.charted_memory])
+                                                   .map(region => region.charted_achievement);
+    if(new_achievements.length) {
+        process_rewards({rewards: {achievements: new_achievements}, source_type: "exploration", source_name: "exploration"});
     }
     const charted_count = Object.keys(regression_state.charted || {}).filter(id => discoveries[id]).length;
     if(achievements["Cartographer"] && !achievements["Cartographer"].isFinished() && charted_count >= config.cartographer_discoveries) {
@@ -2880,6 +2906,8 @@ function get_context() {
     };
     //for the condition magic (magic.js)
     context.magic = {awakened: is_awakened(), known_spells: [...magic_state.known_spells]};
+    //for the condition tide (docs/world.md, W5; tides.js)
+    context.tide = get_tide(current_game_time).state;
     //group tags of the active effects, for the condition effect_groups (e.g. no offering while a blessing is active)
     context.active_effect_groups = [...new Set(Object.keys(active_effects).flatMap(effect_key => Object.keys(effect_templates[effect_key]?.group_tags || {})))];
     context.world_events = {
@@ -8878,6 +8906,7 @@ function update() {
         const prev_day = current_game_time.day;
         update_timer();
         check_world_events();
+        check_tide_turn();
 
         check_item_count_rewards();
         check_reputation_tiers();
