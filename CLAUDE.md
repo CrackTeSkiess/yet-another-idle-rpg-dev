@@ -64,7 +64,9 @@ changelog.html      player-facing changelog (collapsible sections per version)
 docs/               design notes (materials.md: materials by monster class and their sources; crafting.md: their recipes and stations;
                     zones.md: the class C to S zones added for the last sources; gameplay.md: the plan of the next
                     gameplay improvements; magic.md: the plan of magic, in phases M1 to M8, and what each did (M1 to M6);
-                    bestiary.md: the plan of the bestiary: sub-tiers, families, traits, spawn tables, knowledge, 45 new creatures, phases B1 to B7)
+                    bestiary.md: the plan of the bestiary: sub-tiers, families, traits, spawn tables, knowledge, 45 new creatures, phases B1 to B7;
+                    world.md: the plan of a far larger world: regions and the atlas, exploration, ways of travel, the Undercroft,
+                    other cradles, 14 new regions, phases W1 to W14, and what W1 to W6 did)
 build.js            esbuild bundling + version string rewrite in index.html
 locales/english.js  all translatable text (dialogues, UI, skills, locations, achievements...)
 resources/          fonts, images, HackTimer (keeps timers running in background tabs)
@@ -83,12 +85,20 @@ src/
   contracts.js (contract engine), salvage.js (taking equipment apart), properties.js (home upgrades),
   garden.js (garden plots and crops), magic.js (mana, spells, casting state),
                     enemy_traits.js (traits of creatures), bestiary_knowledge.js (knowledge levels from the kill counts),
-                    enemy_weaknesses.js (weaknesses of families against weapon types and spell elements)
+                    enemy_weaknesses.js (weaknesses of families against weapon types and spell elements),
+                    inns.js (rented beds), exploration.js (what was explored, charted discoveries),
+                    waystones.js (the attuned waystones), dungeon.js (the descent of the Undercroft, floors' pools),
+                    tides.js (the tide table of the coast)
   data/             content definitions and registries: locations, dialogues, skills, npcs,
                     traders, inventory_templates, interactables, achievements, guilds,
                     storage, character, component_references, soul_upgrades, monster_classes,
                     loop_challenges, memories, omens, world_events, gems, contracts,
-                    market_demand, property_upgrades, garden, spells
+                    market_demand, property_upgrades, garden, spells, regions, exploration (discoveries),
+                    passages (ships, caravans, wagons on timetables), waystones, dungeon (the Undercroft's strata, relics),
+                    origins (where a fresh life can begin),
+                    regions/ (one module per region of the new world: kingsway.js, brinemouth.js, gullhaven.js, saltmarsh.js,
+                    stillpeak.js; index.js lists them),
+                    bestiary/ (their creatures, one file per region)
   models/           classes: Location types, Person/Hero/NPC, Interactable, Skill, Combat,
                     GameAction/DialogueAction, Achievement, StatHaver, TradeItem, Story
   components/       composable parts: availability, dialogue, inventory, equipment,
@@ -355,7 +365,8 @@ src/
   thresholds, upgrades or challenges. Soul decay is counted per monster kind, so new monsters of a class make that class faster:
   re-run the model after adding monsters too (the S threshold went from 15M to 18M when the Hollow of ages added three S monsters, and
   B, A and S went to 320k, 2.5M and 23.5M with the sub-tiers, which raised the souls of most monsters, then to 450k, 3.5M and 26M with
-  B5's twelve B and A creatures, and S to 34.5M with B6's eight S creatures).
+  B5's twelve B and A creatures, and S to 34.5M with B6's eight S creatures, then A and S to 3.9M and 36M with the Undercroft's ten
+  denizens, and S to 36.5M with W6's nineteen F, E and C creatures).
   **Families** (`enemy_families` in `enemies.js`: beast, bird, reptile, insect, aquatic, fabled, dragon, human, eldritch, construct,
   spirit, undead): `Enemy.family`, required on bestiary enemies (the verifier checks it), shown in the bestiary tooltip. The bestiary
   list is grouped by class: `refresh_bestiary_layout()` sorts the entries by rank and rebuilds the `.bestiary_class_header`s
@@ -403,7 +414,7 @@ src/
   B6 content: 8 S creatures in the Miasma meadow and Giants' boneyard (at night), Nightmane pasture and Silken galleries, and three zones:
   "Crater heart" (Starfall crater, 3 clears of the Crater floor), "Drowned hollow" (Hollow of ages, 2 clears of the Silken galleries, the
   hydra) and "Wyrm's roost" (Mountain camp, 3 clears of the Eyrie, and guild rank A through `start_conditions`); the "Phoenix draught" (holding
-  3 phoenix ash), so healing is checked from E to S. Every class holds 12 creatures, and the verifier wants `config.bestiary_min_per_class`
+  3 phoenix ash), so healing is checked from E to S. Every class holds 12 creatures (13 or 14 with the Undercroft's denizens, W4), and the verifier wants `config.bestiary_min_per_class`
   (10) farmable ones per class (non-guardian bestiary creatures of an unconditional entry of a non-challenge combat zone). Bestiary
   achievements ("Naturalist" F–D, "Monster hunter" C–A, "Slayer of ages" S: every creature killed in any life; "Bestiarist": 50 kinds
   studied) are `bestiary_achievements` in `bestiary_knowledge.js`, granted by `grant_bestiary_achievements()` (startup, a kind's first
@@ -581,6 +592,99 @@ src/
   frontier, `learned_at`). Plan of M7 (magic in gathering and crafting) and M8 (the magic dungeon) in `docs/magic.md`.
   The verifier checks spells, rewards, conditions, guilds, the magic config, foci, wands and staffs, station locations, extra materials,
   enemies' `attack_damage_type`, spells' combat modifiers, brands and `skill_stat_multipliers`.
+- **Regions, ways and inns** (`src/data/regions.js`, `src/inns.js`, plan and "Done (W1)" in `docs/world.md`): a `Region` (`id`, `name`,
+  `description`: `region <id> name/desc` texts, `classes: {from, to}`, `hub`, `first_visit_souls`, `achievements`) groups places;
+  every location needs one (`region` on a `BaseLocation`, or the table `existing_region_places` at the end of `data/locations.js`; zones
+  and challenges take their parent's, `get_location_region_id()`), and the verifier checks that its zones' creatures fit its classes.
+  `regression_state.visited_regions` and `region_rumours` (reward `rumours: [region_id]`) are kept by regressions; the first visit in all
+  lives of a region with `first_visit_souls` gives `config.region_first_visit_soul_multiplier` × the soul value of its highest creature
+  (`register_region_visit()`). The journal's "Atlas" tab is `update_displayed_atlas()`; fast travel is grouped by region. A connection
+  takes `travel_cost` (a toll paid on departure along the fastest path, `Pathfinder.get_travel_cost()`, waived by `travel_cost_waived`
+  conditions), `start_conditions` + `conditions_text` (a closed way is out of the pathfinding, `is_connection_open()`, and greyed;
+  paths are found again before each departure, and on gear changes and level-ups, `refresh_conditional_ways()`) and `alternative_conditions`
+  (a list, with `start_conditions` only: the way is also open when any of them holds, W6: the climb to Stillpeak). An inn is a
+  `LocationHousing({rent: {price, nights}})`: `rent_bed()`, `inn_state.rented` saved as `rented_beds` (reset by a regression),
+  `tick_rented_beds()` ends rents. **Skips** for a later life: with a guild's `exam_memory`, the condition `guild_reinstatement: {guild:
+  rank}` (the highest rank of a past life, above the current one) shows the receptionist's and the magus's "reinstate" lines, whose
+  reward `guild_reinstatement` gives the skipped exams' `repeatable_reward`s (without rank and memory) for
+  `config.guild_reinstatement_fee_per_rank` × the rank; the Village garden's `alternative_conditions` (Herbalism), the guard's "hi
+  strong" (Combat) and the elder's "amulet remember" (memory "The elder's first flock") get around the Village reputation gates.
+- **Exploration** (`src/exploration.js`, data in `src/data/exploration.js`, "Done (W2)" in `docs/world.md`): `add_site(location_id,
+  [discoveries])` makes a safe place a site (`exploration_sites`; ids unique in `discoveries`), and the IIFE before "setup ids" in
+  data/locations.js gives each site the activity "exploring" (`Exploring`, a `Training` with `tags.exploring`, skill "Exploration"),
+  listed under its own "Explore" menu (not "Train"). A discovery has a `kind` (`location`: a connected location to unlock, `resource`: a
+  gathering of the site to unlock, `item`: `[{item, count}]`, `textline`: `{dialogue, lines}`, `lore`: its `text`), an `effort` in minutes
+  at the base rate, `conditions` + `conditions_text`, `deep` (for a later life: books don't chart it; a zone it opens takes
+  `is_deep_secret`, which the region class check skips) and `rewards`. Each minute, `explore_tick()` reports `survey` (1/60 of an hour,
+  with the region) and adds `get_exploration_rate()` (Exploration coefficient × 1/Wanderlust's × the dark, lightened by Night vision ×
+  the rain) to the site; finds come lowest effort first among those whose conditions hold (`get_next_discovery()`), the same in every
+  loop, and `give_discovery()` gives the kind's reward and its rewards, reports `discover` (omen "Wayfarer") and checks the charts.
+  `get_next_discovery_at()` (main.js; use it, not the bare one) marks found what is already had another way. `can_work()` stops exploring
+  when nothing is left in reach, unless a `survey` contract of the region (`target.region`, count in hours) is under way.
+  `exploration_state` is saved as `exploration` and reset by a regression; `regression_state.charted` (id → life) is kept, and a charted
+  discovery costs `config.charted_effort_share`. The reward `chart: [region_id]` charts a region's non-deep discoveries (the
+  "Wayfarer's atlas"). A `Region`'s `charted_memory` is given once all its discoveries are charted (`check_charted_progress()`, also the
+  achievement "Cartographer"); with it, arriving at a site of the region finds its charted discoveries at once
+  (`find_charted_discoveries()`, in `change_location()` and `leave_limbo()`). The atlas counts the secrets and keeps the charted lore.
+  The verifier checks sites, discoveries, survey templates, `chart` and `charted_memory`.
+- **Ways of travel** (`src/data/passages.js`, `src/data/waystones.js`, `src/waystones.js`, "Done (W3)" in `docs/world.md`): a `Passage`
+  (`kind` from `passage_kinds`, `from`, `to`, `fare`, `duration`, `departures: {days_of_week, hours}`, `conditions` + `conditions_text`)
+  leaves on a timetable; `getWait(week_minute)` (`get_week_minute()`: day_count 0 is a Sunday). `Pathfinder.find_shortest_paths(start,
+  {with_passages, start_week_minute})` weighs a passage with its wait from the moment the hero reaches its start plus its duration; the
+  road buttons keep the road-only `travel_times`, and fast travel (`change_location({fast_travel: true})`) and the atlas use
+  `get_best_travel()` (main.js; road unless passages are faster; fares are tolls; no money for them: on foot). The travel list of a
+  passage's start lists it ("Take …", `take_passage(id)`: fare, wait, trip, Wanderlust xp for the trip only), refreshed each tick by
+  `update_displayed_passage_departures()`; `game_stats.passages_taken` and `waysteps` are kept by regressions. Waystones (a registry,
+  their own "Waystone" menu): `attune_to_waystone()` (`attune_conditions`, default soul class `config.waystone_soul_class`),
+  `waystone_state` saved as `waystones`, reset by a regression unless "Attuned soul" (`keeps.waystones`); `waystep(id)` costs
+  `config.waystep_mana_cost` mana once awakened, else a "Waystone shard" (`get_waystep_cost()`). A location with `milestone_of: [ids]`
+  opens with the first of them (`open_milestones()`, in `unlock_location()` and at startup): the "Riverside waycamp". The verifier
+  checks passages, waystones and milestones.
+- **The Undercroft** (`src/dungeon.js`, data in `src/data/dungeon.js`, "Done (W4)" in `docs/world.md`): a `DungeonZone` (models/location.js,
+  "Undercroft", off the "Dungeon entrance") of `dungeon_floor_count` (100) floors in ten `strata` of ten. Its `types`, `gained_skills`,
+  `light_level`, description and title (`get_display_name()`) follow `dungeon_state.floor`; `CombatZone.get_next_enemies()` is now
+  `draw_enemy_group()` + `create_enemies()`, and the zone replaces the draw (`draw_floor_group()`): the floor's pool (`get_floor_pool()`: the
+  echoes, farmable bestiary creatures of the world above within one rank of `get_floor_rank(floor)`, fed by `set_dungeon_echoes()` at the end of
+  data/locations.js, and the stratum's `denizen`), or its `guardian` alone on a landing (the tenth floor of a stratum) not reached in this life.
+  `finish_combat_round()` hands its fights to `finish_dungeon_fight()`: `config.dungeon_floor_fights` clear a floor (`clear_dungeon_floor()`),
+  then `descend_dungeon()` ("Take the stairs down", or `toggle_dungeon_auto_descend()`). A landing (`reach_dungeon_landing()`) opens the camp
+  "Undercroft landing" (a bed; the zone's `parent_location` getter is the camp once it's open, else the entrance), gives the memory
+  "Undercroft landings" and its chest once per life; entering (`enter_dungeon()` in `change_location()`) starts below the landing
+  (`get_dungeon_landing()`: the one of this life, or with the memory the one ten floors above the record, `get_remembered_landing()`, so the
+  camp also opens at startup, `open_dungeon_landing_camp()`). `regression_state.dungeon_record` (kept) pays souls for each deeper floor
+  (`register_dungeon_record()`) and gives four achievements (`dungeon_record_achievements`, checks in `regression_achievement_checks`); floors
+  25, 50, 75 and 100 hold a relic once per life (`dungeon_relics`). `dungeon_state` is saved as `dungeon`, reset by a regression. A floor's
+  clear reports `clear` and masters loop challenges (`master_challenges_at()`). The verifier checks the strata, pools, relics, achievements
+  and the zone, and leaves the Undercroft out of the farmable minimum; the dungeon guardians aren't fought in challenge zones.
+- **Region modules** (`src/data/regions/`, `src/data/bestiary/`, "Done (W5)" in `docs/world.md`): each region of the new world is one file that
+  imports nothing and exports `{id, region, reputation_tiers, market_neighbours, market_demand, npcs, interactables}` plus hooks (`memories`,
+  `achievements`, `items`, `effects`, `dialogues`, `inventory_templates`, `traders`, `locations`, `world_events`, `exploration`, `passages`,
+  `contracts`, `property_upgrades`), all optional, documented in `regions/index.js`. Each core registry file imports `region_modules` (or
+  `bestiary_modules`, whose `enemies()` runs in enemies.js) and calls its hook before its ids are set, with the registry and the classes it
+  needs, so a new region needs no edit of the core: add its module to `index.js`, its texts in a section of `locales/english.js` (spread into
+  `english` and `translations_for_verifier`). The `locations` hook runs after the first world's places, so it can push connections onto them.
+  Reputation isn't saved: give a new region's reputation on first clears (replayed on load), textlines, contracts or event outcomes, not on a
+  zone's later clears nor on location actions. A `Region` takes `charted_achievement`. Content: the Kingsway (E–D: the toll bridge, the
+  Crossroads inn, the highwayman captain, "Raiders on the road") and Brinemouth (D–C: the harbour, the Harbour loft with its "Dockside forge",
+  the tide altar, Old Brinejaw, "The regatta", the river packet and the Kingsway coach, sea goods dear inland), and W6's Gullhaven (F–E, an
+  origin: the net-mender, the Net loft, four zones, the smack from the Harbour), the Saltmarsh coast (C: the Saltpans, salt raking, four zones,
+  the Old Shellback) and Stillpeak (F–E, an origin above the Mountain path: the abbot's teachings and early awakening, four zones).
+  The `dialogues` hook also gets `config`.
+- **Origins** (`src/data/origins.js`, "Done (W6)" in `docs/world.md`): an `Origin` (`id`, `name`, `description`, `location`, `memory`, `rewards`,
+  `wake_text`); the Village (`village_origin_id`) needs no memory, and a region module adds one with its `origin` part. Once its memory
+  is remembered (`is_origin_available()`), the limbo's "Where you wake up" lists it next to the anchors; `choose_wake_origin(id)` (main.js)
+  calls `choose_origin()`, which keeps it in `regression_state.origin` (kept; null is the Village), and makes the awakening the destination
+  (`change_wake_destination(null)`, a reload) when an anchor was. `leave_limbo()` calls `wake_at_origin()` when there's no anchor: it sets
+  `origin_state.current`, gives the origin's `rewards` (its way to the Village) and moves the hero there with its wake text. Where the life
+  began is saved as `origin` (only when it isn't the Village; `load()` ignores an unknown id) and written in the history entry (`origin`, the
+  past lives: "Began …"). The condition `regression: {origin: {yes, not}}` reads it (the Village by default): the elder's "stranger" line
+  replaces his introduction for a hero born elsewhere, the net-mender's and the abbot's first lines differ for one born there. The verifier
+  checks the origins and the key.
+- **Tides** (`src/tides.js`): `get_tide(time)` (`{state: "low" | "high", next_change}`) follows a fixed table, `config.tide_cycle_minutes`
+  (745) a cycle, its first `config.tide_low_share` low water, the same in every loop. `get_context()` sets `context.tide`; the condition
+  `tide: "low"` (the verifier checks the value) closes a way at high tide (with a `conditions_text`), or a challenge through its own
+  `start_conditions`. `check_tide_turn()` (main.js, every tick) refreshes the ways when the tide turns. `get_tide_description()` describes it
+  (Lighthouse point's `getDescription`, through the `locations` hook's `get_tide_text`).
 - **Inline HTML handlers**: `index.html` and the generated HTML call functions through `window.*`
   assignments at the bottom of `main.js`. A function used from markup must be exported there.
 - **Save / load** (`create_save` / `load` in `main.js`): JSON in localStorage. The keys are
@@ -631,6 +735,10 @@ src/
   tooltips, skill bars...) exists yet: look it up lazily when an event fires. An exception thrown
   there skips every listener registered after it (tooltips, trade, storage, message filters, stance
   list). This happened before with `.item_tooltip`, and it is fixed now.
+- **Textline rewards dropped `skills`**: a `Textline` keeps its rewards in a `Rewards` (`src/rewards.js`), which copies only the keys it
+  lists, so `skills: [id]` was lost. It's listed now (W6: the abbot's teachings unlock Meditation), and the verifier checks the ids. A key
+  that `process_rewards()` handles must be added there too to work in a textline. `process_rewards()` gives `skill_xp` before it unlocks
+  `skills`, and a locked skill (Meditation starts locked) gains no xp, so don't give xp in the reward that unlocks it.
 - Reward fields that take a list (`achievements`, `textlines`, `recipes`...) need an array, even for a
   single entry. A string is iterated character by character, and `process_rewards` throws. This happened
   with the temple priest's `"fate"` textline, and it is fixed now.

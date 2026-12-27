@@ -1,5 +1,6 @@
 "use strict";
 import {round_item_price } from "./items.js";
+import { region_modules } from "./data/regions/index.js";
 
 const loot_sold_count = {};
 
@@ -11,6 +12,8 @@ const market_region_mapping = {
     "Village": ["Slums", "Swamp", "Town"],
     "Town": ["Slums"],
 };
+//the markets of the regions added from W5 on (data/regions/index.js)
+region_modules.forEach(module => Object.assign(market_region_mapping, module.market_neighbours || {}));
 
 //different caps for normal items and for equipment/components, with the first reaching 1/10th around 1000 sold and latter around 200 sold
 const capped_at = 500;

@@ -20,6 +20,8 @@ import { game_options,
     get_limbo_imprint_choices,
     get_location_boards, get_contract_description, get_contract_rewards, get_guild_exam_rank, get_board_place_name,
     get_garden_condition_checker,
+    get_exploration_rate, get_next_discovery_at, get_conditions_checker,
+    get_best_travel, get_waystep_cost, get_waystone_shard_count,
     translate} from "./main.js";
 import { contract_boards, contract_templates } from "./data/contracts.js";
 import { contract_state, get_board_offers, get_board_contracts, get_guild_contracts, get_contract_slots, get_contract_progress,
@@ -28,9 +30,18 @@ import { guilds, get_guild_xp_for_rank, get_guild_rank_name } from "./data/guild
 import { activities } from "./activities.js";
 import { format_time, current_game_time, seasons, night_time } from "./game_time.js";
 import { book_stats, item_templates, Weapon, Armor, Shield, rarity_multipliers, getItemRarity, getItemFromKey, item_log, get_book_effect, is_book_read } from "./items.js";
-import { favourite_locations, location_types, locations, get_properties_for_sale, get_property_price } from "./data/locations.js";
+import { favourite_locations, location_types, locations, get_properties_for_sale, get_property_price, get_region_locations } from "./data/locations.js";
+import { regions, get_location_region_id } from "./data/regions.js";
 import { get_reputation_tier } from "./data/reputation_tiers.js";
 import { get_location_type_penalty } from "./models/location.js";
+import { is_connection_open, get_connection_toll, is_passage_open } from "./pathfinding.js";
+import { passages as passages_registry, passage_kinds, week_days, get_week_minute, format_week_minute, get_passages_from } from "./data/passages.js";
+import { waystones } from "./data/waystones.js";
+import { is_waystone_attuned, get_attuned_waystones } from "./waystones.js";
+import { dungeon_state, get_floor_fights, can_descend, is_guardian_floor, get_stratum } from "./dungeon.js";
+import { get_rent_minutes_left } from "./inns.js";
+import { exploration_sites, discoveries } from "./data/exploration.js";
+import { exploration_state, get_site_progress, is_discovery_charted, get_discovery_cost, get_region_discoveries } from "./exploration.js";
 import { enemy_killcount, enemy_templates, enemy_families } from "./enemies.js";
 import { enemy_traits } from "./enemy_traits.js";
 import { knowledge_levels, get_knowledge_level, is_known_at_least, get_next_knowledge_level, get_weakness_knowledge, is_family_weakness_known } from "./bestiary_knowledge.js";
@@ -55,8 +66,10 @@ import { regression_state, get_upgrade_cost, get_upgrade_level, wound_state, get
          get_hero_soul_class, get_upgrade_max_level, get_upgrade_unlock_class, get_max_wounds,
          get_active_challenges, get_challenge_soul_multiplier, get_challenge_mastery_count, get_mastery_soul_multiplier, get_enemy_soul_pressure,
          get_current_omens, get_omen_soul_multiplier, get_omen_reroll_cost, get_anchor_slots, get_all_anchors, get_anchor_to_replace,
-         get_imprint_slots, get_soul_gain_multiplier, get_resonance_bonus, get_resonance_cost, get_resonance_obstacle } from "./regression.js";
+         get_imprint_slots, get_soul_gain_multiplier, get_resonance_bonus, get_resonance_cost, get_resonance_obstacle,
+         get_available_origins, get_wake_origin } from "./regression.js";
 import { loop_challenges } from "./data/loop_challenges.js";
+import { origins } from "./data/origins.js";
 import { memories } from "./data/memories.js";
 import { world_events, get_world_minutes, format_world_date } from "./data/world_events.js";
 import { omens } from "./data/omens.js";
@@ -2453,7 +2466,8 @@ function update_displayed_normal_location(location) {
     //add butttons to change location
 
     const available_locations = location.connected_locations.filter(loc => (loc.location.canBeStarted(get_context()) && !loc.location.is_challenge));
-    if(available_locations.length > 0) {
+    const has_passages = get_passages_from(location.id).some(passage => passage_has_known_target(passage)); //docs/world.md, W3: a passage can be the only way out
+    if(available_locations.length > 0 || has_passages) {
         location_choice_divs["locations"] = create_location_choice_dropdown({name: "Move somewhere else", icon: "directions", class_name: "choice_travel"});
 
         location_choice_divs["locations"].append(...create_location_choices({location: location, category: "travel"}));
@@ -2506,9 +2520,28 @@ function update_displayed_normal_location(location) {
         open_storage_div.setAttribute('onclick', 'openStorage()');
 
         location_choice_divs["sleeping"] = start_sleeping_div;
-        location_choice_divs["storage"] = open_storage_div;
+        if(!location.housing.rent) { //a rented room at an inn doesn't hold the personal chest
+            location_choice_divs["storage"] = open_storage_div;
+        }
         //action_div.appendChild(start_sleeping_div);
         //action_div.appendChild(open_storage_div);
+    }
+
+    //an inn's bed is rented for some nights (docs/world.md, W1; inns.js)
+    if(location.housing?.rent) {
+        const rent_div = document.createElement("div");
+        const {price, nights} = location.housing.rent;
+        const minutes_left = get_rent_minutes_left(location.id);
+        rent_div.id = "rent_bed_div";
+        rent_div.classList.add("location_choices", "choice_rent");
+        if(minutes_left > 0) {
+            insert_HTML(rent_div, `<i class="material-icons">hotel</i> Stay ${nights} more night${nights > 1 ? "s" : ""} for ${format_money(price)} `
+                                + `<span class="rent_time_left">(${format_time({time: {minutes: minutes_left}})} left)</span>`);
+        } else {
+            insert_HTML(rent_div, `<i class="material-icons">hotel</i> Rent a bed for ${nights} night${nights > 1 ? "s" : ""}, ${format_money(price)}`);
+        }
+        rent_div.setAttribute("onclick", "rent_bed()");
+        location_choice_divs["rent"] = rent_div;
     }
 
     ///////////////////////////////////////////////
@@ -2624,6 +2657,7 @@ function update_displayed_normal_location(location) {
     //add buttons to start training
 
     const available_trainings = Object.values(location.activities).filter(activity => activities[activity.activity_name].type === "TRAINING" 
+                                                                    && !activities[activity.activity_name].tags?.exploring
                                                                     && activities[activity.activity_name].canBeDisplayed(get_context())
                                                                     && activity.canBeDisplayed(get_context())
                                                                     && activities[activity.activity_name].base_skills_names.filter(skill => !skills[skill].isUnlocked()).length == 0);
@@ -2632,6 +2666,26 @@ function update_displayed_normal_location(location) {
         location_choice_divs["trainings"] = create_location_choice_dropdown({name: "Train", icon: "fitness_center", class_name: "choice_train"});
 
         location_choice_divs["trainings"].append(...create_location_choices({location: location, category: "train"}));
+    }
+
+    ////////////////////////////////
+    //exploring (docs/world.md, W2)
+
+    const available_explorations = Object.values(location.activities).filter(activity => activities[activity.activity_name]?.tags?.exploring
+                                                                    && activity.canBeDisplayed(get_context()));
+    if(available_explorations.length > 0) {
+        location_choice_divs["explorations"] = create_location_choice_dropdown({name: "Explore", icon: "explore", class_name: "choice_explore"});
+
+        location_choice_divs["explorations"].append(...create_location_choices({location: location, category: "explore"}));
+    }
+
+    ////////////////////////////////
+    //a waystone (docs/world.md, W3)
+
+    if(waystones[location.id]) {
+        location_choice_divs["waystone"] = create_location_choice_dropdown({name: "Waystone", icon: "auto_awesome", class_name: "choice_waystone"});
+
+        location_choice_divs["waystone"].append(...create_location_choices({location: location, category: "waystone"}));
     }
 
     ////////////////////////////////
@@ -2697,7 +2751,11 @@ function format_contract_rewards(rewards) {
  */
 function format_contract_progress(contract) {
     const progress = get_contract_progress(contract, character.getItems());
-    const prefix = contract_templates[contract.template_id].kind === "deliver" ? "held: " : "";
+    const kind = contract_templates[contract.template_id].kind;
+    if(kind === "survey") {
+        return `${Math.floor(progress * 10) / 10}/${contract.count} h`; //hours of exploring, counted by the minute
+    }
+    const prefix = kind === "deliver" ? "held: " : "";
     return `${prefix}${progress}/${contract.count}`;
 }
 
@@ -2891,6 +2949,125 @@ function update_displayed_contracts() {
 /**
  * fills the journal's guild tab: rank and guild xp in each guild the hero belongs to, and all the contracts taken
  */
+/**
+ * the atlas (docs/world.md, W1): the regions the hero has been to, in this life or an earlier one, or heard of
+ */
+/**
+ * @param {String} location_id 
+ * @returns {String} what exploring a place still holds: what's found, the time to the next find at the hero's pace, what's out of reach
+ */
+function get_exploration_summary_html(location_id) {
+    const progress = get_site_progress(location_id, get_conditions_checker());
+    if(!progress) {
+        return "";
+    }
+    const pace = get_exploration_rate();
+    get_next_discovery_at(location_id); //marks found what's already had, so the next one is right
+    const next = get_site_progress(location_id, get_conditions_checker()).next;
+    let html = `Found ${progress.found} of ${progress.total} secrets here`;
+    if(next) {
+        const minutes = Math.max(0, get_discovery_cost(next) - progress.effort) / (pace.rate || 1);
+        html += `<br>Next find in about ${format_time({time: {minutes: Math.ceil(minutes)}})} of exploring at your pace`;
+        if(is_discovery_charted(next.id)) {
+            html += ` (you remember something here)`;
+        }
+    } else if(progress.out_of_reach.length) {
+        html += `<br>Nothing more you can find for now`;
+    } else {
+        html += `<br>Nothing left to find`;
+    }
+    if(progress.out_of_reach.length) {
+        html += `<br>Something lies beyond your reach: ${progress.out_of_reach.map(discovery => discovery.conditions_text || "?").join("; ")}`;
+    }
+    const factors = [`Exploration ×${pace.skill.toFixed(2)}`];
+    if(pace.wanderlust !== 1) {
+        factors.push(`Wanderlust ×${pace.wanderlust.toFixed(2)}`);
+    }
+    if(pace.dark !== 1) {
+        factors.push(`the dark ×${pace.dark.toFixed(2)}`);
+    }
+    if(pace.rain !== 1) {
+        factors.push(`the rain ×${pace.rain.toFixed(2)}`);
+    }
+    html += `<br>Your pace: ×${pace.rate.toFixed(2)} (${factors.join(", ")})`;
+    const found = (exploration_state.sites[location_id]?.found || []).map(id => discoveries[id]?.name).filter(Boolean);
+    if(found.length) {
+        html += `<br>Found: ${found.join(", ")}`;
+    }
+    return html;
+}
+
+function create_exploration_tooltip(location_id) {
+    const tooltip = document.createElement("div");
+    tooltip.classList.add("job_tooltip", "exploration_tooltip");
+    insert_HTML(tooltip, get_exploration_summary_html(location_id));
+    return tooltip;
+}
+
+function update_displayed_atlas() {
+    const list = document.getElementById("atlas_list");
+    if(!list) {
+        return;
+    }
+    clear_HTML_content(list);
+
+    const here = current_location ? get_location_region_id(current_location) : null;
+    //places found: those linked to where the hero is through open places (many places are unlocked from the start, but out of reach)
+    const reachable = get_reachable_location_ids();
+    const shown = Object.values(regions).filter(region => region.id === here
+                                                      || regression_state.visited_regions?.[region.id] !== undefined
+                                                      || regression_state.region_rumours?.[region.id] !== undefined
+                                                      || get_region_locations(region.id).some(location => !location.is_challenge && reachable.has(location.id)));
+    const known_count = Object.keys(regions).length;
+    insert_HTML(list, `<div class="atlas_header">${shown.length} of ${known_count} regions known</div>`);
+
+    shown.forEach(region => {
+        const places = get_region_locations(region.id).filter(location => !location.is_challenge);
+        const found = places.filter(location => reachable.has(location.id)).length;
+        const is_visited = region.id === here || regression_state.visited_regions?.[region.id] !== undefined || found > 0;
+        const classes = region.classes.from === region.classes.to ? region.classes.from : `${region.classes.from}–${region.classes.to}`;
+
+        const entry = document.createElement("div");
+        entry.classList.add("atlas_entry");
+        if(region.id === here) {
+            entry.classList.add("atlas_current");
+        }
+        entry.setAttribute("data-region", region.id);
+
+        let html = `<div class="atlas_entry_header"><span class="atlas_region_name">${translate(region.name)}</span>`
+                 + `<span class="atlas_region_classes">class ${classes}</span></div>`;
+        if(is_visited) {
+            let way;
+            if(region.id === here) {
+                way = "you are here";
+            } else if(Number.isFinite(travel_times[current_location?.id]?.[region.hub]) || Number.isFinite(get_best_travel(region.hub).time)) {
+                way = `${format_fast_travel_time(region.hub)} to ${locations[region.hub]?.name || region.hub}`;
+            } else {
+                way = "no known way from here";
+            }
+            html += `<div class="atlas_region_details">Places found: ${found} of ${places.length} · ${way}</div>`;
+        } else {
+            html += `<div class="atlas_region_details">Heard of, never visited</div>`;
+        }
+        const secrets = get_region_discoveries(region.id, get_location_region_id, locations);
+        if(secrets.length && is_visited) {
+            const found_secrets = secrets.filter(discovery => exploration_state.sites[discovery.location_id]?.found.includes(discovery.id)).length;
+            const charted_secrets = secrets.filter(discovery => is_discovery_charted(discovery.id)).length;
+            html += `<div class="atlas_region_details">Secrets found: ${found_secrets} of ${secrets.length}`
+                  + (charted_secrets > found_secrets ? ` · ${charted_secrets} known from other lives` : "") + `</div>`;
+        }
+        if(region.achievements?.length) {
+            const earned = region.achievements.filter(achievement_id => achievements[achievement_id]?.isFinished()).length;
+            html += `<div class="atlas_region_details">Feats: ${earned} of ${region.achievements.length}</div>`;
+        }
+        const lore = secrets.filter(discovery => discovery.kind === "lore" && is_discovery_charted(discovery.id));
+        html += `<div class="atlas_tooltip job_tooltip">${translate(region.description)}`
+              + lore.map(discovery => `<br><br><b>${discovery.name}</b>: ${discovery.text}`).join("") + `</div>`;
+        insert_HTML(entry, html);
+        list.appendChild(entry);
+    });
+}
+
 function update_displayed_guilds() {
     const header = document.getElementById("guild_header");
     const list = document.getElementById("guild_list");
@@ -3160,9 +3337,30 @@ function create_location_choices({location, category, is_combat = false}) {
             insert_HTML(activity_div, `<i class="material-icons location_choice_icon">check_box_outline_blank</i> ` + location.activities[key].starting_text);
             choice_list.push(activity_div);
         });
+    } else if (category === "explore") {
+        Object.keys(location.activities).forEach(key => {
+            if(!activities[location.activities[key].activity_name]?.tags?.exploring || !location.activities[key]?.canBeDisplayed(get_context())) {
+                return;
+            }
+            const activity_div = document.createElement("div");
+            activity_div.classList.add("activity_div", "location_choice");
+            activity_div.setAttribute("data-activity", key);
+            if(can_work(location.activities[key])) {
+                activity_div.classList.add("start_activity");
+                activity_div.setAttribute("onclick", "start_activity(this.getAttribute('data-activity'));");
+            } else {
+                activity_div.classList.add("activity_unavailable");
+            }
+            activity_div.appendChild(create_exploration_tooltip(location.id));
+            const progress = get_site_progress(location.id, get_conditions_checker());
+            insert_HTML(activity_div, `<i class="material-icons location_choice_icon">check_box_outline_blank</i> ` + location.activities[key].starting_text
+                                    + ` <span class="exploration_count">(${progress.found} of ${progress.total} found)</span>`);
+            choice_list.push(activity_div);
+        });
     } else if (category === "train") {
         Object.keys(location.activities).forEach(key => {
             if(!activities[location.activities[key].activity_name]?.canBeDisplayed(get_context())
+                || activities[location.activities[key].activity_name].tags?.exploring
                 || !location.activities[key]?.canBeDisplayed(get_context())
                 || activities[location.activities[key].activity_name].type !== "TRAINING"
                 || activities[location.activities[key].activity_name].base_skills_names.filter(skill => !skills[skill].isUnlocked()).length > 0) 
@@ -3233,8 +3431,21 @@ function create_location_choices({location, category, is_combat = false}) {
 
                 const action = document.createElement("div");
                 let action_html_content = "";
+
+                //a way whose conditions fail is shown greyed, with what it needs (docs/world.md, W1)
+                const connection = location.connected_locations[i];
+                if(!is_connection_open(connection)) {
+                    action.classList.add("travel_normal", "travel_closed", "location_choice");
+                    const text = "custom_text" in connection ? connection.custom_text : `Go to [${connection.location.name}]`;
+                    insert_HTML(action, `<div class='location_choice_icon_box'><i class="material-icons location_choice_icon">block</i></div> ${text}`
+                                      + (connection.conditions_text ? ` <span class="travel_conditions_text">(${connection.conditions_text})</span>` : ""));
+                    choice_list.push(action);
+                    continue;
+                }
+                const toll = get_connection_toll(connection);
                 
-                const travel_time = format_time({time: {minutes: travel_times[location.id][location.connected_locations[i].location.id]}});
+                const travel_time = format_time({time: {minutes: travel_times[location.id][location.connected_locations[i].location.id]}})
+                                  + (toll > 0 ? `, toll ${format_money(toll)}` : "");
 
                 if(location.connected_locations[i].location.tags.safe_zone) {// check again if connected location is normal or combat
                     action.classList.add("travel_normal");
@@ -3271,6 +3482,7 @@ function create_location_choices({location, category, is_combat = false}) {
         
                 choice_list.push(action);
             } 
+            choice_list.push(...create_passage_choices(location));
         } else {
             const action = document.createElement("div");
             let action_html_content = "";
@@ -3319,6 +3531,10 @@ function create_location_choices({location, category, is_combat = false}) {
             choice_list.push(action);
         }
 
+        if(location.is_dungeon) {
+            choice_list.push(...create_dungeon_choices());
+        }
+
         choice_list.sort((a,b) => b.classList.contains("travel_normal") - a.classList.contains("travel_normal"));
     } else if (category === "challenge") {
         const available_challenges = location.connected_locations.filter(loc => (loc.location.is_challenge && loc.location.canBeDisplayed(get_context())));
@@ -3359,6 +3575,8 @@ function create_location_choices({location, category, is_combat = false}) {
         });
     } else if (category === "fast_travel") {
         choice_list = create_fast_travel_choices();
+    } else if (category === "waystone") {
+        choice_list = create_waystone_choices(location);
     }
 
     return choice_list;
@@ -3372,7 +3590,180 @@ function create_location_choices({location, category, is_combat = false}) {
 function is_fast_travel_target(location_id) {
     return location_id !== current_location.id 
         && locations[location_id]?.canBeStarted(get_context())
-        && Number.isFinite(travel_times[current_location.id]?.[location_id]);
+        && (Number.isFinite(travel_times[current_location.id]?.[location_id]) || Number.isFinite(get_best_travel(location_id).time));
+}
+
+/**
+ * @param {String} location_id 
+ * @returns {String} the time of the fastest way there, and its passages and their fares when it takes some (docs/world.md, W3)
+ */
+function format_fast_travel_time(location_id) {
+    const best = get_best_travel(location_id);
+    let text = format_time({time: {minutes: best.time}});
+    if(best.with_passages) {
+        const names = [...new Set(best.passages.map(passage_id => get_passage_short_name(passage_id)))];
+        text += `, by ${names.join(" and ")}` + (best.cost > 0 ? `, ${format_money(best.cost)}` : "");
+    }
+    return text;
+}
+
+/**
+ * @param {String} passage_id 
+ * @returns {String} its name without the article ("river barge")
+ */
+function get_passage_short_name(passage_id) {
+    const name = passages_by_id(passage_id)?.name || passage_id;
+    return name.replace(/^the /, "");
+}
+
+/**
+ * @param {String} passage_id 
+ * @returns {Passage} 
+ */
+function passages_by_id(passage_id) {
+    return passages_registry[passage_id];
+}
+
+/**
+ * @param {Passage} passage 
+ * @returns {String} when it leaves next and how long until then, e.g. "leaves Thu 06:00, in 20h"
+ */
+function get_passage_departure_text(passage) {
+    const now = get_week_minute(current_game_time);
+    const wait = passage.getWait(now);
+    if(!Number.isFinite(wait)) {
+        return "doesn't run";
+    }
+    if(wait < 1) {
+        return "leaves now";
+    }
+    return `leaves ${format_week_minute(now + wait)}, in ${format_time({time: {minutes: wait}})}`;
+}
+
+/**
+ * @param {Passage} passage 
+ * @returns {String} its timetable, e.g. "Mon, Thu at 06:00"
+ */
+function format_passage_timetable(passage) {
+    const days = passage.departures.days_of_week.length === 7 ? "every day" 
+                : (passage.departures.days_of_week.length === 6 && !passage.departures.days_of_week.includes("Sun")) ? "every day but Sunday"
+                : week_days.filter(day => passage.departures.days_of_week.includes(day)).join(", ");
+    const hours = passage.departures.hours.map(hour => `${String(Math.floor(hour)).padStart(2, "0")}:${String(Math.round((hour % 1) * 60)).padStart(2, "0")}`);
+    return `${days} at ${hours.join(", ")}`;
+}
+
+/**
+ * @param {Location} location 
+ * @returns {Array} the choices of the passages that leave from there (docs/world.md, W3), greyed when they won't take the hero
+ */
+/**
+ * a passage is offered once its destination is known (unlocked)
+ */
+function passage_has_known_target(passage) {
+    return !!locations[passage.to]?.canBeStarted(get_context());
+}
+
+function create_passage_choices(location) {
+    const choices = [];
+    get_passages_from(location.id).forEach(passage => {
+        const target = locations[passage.to];
+        if(!passage_has_known_target(passage)) {
+            return;
+        }
+        const icon = passage_kinds[passage.kind]?.icon || "directions_boat";
+        const action = document.createElement("div");
+        action.setAttribute("data-passage", passage.id);
+        const tooltip = document.createElement("div");
+        tooltip.classList.add("job_tooltip", "passage_tooltip");
+        set_HTML(tooltip, (passage.description ? `${passage.description}<br>` : "")
+                         + `Leaves ${format_passage_timetable(passage)}, ${format_time({time: {minutes: passage.duration}})} on the way`
+                         + `<br>Fare: ${format_money(passage.fare)}`);
+        if(!is_passage_open(passage)) {
+            action.classList.add("travel_normal", "travel_closed", "travel_passage", "location_choice");
+            insert_HTML(action, `<div class='location_choice_icon_box'><i class="material-icons location_choice_icon">block</i></div> `
+                              + `Take ${passage.name} to [${target.name}]`
+                              + (passage.conditions_text ? ` <span class="travel_conditions_text">(${passage.conditions_text})</span>` : ""));
+            action.appendChild(tooltip);
+            choices.push(action);
+            return;
+        }
+        action.classList.add("travel_normal", "action_travel", "travel_passage", "location_choice");
+        insert_HTML(action, `<div class='location_choice_icon_box'><i class="material-icons location_choice_icon">${icon}</i></div> `
+                          + `Take ${passage.name} to [${target.name}] [<span class="passage_departure">${get_passage_departure_text(passage)}</span>; `
+                          + `${format_time({time: {minutes: passage.duration}})}, ${format_money(passage.fare)}]`);
+        action.appendChild(tooltip);
+        action.setAttribute("onclick", "take_passage(this.getAttribute('data-passage'));");
+        choices.push(action);
+    });
+    return choices;
+}
+
+/**
+ * updates when the passages shown in the travel list leave (the clock moves while the hero stands there)
+ */
+function update_displayed_passage_departures() {
+    const travel = location_choice_divs["locations"];
+    if(!travel) {
+        return;
+    }
+    travel.querySelectorAll("[data-passage] .passage_departure").forEach(element => {
+        const passage = passages_by_id(element.closest("[data-passage]").getAttribute("data-passage"));
+        if(passage) {
+            element.textContent = get_passage_departure_text(passage);
+        }
+    });
+}
+
+/**
+ * @param {Location} location 
+ * @returns {Array} the waystone's choices (docs/world.md, W3): attuning to it, then a step to each other attuned stone
+ */
+function create_waystone_choices(location) {
+    const choices = [];
+    const waystone = waystones[location.id];
+    if(!waystone) {
+        return choices;
+    }
+    if(!is_waystone_attuned(location.id)) {
+        const action = document.createElement("div");
+        action.classList.add("location_choice", "waystone_choice");
+        action.setAttribute("onclick", "attune_to_waystone();");
+        insert_HTML(action, `<i class="material-icons location_choice_icon">touch_app</i> Lay your hand on ${waystone.name}`);
+        const tooltip = document.createElement("div");
+        tooltip.classList.add("job_tooltip", "waystone_tooltip");
+        set_HTML(tooltip, `An old standing stone, worn smooth, with a hum you feel more than hear.<br>Attuning to it asks that ${waystone.attune_conditions_text}`);
+        action.appendChild(tooltip);
+        choices.push(action);
+        return choices;
+    }
+    const targets = get_attuned_waystones().filter(location_id => location_id !== location.id);
+    const cost = get_waystep_cost();
+    const cost_text = cost.mana ? `${cost.mana} mana` : (cost.shard ? `a waystone shard (${get_waystone_shard_count()} left)` 
+                                                                    : (is_awakened() ? `${config.waystep_mana_cost} mana or a waystone shard` : "a waystone shard"));
+    if(targets.length === 0) {
+        const action = document.createElement("div");
+        action.classList.add("location_choice", "waystone_choice", "activity_unavailable");
+        insert_HTML(action, `<i class="material-icons location_choice_icon">auto_awesome</i> ${capitalize_first_letter(waystone.name)} hums. Attune to another stone to step to it`);
+        choices.push(action);
+        return choices;
+    }
+    targets.forEach(location_id => {
+        const target = locations[location_id];
+        const action = document.createElement("div");
+        action.classList.add("location_choice", "waystone_choice", "travel_normal");
+        action.setAttribute("data-waystep", location_id);
+        const is_open = target?.canBeStarted(get_context());
+        if(cost.missing || !is_open) {
+            action.classList.add("activity_unavailable");
+        } else {
+            action.classList.add("action_travel");
+            action.setAttribute("onclick", "waystep(this.getAttribute('data-waystep'));");
+        }
+        insert_HTML(action, `<i class="material-icons location_choice_icon">auto_awesome</i> Waystep to [${target?.name || location_id}] `
+                          + `[${format_time({time: {minutes: config.waystep_minutes}})}, ${is_open ? cost_text : "closed"}]`);
+        choices.push(action);
+    });
+    return choices;
 }
 
 function create_fast_travel_choices() {
@@ -3387,6 +3778,7 @@ function create_fast_travel_choices() {
     if(last_combat_location && !available_fast_travel.includes(last_combat_location)) {
         available_fast_travel.push(last_combat_location);
     }
+    available_fast_travel = [...new Set(available_fast_travel)]; //a favourite can also be a rented bed
 
     available_fast_travel = available_fast_travel.sort((a,b) => {
         if(locations[a].housing?.isUnlocked() && !locations[b].housing?.isUnlocked()) {
@@ -3404,14 +3796,36 @@ function create_fast_travel_choices() {
         }
     });
 
+    //grouped by region of the atlas (docs/world.md, W1): the hero's own first, then in the atlas's order
+    const region_order = Object.keys(regions);
+    const here = get_location_region_id(current_location);
+    const get_region_rank = (location_id) => {
+        const region_id = get_location_region_id(locations[location_id]);
+        return region_id === here ? -1 : (region_order.includes(region_id) ? region_order.indexOf(region_id) : region_order.length);
+    };
+    available_fast_travel = available_fast_travel.filter(location_id => is_fast_travel_target(location_id))
+                                                 .sort((a,b) => get_region_rank(a) - get_region_rank(b));
+    const shown_regions = new Set(available_fast_travel.map(location_id => get_location_region_id(locations[location_id])));
+    let last_region;
+
     for(let i = 0; i < available_fast_travel.length; i++) { 
         if(!is_fast_travel_target(available_fast_travel[i])) { //skip if not unlocked, finished, unreachable, or the current location
             continue;
         }
 
+        const region_id = get_location_region_id(locations[available_fast_travel[i]]);
+        if(shown_regions.size > 1 && region_id !== last_region) {
+            const header = document.createElement("div");
+            header.classList.add("fast_travel_region_header");
+            header.setAttribute("data-region", region_id || "");
+            header.textContent = regions[region_id] ? translate(regions[region_id].name) : "Elsewhere";
+            choice_list.push(header);
+            last_region = region_id;
+        }
+
         const action = document.createElement("div");
         let action_html_content = "";
-        const travel_time = format_time({time: {minutes: travel_times[current_location.id][available_fast_travel[i]]}});
+        const travel_time = format_fast_travel_time(available_fast_travel[i]);
 
         if(locations[available_fast_travel[i]].tags.safe_zone) {
         
@@ -3425,7 +3839,7 @@ function create_fast_travel_choices() {
             
             action.classList.add("action_travel", "location_choice");
             action.setAttribute("data-travel", locations[available_fast_travel[i]].id);
-            action.setAttribute("onclick", "change_location({location_id:this.getAttribute('data-travel'), event});");
+            action.setAttribute("onclick", "change_location({location_id:this.getAttribute('data-travel'), event, fast_travel: true});");
         } else {            
             action.classList.add("travel_combat");
             
@@ -3433,7 +3847,7 @@ function create_fast_travel_choices() {
             
             action.classList.add("action_travel", "location_choice");
             action.setAttribute("data-travel", locations[available_fast_travel[i]].id);
-            action.setAttribute("onclick", "change_location({location_id: this.getAttribute('data-travel'), event});");
+            action.setAttribute("onclick", "change_location({location_id: this.getAttribute('data-travel'), event, fast_travel: true});");
         }
 
         insert_HTML(action, action_html_content);
@@ -3470,7 +3884,47 @@ function remove_fast_travel_choice({location_id}) {
     }
 }
 
-function update_displayed_combat_location(location) {
+/**
+ * @returns {Array} the Undercroft's choices (docs/world.md, W4): the stairs down once the floor is cleared, and going down on one's own
+ */
+function create_dungeon_choices() {
+    const choices = [];
+    if(can_descend()) {
+        const action = document.createElement("div");
+        action.classList.add("travel_normal", "action_travel", "location_choice", "dungeon_descend_choice");
+        insert_HTML(action, `Take the stairs down to floor [${dungeon_state.floor + 1}]`
+                            + ` [${format_time({time: {minutes: config.dungeon_descend_minutes}})}]`);
+        action.setAttribute("onclick", "descend_dungeon();");
+        choices.push(action);
+    }
+    const toggle = document.createElement("div");
+    toggle.classList.add("travel_normal", "action_travel", "location_choice", "dungeon_auto_descend_choice");
+    insert_HTML(toggle, `<i class="material-icons location_choice_icon">${dungeon_state.auto_descend ? "check_box" : "check_box_outline_blank"}</i> `
+                        + "Go down on your own once a floor is cleared");
+    toggle.setAttribute("onclick", "toggle_dungeon_auto_descend();");
+    choices.push(toggle);
+    return choices;
+}
+
+/**
+ * the Undercroft's counts: the fights left on the floor, and the floor with the deepest one ever cleared
+ */
+function update_dungeon_counts() {
+    const floor = dungeon_state.floor;
+    let left;
+    if(dungeon_state.cleared) {
+        left = "cleared";
+    } else if(is_guardian_floor(floor)) {
+        left = `the guardian of the ${get_stratum(floor).id.toLowerCase()}`;
+    } else {
+        const fights = get_floor_fights(floor);
+        left = `${Math.max(0, fights - dungeon_state.fights)} / ${fights}`;
+    }
+    enemy_count_div.children[0].children[1].innerText = left;
+    clear_count_div.children[0].children[0].innerText = `Floor [${floor}], deepest ever [${regression_state.dungeon_record || 0}]`;
+}
+
+function update_displayed_combat_location(location, {keep_tab = false} = {}) {
 
     document.documentElement.style.setProperty('--location_desc_tooltip_visibility', "visible");
     clear_action_div();
@@ -3483,7 +3937,7 @@ function update_displayed_combat_location(location) {
     enemy_count_div.style.display = "block";
     combat_div.style.display = "block";
 
-    if(!game_options.disable_combat_autoswitch) {
+    if(!game_options.disable_combat_autoswitch && !keep_tab) {
         combat_switch.click();
         combat_switch.classList.add("active_selection_button");
         inventory_switch.classList.remove("active_selection_button");
@@ -3496,14 +3950,18 @@ function update_displayed_combat_location(location) {
     document.documentElement.style.setProperty('--actions_div_top', getComputedStyle(document.body).getPropertyValue('--actions_div_top_combat'));
 
 
-    enemy_count_div.children[0].children[1].innerText = location.enemy_count - location.enemy_groups_killed % location.enemy_count + " / " + location.enemy_count;
-    clear_count_div.children[0].children[0].innerText = "Clears: [" + Math.floor(location.enemy_groups_killed / location.enemy_count) +"]";
+    if(location.is_dungeon) {
+        update_dungeon_counts();
+    } else {
+        enemy_count_div.children[0].children[1].innerText = location.enemy_count - location.enemy_groups_killed % location.enemy_count + " / " + location.enemy_count;
+        clear_count_div.children[0].children[0].innerText = "Clears: [" + Math.floor(location.enemy_groups_killed / location.enemy_count) +"]";
+    }
 
     action = create_location_choices({location: location, category: "travel", is_combat: true});
 
     action_div.append(...action);
 
-    location_name_span.innerText = current_location.name;
+    location_name_span.innerText = current_location.get_display_name?.() || current_location.name;
     if(current_location.types.length == 0) {
         document.documentElement.style.setProperty('--location_name_div_width', '390px');
     } else {
@@ -3523,6 +3981,10 @@ function update_displayed_combat_location(location) {
 }
 
 function update_location_kill_count(location) {
+    if(location.is_dungeon) {
+        update_dungeon_counts();
+        return;
+    }
     enemy_count_div.children[0].children[1].innerText = location.enemy_count - location.enemy_groups_killed % location.enemy_count + " / " + location.enemy_count;
     clear_count_div.children[0].children[0].innerText = "Clears: [" + Math.floor(location.enemy_groups_killed / location.enemy_count) +"]";
 }
@@ -4411,6 +4873,9 @@ function create_gathering_tooltip(location_activity) {
  * @returns 
  */
 function update_gathering_tooltip(activity) {
+    if(!activity.gained_resources) {
+        return; //not a gathering (e.g. exploring, whose menu entry also has a tooltip)
+    }
     let parent = document.querySelector(`[data-activity="${activity.activity_id}"]`);
     let gathering_tooltip;
     if(parent) {
@@ -5458,6 +5923,12 @@ function start_activity_display(current_activity) {
         action_div.insertBefore(time_info_div, action_div.children[2]);
     }
 
+    if(base_activity.tags?.exploring) {
+        const exploration_div = document.createElement("div");
+        exploration_div.id = "exploration_progress_div";
+        action_div.insertBefore(exploration_div, action_div.children[2]);
+    }
+
     start_activity_animation();
     update_displayed_ongoing_activity(current_activity);
 }
@@ -5473,6 +5944,13 @@ function update_displayed_ongoing_activity(current_activity) {
             time_info_div.innerText = `There's not enough time left to earn more, but ${character.name} might still learn something...`;
         } else {
             time_info_div.innerText = `Next earnings in: ${format_working_time(current_activity.gathering_time_needed - current_activity.gathering_time%current_activity.gathering_time_needed)}`;
+        }
+    }
+
+    if(base_activity.tags?.exploring) {
+        const exploration_div = document.getElementById("exploration_progress_div");
+        if(exploration_div) {
+            set_HTML(exploration_div, get_exploration_summary_html(current_location.id));
         }
     }
 
@@ -7494,12 +7972,25 @@ function create_limbo_destinations() {
     title.textContent = `Where you wake up (anchors: ${get_all_anchors().length}/${get_anchor_slots()})`;
     const intro = document.createElement("div");
     intro.id = "limbo_destination_intro";
-    intro.textContent = "The hourglass holds every moment you anchored. You may wake up at another of them, or on your very first day: "
-                        + "the sand turns once more, and everything you did here stays done."
-                        + (can_change ? "" : " (The sand has settled: in this limbo, you can't change where you wake up.)");
+    const available_origins = get_available_origins();
+    const has_anchors = get_all_anchors().length > 0;
+    const intro_parts = [];
+    if(has_anchors) {
+        intro_parts.push("The hourglass holds every moment you anchored. You may wake up at another of them, or on your very first day: "
+                        + "the sand turns once more, and everything you did here stays done.");
+    }
+    if(available_origins.length > 1) {
+        intro_parts.push(has_anchors ? "Your very first day can also begin elsewhere, in a place you remember from a past life."
+                                     : "Your very first day can begin elsewhere, in a place you remember from a past life.");
+    }
+    if(has_anchors && !can_change) {
+        intro_parts.push("(The sand has settled: in this limbo, you can't change where you wake up.)");
+    }
+    intro.textContent = intro_parts.join(" ");
     container.append(title, intro);
 
-    const add_row = ({text, details, is_current, spare_index}) => {
+    //waking up on the first day needs no new regression while that's already the destination, only the choice of where it begins
+    const add_row = ({text, details, is_current, spare_index, origin_id}) => {
         const row = document.createElement("div");
         row.classList.add("limbo_destination");
         row.classList.toggle("limbo_destination_current", is_current);
@@ -7518,8 +8009,10 @@ function create_limbo_destinations() {
             const wake_button = document.createElement("span");
             wake_button.classList.add("limbo_upgrade_buy", "limbo_destination_wake");
             wake_button.textContent = "Wake up here";
-            if(can_change) {
-                wake_button.addEventListener("click", () => window.change_wake_destination(spare_index));
+            if(origin_id && !regression_state.anchor) {
+                wake_button.addEventListener("click", () => window.choose_wake_origin(origin_id));
+            } else if(can_change) {
+                wake_button.addEventListener("click", () => origin_id ? window.choose_wake_origin(origin_id) : window.change_wake_destination(spare_index));
             } else {
                 wake_button.classList.add("limbo_button_disabled");
             }
@@ -7538,8 +8031,12 @@ function create_limbo_destinations() {
     };
 
     const describe = (anchor) => `${anchor.game_time}, character level ${anchor.character_level}, anchored in life ${(anchor.loop || 0) + 1}`;
-    add_row({text: "Your first awakening, in the village", details: "Everything starts over from the very first day",
-             is_current: !regression_state.anchor, spare_index: null});
+    //other cradles (docs/world.md, W6, data/origins.js)
+    const wake_origin = get_wake_origin();
+    available_origins.forEach(origin => {
+        add_row({text: `Your first awakening, ${translate(origin.name)}`, details: translate(origin.description),
+                 is_current: !regression_state.anchor && origin.id === wake_origin.id, spare_index: null, origin_id: origin.id});
+    });
     if(regression_state.anchor) {
         add_row({text: `Anchor: ${locations[regression_state.anchor.location_id]?.name || regression_state.anchor.location_id}`,
                  details: describe(regression_state.anchor), is_current: true, spare_index: null});
@@ -7832,6 +8329,7 @@ function create_limbo_history() {
                         + (entry.avenged ? ` (avenged in life ${entry.avenged})` : (regression_state.nemesis?.life === entry.life ? " (not avenged yet)" : ""));
         }
         details.textContent = `Soul class ${entry.soul_class} | ${entry.wounds} wound${entry.wounds === 1 ? "" : "s"}`
+                            + (entry.origin && origins[entry.origin] ? ` | Began ${translate(origins[entry.origin].name)}` : "")
                             + (entry.calling ? ` | Calling: ${entry.calling} (+${entry.skill_levels[entry.calling]} levels)` : "")
                             + (entry.resonance ? ` | Resonated with life ${entry.resonance.life} (${entry.resonance.category})` : "")
                             + (entry.challenges.length ? ` | Challenges: ${entry.challenges.map(id => translate(loop_challenges[id]?.name || id)).join(", ")}` : "")
@@ -8225,7 +8723,7 @@ function update_limbo_screen() {
                                 : "Wake up";
     wake_button.addEventListener("click", () => window.leave_limbo());
 
-    const destinations = get_all_anchors().length > 0 ? [create_limbo_destinations()] : [];
+    const destinations = get_all_anchors().length > 0 || get_available_origins().length > 1 ? [create_limbo_destinations()] : [];
     const chronicle = create_limbo_chronicle();
     panel.append(title, intro, status, create_limbo_history(), create_limbo_memories(), upgrade_list, attribute_list, create_limbo_omens(), challenge_list, 
                  create_limbo_imprints(), create_limbo_resonance(), ...(chronicle ? [chronicle] : []), ...destinations, wake_button);
@@ -8737,6 +9235,8 @@ export {
     update_export_button_tooltip,
     update_displayed_reputation,
     update_displayed_guilds,
+    update_displayed_atlas,
+    update_displayed_passage_departures,
     update_displayed_contracts,
     hide_loading_screen, set_loading_screen_versions, set_loading_screen_errors_warning, 
     set_loading_screen_progress, hide_loading_text, show_play_button, set_loading_screen_warnings_warning, set_play_button_text,

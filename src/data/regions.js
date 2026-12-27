@@ -1,0 +1,154 @@
+"use strict";
+
+import { region_modules } from "./regions/index.js";
+
+/*
+    regions of the atlas (docs/world.md, W1): every place of the world belongs to one
+
+    a safe place names its region (SafeLocation's region); a combat zone or a challenge belongs to the region of its
+    parent location, unless it names one of its own (see get_location_region_id())
+
+    a region is not a market region: only settlements have a reputation and market rules (market_region, get_location_region()
+    in data/locations.js); a region of the atlas only groups places
+
+    id: key of regions
+    name, description: translation keys
+    classes: {from, to}, monster class ids; the creatures of the region's combat zones (not its challenges) must be inside them
+    hub: id of the safe place of the region that the atlas measures travel times to
+    first_visit_souls: the first visit of the region in all lives gives config.region_first_visit_soul_multiplier × the highest soul
+        value of its creatures (regression_state.visited_regions); off for the regions of the world as it was before W1, whose
+        first clears already pay
+    achievements: ids of its achievements, which the atlas counts
+
+    the atlas (journal) lists the regions the hero is in, has visited in any life (regression_state.visited_regions), has heard of
+    (rewards.rumours, regression_state.region_rumours) or has a place unlocked in
+*/
+
+class Region {
+    constructor({id, name, description, classes, hub, first_visit_souls = false, achievements = [], charted_memory = null, charted_achievement = null}) {
+        this.id = id;
+        //the achievement given with the charted memory (docs/world.md, W5)
+        this.charted_achievement = charted_achievement;
+        //exploration (docs/world.md, W2): the memory given once every discovery of the region is charted; with it, arriving at one of its
+        //places finds there at once what was charted (main.js, find_charted_discoveries())
+        this.charted_memory = charted_memory;
+        this.name = name;
+        this.description = description;
+        this.classes = classes;
+        this.hub = hub;
+        this.first_visit_souls = first_visit_souls;
+        this.achievements = achievements; //ids of the region's achievements, counted in the atlas
+    }
+}
+
+const regions = {};
+
+//the world as it was before W1, in eleven regions
+regions["Village"] = new Region({
+    charted_memory: "Charted village",
+    name: "region village name",
+    description: "region village desc",
+    classes: {from: "F", to: "D"},
+    hub: "Village",
+});
+regions["Caves"] = new Region({
+    charted_memory: "Charted caves",
+    name: "region caves name",
+    description: "region caves desc",
+    classes: {from: "F", to: "B"},
+    hub: "Nearby cave",
+});
+regions["Mountains"] = new Region({
+    charted_memory: "Charted mountains",
+    name: "region mountains name",
+    description: "region mountains desc",
+    classes: {from: "E", to: "S"},
+    hub: "Mountain camp",
+});
+regions["Forest road"] = new Region({
+    charted_memory: "Charted forest road",
+    name: "region forest road name",
+    description: "region forest road desc",
+    classes: {from: "F", to: "B"},
+    hub: "Forest road",
+});
+regions["Town"] = new Region({
+    name: "region town name",
+    description: "region town desc",
+    classes: {from: "D", to: "C"},
+    hub: "Town square",
+});
+regions["Slums"] = new Region({
+    charted_memory: "Charted slums",
+    name: "region slums name",
+    description: "region slums desc",
+    classes: {from: "F", to: "D"},
+    hub: "Slums",
+});
+regions["River"] = new Region({
+    name: "region river name",
+    description: "region river desc",
+    classes: {from: "C", to: "B"},
+    hub: "Riverbank",
+});
+regions["Swamp"] = new Region({
+    name: "region swamp name",
+    description: "region swamp desc",
+    classes: {from: "A", to: "A"},
+    hub: "Swampland tribe",
+});
+regions["Motherwood"] = new Region({
+    charted_memory: "Charted Motherwood",
+    name: "region motherwood name",
+    description: "region motherwood desc",
+    classes: {from: "D", to: "S"},
+    hub: "Motherwood",
+});
+regions["Starfall crater"] = new Region({
+    name: "region starfall crater name",
+    description: "region starfall crater desc",
+    classes: {from: "A", to: "S"},
+    hub: "Starfall crater",
+});
+regions["Hollow of ages"] = new Region({
+    name: "region hollow of ages name",
+    description: "region hollow of ages desc",
+    classes: {from: "S", to: "S"},
+    hub: "Hollow of ages",
+});
+
+//the Undercroft (docs/world.md, W4): a hundred floors under the town, from F to S; its hub is its landing camp
+regions["Undercroft"] = new Region({
+    name: "region undercroft name",
+    description: "region undercroft desc",
+    classes: {from: "F", to: "S"},
+    hub: "Undercroft landing",
+    achievements: ["Delver", "Deep delver", "Abyss walker", "Heart of the Undercroft"],
+});
+
+//the regions added from W5 on, each in its own module (data/regions/index.js)
+region_modules.forEach(module => {
+    if(module.region) {
+        regions[module.region.id] = new Region(module.region);
+    }
+});
+
+Object.keys(regions).forEach(region_id => {
+    regions[region_id].id = region_id;
+});
+
+/**
+ * @param {Object} location a location object (not an id)
+ * @returns {String|undefined} id of the region it belongs to: its own, or that of its parent location (combat zones and challenges)
+ */
+function get_location_region_id(location) {
+    for(let depth = 0; location && depth < 5; depth++) {
+        if(location.region) {
+            return location.region;
+        }
+        location = location.parent_location;
+    }
+    return undefined;
+}
+
+export { Region, regions, get_location_region_id };

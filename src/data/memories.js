@@ -1,5 +1,7 @@
 "use strict";
 
+import { region_modules } from "./regions/index.js";
+
 /*
     memories: knowledge the hero keeps through regressions (see regression.js), unlike flags, which belong to the world of one loop
 
@@ -37,6 +39,21 @@ memories["Guard's drills"] = new Memory({
     //from the village guard's "teach" textline; "drills" goes straight to the sparring
     name: "memory guard drills name",
     description: "memory guard drills desc",
+});
+
+memories["The elder's first flock"] = new Memory({
+    //from the village elder's "amulet" textline; "amulet remember" lets the hero ask for the horn long before the village trusts them that much
+    name: "memory elder flock name",
+    description: "memory elder flock desc",
+});
+
+//exploration (docs/world.md, W2): every secret of a region charted (data/regions.js, charted_memory)
+[["Charted village", "village"], ["Charted caves", "caves"], ["Charted mountains", "mountains"], ["Charted forest road", "forest road"],
+ ["Charted slums", "slums"], ["Charted Motherwood", "motherwood"]].forEach(([id, key]) => {
+    memories[id] = new Memory({
+        name: `memory charted ${key} name`,
+        description: `memory charted ${key} desc`,
+    });
 });
 
 memories["The boar problem"] = new Memory({
@@ -142,11 +159,21 @@ memories["The first weaver"] = new Memory({
     description: "memory first weaver desc",
 });
 
+memories["Undercroft landings"] = new Memory({
+    //from the first landing of the Undercroft reached (docs/world.md, W4); a later life knows the way down to the landing ten floors above
+    //the deepest floor ever cleared (get_remembered_landing() in dungeon.js)
+    name: "memory undercroft landings name",
+    description: "memory undercroft landings desc",
+});
+
 memories["Market rushes"] = new Memory({
     //the weekly rushes (data/market_demand.js) come from the date, so they're the same in every loop; the limbo's chronicle lists the next ones
     name: "memory market rushes name",
     description: "memory market rushes desc",
 });
+
+//the memories of the regions added from W5 on (data/regions/index.js)
+region_modules.forEach(module => module.memories?.({memories, Memory}));
 
 Object.keys(memories).forEach(memory_id => {
     memories[memory_id].id = memory_id;

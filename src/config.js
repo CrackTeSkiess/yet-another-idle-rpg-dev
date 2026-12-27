@@ -51,6 +51,7 @@ const config = {
     soul_first_kill_multiplier: 5, //bonus for the first kill of an enemy type ever, as a multiplier of its soul value
     soul_first_clear_multiplier: 20, //bonus for the first clear of a combat zone ever (story fights included), as a multiplier of the highest soul value among its enemies
     guardian_soul_multiplier: 100, //the same for zone guardians (classes C to S, data/locations.js), whose zones set it as their first_clear_soul_multiplier
+    region_first_visit_soul_multiplier: 50, //the first visit of a region of the atlas in all lives (data/regions.js, regions with first_visit_souls), as a multiplier of the highest soul value among its creatures
     bestiarist_studied_kinds: 50, //kinds of creatures studied (50 kills each, bestiary_knowledge.js) for the achievement "Bestiarist"
     bestiary_min_per_class: 10, //the verifier wants at least this many farmable bestiary creatures in each monster class (docs/bestiary.md)
     weakness_damage_multiplier: 1.25, //the hero's hits of a kind a creature is weak to (enemy_weaknesses.js, docs/bestiary.md B7)
@@ -124,6 +125,30 @@ const config = {
     //adventurers' guild (data/guilds.js, contracts.js): guild xp for the exam to rank r is guild_rank_base_xp × xp_scaling^(r - 1)
     guild_rank_base_xp: 100,
     guild_registration_fee: 5000, //5 silver (money is in wood coins: 10 per copper, 1000 per silver); free with the memory "Guild exams"
+    //exploration (docs/world.md, W2, exploration.js): effort a minute is 1 × the Exploration skill × Wanderlust (its travel coefficient
+    //inverted) × these when they apply; the dark (a dark place, or the night outside) is lightened by Night vision, up to no penalty at its max level
+    exploration_dark_multiplier: 0.5,
+    exploration_rain_multiplier: 0.8,
+    charted_effort_share: 0.25, //a discovery found in an earlier life (or charted by a book) costs this share of its effort
+    cartographer_discoveries: 15, //discoveries charted for the achievement "Cartographer"
+    //waystones (docs/world.md, W3, data/waystones.js): attuning one asks for a soul of this class; "Waystep" goes between two attuned
+    //stones in waystep_minutes, for waystep_mana_cost mana once awakened, or for a "Waystone shard"
+    waystone_soul_class: "C",
+    waystep_mana_cost: 40,
+    waystep_minutes: 5,
+    seasoned_traveller_passages: 10, //passages taken in all lives for the achievement "Seasoned traveller"
+    //tides at Brinemouth (docs/world.md, W5, tides.js): a cycle of high and low water, of which low water is the first share
+    tide_cycle_minutes: 745,
+    tide_low_share: 0.35,
+    //the Undercroft (docs/world.md, W4, data/dungeon.js)
+    dungeon_floor_fights: 15, //fights that clear a floor (a guardian's floor: the guardian alone)
+    dungeon_group_size: [1, 3], //enemies in a fight, from the floor's pool
+    dungeon_denizen_weight: 1.5, //weight of the stratum's denizen in a floor's pool (an echo of the floor's rank weighs about 1)
+    dungeon_descend_minutes: 5, //time to take the stairs down to the next floor
+    dungeon_chest_gems: 3, //gems of the stratum's class in a landing's chest
+    village_garden_herbalism_level: 20, //a herbalist this skilled gets the Village garden without its reputation (data/garden.js, docs/world.md, W1)
+    guard_respect_combat_level: 20, //the village guard's "hi" line, for a fighter this skilled, at Village reputation 50 instead of 200 (W1)
+    guild_reinstatement_fee_per_rank: 4000, //a guild reinstates a member who remembers its exams at their highest past rank for this × the rank index (docs/world.md, W1)
     guild_registration_level: 5,
     guild_contract_slots: 3, //contracts held at once, +1 for each of the guild's contract_slot_ranks reached
     guild_board_offers: 4, //offers on the guild's board, +1 per rank
@@ -145,7 +170,7 @@ const config = {
     mana_regen_percent: 0.5, //% of the max mana regenerated each minute once awakened
     awakened_mana_regen: 1.3, //flat mana regenerated each minute once awakened (in combat too: about one action a minute)
     meditation_mana_multiplier: 6, //mana regeneration while meditating
-    mana_rich_locations: ["Nearby cave"], //where meditating doubles that again (the wolf rats' magical energy)
+    mana_rich_locations: ["Nearby cave", "Canyon shrine"], //where meditating doubles that again (the wolf rats' magical energy; the shrine found by exploring, docs/world.md W2)
     sleeping_mana_multiplier: 3, //mana regeneration while sleeping
     meditation_mana_regen_per_level: 0.03, //flat mana per minute per level of Meditation, once awakened
     enemy_magic_resistance_share: 0.15, //magic resistance of an enemy without its own value: this share of its defense
@@ -169,6 +194,9 @@ const config = {
     awakening_fee: 5000, //5 silver paid to the magus for the awakening, as much as registering at the Adventurers' guild
     novice_grimoire_price: 1000, //1 silver for the magus's "Novice's grimoire" (teaches Clarity)
     awakening_meditation_level: 5, //Meditation needed for the test in the circle
+    //the early awakening of Stillpeak cloister (docs/world.md, W6, data/regions/stillpeak.js): a harder test, a smaller offering
+    cloister_vigil_meditation_level: 10, //Meditation needed to sit the abbot's vigil through
+    cloister_awakening_fee: 3000, //3 silver offered to the cloister
 };
 
 

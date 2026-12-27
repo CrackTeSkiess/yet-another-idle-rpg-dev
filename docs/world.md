@@ -1,0 +1,1004 @@
+# World: plan
+
+The goal is a world too big for one life.
+
+Lives are not identical. What a life keeps lets the next one skip the zones, quests and schools it has outgrown. But past
+the early classes, every life ends at the same frontier. From the ninth life on, the hero reaches it in 15 to 18 hours of a
+60-hour life, and spends the rest in the same thirteen A and S zones, until the S soul, some 45 lives later.
+
+This plan has three aims:
+
+- make the world several times larger, so that the 45 hours of each life at the frontier are spread over many regions;
+- make each life a different journey, chosen from what it inherits: its stats, gear, skills, schools and memories;
+- give the world a depth that outlasts regressions.
+
+It puts most of the new content where the hours go, at classes B to S.
+
+Rules for every phase:
+
+- **The world replays the same way in every loop.** The regression is built on it: world events are foreseen, memories
+  shorten what was learned, and anchors return to a moment. Variety comes from the size of the world and from the hero's
+  choices, never from random seeds.
+- **No class above S.** The new regions sit in the classes F to S and their sub-tiers. A creature keeps to its stat band
+  (`docs/bestiary.md`), and drops the materials of its class (`docs/materials.md`).
+- **Original content.** Places, peoples and creatures are original, or come from old folklore, written in the game's own words.
+- **A region's content lives in its own file.** `src/data/regions/<id>.js` holds its places, NPCs, traders and dialogues. Its
+  creatures go in `src/data/bestiary/<id>.js`. The core files register what each one exports, so no module imports the core
+  file that imports it.
+- **The usual checks.** New text keys go in `locales/english.js`. The verifier checks every new id and reference. Each phase
+  gets one headless test, then a run of the whole suite. Each visible change gets one changelog line, spoilers wrapped.
+
+## What exists
+
+| | Now |
+|---|---|
+| Locations | 110: 42 safe places, 44 combat zones, 24 challenges (story fights, exams, guardians) |
+| Settlements with traders | 3: the Village, the Town (square, districts, slums, farms), the Swampland tribe |
+| Market and reputation regions | 4: Village, Slums, Town, Swamp |
+| Traders, NPCs, quests, world events | 14, 36, 20, 11 |
+| Bestiary | 84 creatures, 12 per class |
+| Crafting stations | Village (1), Swampland tribe (2), Mages' workshop (2), Artisans' quarter (3), Townhouse workshop (4), Overgrown workshop (5–6), Timeless forge (7) |
+
+**The geography.** Five branches leave the Village:
+
+- the caves, and through them the mountains (Mountain camp: classes D to S);
+- the forest road, to the Town, the canyon, the lake, then the Motherwood and its two hubs (Starfall crater, Hollow of ages);
+- the river, down to the lake beach, the waterfall and the swamp.
+
+At one game minute per second, the farthest place (the Swampland tribe) is about 42 game hours away. That is 42 real minutes.
+The Hollow of ages is under 10 game hours away.
+
+**What a later life keeps:**
+
+- skills, known spells, books, stances, achievements and the bestiary;
+- the soul upgrades: attributes (flat stats), "Sharpened soul" and the others, "Soulbound" purse, chest, gear, deeds and pocket,
+  imprinted items, the level share;
+- memories, which cut the NPC chains short: the elder, the craftsman, the guard, the farm, the swamp chief, the fate reading,
+  the guild exams and the mages' trials;
+- "Remembered paths" (soul class C), which keeps every place found, so the clears that open zones aren't needed again.
+
+What it loses is the world: reputation, guild rank, quest flags, money and the carried items (unless Soulbound), and the
+places found (without "Remembered paths").
+
+**The time.** The soul model (`balance_report()`, default assumptions) shortens each life's climb with what it keeps: ×0.92 per
+loop and the upgrades, down to about ×0.15.
+
+| Life | To farm C | To farm A | To farm S | Soul class at the end |
+|---|---|---|---|---|
+| 1 | 18 h | 60 h | 100 h | C |
+| 3 | 8 h | 28 h | 47 h | B |
+| 9 | 3 h | 11 h | 18 h | A |
+| 21 to 53 | under 3 h | about 9 h | about 15 h | A (S at life 53, 3180 h) |
+
+- **The early road is skipped.** The F to C climb takes about 190 hours over all 53 lives.
+- **The frontier is where the hours go.** From the ninth life, about 45 of each life's 60 hours pass at the A–S frontier. That
+  comes to about 2000 hours in the same thirteen A and S zones of five hubs: the Eyrie, Starfall crater, Hollow of ages, Miasma
+  meadow and Wyrm's roost.
+- **A 60-hour loop lasts about 150 game days**, from 1 April (summer) to the end of August (autumn). Winter starts on day 183, so
+  it's only reached in long loops or from an anchor. All eleven world events fall between 3 and 22 April.
+
+**Unused.** The Town's "Dungeon entrance" is an empty place from upstream. Heat resistance is a skill that nothing uses.
+
+## Goals
+
+1. **A world bigger than a life.** At the A–S stage, one loop should reach about a third of the world. Neighbouring regions
+   are one to three game days apart (24 to 72 real minutes); far ones are a week or more.
+2. **Different lives.** Each life chooses where to spend its hours:
+   - several regions of each class are open at once;
+   - a life skips what it has outgrown and goes straight where its inherited power lets it;
+   - fresh loops can start from other places ("Other cradles");
+   - events are spread over the whole 150 days of a loop.
+
+   So each life is planned: where to go, when, and what to leave aside.
+3. **Depth that persists.** A deep dungeon whose record survives regressions. Exploration whose knowledge is kept as memories.
+   A first visit to a region pays souls once in all lives.
+4. **Breadth where the hours are.** Most new zones and creatures are at classes B to S.
+
+| | Now | After the plan |
+|---|---|---|
+| Regions (atlas) | none (4 market regions) | 25: the 11 existing groups named, 14 new |
+| Settlements with traders | 3 | 16 |
+| Locations | 110 | about 310, plus the Undercroft's 100 floors in one place |
+| Combat zones | 44 | about 150 |
+| Bestiary | 84 (12 per class) | about 210 (F 18, E 24, D 24, C 30, B 36, A 39, S 39) |
+| Traders / NPCs | 14 / 36 | about 45 / 110 |
+| World events | 11, all in April | about 30, from April to winter |
+| Crafting stations of tier 7 | 1 | 2 |
+
+## Decisions (recommended)
+
+1. **Regions are data.** `src/data/regions.js` defines `regions[id] = new Region({...})`. Every location gets an explicit
+   `region`, and `get_location_region()` keeps its role for markets and reputation. A region and a market region are two
+   things:
+   - every place belongs to a region of the atlas;
+   - only settlements have a reputation and market rules.
+2. **Travel times grow with the map.**
+   - Within a region, places are minutes to hours apart, as now. Between regions, it's days.
+   - Ships, caravans and flights run on fixed timetables (the world is deterministic) and charge a fare.
+   - Waystones, late in the game, make the far regions reachable in minutes, for mana or a shard.
+   - Travel stays idle time, shortened by Wanderlust.
+3. **Places are found, not listed.** Hidden places, resources and secrets come from exploring: an activity that takes time
+   and skill. Where things are is a memory ("charted"), kept by regressions, so a later life finds a known place at a
+   fraction of the cost. "Remembered paths" keeps what exploring unlocked, like any other unlocked place.
+4. **Every new region has:**
+   - a settlement (an inn, traders, a guild branch's board, a crafting station of its tier, a property);
+   - 4 to 7 combat zones over its class range, and a guardian if it reaches class C;
+   - 4 to 6 hidden places found by exploring (W2): a secret zone, a hermit, a shrine, a cache;
+   - 2 to 4 gathering resources and 1 to 3 world events;
+   - a reputation with tiers and its market rules;
+   - 8 to 12 creatures of its own, one memory, and two achievements ("Charted …", "… guardian") with titles;
+   - one mechanical twist, so it isn't the same zones with new names (see "Regions").
+5. **Gates are varied.** Each region asks for one to three things among:
+   - a soul class, a guild rank or a reputation;
+   - an item (a passage, climbing gear, a warm coat, a water-breathing draught);
+   - a skill level (Climbing, Swimming, Cold resistance, Heat resistance);
+   - a quest or a memory.
+
+   Two or three regions of each class are open at once, so the order is the player's choice.
+6. **A later life skips what it has outgrown.**
+   - **Every gate has a way that a later life meets from what it keeps:** a skill, the soul class, a memory, a book, Soulbound
+     or imprinted gear, a soul upgrade. A gate on the world alone (a reputation, a guild rank, zone clears, a quest flag) always
+     has such an alternative, so no life must replay a chain to get somewhere.
+   - **A region is entered when the hero is ready, not after its story.** Its quests and its NPCs' chains give rewards and
+     reputation, but none of them is the only door, and each long chain has a memory that cuts it short, like the elder's.
+   - **Skipping loses nothing.** The first-visit souls, the first clears, the guardian and the charted secrets wait for
+     whichever life comes.
+   - **Inherited power opens what a first life can't.** About a third of the hidden places (W2) are in lower regions, behind a
+     high skill or a soul class: an old well that leads to a flooded vault at Swimming 40, a ledge at Climbing 45, a sealed
+     shrine at Strength of mind 30. A strong hero going back through an old region finds something new there.
+7. **Regions feed callings and schools.** Each region trains some skill categories more than others (the categories a
+   resonance reads), and teaches the later spells of one or two schools:
+
+   | Region | Categories it trains most | School |
+   |---|---|---|
+   | Brinemouth, the Saltmarsh coast | Gathering (fishing), Activity (swimming), Character (haggling) | — |
+   | Duneveil | Environmental (Heat resistance), Character (Breathing, Persistence) | Elementalism (fire) |
+   | The Scattered isles | Activity (swimming, climbing), Gathering (fishing) | Warding (Tidebreath) |
+   | Frostmarch | Environmental (Cold resistance), Weapon | Elementalism (frost) |
+   | The Gloamwood, Mirefen | Environmental (Strength of mind), Character (Poison resistance, Medicine), Crafting (alchemy) | Mending |
+   | The Underdeep | Environmental (Strength of mind, Scrambling), Gathering (mining) | Warding (Mind ward) |
+   | The Cinder reaches | Crafting (smelting, forging), Environmental (Heat resistance) | Elementalism (fire) |
+   | Skyreach | Activity (climbing, Equilibrium), Character (Breathing) | Elementalism (lightning) |
+   | The Unwound lands | Magic | Chronomancy |
+
+   A life planned around a calling (with a resonance) or a school picks its regions. A life that leaves a school aside can
+   still go there, but has nothing to learn from its teachers.
+8. **The calendar fills the loop.** New world events are spread from April to winter, mostly in the regions far from the
+   Village. Seasonal places (a lake that freezes in winter, a desert bloom after the autumn rains) reward long loops and late anchors.
+9. **The interface stays readable.** No place lists more than about eight exits: a region's hub leads to its sub-areas. Fast
+   travel and the atlas group places by region.
+10. **Balance after each region.**
+   - Souls decay per kind of creature, so more kinds per class make souls come faster. Re-tune the thresholds after each
+     region phase, to keep the S soul at about 3200 hours.
+   - The soul model gains a `travel_hours` assumption: the hours a loop spends reaching its frontier.
+   - The combat model takes the new creatures into each class's median.
+11. **What this plan leaves out:** mounts, procedural or random regions, classes above S, settlements the player builds,
+   and naval combat.
+
+## Regions
+
+The existing places are grouped into eleven named regions in W1, with no change to them: the Village, the caves, the
+mountains, the forest road, the Town, the slums, the river, the swamp, the Motherwood, Starfall crater and the Hollow of
+ages. The fourteen new regions:
+
+| Region | Classes | Reached from | Travel | Gate | Settlement | Twist |
+|---|---|---|---|---|---|---|
+| The Kingsway | E–D | Town outskirts | 1 day | a toll (waived at Town reputation 300) | Crossroads inn | road toll, an inn's rented bed, highwaymen |
+| Brinemouth | D–C | the Kingsway | 1 day | none | the port city | ships, tides, imports and exports |
+| The Saltmarsh coast | C | Brinemouth, Gullhaven | 1 day | none | Gullhaven (origin) | zones open at low tide only |
+| Gullhaven (origin) | F–E | the coast | — | memory | fishing hamlet | another start for a fresh loop |
+| Stillpeak cloister (origin) | F–E | Mountain path | 1 day | memory, or Climbing 10 | the cloister | another start; meditation, early magic |
+| Duneveil | C–B | Town farms | 2 days | a desert guide (a quest), Heat resistance 15, or the memory "The desert road" | Mirage well (oasis town) | heat, sandstorms, cold nights, a buried city |
+| The Scattered isles | B–A | Brinemouth, by ship | 2–3 days | a passage (the fare) | Shellharbour | underwater zones, storms, island hopping |
+| Frostmarch | B–A | Mountain camp, over the High pass | 2 days | a warm coat or Cold resistance 15; the north road opens after 3 clears of the High pass, or with the memory "The north road" | Rimehold (fort town) | cold, frozen places, a winter-only crossing, migrating herds |
+| The Gloamwood | B–A | the Motherwood | 1 day | follow the wisps at night, Strength of mind 10 | the Thorn court (fey) | endless dusk, illusions, bargains, the wild hunt |
+| Mirefen | A | the Sunken grove | 1 day | the bog witch's punt (Swamp reputation 1000), or Poison resistance 25 | the bog witch's stilt-house | leeches, rot, a drowned keep |
+| The Underdeep | B–S | the Mysterious depths' second gate | 1 day down | the gate's test (was M8) | Glimmerhold (the lantern-keepers) | no daylight, crystal mining, eldritch depths |
+| The Cinder reaches | A–S | Starfall crater | 2 days | Heat resistance 20, or soul class A | the Ember forge (smiths' enclave) | ash and heat, eruptions, a second tier 7 forge |
+| Skyreach | A–S | the Eyrie, by griffon flight | half a day | a flight (guild rank A and the fare), or the Wind stair (Climbing 40) | the Windward abbey | flights at dawn, gales, falls |
+| The Unwound lands | S | the Hollow of ages | 2 days | the memory "The first weaver", soul class A | the Still hour (a village stuck in one hour) | broken time; where the cracked hourglass was cast |
+
+Plus **the Undercroft**: a deep dungeon of 100 floors under the Town (F to S), at the old "Dungeon entrance".
+
+### The Kingsway (E–D)
+
+The high road from the Town to the coast. It's the first long walk: a day out to the Crossroads inn, a day on to Brinemouth.
+
+- **Safe:** Crossroads inn (a rented bed, a pedlar, the innkeeper's rumours), Toll bridge (a fee, or a Town reputation that
+  waives it), Warden's fort (the road warden's bounties, a guild board).
+- **Zones:**
+  - Highwaymen's copse (E, human), Old quarry (E–D: stone, iron, quarry beasts);
+  - Barrowfield, an old battlefield of the restless dead (D, undead), Reedmere ford (D, aquatic);
+  - Burned farmstead (D: only after the "Raiders on the road" event ends badly).
+- **Fight:** the highwayman captain (a story fight, D).
+- **Event:** "Raiders on the road" (a date in May). Clearing the copse first means it ends "the road held"; otherwise it ends
+  "the road burned".
+
+### Brinemouth (D–C)
+
+The second city, a harbour at the river's mouth.
+
+- **Safe:** Harbour, Fish market, Shipwrights' yard (passages), Lighthouse point, Old town (the guild branch, a temple of the
+  tides with an altar), Sailors' rest (inn), Harbour loft (a property, with a tier 4 dockside forge to buy as an upgrade).
+- **Zones:** Brinemouth sewers (D), Drowned quarter (C: flooded streets, drowned dead), Smugglers' caves (C, human),
+  Lighthouse rocks (C, birds).
+- **Twists:**
+  - **Tides:** some coastal zones open at low tide only, on a fixed table, so the same in every loop (done with a `tide` condition, see "Done (W5)").
+  - **Imports and exports:** goods bought cheap here sell high inland, and back. These are new trade goods with
+    `market_demand` rules.
+  - **Passages** to the Scattered isles, to Gullhaven, and along the coast.
+- **Event:** "The regatta" (June: contests like the summer fair's).
+
+### The Saltmarsh coast (C) and Gullhaven (F–E, an origin)
+
+- **Coast zones:** Tide pools (C, low tide), Gull cliffs (C, birds), Wreck cove (C, aquatic and human), Kelp shallows (C+,
+  wet). Gathering: salt flats (salt), driftwood, a seaweed harvest.
+- **Gullhaven:** a fishing hamlet. As an origin (see "Other cradles") it gets the early content a start needs: the
+  net-mender who takes the hero in, a first weapon, four F–E zones (Crab beach, Gull rocks, the Smugglers' cellar, Seal
+  skerry) and a few small quests.
+- **Guardian:** "the Old Shellback" (C+, a vast crab), five clears of the Kelp shallows.
+
+### Stillpeak cloister (F–E, an origin)
+
+- **Safe:** a monastery on the heights above the Mountain path, reached by a climb.
+- **Zones:** four F–E zones (Goat trails, Hare fields, the Wolf pass, the Ice cellar).
+- **Teachings:** meditation, Strength of mind and Mana control.
+- **The abbot:** opens an early way to the awakening, for a fee and a long sitting, as an alternative to the magus.
+- **The road down:** leads to the Mountain camp once the hero is strong enough.
+
+### Duneveil (C–B)
+
+A desert south of the Town farms.
+
+- **Safe:** Mirage well (the oasis town: a spice merchant, a glassblower, water-sellers, the guild board), the caravanserai
+  (inn).
+- **Zones:**
+  - Red dunes (C, scorching 1), Scorpion rocks (C+);
+  - the Sandsea (B, scorching 2, sandstorms);
+  - the Buried city in three parts: Gate, Halls, Sunken palace (B to B+, undead and constructs; the palace with
+    `resets_progress_on_leave`).
+- **Gathering:** the Salt pan, the Glass flats (sand for glassmaking).
+- **Twists:**
+  - **Heat:** a new location type, "scorching", gives Heat resistance a use.
+  - **Sandstorms:** a regional weather, so the region's weather reads its own climate. During a storm, the Sandsea's
+    spawns change and gathering slows.
+  - **Cold nights:** a wide day–night temperature range.
+- **Guardian:** "the Sun-eaten king" (B+), in the Sunken palace.
+- **Events:** "The great caravan" (July, rare goods); "The autumn rains" (October, the desert blooms: herbs found nowhere else).
+
+### The Scattered isles (B–A)
+
+Reached by ship from Brinemouth (two sailings a week, 2–3 days).
+
+- **Safe:** Shellharbour on Turtleback isle (hub: fishers, a pearl trader).
+- **Zones:**
+  - Turtleback shallows (B), the Coral shelf (B+, underwater);
+  - Thunderhead isle (A, always stormy: lightning creatures), Wrecker's atoll (A, pirates);
+  - the Sunken temple (A+, underwater, three parts).
+- **Twists:**
+  - **Underwater zones:** a new location type, "submerged", drains health quickly unless the hero has a water-breathing effect.
+    That comes from a new draught brewed from kelp and pearl, or from a Warding spell, "Tidebreath".
+  - **Island hopping:** small boats between the isles, on timetables.
+- **Guardian:** "the Maw" (A+), a whirlpool beast.
+- **Event:** "The pearl moon" (a full moon in August: pearls in the shallows).
+
+### Frostmarch (B–A)
+
+North over the High pass.
+
+- **Safe:** Rimehold (a fort town of the marches: a furrier, an ice-fisher, a smith, the march-warden's bounties).
+- **Zones:**
+  - the Glacier tongue (B, frozen 1), the Ice caves (B+, frozen 2, dark);
+  - the Tundra (A: the herds move with the seasons, as spawn entries with `season` conditions);
+  - the Aurora fields (A, at night only), the Barrow of the old kings (A, undead).
+- **Twists:**
+  - **Cold:** a new location type, "frozen", read against Cold resistance and the cold status. A warm coat counts.
+  - **The Frozen lake:** crossable in winter only. It leads to an island with a hermit and a hidden zone, so it rewards long
+    loops and winter anchors.
+- **Guardian:** "the Frostback" (A+), a giant ice-shelled beast.
+- **Events:** "The long night" (winter: the aurora creatures come out); "The thaw" (spring: floods close the lower zones).
+
+### The Gloamwood (B–A)
+
+A forest of endless dusk beyond the Motherwood. It's reached by following the wisps at night: an `hours` condition and a
+Strength of mind level.
+
+- **Safe:** the Thorn court, where the fey trade in favours and riddles (bargains in dialogue: a price in health, mana,
+  souls or a day's time for a boon).
+- **Zones:** the Wisp-lit path (B), the Hollow oaks (B), the Mirror pools (B+, illusions), the Moonlit glade (A, full moon).
+- **Twists:**
+  - **Illusions:** a new location type, "bewildering", read against Strength of mind, with "unnatural" creatures.
+  - **The wild hunt:** an event (September) that sends the hero running or fighting. Its outcome changes the court's mood
+    for the rest of the loop.
+- **Guardian:** "the Lantern widow" (A+, a spirit).
+
+### Mirefen (A)
+
+The deep bog beyond the Sunken grove.
+
+- **Safe:** the bog witch's stilt-house: an alchemist with rare reagents and a tier 6 alchemy station.
+- **Zones:** the Leech fields (A, drains), the Wisp marsh (A, night), the Drowned keep (A to A+, undead, three parts).
+- **Gathering:** peat cuttings, bog iron.
+- **Guardian:** "the Mire-mother" (A+).
+- **Event:** "The rot bloom" (August: the miasma spreads, and the Sunken grove is closed for three days).
+
+### The Underdeep (B–S)
+
+This takes the place of M8 (`docs/magic.md`). The Mysterious depths' second gate, opened by the test M8 planned, leads to a
+whole underground world.
+
+- **Safe:** Glimmerhold (the lantern-keepers' town: deep traders, a crystal cutter, their reputation, an inn).
+- **Zones:**
+  - the Fungal forest (B), the Underground sea (A, aquatic, dark), the Crystal galleries (A: crystals, gems);
+  - the Eldritch fault (S−, eldritch 3), the Abyssal stair (S, three parts).
+- **Twist:** no day or night; the time conditions don't apply there.
+- **Guardian:** "the Thing below" (S+); the reward is the memory and the grimoire M8 planned. M8's "Mind ward" spell
+  (Warding) is taught here.
+
+### The Cinder reaches (A–S)
+
+A volcanic land beyond Starfall crater.
+
+- **Safe:** the Ember forge (a smiths' enclave at the caldera: a second tier 7 forge and smelting station, an obsidian
+  trader).
+- **Zones:** the Ashfall plain (A, a new type "ashfall"), the Obsidian fields (A+), the Lava tubes (S−, scorching 3, dark),
+  the Caldera rim (S).
+- **Twist:** eruptions, as world events on fixed dates, close the lava tubes and burn the plain's herbs for a few days.
+- **Guardian:** "the Slag king" (S+).
+
+### Skyreach (A–S)
+
+Isles of rock that float above the Wyrm's roost. Griffon flights leave the Eyrie at dawn (guild rank A and a fare); the
+alternative is the Wind stair (Climbing 40).
+
+- **Safe:** the Windward abbey (sky-monks: a library of storm magic, and lessons in Breathing and Balancing).
+- **Zones:** the Drifting isles (A, a new type "gale"), the Storm crown (S, lightning), the Sunspire (S, three parts).
+- **Twist:** gales throw the hero between isles (perilous), and storms change the spawns.
+- **Guardian:** "the Thunder roc" (S+).
+
+### The Unwound lands (S)
+
+Past the Hollow of ages, where time has come apart.
+
+- **Safe:** the Still hour, a village whose people live the same hour again and again. They are a mirror of the hero's
+  loops, and its people remember the hero across them.
+- **Zones:** the Fields of the last dawn (S), the Broken orrery (S, constructs), the Hourglass foundry (S+, three parts).
+- **Twists:**
+  - Chronomancy works differently there: cheaper, and with stronger effects.
+  - Some zones replay their last fight when left.
+- **The story:** the foundry is where the cracked hourglass was cast; its keeper tells why the hero loops.
+- **Guardian:** "the Unwinder" (S+). Beating it gives the achievement "Unwound", a title, and a memory that changes the
+  limbo's introduction. The loop goes on: the game has no end.
+
+## Engine
+
+### Regions and the atlas (W1)
+
+- **Regions:** `src/data/regions.js` defines `new Region({id, name, description, classes: {from, to}, hub, climate:
+  {temperature_modifier, temperature_range_modifier, weather}, reputation_region, memory, achievements})`. Every location gets
+  `region`.
+- **The verifier checks:**
+  - every location has a region that exists;
+  - the hub is a safe place of that region;
+  - the region's class range covers its zones' creatures.
+- **The atlas:** a new journal tab. For each region the hero has visited, it shows:
+  - places found out of the total (unfound places count as "?");
+  - the travel time from where the hero stands, and the class range;
+  - the gates the hero has learned of, and the region's achievements.
+
+  Regions never visited show as rumours once an NPC has spoken of them.
+- **Connections:** they get `travel_cost` (money taken on departure) and `start_conditions` (gear, item, skill, rank). A
+  connection that fails its conditions shows greyed, with its `conditions_text`.
+- **Inns:** a `LocationHousing` can have `rent: {price, nights}`. Renting gives a bed until a date. While rented, the bed is
+  a fast travel target and heals wounds like any bed.
+- **Reputation:** a new settlement adds its region to `reputation_tiers` and to `character.reputation`. Rebuilding on load
+  stays the same; each new source of reputation is replayed there.
+- **Fast travel:** its list is grouped by region.
+- **Content:** W1 moves no existing place into a new file. It only names the eleven groups of the existing places.
+- **Skips in the existing world.** "Remembered paths" already keeps the places found, and memories cut the main NPC chains
+  short. What's left is a few gates on the world alone, which W1 gives a way around:
+  - guild ranks: the guild rank A that the Wyrm's roost and the A and S guardians ask for, and the ranks that gate the boards.
+    With the memory "Guild exams", the receptionist reinstates the hero at the highest rank of a past life for a fee, without
+    the exams. The mages' guild does the same with "Mages' trials".
+  - reputation gates that "Remembered paths" doesn't cover (the Village garden, the dialogue lines at Village 200 and 400):
+    each gets a memory or a kept skill as a second way.
+
+### Exploration (W2)
+
+- **Discoveries:** a safe place or a wilderness hub gets `exploration: {discoveries: [{id, kind, target, effort,
+  conditions, conditions_text, rewards}]}`.
+  - `kind` is one of `location`, `resource`, `item`, `textline` or `lore`.
+  - `effort` is in minutes of exploring at the base rate.
+- **"Explore the surroundings":** an activity. Each minute adds effort, multiplied by:
+  - a new skill, "Exploration" (habit-like: it grows by exploring);
+  - the light (the dark halves it, a light source cancels that), the rain (×0.8), and Wanderlust's coefficient.
+- **Order:** discoveries come in order, the lowest effort first among those whose conditions hold. It's deterministic: the
+  same place is found at the same point in every loop.
+- **State:** `exploration_state` (`{location_id: {effort, found: [ids]}}`) is saved and reset by a regression, like the rest
+  of the world.
+- **What's kept:** `regression_state.charted` (the discoveries ever found) is kept.
+  - A charted discovery costs `config.charted_effort_share` (0.25) of its effort, and shows as "known" in the atlas.
+  - A region's memory, "Charted <region>", is given once every place there is found.
+- **Books:** regional atlases (the antiquarian, the cartographers of Brinemouth and Rimehold) chart discoveries without
+  exploring.
+- **Omens and contracts:**
+  - an omen "Wayfarer": find N places in this life;
+  - "survey" contracts: explore N hours in a region;
+  - a `discover` event in `report_game_event()`.
+- **Content:** W2 hides about fifteen secrets in the existing world: a hermit in the forest, a shrine in the canyon, a third
+  cave tunnel, a sunken boat on the lake and others. So the existing world gets something to find too.
+  - About a third of them are deep secrets, behind a skill or a soul class that only a later life has: a flooded vault under the
+    village well (Swimming 40, a B zone), a ledge above the canyon (Climbing 45, an A zone), a sealed shrine in the Motherwood
+    (Strength of mind 30, a chest and a lore).
+
+### Ways of travel (W3)
+
+- **Passages:** a passage is `{id, from, to, fare, duration, departures: {days_of_week, hours}, conditions}`. Ships, caravans
+  and flights are passages.
+  - "Take a passage" at the dock or the caravanserai waits until the next departure, then travels the duration.
+  - The pathfinding counts a passage with its duration plus the wait.
+- **Waystones:** an interactable in about ten hubs (one per far region and the Town). Touching one attunes it, which goes
+  into `waystone_state`.
+  - "Waystep" goes between attuned stones at once. It costs mana once awakened, or a "waystone shard" (crafted, or sold in
+    the far towns).
+  - A regression clears the attunements. A soul upgrade, "Attuned soul", keeps them: a new `keeps` key, `waystones`.
+- **Milestones:** long roads get intermediate places (a ford, a shrine), so a trip can be broken up and auto-travel has places
+  to stop at night.
+
+### The Undercroft (W4)
+
+- **One place, many floors:** a `DungeonZone` (a `CombatZone` subclass) at the "Dungeon entrance", with a floor table. It has
+  100 floors in ten strata.
+  - Floor f has rank ≈ 1 + 20·(f − 1)/99, so the dungeon covers F− to S+.
+  - Each stratum has its location types (dark, narrow, wet, eldritch, miasma, scorching) and a pool: bestiary creatures of
+    that rank, and ten creatures found only in the dungeon.
+- **The descent:**
+  - Clearing a floor's fights opens "Descend".
+  - Every tenth floor is a landing: a camp with a bed, and a stratum guardian.
+  - Leaving and coming back starts at the last landing reached.
+- **State:**
+  - `dungeon_state` (`{floor, landing}`) is saved and reset by a regression.
+  - `regression_state.dungeon_record` (the deepest floor ever) is kept.
+  - A new record pays souls: `config.soul_first_clear_multiplier` × the floor's soul value.
+  - The memory "Undercroft landings" lets a later life start at the landing ten floors above its record.
+- **Rewards:** chests on landings (gems and materials of the stratum's class, a unique item every 25 floors), achievements
+  at 25, 50, 75 and 100, with titles.
+- **Balance:** the floors are farmable. The combat model reads their pools, and the verifier's farmable minimum per class
+  doesn't count them.
+
+### Other cradles (W6)
+
+- **How it opens:** once a past life has reached Gullhaven or Stillpeak cloister (the memories "Gullhaven", "Stillpeak"), the
+  limbo offers where a fresh loop starts, whenever the destination is the awakening: the Village or one of them.
+- **In the save:** `regression_state.origin`. `build_regressed_save()` starts the hero at the origin's first place, with its
+  `origin_unlocks` (its places, its first textlines) instead of the Village's.
+- **The story:** the hourglass's introduction is told by the origin's first NPC. Each origin has its "deja vu" lines, like
+  the elder's.
+- **Getting back:** the Village stays reachable from every origin, by road.
+
+## Creatures, materials and items
+
+- **Creatures:** about 125 new ones, spread by region (8 to 12 each) and into the Undercroft (10).
+  - Most are new kinds of the twelve families. Some regions bring a new subtype: sand, frost, ash, deep, sky.
+  - Each gets its family's weaknesses (B7), traits, habits, a `book_note` where it's rare, and kill contracts and bounties.
+- **Materials:** the existing tiers stay (one per class). Each far region adds one or two regional materials of its tier:
+  - Duneveil: sunglass;
+  - the Scattered isles: pearl and coral;
+  - Frostmarch: rime-iron and frostfur;
+  - the Gloamwood: moonbark;
+  - the Underdeep: deepcrystal;
+  - the Cinder reaches: obsidian and emberglass;
+  - Skyreach: stormfeather;
+  - the Unwound lands: aeon sand.
+
+  Each has its recipes, and the regional prices make them worth carrying away.
+- **Gear for the gates:** a warm coat (frostfur or bear fur), climbing gear, a water-breathing draught, sun veils, lanterns,
+  a light that lasts.
+- **Healing:** the existing potions cover E to S, so the new regions add no new healing tier.
+
+## Balance
+
+- **The soul model, after each region phase:**
+  - more kinds per class speed up souls, so raise the thresholds from the region's classes up, to keep the S soul at about
+    3200 hours;
+  - `travel_hours`: the hours a loop spends reaching its frontier region (1 to 3 at A–S).
+- **The combat model:** each class's median takes the new creatures. Keep them inside their bands and the goals hold.
+- **Most of the gain is at the frontier.** From the ninth life, the 45 hours a life spends at the A–S frontier are spread over
+  six regions instead of five hubs. The early regions mostly serve first lives, origins and the strong hero's deep secrets.
+- **Regions of one class are alternatives, not a ladder.** The B regions are about as hard as one another, and so are the A
+  ones. A region's "twist" asks for preparation (gear, a skill), not for a higher class.
+- **Exploration:** a region's discoveries take 10 to 30 hours of exploring at the base rate in the first life, and a quarter
+  of that once charted.
+- **The Undercroft:** about one floor an hour at the frontier. A record from floor 50 to 100 is a goal over many lives.
+
+## Saves, regression, verifier
+
+- **New saved state:** `exploration_state`, `waystone_state`, `dungeon_state` and region reputations. A save without them gets
+  none; regions are data and need nothing saved.
+- **The regression:**
+  - resets the world: exploration, waystones (unless "Attuned soul"), the dungeon's floor, rented beds, reputation;
+  - keeps `charted`, `dungeon_record`, `origin`, the regions visited (first-visit souls) and the memories.
+- **The verifier checks:**
+  - regions, connections' costs and conditions, passages (places, departures), discoveries (targets exist, efforts above 0,
+    known kinds);
+  - waystones, dungeon floors (strata cover the floors, pools in rank), origins (a start place, unlocks);
+  - the new location types and their skills.
+
+## Phases
+
+| Phase | Content |
+|---|---|
+| W1 | Regions and the atlas: `Region`, a region on every place, the atlas tab, connection costs and conditions, inns, fast travel by region, the existing world in eleven regions, skips for its last world-only gates (guild reinstatement) |
+| W2 | Exploration: discoveries, "Explore the surroundings", the skill Exploration, charted memories, regional atlases, the omen and survey contracts, fifteen secrets in the existing world (a third of them deep secrets for later lives) |
+| W3 | Ways of travel: passages (ships, caravans, flights), waystones, "Waystep", "Attuned soul", milestones |
+| W4 | The Undercroft: `DungeonZone`, 100 floors in ten strata, landings, records kept by regressions, ten dungeon creatures, rewards |
+| W5 | The Kingsway and Brinemouth (E–C): the second city, tides, imports and exports, the first passages, about 14 creatures |
+| W6 | Other cradles: origins in the limbo, Gullhaven and the Saltmarsh coast, Stillpeak cloister, about 16 creatures |
+| W7 | Duneveil (C–B): scorching, sandstorms, the Buried city, about 12 creatures |
+| W8 | The Scattered isles (B–A): submerged zones, water breathing, island hopping, about 12 creatures |
+| W9 | Frostmarch (B–A): frozen places, the winter crossing, migrating herds, about 12 creatures |
+| W10 | The Gloamwood and Mirefen (B–A): illusions, fey bargains, the wild hunt, the bog, about 18 creatures |
+| W11 | The Underdeep (B–S), which takes the place of M8: Glimmerhold, the second gate, Mind ward, about 12 creatures |
+| W12 | The Cinder reaches (A–S): ashfall, eruptions, the second tier 7 forge, about 10 creatures |
+| W13 | Skyreach (A–S): griffon flights, gales, the Windward abbey, about 10 creatures |
+| W14 | The Unwound lands (S): the Still hour, the foundry, the Unwinder, the end of the story, about 9 creatures; a last balance pass |
+
+W1 to W4 are the engine, and give the existing world its regions, secrets, travel and the dungeon. Each later phase is one
+or two regions, with their creatures, items, events, a guardian and a balance pass. M7 (`docs/magic.md`) can go in any time.
+
+## Done (W1)
+
+- **Regions** (`src/data/regions.js`): `new Region({id, name, description, classes: {from, to}, hub, first_visit_souls,
+  achievements})` in the registry `regions` (ids from the keys, names and descriptions as `region <id> name/desc` texts). The eleven
+  regions of the existing world are the Village (F–D), the caves (F–B), the mountains (E–S), the forest road (F–B), the Town (D–C),
+  the slums (F–D), the river (C–B), the swamp (A), the Motherwood (D–S), Starfall crater (A–S) and the Hollow of ages (S).
+  - A `BaseLocation` takes `region`. The existing places get theirs from a table at the end of `data/locations.js`
+    (`existing_region_places`), so no definition moved. `get_location_region_id(location)` follows the parent of a combat zone or a
+    challenge, and `get_region_locations(region_id)` lists a region's places.
+  - **Deviation:** `climate`, `reputation_region` and `memory` wait for the regions that need them (W5 on). `first_visit_souls` is
+    new. With it, the first visit of the region in all lives gives `config.region_first_visit_soul_multiplier` (50) × the soul value
+    of the region's highest zone creature × the soul gain multiplier (`register_region_visit()` in regression.js). No existing region
+    has it, so the existing world gives nothing more.
+  - `regression_state.visited_regions` (region → life of the first visit) and `region_rumours` (region → life) are kept by
+    regressions. Older saves start with the regions they stand in.
+- **Region changes:** `change_location()` logs `[ The caves ]` before `[ Entering … ]` when the region changes, and
+  `visit_current_region()` records the visit (not in the limbo).
+- **Rumours:** the reward `rumours: [region_id]` puts a region in the atlas as "heard of, never visited". No NPC gives one yet (W5
+  on); the verifier checks the ids.
+- **The atlas** (journal, "Atlas" tab, `update_displayed_atlas()`): the regions known, which are the current one, the visited ones,
+  the rumoured ones and those with a place the hero can reach (`get_reachable_location_ids()`, so places unlocked from the start but
+  out of reach don't count). Each shows:
+  - its classes;
+  - the places found out of all of its places (challenges left out);
+  - the travel time to its hub ("you are here", "no known way from here");
+  - the feats among its `achievements`;
+  - the description in a tooltip.
+
+  The header counts the regions known. It is redrawn on a new visit, and on each region change while it's open.
+- **Ways between places:**
+  - A connection takes `travel_cost` (money, paid on departure for every toll on the fastest path, `Pathfinder.get_travel_cost()`;
+    `travel_cost_waived` conditions skip it) and `start_conditions` with `conditions_text`.
+  - A closed way is left out of the pathfinding (`is_connection_open()` in pathfinding.js), and shows greyed with "block" and its
+    text. Taking it anyway (a stale button) is refused unless another way is open.
+  - When some way has conditions, the paths are found again before each departure. Equipping, taking off and a skill level-up redraw
+    the location when one of its ways has conditions (`refresh_conditional_ways()`).
+  - Without the money for the toll, the hero stays ("You can't pay the toll of …"). The travel list shows ", toll 3C". No existing
+    way has a toll or conditions yet: the new regions bring them.
+- **Inns:**
+  - `new LocationHousing({rent: {price, nights}})`. Its `isUnlocked()` reads `is_bed_rented()` (`src/inns.js`, `inn_state.rented`:
+    location → end in world minutes, saved as `rented_beds`, reset by a regression with the world).
+  - "Rent a bed for N nights" / "Stay N more nights for … (time left)" calls `rent_bed()`. It adds the nights to what's left and
+    makes the bed a fast travel target (`unlocked_beds`). An inn has no personal chest.
+  - `tick_rented_beds()` ends the rents that ran out. It takes the bed off the fast travel targets, wakes a hero asleep there and
+    redraws the place.
+  - The verifier checks the price and nights, and that a property isn't an inn. No existing place is an inn yet.
+- **Fast travel** lists each target once, the current region's first, then in the order of `regions`, with a header per region when
+  there are several.
+- **Skips:**
+  - **Guild reinstatement.** With a guild's `exam_memory` remembered and the hero a member below the highest rank of a past life,
+    the condition `guild_reinstatement: {guild: rank}` holds (`context.guild_reinstatements`, `get_guild_reinstatement_rank()`).
+    - The receptionist ("reinstate E" … "reinstate X") and the magus ("reinstate Apprentice" … "reinstate Archmagus") offer it for
+      `config.guild_reinstatement_fee_per_rank` (4S) × the rank: 4S for E, 16S for B, 24S for X.
+    - The reward `guild_reinstatement: {guild: rank}` (`reinstate_guild_rank()`) gives the other `repeatable_reward`s of the exams
+      skipped, in order (the guild's bed, the hunter's notes, the Mages' workshop, recipes, achievements), then raises the rank.
+    - The exams' `first_reward` (xp) isn't given: it comes from fighting.
+  - **The Village reputation gates:**
+    - The Village garden takes `alternative_conditions` (any is enough, `is_garden_available()`): Herbalism
+      `config.village_garden_herbalism_level` (20).
+    - The guard's "hi" (Village 200) has a second line, "hi strong", at Village 50 with Combat `config.guard_respect_combat_level`
+      (20).
+    - The elder's "amulet" (Village 400) gives the memory "The elder's first flock". In a later life, "amulet remember" gets the
+      horn at Village 100. Each line locks the other.
+- **Test:** `t_worldA` (scratchpad) checks:
+  - the regions, the atlas, first visits and rumours;
+  - a toll and a closed way, which opens with the skill;
+  - an inn: renting, fast travel by region, the save, the end of the rent;
+  - both guilds' reinstatement, and the three second ways;
+  - a reload, the verifier, and no page error.
+
+## Done (W2)
+
+- **Discoveries** (`src/data/exploration.js`, pure data): `add_site(location_id, [{id, name, kind, target, effort, conditions,
+  conditions_text, deep, text, rewards}])` fills `exploration_sites` (location → `{location_id, discoveries}`) and `discoveries` (id →
+  `Discovery`, ids unique over all sites).
+  - **Deviation:** the plan put `exploration` on the location. The sites are their own registry instead, so that data/exploration.js
+    imports nothing and the existing definitions don't move.
+  - `kind` is one of `discovery_kinds`:
+    - `location`: `target` is a location id, connected to the site, which a find unlocks;
+    - `resource`: `target` is an activity key of the site (a gathering), which a find unlocks;
+    - `item`: `target` is `[{item, count}]`, given at each find (once per life);
+    - `textline`: `target` is `{dialogue, lines}`, unlocked by a find;
+    - `lore`: only its `text`, which the atlas keeps.
+  - `effort` is in minutes of exploring at the base rate. `deep` marks a secret for a later life; books don't chart those.
+- **"Explore the surroundings"** (`activities["exploring"]`, class `Exploring`, a `Training` with `tags.exploring` and the skill
+  "Exploration"): an IIFE at the end of data/locations.js gives each site a `LocationActivity` "exploring" (2 xp a tick).
+  - It's listed in its own "Explore" menu (icon `explore`), with "(x of y found)" and a tooltip (`get_exploration_summary_html()` in
+    display.js): the finds, the time to the next one at the hero's pace, what's beyond reach (each `conditions_text`), the pace and
+    its factors, and what was found. The ongoing activity shows the same (`#exploration_progress_div`). It isn't in "Train".
+  - `can_work()` refuses it when nothing is left to find there (`get_next_discovery_at()`), unless a survey of the region is taken and
+    not done (`has_unfinished_survey()`), so it stops by itself.
+  - **Each minute** (`explore_tick()`, from the activity tick): `report_game_event("survey", {amount: 1/60, region, location_id})`, then
+    `add_exploration_effort()` with `get_exploration_rate().rate`.
+- **The pace** (`get_exploration_rate()` in main.js): the Exploration coefficient (max level 30, ×2.5) × 1 / Wanderlust's travel
+  coefficient (×1.11 at its max) × the dark × the rain.
+  - The dark: a `dark` place, or a `normal` place at night, gives `config.exploration_dark_multiplier` (0.5), lightened up to 1 by
+    Night vision's share of its max level.
+  - **Deviation:** the plan had a light source cancel the dark. There is no light source item, so Night vision does it.
+  - The rain: `config.exploration_rain_multiplier` (0.8) when `is_hero_in_rain()` and the place has no roof.
+- **Order:** the next discovery is the lowest `effort` among those not found whose conditions hold, ties in the order listed
+  (`get_next_discovery()` in exploration.js). Leftover effort carries over to the next find. With nothing left in reach, the effort
+  left over is dropped.
+  - A discovery whose target is already had (a place kept by "Remembered paths", a line or a gathering unlocked another way) is
+    marked found without effort (`is_discovery_already_had()`), and charted.
+  - When the last one in reach is found, the log says whether something lies beyond reach (with its texts) or nothing is left.
+- **On a find** (`give_discovery()`): "Discovered: … (you knew where to look)" when it was charted, then its kind's reward and its
+  `rewards` (`get_discovery_rewards()`), `report_game_event("discover", {discovery_id, kind, deep, location_id, region})`,
+  `check_charted_progress()`, and the atlas is redrawn if it's open.
+- **State** (`src/exploration.js`):
+  - `exploration_state` (`sites: {location → {effort, found}}`, `found_count`, `minutes`) is saved as `exploration`. A regression
+    resets it with the world (it isn't a kept key). `load_exploration_state()` drops sites and discoveries that are gone (older saves:
+    nothing explored).
+  - `regression_state.charted` (discovery id → the life it was first found or charted in) is kept by regressions. A charted
+    discovery costs `config.charted_effort_share` (0.25) of its effort (`get_discovery_cost()`).
+- **Region memories:** a `Region` takes `charted_memory`. Six regions have one ("Charted village", "Charted caves", "Charted
+  mountains", "Charted forest road", "Charted slums", "Charted Motherwood"). `check_charted_progress()` (on a find, on a chart, at
+  startup) gives it once every discovery of the region is charted, deep ones included.
+  - With the memory, arriving at one of the region's sites (`change_location()`, and waking up in `leave_limbo()`) finds its charted
+    discoveries at once, when their conditions hold (`find_charted_discoveries()`). Items come again, since the world is new.
+- **Charting:** the reward `chart: [region_id]` charts the non-deep discoveries of those regions (knowledge, so given again on load
+  without effect). The "Wayfarer's atlas" (a book, 6 h, sold by the antiquarian) charts the Village, the forest road, the slums and
+  the caves.
+- **The atlas** shows "Secrets found: x of y" per visited region, "· n known from other lives" when more are charted than found, and
+  the charted lore in the region's tooltip.
+- **Omen and contracts:**
+  - The omen "Wayfarer" (event `discover`, added to `omen_events`): three discoveries in a life.
+  - The contract kind `survey` (`contract_kinds`): `target.region`, `count` in hours, counted by the minute of exploring in that
+    region (progress rounded to 1e-6, shown in hours with one decimal). Six guild templates, from the Village (F) to the Motherwood
+    (B).
+  - "Cartographer" (an achievement with a title, +10% Exploration and Wanderlust xp): `config.cartographer_discoveries` (15)
+    discoveries charted, in all lives.
+- **The fifteen secrets** (five deep):
+
+  | Site | Discovery | Kind | Effort | Needs |
+  |---|---|---|---|---|
+  | Village | Marks on the old well (the elder's "well" line, a rumour of the caves) | textline | 60 | |
+  | Village | A lost satchel (3 weak healing powders, 15C) | item | 120 | |
+  | Village | **The flooded vault** (a B zone: stone crab, frog, amphisbaena) | location | 240 | Swimming 40 |
+  | Forest road | The hermit's hut (the forest hermit: rumours of the Motherwood and the swamp, moonpetal seeds) | location | 180 | |
+  | Forest road | **The night grove** (moonpetals, more at night) | resource | 300 | Herbalism 40 |
+  | Carya Canyon | The canyon shrine (meditation, mana-rich) | location | 150 | |
+  | Carya Canyon | **The high ledge** (an A zone: gryphon, manticore) | location | 360 | Climbing 45 |
+  | Forest lake | Carvings on the shore | lore | 90 | |
+  | Forest lake | A sunken boat (cloudy gems, 30C) | item | 120 | Swimming 10 |
+  | Nearby cave | A collapsed tunnel (a D–C zone: red ants) | location | 240 | |
+  | Nearby cave | **The echoing chamber** (polished gems) | item | 300 | soul class B |
+  | Mountain camp | An abandoned camp (healing powders, iron ore, 40C) | item | 180 | |
+  | Motherwood | Roots of the Motherwood | lore | 120 | |
+  | Motherwood | **The sealed shrine** (brilliant gems, 3S, a tale) | item | 360 | Strength of mind 30 |
+  | Slums | A forgotten cellar (weak healing powders, 25C) | item | 120 | |
+
+  The deep zones have `is_deep_secret`: the verifier's check of a region's classes skips them, as they're above them on purpose.
+- **Verifier:** the sites are safe places with the "exploring" activity; each discovery has a name, a known kind, an existing target
+  (a location connected to the site, a gathering of the site, items, lines), an effort above 0, valid conditions with a text, and
+  valid rewards; the config values; survey templates name a region with a place to explore; `chart` rewards and `charted_memory`
+  name real regions and memories.
+- **Fixed on the way:** `update_gathering_tooltip()` took the Explore menu's tooltip for a gathering's (same `data-activity` and
+  `job_tooltip`) and threw on every tick, which stopped the game loop. It returns early for an activity without resources now.
+- **Test:** `t_worldB` (scratchpad) checks the data and the verifier, the menu and its tooltip, two finds in order and their rewards,
+  the stop with what's out of reach, the skill, the pace and its factors, the charted cost, the deep vault with Swimming 40, the
+  region memory and its finds on arrival in a new life, the regressed save, the atlas (secrets, lore), the book's chart, the
+  hermit, a survey in a fully found place, the omen and the Cartographer, a reload and the loading of bad data.
+
+## Done (W3)
+
+- **Passages** (`src/data/passages.js`, pure data): `add_passage(new Passage({id, name, kind, from, to, fare, duration, departures:
+  {days_of_week, hours}, conditions, conditions_text, description}))`.
+  - `kind` is one of `passage_kinds`: barge, ship, caravan, wagon and flight, each with an icon and the verb of the log ("board",
+    "join", "climb onto").
+  - `departures.days_of_week` takes the names of `week_days` ("Sun" … "Sat"; all days when left out), and `hours` the hours of the day
+    (fractions allowed). Day 0 of `current_game_time.day_count` is a Sunday, so the game starts on a Monday.
+  - `getWait(week_minute)` is the wait for the next departure, from a minute of the week (`get_week_minute()`); Infinity when the
+    passage never leaves. `format_week_minute()` writes "Thu 06:00".
+  - A passage is open (`is_passage_open()` in pathfinding.js) when both ends are unlocked (or the hero stands at its start) and its
+    `conditions` hold.
+- **The pathfinding with passages** (`Pathfinder.find_shortest_paths(start, {with_passages, start_week_minute})`): a passage is one
+  more edge, whose weight is the wait for its next departure, from the moment the hero would reach its start, plus its duration. The
+  search is a Dijkstra that depends on the time, so a passage is only faster when it leaves soon enough. Fares count as tolls.
+  `get_route()` gives the steps (`{from, to, passage, wait}`), and `get_travel_cost()` takes `with_passages` too.
+  - **Deviation:** the road buttons keep the road times (`travel_times`), as before. Passages are used by the "Take …" choices, by
+    fast travel and by the atlas, which ask `get_best_travel(location_id)` (main.js): the road, unless the passages are faster
+    (`get_passage_travel_times()`, cached by place and minute).
+- **Taking a passage:** the travel list of its start ("Move somewhere else", shown even when no road is open) lists each passage whose
+  destination is known: "Take the river barge to [Riverbank] [leaves Thu 06:00, in 20h; 8h, 30C]", with a tooltip (description,
+  timetable, fare). A closed one is greyed, with its `conditions_text`. The departure text is refreshed every tick while the hero
+  stands there (`update_displayed_passage_departures()`).
+  - `take_passage(id)`: it refuses a closed passage and a fare the hero can't pay, ends the activity, takes the fare, logs "You wait 20h,
+    then board the river barge to Riverbank (30C)", passes the wait and the duration, gives Wanderlust 1 xp per minute of the trip (not
+    of the wait) and arrives.
+  - **Fast travel** (`change_location({fast_travel: true})`): along the fastest way, passages included. Each passage step is logged;
+    without the money for the fares, the hero walks with a message, or stays when there's no road. Its list and the atlas say "1d4h,
+    by river barge, 30C".
+  - `game_stats.passages_taken` (kept by regressions) and the event `passage`; at `config.seasoned_traveller_passages` (10),
+    "Seasoned traveller" (a title, +10% Wanderlust xp).
+- **The first passages:** the millers' "river barge" (Village → Riverbank, Mon and Thu at 06:00, 8 h, 30C; back up on Tue and Fri at
+  07:00, 14 h) beats the 36 h hike when it leaves within a day; the carter's wagon (Village ⇄ Town square, Mon to Sat, 07:00 from the
+  Village and 15:00 from the Town, 5 h, 12C). Far regions bring ships, caravans and flights (W5 on).
+- **Waystones** (`src/data/waystones.js`, state in `src/waystones.js`): seven stones (Town square, Riverbank, Mountain camp, Swampland
+  tribe, Motherwood, Starfall crater, Hollow of ages); each far region will add its own.
+  - **Deviation:** the stones are a registry with their own "Waystone" menu (icon `auto_awesome`), not interactables, which have only
+    dialogues.
+  - "Lay your hand on the … waystone" attunes it (`attune_to_waystone()`), when its `attune_conditions` hold: by default a soul of
+    class `config.waystone_soul_class` (C). `waystone_state.attuned` is saved as `waystones`; `load_waystone_state()` drops unknown
+    stones (older saves: none).
+  - "Waystep to [X] [5m, 40 mana]" goes to another attuned stone (`waystep(id)`) in `config.waystep_minutes` (5): for
+    `config.waystep_mana_cost` (40) mana once awakened, or a "Waystone shard". The choice is greyed when neither is at hand, or when the
+    way to that place is closed. `game_stats.waysteps` (kept) and the events `attune` and `waystep`.
+  - Every stone attuned: "Stonewalker" (a title, +5% Mana control and Wanderlust xp).
+  - **Deviation:** the shard (2S) is sold by the antiquarian, 2 to 4 at a time, to a soul of class C; crafting it waits for the far
+    towns.
+  - A regression forgets the stones. "Attuned soul" (class B, 60k souls, one level) keeps them: the `keeps` key `waystones`, merged into
+    the new save by `build_regressed_save()`.
+- **Milestones:** a location with `milestone_of: [ids]` opens with the first of those places to be unlocked (`open_milestones()`, from
+  `unlock_location()`, and at startup for older saves): "You know a place to stop on the long road now: the …".
+  - The "Riverside waycamp" (River) is halfway on the 36 h hikes from the Village to the Riverbank and to Downstream from the village
+    (18 h from each), with a lean-to to sleep in. Its bed becomes a fast travel target once the hero has been there, like any bed.
+  - **Deviation:** there's no auto-travel, so a milestone is only a place to break a trip and sleep; the plan's "places to stop at
+    night" will come with it if it's ever added.
+- **The verifier** checks passages (id, kind, both ends safe and different, duration, fare, days, hours, conditions and their text),
+  waystones (a safe place, the conditions), milestones (connected both ways with each place they serve), the config values and the
+  `waystones` key of upgrades.
+
+## Done (W4)
+
+- **The strata** (`src/data/dungeon.js`, pure data): ten `Stratum`s of `floors_per_stratum` (10) floors, `dungeon_floor_count` (100) in
+  all. Each has an id (its name), a description, its location types, its `denizen` (a creature found only there), the `guardian` of its
+  landing and the `chest` of that landing (`[{item, count}]`).
+  - Root cellars (dark), Old crypts (dark, narrow), Sunken halls (dark, wet), Fungal deeps (dark II, miasma), Forgotten forge (dark II,
+    rough), Bone galleries (dark II, narrow II), Drowned vault (dark II, aquatic), Whispering dark (dark III, eldritch), Starless roots
+    (dark III, eldritch II), Heart of echoes (dark III, eldritch II, miasma II).
+  - **Deviation:** there's no "scorching" type yet (it comes with the Cinder reaches, W7), so no stratum has it.
+- **The floors** (`src/dungeon.js`): floor f has the rank `get_floor_rank(f)` = 1 + 20·(f − 1)/99. Its pool (`get_floor_pool()`) holds
+  the echoes, the bestiary creatures that can be farmed above (`set_dungeon_echoes()`, called at the end of data/locations.js with the
+  farmable creatures of the other combat zones, guardians left out) whose rank is within one of the floor's, weighted by how close
+  (1 − the gap), and the stratum's denizen (`config.dungeon_denizen_weight`, 1.5). A fight has 1 to 3 of them
+  (`config.dungeon_group_size`), and `config.dungeon_floor_fights` (15) fights clear a floor.
+  - **Echoes come whatever the conditions:** creatures that only come out at times (the unicorn on full moon nights) aren't farmable, so
+    they aren't echoed.
+- **The zone** (`DungeonZone` in models/location.js, "Undercroft", region "Undercroft"): a `CombatZone` whose `types`, `gained_skills`,
+  `light_level` and description follow the floor the hero is on, and whose title is "Undercroft, floor 12". Its `enemies_list` holds
+  the denizens and guardians, for the bestiary and the zone's tooltip; `get_farmable_enemy_ids()` gives the denizens; `CombatZone` now
+  draws a group with `draw_enemy_group()` and builds it with `create_enemies()` (stat variation, soul pressure, traits), so the zone
+  only replaces the draw. Soul pressure applies, as in any combat zone.
+  - `parent_location` is a getter: the "Undercroft landing" once it's open, else the "Dungeon entrance". Both list the zone in their
+    connections (stairs from the entrance, 10 min; from the camp, 5 min), and the camp is 20 min from the entrance by the delvers' ropes.
+- **The descent** (main.js): `finish_combat_round()` hands a fight of the Undercroft to `finish_dungeon_fight()`. The last fight of a
+  floor calls `clear_dungeon_floor()`: the floor is cleared, the stairs open ("Take the stairs down to floor [13] [5m]",
+  `descend_dungeon()`, `config.dungeon_descend_minutes`), and the hero keeps fighting the floor until they go down. "Go down on your
+  own once a floor is cleared" (`toggle_dungeon_auto_descend()`, saved) goes down at the end of the fight that clears it.
+  - Going down into the Undercroft (`enter_dungeon()`, in `change_location()`) starts on the floor below the landing
+    (`get_dungeon_landing()`); a save loaded there stays on its floor. A knock-out sends the hero up to the parent, like any zone.
+  - The counts read "Enemy groups left: 7 / 15" (the guardian's name on its floor, "cleared" once done) and "Floor [12], deepest ever
+    [27]".
+- **The landings:** on the last floor of a stratum, the first fight in a life is its guardian alone (`is_guardian_floor()`, one fight
+  clears the floor); beating it is reaching the landing (`reach_dungeon_landing()`): `dungeon_state.landing`, the camp (a bed, a static
+  12°), the memory "Undercroft landings", and the chest found once per life: its materials and `config.dungeon_chest_gems` (3) gems of
+  the floor's class.
+  - The guardians are tagged `guardian` (out of the frontier and the farmable counts) and fought only there; the verifier checks them
+    with the strata, not with the challenge zones.
+- **Records** (`regression_state.dungeon_record`, kept by regressions): a floor cleared deeper than ever in all lives pays
+  `config.soul_first_clear_multiplier` × the soul value of its rank (`register_dungeon_record()`): about 500k souls for the hundred
+  floors, 1.4% of an S soul. The records give the achievements "Delver", "Deep delver", "Abyss walker" and "Heart of the Undercroft"
+  (floors 25, 50, 75 and 100, with titles, in `regression_achievement_checks`), counted in the atlas.
+  - A floor cleared counts as a clear for the omens and contracts (`report_game_event("clear", {class_index, zone_id, floor})`) and
+    masters the loop challenges at its class (`master_challenges_at()`, shared with the zones).
+- **Relics** (`dungeon_relics`): the first clear of floors 25, 50, 75 and 100 in a life gives a unique artifact (Undercroft lantern,
+  Crypt-iron signet, Abyssal pearl, Crown of echoes).
+- **Later lives:** with the memory, `get_remembered_landing()` is the landing at least ten floors above the record (record 27: the
+  landing of floor 10; record 100: floor 90). The camp opens at startup (`open_dungeon_landing_camp()`) and going down starts below that
+  landing, so a stronger life skips the strata it has outgrown. The chests of skipped landings aren't found.
+- **State:** `dungeon_state` (`{floor, fights, cleared, landing, deepest, chests, relics, auto_descend}`) is saved as `dungeon` and reset
+  by a regression with the world (an anchor keeps its own); `load_dungeon_state()` checks the values (older saves: none, the top).
+- **Creatures** (enemies.js): ten denizens inside their stat bands (Lantern moth F, Rattling bones E−, Blind eel E+, Sporeling D,
+  Forge golem C−, Ossuary hound C+, Vault lurker B, Name-caller A−, Root horror A+, Echo knight S) and ten guardians at the ranks of
+  their landings (Gnaw-mother 3, Crypt warden 5, Drowned knight 7, Mother of spores 9, Anvil warden 11, Bone mason 13, Vault leviathan
+  15, The many-mouthed 17, Rootbound titan 19, The king of echoes 21), with traits and materials of their class.
+- **Balance:** the denizens are farmable, so the combat model reads them; three of them first raised the class medians of defense (D
+  and C, from 40 to 45 and 50), which moved the frontier and broke three goals, so their defense went down inside the bands (Sporeling
+  40, Forge golem 30, Ossuary hound 40): 100/100 goals again. The Blind eel's defense went to 26 (the E staff was at 1.1006 without
+  the weaknesses) and the Name-caller's to 600, which keeps the class medians of defense where they were (D 40, C 40, B 400, A 600). More kinds sped the souls up (A at 420 h, S at 3000 h): the thresholds of
+  A and S went from 3.5M and 34.5M to 3.9M and 36M, which gives 480 h and 3180 h again, as before W4. The verifier's farmable minimum
+  per class leaves the Undercroft out.
+- **The verifier** checks the strata (types, denizens and guardians that exist, are in the bestiary, live only there and have the right
+  ranks, the chests), that every floor has something to fight, the relics (unique artifacts), the achievements and their checks, the
+  memory, the zone (one, with its camp, a bed, connected both ways) and the config.
+
+## Done (W5)
+
+- **Region modules** (`src/data/regions/`, `src/data/bestiary/`): a region of the new world is one file, which imports nothing (so no
+  import cycle) and exports a default object; `src/data/regions/index.js` lists them in `region_modules` and documents the parts, all
+  optional.
+  - Data: `region` (given to `new Region()`), `reputation_tiers`, `market_neighbours` (markets whose saturation trickles into each
+    other), `market_demand` (rules added to the regions' existing ones), `npcs` and `interactables` (`{id, name, dialogue, trader}`).
+  - Hooks, called by the core file of each registry with what they need: `memories`, `achievements`, `items`, `effects`, `dialogues`,
+    `inventory_templates`, `traders`, `locations` (after the places of the first world, which it can connect to), `world_events`,
+    `exploration`, `passages`, `contracts`, `property_upgrades`.
+  - The creatures are in `src/data/bestiary/<region>.js` (`bestiary_modules`), whose `enemies({enemy_templates, Enemy, enemy_sizes})` runs
+    in enemies.js before the ids are set.
+  - The hero gets a reputation of 0 in every region of `reputation_tiers` (models/hero.js). A `Region` takes a `charted_achievement`,
+    given with its charted memory (`check_charted_progress()`).
+- **Tides** (`src/tides.js`): `get_tide(time)` gives `{state: "low" | "high", next_change}` on a fixed table. A cycle lasts
+  `config.tide_cycle_minutes` (745, so low water comes almost an hour later each day), counted from the first minute of the calendar, and
+  low water is its first `config.tide_low_share` (0.35). So it's the same in every loop.
+  - `get_context()` sets `context.tide`, and the condition `tide: "low" | "high"` (conditions.js; the verifier checks the value) reads it.
+  - A way with `start_conditions: {tide: "low"}` and `conditions_text: "only at low tide"` is greyed and out of the paths at high tide.
+    `check_tide_turn()` (every tick, after the world events) refreshes the ways when the tide turns, so they open and close without moving.
+  - A challenge takes its own `start_conditions` (the sea cave of Old Brinejaw), and is hidden at high tide.
+  - `get_tide_description()` ("Low tide, until 04:46") is in the description of Lighthouse point.
+  - **Deviation:** the plan said `hours` conditions, but a tide drifts an hour a day, which `hours` can't express.
+- **The Kingsway** (E–D, `src/data/regions/kingsway.js`): the Town outskirts lead to the Toll bridge (8 h).
+  - **The toll:** the road on to the Crossroads inn (10 h) costs a toll of 50 copper each way, waived with Town reputation 300.
+  - **The Crossroads inn** is the hub, with a bed rented for 3 nights for 40 copper and the pedlar. The innkeeper opens the Highwaymen's
+    copse and the Reedmere ford, and gives the rumour of Brinemouth.
+  - **The Warden's fort** has the road warden (the Barrowfield, the bounties board, the captain), the warden's bounties and a guild board.
+  - **The highwayman captain:** three clears of the copse open his fight, one fixed group (the captain, a highwayman and a footpad). It
+    gives the spyglass, "Captain's end" and the memory "The highwayman captain"; with that memory, the warden's "captain remember" opens
+    the fight at once in a later life.
+  - **"Raiders on the road"** (10/05/999, 18:00, 12 h, at the Crossroads inn): a clear of the copse before it ends means "held"
+    (reputation, the innkeeper's thanks); otherwise "burned", and the Burned farmstead (D: road raiders) opens.
+  - **Zones:** the Old quarry (its clear opens quarrying at the Toll bridge), the Barrowfield (the cairn shade comes out at night) and the
+    Reedmere ford (its clear opens fishing at the inn).
+  - **Exploration:** five secrets (a milestone, a strongbox after a copse clear, the bridge's arch, the quarry face, the warden's map).
+  - **Reputation tiers** "Kingsway" (powders, a waystone shard, potent powders, "Warden of the Kingsway"). Charting the region gives
+    "Roadwise".
+- **Brinemouth** (D–C, `src/data/regions/brinemouth.js`): the Kingsway goes on from the Crossroads inn to the Old town (18 h).
+  - **The Old town** has the priestess of the tides, the guild clerk (the guild's board, ranks 2 to 4) and the tide altar.
+  - **The Harbour** is the hub: the harbourmaster, the importer, fishing from the pier, and the regatta's contests.
+  - **The other places:** the Fish market (the fishmonger: a trader, and commissions of fish from Fishing 5), the Shipwrights' yard (the
+    passages), the Sailors' rest (an inn, 60 copper for 3 nights), the Harbour loft and Lighthouse point (swimming, the tide pools).
+  - **The Harbour loft** is a property: 60 silver, sold at the Harbour, with a bed and a station of crafting 2, cooking 2, forging 1 and
+    smelting 1. Its upgrade "Dockside forge" (40 silver, 30 stone bricks, 20 iron ingots) adds 3 to forging and smelting, so a tier 4
+    smithy by the sea; "Feather bed" is the town's.
+  - **Zones:**
+    - the Brinemouth sewers (D: bilge rats, sewer eels; the harbourmaster's "sewers");
+    - the Drowned quarter (C: drowned sailors, the Tidecaller, more at night; the priestess's "drowned");
+    - the Smugglers' caves (C, at low tide; the harbourmaster's "smugglers");
+    - the Lighthouse rocks (C, at low tide: storm gulls, crabs).
+  - **Old Brinejaw** (C+, guardian): five clears of the rocks open its sea cave, at low tide only. It gives the fang (an artifact),
+    "Brinejaw's bane", the memory "Old Brinejaw" (the harbourmaster's "brinejaw remember" opens the cave in a later life) and the
+    guardian's souls.
+  - **The tide altar:** once the priestess explained the offerings, three medium fish give a lesser blessing of the moon, and a tide pearl
+    a greater one (`rewards.blessing`, like the town's altar).
+  - **Imports and exports** (`market_demand`):
+    - Sea goods (the tag `sea goods`: sea salt, southern spice, smuggled brandy, coral combs, sold by the importer at a small margin)
+      sell ×0.8 at the harbour and ×1.3 in the Town, ×1.25 in the Village, ×1.15 on the Kingsway.
+    - The harbour pays ×1.3 for timber and ×1.2 for cloth, and ×0.75 for fish.
+  - **Passages** (data/passages.js through the hook):
+    - The river packet (a ship) goes from the Shipwrights' yard to the Riverbank (Tuesday and Saturday at 8, 15 h) and back down (Wednesday
+      and Sunday at 9, 10 h).
+    - The Kingsway coach (a wagon) goes from the Town square to the yard (Monday and Thursday at 6, 25 h) and back (Tuesday and Friday).
+  - **"The regatta"** (14/06/999, 10:00–20:00, the Harbour): rowing (strength), the harbour swim (Swimming) and knots (dexterity), each won
+    once per loop for 3 silver and a polished gem.
+  - **Exploration:** six secrets (the old harbour wall, a bottle, the fresco of the great storm, a merchant's chest at Swimming 15, the tide
+    pools, and a deep wreck at Swimming 40).
+  - **Reputation tiers** "Brinemouth" (skewers, then 10%, 15% and 20% off the loft, a sapphire, "Freedom of Brinemouth"). Charting the
+    region gives "Tidewise".
+  - **Deviation:** the passages to the Scattered isles and Gullhaven come with those regions (W6, W8); the sailors' rest keeper
+    already tells of the isles.
+- **Creatures** (fifteen, inside their stat bands):
+  - Kingsway: Footpad (E), Masked highwayman (E+), Gravelback lizard (D−, shell), Reedmere pike (D−, ambush), Mound walker (D, rises
+    again), Cairn shade (D+, a caster), Road raider (D+), and the Highwayman captain (D, story fight).
+  - Brinemouth: Bilge rat (D−), Sewer eel (D), Smuggler (C−), Storm gull (C−, flying), Drowned sailor (C, rises again), Tidecaller (C+, a
+    caster), and Old Brinejaw (C+, guardian, regenerates).
+- **Reputation** isn't saved, and the rewards of a zone's later clears and of location actions aren't replayed on load, so the new zones
+  give reputation on their first clear only (replayed), the contracts 5 each (`contract_state.reputation`), and the regatta's contests none.
+- **Balance:** the combat model holds 104/104 goals, with and without the weaknesses. The Tidecaller's magic resistance went from 140 to 200:
+  at 140 it counted as resistant (at least twice the C median of defense, 40) but brought the wand's and the staff's ratio against the
+  resistant above 0.6. The class medians of defense don't move (D 40, C 40), and the soul model still gives A at 480 h and S at 3180 h,
+  so the thresholds stay.
+
+## Done (W6)
+
+- **Origins** (`src/data/origins.js`): an `Origin` is `{id, name, description, location, memory, rewards, wake_text}`. The Village is the
+  first, with no memory; a region module adds one with an `origin` export (data/regions/index.js).
+  - An origin is open once the hero remembers its memory (`is_origin_available()`, regression.js): "Gullhaven" from the net-mender's first
+    words, "Stillpeak" from the abbot's, in any life.
+  - **In the limbo**, the "Where you wake up" section lists a row per open origin ("Your first awakening, on the beach of Gullhaven"), next to
+    the anchors. It shows once there are anchors or more than one origin. `choose_wake_origin(id)` keeps the choice in
+    `regression_state.origin` (kept by regressions; null is the Village), so it stays from one limbo to the next.
+    - With the awakening as the destination, the choice needs no reload.
+    - With an anchor as the destination, choosing an origin makes the awakening the destination again, through
+      `change_wake_destination(null)` (a reload), and the choice is undone if that can't be done.
+  - **Waking up:** on the very first day (no anchor), `leave_limbo()` calls `wake_at_origin()`. It sets `origin_state.current`, gives the
+    origin's `rewards` (the way back to the Village) and moves the hero to its place, with its wake text.
+  - **The save:** where the life began is saved with the world as `origin` (only when it isn't the Village; an unknown id loads as the
+    Village), and written in the history entry (`origin`). The past lives say "Began on the beach of Gullhaven".
+  - **The condition** `regression: {origin: {yes, not}}` (`get_context().regression.origin`, the Village by default) lets people react to
+    where the hero was born.
+  - **Deviation:** the plan rebuilt the save at the origin (`build_regressed_save()`, `origin_unlocks`). Applying the origin on waking up
+    gives the same result without a reload, and it only applies to a regression to the very first day.
+- **The story:** the hourglass's introduction is told by the first person the hero meets.
+  - The net-mender's "washed up" and the abbot's "snow" are for the one born there (a first weapon, a bed, the achievements "Child of the
+    tide" and "Snowborn"). Their "hello" lines are for a visitor.
+  - The village elder's "stranger" is for a hero born elsewhere, whom the villagers never found in the forest. It skips his introduction,
+    opens the infested field and his other lines, moves the quest on and gives "Elder's request". "hello" and "deja vu" are for those born
+    in the village.
+- **Ways:** a connection takes `alternative_conditions`, a list of conditions any one of which also opens it (`is_connection_open()`,
+  pathfinding.js; the verifier checks them). The climb from the Mountain path to Stillpeak needs Climbing 10, or the memory "Stillpeak";
+  the way down is free.
+  - **The way back:** the Gullhaven origin opens the Forest road, and the Stillpeak origin the Mountain path and the Nearby cave, which a hero
+    born in the village gets from the elder and the cave. From the coast, the road to the village crosses the toll bridge, which a new life
+    pays once it has 50 copper (the watch, fishing, pelts).
+- **Gullhaven** (F–E, `src/data/regions/gullhaven.js`): a fishing hamlet, a day past the Saltpans.
+  - **People:** the net-mender (the loft, 20 copper for a visitor; the crabs), the old lookout (the watch on the cliff, 4 copper every 2 hours;
+    the wreckers) and the fishwife (a trader; the seals).
+  - **Places:** the Net loft (a bed, cooking 1). Fishing and swimming at the hub.
+  - **Zones:** the Crab beach (F), the Gull rocks (F+ and E−, two clears of the beach), the Wreckers' cellar (E, the lookout's "lights") and
+    the Seal skerry (E+, over the sandbar at low tide only). The first clears of the beach, the cellar and the skerry open the thanks of
+    the net-mender, the lookout and the fishwife.
+  - **Ways:** the Gullhaven smack from the Harbour (Monday and Thursday at 5, 10 h, 40 copper) and back (Tuesday and Friday); the coast to
+    the Saltpans (20 h).
+  - **Exploration:** two secrets (the figurehead in the dunes, a chest in the wrack). Fish sell for less there.
+- **The Saltmarsh coast** (C, `src/data/regions/saltmarsh.js`): the Saltpans, a day south of Lighthouse point.
+  - **The salt warden** opens salt raking (Digging 15: sea salt, a sea good) and the Wreck cove. Driftwood and seaweed (at low tide, a
+    resource condition) are gathered at the hub.
+  - **Zones:** the Rock pools (at low tide: tidepool octopus, spinecrab), the Gull cliffs (great skua, storm gull), the Wreck cove (wreckers,
+    cove morays) and the Kelp shallows (C+, three clears of the cove: kelp strangler, spinecrab).
+  - **The Old Shellback** (C+, guardian, a shell): five clears of the kelp open its fight. It gives its carapace (an artifact: +10% health
+    and defense), "Shellbreaker", the memory "The Old Shellback" (the warden's "shellback remember" opens the fight at once in a later life)
+    and the guardian's souls.
+  - **Exploration:** four secrets (the wreckers' lamps, a smugglers' cache, a wreck at Swimming 20, and a deep pearl bed at Swimming 35).
+    Charting them gives "Charted saltmarsh" and "Salt in the blood".
+  - **Contracts** on the board of the guild's Brinemouth branch: wreckers, skuas, ink sacs, a survey of the coast, and a bounty on kelp
+    stranglers.
+  - **Deviation:** the plan's "Tide pools" are the Rock pools, and Gullhaven's "Smugglers' cellar" is the Wreckers' cellar: Brinemouth
+    already has both names (a secret, the Smugglers' caves).
+- **Stillpeak cloister** (F–E, `src/data/regions/stillpeak.js`), above the Mountain path (16 h, Climbing shortens it).
+  - **The abbot:**
+    - "teachings" opens meditating and enduring and unlocks Meditation;
+    - "wolves" opens the Wolf pass;
+    - "mind" (after the ice cellar) gives Strength of mind;
+    - "mana" gives Mana control to an awakened hero, however they were awakened.
+  - **The early awakening:** the abbot's "vigil" opens the location action "keep the vigil" (Meditation
+    `config.cloister_vigil_meditation_level`, 10, a 600-minute night in the snow). It unlocks "awaken", which costs
+    `config.cloister_awakening_fee` (3 silver) and gives the awakening with Mend, Ward, Warmth and Light, but not Spark: the cloister teaches
+    no fire. It's harder than the magus's test (Meditation 5) and cheaper (5 silver), and it doesn't join the Mages' guild.
+  - **The cellarer:** a trader, the terraces (fieldwork, 3 copper every 2 hours, by day, spring to autumn) and the key to the Ice cellar (after the pass).
+  - **Places:** the Guest cell (a bed). **Zones:** the Hare fields (F), the Goat trails (F+, two clears of the fields), the Wolf pass (E) and
+    the Ice cellar (frost beetles, E−, and the rime spirit, E+, a caster).
+  - **Exploration:** two secrets (the bell without a clapper, the hermit's cave at Climbing 15). The cellarer's market trickles into the
+    village's.
+  - **Deviation:** the plan's road down to the Mountain camp is the pilgrims' road to the Mountain path, which leads there.
+- **Rewards:** a textline's rewards keep `skills` now (skills to unlock, `Rewards`, rewards.js), and the verifier checks their ids.
+  `process_rewards()` gives a reward's `skill_xp` before it unlocks its `skills`, so a skill that starts locked (Meditation) gets no xp from
+  the reward that unlocks it.
+- **Creatures** (nineteen, inside their stat bands, `src/data/bestiary/gullhaven.js`, `saltmarsh.js`, `stillpeak.js`):
+  - Gullhaven: Sand flea swarm (F−), Sand crab (F, shell), Rock gull (F+, flying), Cliff fox (E−, ambush), Wrecker lookout (E, pack), Bull
+    seal (E+, enrages).
+  - The coast: Great skua (C−, flying), Tidepool octopus (C−, ambush), Cove moray (C, ambush), Wrecker (C, pack), Spinecrab (C, shell), Kelp
+    strangler (C+, drains), and the Old Shellback (C+, guardian).
+  - Stillpeak: Snow hare (F−), Rock marmot (F, pack), Wild goat (F+, enrages), Frost beetle (E−, shell), Pass wolf (E, pack), Rime spirit
+    (E+, unnatural, a caster).
+- **Balance:** the combat model holds 106/106 goals, with and without the weaknesses. The two new goals are the wand's and the staff's ratio
+  against the resistant in class E, which the rime spirit makes count: at a magic resistance of 50 the staff's ratio was 0.599, against a
+  ceiling of 0.6, so the spirit has 60 (0.43 and 0.49). The class medians of defense and health don't move (F 4/70, E 23/430, C 40/2000).
+  More kinds sped the S soul up to 3120 h: its threshold went from 36M to 36.5M, which gives 3180 h again (A stays at 480 h).

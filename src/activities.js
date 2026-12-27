@@ -75,6 +75,15 @@ class Gathering extends Training {
         //drops are defined in locations
     }
 }
+class Exploring extends Training {
+    //exploring a place for its discoveries (docs/world.md, W2): a training of the Exploration skill whose minutes also add effort
+    //(main.js), listed under "Explore" rather than "Train"
+    constructor(activity_data) {
+        super(activity_data);
+        this.tags["exploring"] = true;
+    }
+}
+
 /*
     All 3 types of activity can yield loot.
     For trainings and jobs, it doesn't require a tool and is a small bonus on top of xp/money, plus their skills get xp every tick.
@@ -142,6 +151,14 @@ class Gathering extends Training {
         description: "An advanced exercise that uses majority of muscles in the body",
         base_skills_names: ["Climbing"],
         is_unlocked: false,
+    });
+    activities["exploring"] = new Exploring({
+        name: "exploring",
+        action_text: "Exploring the surroundings",
+        description: "Every place has its secrets, for those who look long enough",
+        base_skills_names: ["Exploration"],
+        is_unlocked: true,
+        getBackgroundNoises: () => ["*You push aside a curtain of branches*", "*A path you hadn't seen before*", "*Footprints, old ones*", "*You mark the spot in your memory*"],
     });
     activities["enduring"] = new Training({
         name: "enduring",

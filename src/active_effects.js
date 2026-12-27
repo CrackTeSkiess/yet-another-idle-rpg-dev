@@ -1,3 +1,5 @@
+import { region_modules } from "./data/regions/index.js";
+
 
 const effect_templates = {}; 
 //templates, since some effects will appear across multiple items but with different durations
@@ -993,6 +995,9 @@ effect_templates["Spark of Inspiration"] = new ActiveEffect({
         tags: {"buff": true, "spell": true},
     });
 })();
+
+//the effects of the regions added from W5 on (data/regions/index.js)
+region_modules.forEach(module => module.effects?.({effect_templates, ActiveEffect}));
 
 Object.keys(effect_templates).forEach(effect_key => {
     effect_templates[effect_key].id = effect_key;

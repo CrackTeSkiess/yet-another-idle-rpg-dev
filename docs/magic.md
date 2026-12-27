@@ -751,6 +751,9 @@ Decisions (recommended):
 
 ### M8, the magic dungeon
 
+The world plan (`docs/world.md`) takes this phase into W11: the second gate leads to the Underdeep, a whole region below
+the Mysterious depths. The gate's test, the Mind ward and the rewards below stay as planned.
+
 1. **The second gate** of the Mysterious depths ("you won't be able to open it with brute strength") opens to a location action
    that needs Spellcasting, Strength of mind and a full bar of mana.
 2. **Three zones** below it, of growing eldritch stages, where Strength of mind is the related skill: B, A, and an S guardian at

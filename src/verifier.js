@@ -6,7 +6,8 @@ import { enemy_templates, attack_damage_types, enemy_families } from "./enemies.
 import { enemy_traits } from "./enemy_traits.js";
 import { damage_kinds, weakness_levels, family_weaknesses, has_own_weaknesses } from "./enemy_weaknesses.js";
 import { item_templates, book_stats, book_effect_kinds, Weapon } from "./items.js";
-import { locations } from "./data/locations.js";
+import { locations, get_region_locations, location_types } from "./data/locations.js";
+import { regions, get_location_region_id } from "./data/regions.js";
 import { skills, skill_categories, weapon_type_to_skill, skill_stat_multipliers } from "./data/skills.js";
 import { quests } from "./quests.js";
 import { market_region_mapping } from "./market_saturation.js";
@@ -43,6 +44,13 @@ import { property_upgrades } from "./data/property_upgrades.js";
 import { crops, gardens } from "./data/garden.js";
 import { spells, cast_conditions } from "./data/spells.js";
 import { stat_names } from "./misc.js";
+import { exploration_sites, discoveries, discovery_kinds } from "./data/exploration.js";
+import { passages, passage_kinds, week_days } from "./data/passages.js";
+import { waystones } from "./data/waystones.js";
+import { strata, dungeon_floor_count, floors_per_stratum, dungeon_relics, dungeon_record_achievements } from "./data/dungeon.js";
+import { get_floor_rank, get_floor_pool } from "./dungeon.js";
+import { tide_states } from "./tides.js";
+import { origins } from "./data/origins.js";
 
 const trc = 1000000; //time rounding precision
 
@@ -88,6 +96,10 @@ function verify_time_conditions(conditions) {
                 }
             });
         }
+        if(condition.tide !== undefined && !tide_states.includes(condition.tide)) {
+            //docs/world.md, W5 (tides.js)
+            issues.push(`invalid tide "${condition.tide}" (should be one of: ${tide_states.join(", ")})`);
+        }
         if(condition.hours) {
             const {from, to} = condition.hours;
             if(!(from >= 0 && from < 24 && to >= 0 && to <= 24)) {
@@ -97,8 +109,8 @@ function verify_time_conditions(conditions) {
         if(condition.regression) {
             const rule = condition.regression;
             Object.keys(rule).forEach(key => {
-                if(!["loops", "last_end", "soul_class", "has_anchor", "memories"].includes(key)) {
-                    issues.push(`unknown regression condition "${key}" (should be one of: loops, last_end, soul_class, has_anchor, memories)`);
+                if(!["loops", "last_end", "soul_class", "has_anchor", "memories", "origin"].includes(key)) {
+                    issues.push(`unknown regression condition "${key}" (should be one of: loops, last_end, soul_class, has_anchor, memories, origin)`);
                 }
             });
             Object.keys(rule.memories || {}).forEach(key => {
@@ -128,6 +140,16 @@ function verify_time_conditions(conditions) {
                     }
                 });
             });
+            if(rule.origin !== undefined) {
+                Object.keys(rule.origin).filter(key => !["yes", "not"].includes(key)).forEach(key => {
+                    issues.push(`invalid regression origin "${key}" (should be yes or not)`);
+                });
+                ["yes", "not"].filter(key => rule.origin[key] !== undefined).forEach(key => {
+                    [rule.origin[key]].flat().filter(value => !origins[value]).forEach(value => {
+                        issues.push(`non-existent origin "${value}" in regression origin ${key} (should be one of: ${Object.keys(origins).join(", ")})`);
+                    });
+                });
+            }
         }
         if(condition.weather) {
             const weather = condition.weather;
@@ -426,10 +448,69 @@ function Verify_Game_Objects() {
             }
 
             for(let i = 0; i < location.connected_locations.length; i++) {
-                if(!location.connected_locations[i].location) {
+                const connection = location.connected_locations[i];
+                if(!connection.location) {
                     console.error(`Location "${key}" is connected to a non-existent location.`);
                     has_issue = true;
+                    continue;
                 }
+                //ways with conditions or a toll (docs/world.md, W1)
+                const way = `Location "${key}": the way to "${connection.location.id}"`;
+                if(connection.alternative_conditions && (!connection.start_conditions || !Array.isArray(connection.alternative_conditions))) {
+                    console.error(`${way} has alternative_conditions, which need to be an array and to go with start_conditions`);
+                    has_issue = true;
+                }
+                if(connection.start_conditions) {
+                    const issues = [connection.start_conditions, ...(Array.isArray(connection.alternative_conditions) ? connection.alternative_conditions : [])]
+                                    .flatMap(conditions => verify_time_conditions([conditions]));
+                    issues.forEach(issue => console.error(`${way} has ${issue}`));
+                    if(issues.length) {
+                        has_issue = true;
+                    }
+                    if(!connection.conditions_text) {
+                        console.error(`${way} has start_conditions but no conditions_text to say what it needs`);
+                        has_issue = true;
+                    }
+                    if(connection.location.is_challenge) {
+                        console.error(`${way} has start_conditions, but it's a challenge, which takes its own start_conditions`);
+                        has_issue = true;
+                    }
+                }
+                if(connection.travel_cost !== undefined && (!Number.isInteger(connection.travel_cost) || connection.travel_cost <= 0)) {
+                    console.error(`${way} needs a travel_cost that is a positive integer, but has "${connection.travel_cost}"`);
+                    has_issue = true;
+                }
+                if(connection.travel_cost_waived) {
+                    if(connection.travel_cost === undefined) {
+                        console.error(`${way} has travel_cost_waived but no travel_cost`);
+                        has_issue = true;
+                    }
+                    const issues = verify_time_conditions([connection.travel_cost_waived]);
+                    issues.forEach(issue => console.error(`${way} has, in travel_cost_waived, ${issue}`));
+                    if(issues.length) {
+                        has_issue = true;
+                    }
+                }
+            }
+            if(location.housing?.rent) {
+                const {price, nights} = location.housing.rent;
+                if(!Number.isInteger(price) || price <= 0 || !Number.isInteger(nights) || nights <= 0) {
+                    console.error(`Location "${key}" rents its bed with a price and a number of nights that should be positive integers, but has ${price} and ${nights}`);
+                    has_issue = true;
+                }
+                if(location.property) {
+                    console.error(`Location "${key}" is a property and an inn: a rented bed belongs to an inn`);
+                    has_issue = true;
+                }
+            }
+            //every place of the world is in a region of the atlas (data/regions.js)
+            const region_id = get_location_region_id(location);
+            if(!region_id) {
+                console.error(`Location "${key}" has no region (SafeLocation's region, or its parent location's)`);
+                has_issue = true;
+            } else if(!regions[region_id]) {
+                console.error(`Location "${key}" is in a non-existent region "${region_id}"`);
+                has_issue = true;
             }
             if(location.housing && !translations[language]?.[location.housing.text_to_sleep]) {
                 console.error(`Location "${key}" has no translation provided for its sleeping text ("${location.housing.text_to_sleep}") for your chosen language "${language}"`);
@@ -682,8 +763,9 @@ function Verify_Game_Objects() {
             }
         }
 
-        //a zone guardian is fought in a ChallengeZone that gives the guardian's souls on its first clear
-        if(enemy.tags.guardian) {
+        //a zone guardian is fought in a ChallengeZone that gives the guardian's souls on its first clear; the guardians of the Undercroft's
+        //landings (docs/world.md, W4) are fought there, and checked below with the dungeon
+        if(enemy.tags.guardian && !strata.some(stratum => stratum.guardian === key)) {
             const zones = Object.values(locations).filter(location => location.is_challenge
                 && [...(location.enemies_list || []), ...(location.enemy_groups_list || []).flatMap(group => group.enemies)].includes(key));
             if(!zones.length) {
@@ -703,7 +785,7 @@ function Verify_Game_Objects() {
     //at least config.bestiary_min_per_class farmable creatures in each class (docs/bestiary.md, B6): bestiary creatures, guardians left
     //out, that a combat zone (not a challenge) spawns whatever the conditions
     {
-        const farmable = new Set(Object.values(locations).filter(location => location.tags?.["combat_zone"] && !location.is_challenge)
+        const farmable = new Set(Object.values(locations).filter(location => location.tags?.["combat_zone"] && !location.is_challenge && !location.is_dungeon)
                                                        .flatMap(location => location.get_farmable_enemy_ids?.() || []));
         monster_classes.forEach(monster_class => {
             const count = Object.keys(enemy_templates).filter(key => enemy_templates[key].add_to_bestiary && !enemy_templates[key].tags.guardian
@@ -822,6 +904,442 @@ function Verify_Game_Objects() {
         console.log(`Finished verifying traders in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound issue in ${trader_results[1]} out of ${trader_results[0]}`);
     } else {
         console.log(`Finished verifying ${trader_results[0]} traders in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
+    }
+
+    start_time = performance.now();
+    let region_results = [0,0];
+    console.log("Began verifying regions.");
+    for(const [key, region] of Object.entries(regions)) {
+        let has_issue = false;
+        if(region.id !== key) {
+            console.error(`Region "${key}" has the id "${region.id}"`);
+            has_issue = true;
+        }
+        ["name", "description"].forEach(text_key => {
+            if(!translations[language]?.[region[text_key]]) {
+                console.error(`Region "${key}" has no translation for its ${text_key} "${region[text_key]}"`);
+                has_issue = true;
+            }
+        });
+        const places = get_region_locations(key);
+        if(!places.length) {
+            console.error(`Region "${key}" has no locations`);
+            has_issue = true;
+        }
+        const hub = locations[region.hub];
+        if(!hub || !hub.tags["safe_zone"] || get_location_region_id(hub) !== key) {
+            console.error(`Region "${key}" needs a hub that is a safe location of the region, but has "${region.hub}"`);
+            has_issue = true;
+        }
+        const from = get_class_by_id(region.classes?.from);
+        const to = get_class_by_id(region.classes?.to);
+        if(!from || !to || from.index > to.index) {
+            console.error(`Region "${key}" needs classes {from, to} that are monster classes, from the lower one, but has ${JSON.stringify(region.classes)}`);
+            has_issue = true;
+        } else {
+            //the creatures of its combat zones (challenges and story fights left out) are inside its classes
+            //(a deep secret found by exploring, docs/world.md W2, is above them on purpose: it's for a later life)
+            places.filter(location => location.tags["combat_zone"] && !location.is_challenge && !location.is_deep_secret).forEach(zone => {
+                const enemy_ids = [...(zone.enemies_list || []), ...(zone.enemy_groups_list || []).flatMap(group => group.enemies)];
+                [...new Set(enemy_ids)].filter(enemy_id => enemy_templates[enemy_id]).forEach(enemy_id => {
+                    const monster_class = get_monster_class(enemy_templates[enemy_id].rank);
+                    if(monster_class.index < from.index || monster_class.index > to.index) {
+                        console.error(`Region "${key}" is of classes ${region.classes.from} to ${region.classes.to}, but "${enemy_id}" of "${zone.id}" is of class ${monster_class.id}`);
+                        has_issue = true;
+                    }
+                });
+            });
+        }
+        if(region.first_visit_souls && !places.some(location => location.tags["combat_zone"] && !location.is_challenge)) {
+            console.error(`Region "${key}" gives souls on its first visit, but has no combat zone whose creatures would set them`);
+            has_issue = true;
+        }
+        (region.achievements || []).filter(achievement_id => !achievements[achievement_id]).forEach(achievement_id => {
+            console.error(`Region "${key}" lists a non-existent achievement "${achievement_id}"`);
+            has_issue = true;
+        });
+        if(region.charted_memory && !memories[region.charted_memory]) {
+            console.error(`Region "${key}" has a non-existent charted_memory "${region.charted_memory}"`);
+            has_issue = true;
+        }
+        region_results[0]++;
+        region_results[1]+=has_issue;
+        results[0]++;
+        results[1]+=has_issue;
+    }
+    if(!Number.isFinite(config.region_first_visit_soul_multiplier) || config.region_first_visit_soul_multiplier < 0) {
+        console.error(`config.region_first_visit_soul_multiplier should be a number of at least 0`);
+        region_results[1]++;
+        results[1]++;
+    }
+    end_time = performance.now();
+    if(region_results[1] > 0) {
+        console.log(`Finished verifying regions in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound issue in ${region_results[1]} out of ${region_results[0]}`);
+    } else {
+        console.log(`Finished verifying ${region_results[0]} regions in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
+    }
+
+    start_time = performance.now();
+    let exploration_results = [0,0];
+    console.log("Began verifying exploration.");
+    {
+        //docs/world.md, W2: the sites are safe places that can be explored, and each discovery gives something real
+        Object.keys(exploration_sites).forEach(location_id => {
+            const location = locations[location_id];
+            if(!location || !location.tags?.["safe_zone"]) {
+                console.error(`Exploration site "${location_id}" isn't an existing safe location`);
+                exploration_results[1]++;
+            } else if(!location.activities?.["exploring"]) {
+                console.error(`Exploration site "${location_id}" has no "exploring" activity`);
+                exploration_results[1]++;
+            }
+        });
+        Object.values(discoveries).forEach(discovery => {
+            let has_issue = false;
+            const where = `Discovery "${discovery.id}" (${discovery.location_id})`;
+            const location = locations[discovery.location_id];
+            if(!discovery.name) {
+                console.error(`${where} has no name`);
+                has_issue = true;
+            }
+            if(!discovery_kinds.includes(discovery.kind)) {
+                console.error(`${where} has an unknown kind "${discovery.kind}" (should be one of ${discovery_kinds.join(", ")})`);
+                has_issue = true;
+            } else if(discovery.kind === "location") {
+                //(whether what a discovery opens starts locked can't be told from a game under way: "Remembered paths" keeps it open)
+                const target = locations[discovery.target];
+                if(!target) {
+                    console.error(`${where} targets a non-existent location "${discovery.target}"`);
+                    has_issue = true;
+                } else if(!location?.connected_locations?.some(connection => connection.location?.id === target.id)) {
+                    console.error(`${where} opens "${discovery.target}", which isn't connected to the site`);
+                    has_issue = true;
+                }
+            } else if(discovery.kind === "resource") {
+                const activity = location?.activities?.[discovery.target];
+                if(!activity) {
+                    console.error(`${where} targets a non-existent activity "${discovery.target}" of its site`);
+                    has_issue = true;
+                } else if(activities[activity.activity_name]?.type !== "GATHERING") {
+                    console.error(`${where} targets "${discovery.target}", which isn't a gathering`);
+                    has_issue = true;
+                }
+            } else if(discovery.kind === "item") {
+                if(!Array.isArray(discovery.target) || !discovery.target.length) {
+                    console.error(`${where} is an item discovery without a list of items`);
+                    has_issue = true;
+                } else {
+                    discovery.target.filter(entry => !item_templates[entry?.item] || !(entry.count >= 1)).forEach(entry => {
+                        console.error(`${where} gives a non-existent item or a bad count: ${JSON.stringify(entry)}`);
+                        has_issue = true;
+                    });
+                }
+            } else if(discovery.kind === "textline") {
+                const dialogue = dialogues[discovery.target?.dialogue];
+                if(!dialogue || !Array.isArray(discovery.target.lines) || !discovery.target.lines.length) {
+                    console.error(`${where} targets a non-existent dialogue "${discovery.target?.dialogue}", or no lines`);
+                    has_issue = true;
+                } else {
+                    discovery.target.lines.forEach(line => {
+                        if(!dialogue.textlines[line]) {
+                            console.error(`${where} targets a non-existent textline "${line}" of "${discovery.target.dialogue}"`);
+                            has_issue = true;
+                        }
+                    });
+                }
+            } else if(discovery.kind === "lore" && !discovery.text) {
+                console.error(`${where} is lore without a text`);
+                has_issue = true;
+            }
+            if(!(Number.isFinite(discovery.effort) && discovery.effort > 0)) {
+                console.error(`${where} has an invalid effort "${discovery.effort}" (minutes, more than 0)`);
+                has_issue = true;
+            }
+            if(discovery.conditions) {
+                if(!discovery.conditions_text) {
+                    console.error(`${where} has conditions but no conditions_text`);
+                    has_issue = true;
+                }
+                verify_time_conditions([discovery.conditions]).forEach(issue => {
+                    console.error(`${where} has ${issue}`);
+                    has_issue = true;
+                });
+            }
+            if(discovery.rewards && Object.keys(discovery.rewards).length && !verify_rewards(discovery.rewards, "discovery", discovery.id)) {
+                has_issue = true;
+            }
+            exploration_results[0]++;
+            exploration_results[1] += has_issue;
+        });
+        [["charted_effort_share", 0, 1], ["exploration_dark_multiplier", 0, 1], ["exploration_rain_multiplier", 0, 1]].forEach(([key, min, max]) => {
+            if(!(config[key] > min && config[key] <= max)) {
+                console.error(`config.${key} should be a number above ${min} and at most ${max}`);
+                exploration_results[1]++;
+            }
+        });
+        if(!(Number.isInteger(config.cartographer_discoveries) && config.cartographer_discoveries >= 1 && config.cartographer_discoveries <= Object.keys(discoveries).length)) {
+            console.error(`config.cartographer_discoveries should be a whole number from 1 to the number of discoveries (${Object.keys(discoveries).length})`);
+            exploration_results[1]++;
+        }
+    }
+    results[0] += exploration_results[0];
+    results[1] += exploration_results[1];
+    end_time = performance.now();
+    if(exploration_results[1] > 0) {
+        console.log(`Finished verifying exploration in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound ${exploration_results[1]} issue(s) in ${exploration_results[0]} discoveries`);
+    } else {
+        console.log(`Finished verifying ${exploration_results[0]} discoveries in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
+    }
+
+    start_time = performance.now();
+    let travel_results = [0,0];
+    console.log("Began verifying passages, waystones and milestones.");
+    {
+        //docs/world.md, W3: passages run between two safe places on a timetable
+        Object.keys(passages).forEach(passage_id => {
+            const passage = passages[passage_id];
+            const where = `Passage "${passage_id}"`;
+            let has_issue = false;
+            if(passage.id !== passage_id) {
+                console.error(`${where} has a mismatched id "${passage.id}"`);
+                has_issue = true;
+            }
+            if(!passage.name) {
+                console.error(`${where} has no name`);
+                has_issue = true;
+            }
+            if(!passage_kinds[passage.kind]) {
+                console.error(`${where} has an unknown kind "${passage.kind}" (should be one of ${Object.keys(passage_kinds).join(", ")})`);
+                has_issue = true;
+            }
+            ["from", "to"].forEach(end => {
+                if(!locations[passage[end]] || !locations[passage[end]].tags?.["safe_zone"]) {
+                    console.error(`${where} has "${passage[end]}" as its ${end}, which isn't an existing safe location`);
+                    has_issue = true;
+                }
+            });
+            if(passage.from === passage.to) {
+                console.error(`${where} goes from a place to itself`);
+                has_issue = true;
+            }
+            if(!(Number.isFinite(passage.duration) && passage.duration > 0)) {
+                console.error(`${where} has an invalid duration "${passage.duration}" (minutes, more than 0)`);
+                has_issue = true;
+            }
+            if(!(Number.isFinite(passage.fare) && passage.fare >= 0)) {
+                console.error(`${where} has an invalid fare "${passage.fare}" (money, at least 0)`);
+                has_issue = true;
+            }
+            passage.departures.days_of_week.forEach(day => {
+                if(!week_days.includes(day)) {
+                    console.error(`${where} leaves on an unknown day "${day}" (should be one of ${week_days.join(", ")})`);
+                    has_issue = true;
+                }
+            });
+            if(!passage.departures.hours.length) {
+                console.error(`${where} has no departure hours`);
+                has_issue = true;
+            }
+            passage.departures.hours.forEach(hour => {
+                if(!(Number.isFinite(hour) && hour >= 0 && hour < 24)) {
+                    console.error(`${where} leaves at an invalid hour "${hour}" (from 0 to under 24)`);
+                    has_issue = true;
+                }
+            });
+            if(passage.conditions) {
+                if(!passage.conditions_text) {
+                    console.error(`${where} has conditions but no conditions_text`);
+                    has_issue = true;
+                }
+                verify_time_conditions([passage.conditions]).forEach(issue => {
+                    console.error(`${where} has ${issue}`);
+                    has_issue = true;
+                });
+            }
+            travel_results[0]++;
+            travel_results[1] += has_issue;
+        });
+        //waystones stand in safe places, and what attuning asks for is valid
+        Object.keys(waystones).forEach(location_id => {
+            const waystone = waystones[location_id];
+            const where = `Waystone of "${location_id}"`;
+            let has_issue = false;
+            if(!locations[location_id] || !locations[location_id].tags?.["safe_zone"]) {
+                console.error(`${where} isn't in an existing safe location`);
+                has_issue = true;
+            }
+            if(waystone.location_id !== location_id || !waystone.name) {
+                console.error(`${where} has a mismatched location id "${waystone.location_id}" or no name`);
+                has_issue = true;
+            }
+            if(waystone.attune_conditions) {
+                verify_time_conditions([waystone.attune_conditions]).forEach(issue => {
+                    console.error(`${where} has ${issue}`);
+                    has_issue = true;
+                });
+            }
+            travel_results[0]++;
+            travel_results[1] += has_issue;
+        });
+        if(!get_class_by_id(config.waystone_soul_class)) {
+            console.error(`config.waystone_soul_class "${config.waystone_soul_class}" isn't a monster class`);
+            travel_results[1]++;
+        }
+        [["waystep_mana_cost", 0], ["waystep_minutes", 0], ["seasoned_traveller_passages", 1]].forEach(([key, min]) => {
+            if(!(Number.isFinite(config[key]) && config[key] >= min)) {
+                console.error(`config.${key} should be a number of at least ${min}`);
+                travel_results[1]++;
+            }
+        });
+        //a milestone is a safe place connected both ways with the places it's on the road to
+        Object.values(locations).filter(location => location.milestone_of).forEach(location => {
+            const where = `Milestone "${location.id}"`;
+            let has_issue = false;
+            if(!location.tags?.["safe_zone"]) {
+                console.error(`${where} isn't a safe location`);
+                has_issue = true;
+            }
+            location.milestone_of.forEach(location_id => {
+                const target = locations[location_id];
+                if(!target) {
+                    console.error(`${where} is on the road to a non-existent location "${location_id}"`);
+                    has_issue = true;
+                } else if(!location.connected_locations.some(connection => connection.location === target)
+                       || !target.connected_locations?.some(connection => connection.location === location)) {
+                    console.error(`${where} isn't connected both ways with "${location_id}"`);
+                    has_issue = true;
+                }
+            });
+            travel_results[0]++;
+            travel_results[1] += has_issue;
+        });
+    }
+    results[0] += travel_results[0];
+    results[1] += travel_results[1];
+    end_time = performance.now();
+    if(travel_results[1] > 0) {
+        console.log(`Finished verifying passages, waystones and milestones in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound ${travel_results[1]} issue(s) in ${travel_results[0]} of them`);
+    } else {
+        console.log(`Finished verifying ${travel_results[0]} passages, waystones and milestones in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
+    }
+
+    start_time = performance.now();
+    let dungeon_results = [0,0];
+    console.log("Began verifying the Undercroft.");
+    {
+        //docs/world.md, W4: ten strata of ten floors, each with its location types, its denizen and the guardian of its landing
+        const dungeon_issue = (message) => {
+            console.error(message);
+            dungeon_results[1]++;
+        };
+        if(strata.length * floors_per_stratum !== dungeon_floor_count) {
+            dungeon_issue(`The Undercroft has ${strata.length} strata of ${floors_per_stratum} floors, but ${dungeon_floor_count} floors`);
+        }
+        const dungeon_only = new Set(strata.flatMap(stratum => [stratum.denizen, stratum.guardian]));
+        strata.forEach((stratum, index) => {
+            dungeon_results[0]++;
+            const where = `Stratum "${stratum.id}" of the Undercroft`;
+            const first_rank = Math.round(get_floor_rank(index * floors_per_stratum + 1));
+            const landing_rank = Math.round(get_floor_rank((index + 1) * floors_per_stratum));
+            if(!stratum.description) {
+                dungeon_issue(`${where} has no description`);
+            }
+            if(!stratum.types.length) {
+                dungeon_issue(`${where} has no location types`);
+            }
+            stratum.types.forEach(type => {
+                if(!location_types[type.type]?.stages?.[type.stage || 1]) {
+                    dungeon_issue(`${where} has an unknown location type "${type.type}" (stage ${type.stage})`);
+                }
+                if(!(type.xp_gain > 0)) {
+                    dungeon_issue(`${where} has no xp gain for its type "${type.type}"`);
+                }
+            });
+            const denizen = enemy_templates[stratum.denizen];
+            if(!denizen) {
+                dungeon_issue(`${where} has a non-existent denizen "${stratum.denizen}"`);
+            } else {
+                if(denizen.tags.guardian || !denizen.add_to_bestiary) {
+                    dungeon_issue(`${where} has a denizen "${stratum.denizen}" that is a guardian or not in the bestiary`);
+                }
+                if(denizen.rank < first_rank || denizen.rank > landing_rank) {
+                    dungeon_issue(`${where}: its denizen "${stratum.denizen}" has the rank ${denizen.rank}, outside the ranks of its floors (${first_rank} to ${landing_rank})`);
+                }
+            }
+            const guardian = enemy_templates[stratum.guardian];
+            if(!guardian) {
+                dungeon_issue(`${where} has a non-existent guardian "${stratum.guardian}"`);
+            } else {
+                if(!guardian.tags.guardian || !guardian.add_to_bestiary) {
+                    dungeon_issue(`${where} has a guardian "${stratum.guardian}" without the tag "guardian", or not in the bestiary`);
+                }
+                if(guardian.rank !== landing_rank) {
+                    dungeon_issue(`${where}: its guardian "${stratum.guardian}" has the rank ${guardian.rank}, not the rank of its landing (${landing_rank})`);
+                }
+            }
+            stratum.chest.forEach(entry => {
+                if(!item_templates[entry.item] || !(entry.count >= 1)) {
+                    dungeon_issue(`${where} has a chest with a non-existent item "${entry.item}" or no count`);
+                }
+            });
+        });
+        //what the strata hold is found only there, and every floor has something to fight
+        Object.values(locations).filter(location => location.tags?.combat_zone && !location.is_dungeon).forEach(location => {
+            [...(location.enemies_list || []), ...(location.enemy_groups_list || []).flatMap(group => group.enemies)].filter(enemy_id => dungeon_only.has(enemy_id)).forEach(enemy_id => {
+                dungeon_issue(`"${enemy_id}" lives only in the Undercroft, but the zone "${location.id}" spawns it`);
+            });
+        });
+        for(let floor = 1; floor <= dungeon_floor_count; floor++) {
+            if(!get_floor_pool(floor).some(entry => entry.weight > 0 && enemy_templates[entry.enemy])) {
+                dungeon_issue(`Floor ${floor} of the Undercroft has no creature to fight`);
+            }
+        }
+        Object.keys(dungeon_relics).forEach(floor => {
+            const relic = item_templates[dungeon_relics[floor]];
+            if(!relic || relic.equip_slot !== "artifact" || !relic.tags.unique) {
+                dungeon_issue(`The relic of floor ${floor} of the Undercroft, "${dungeon_relics[floor]}", isn't a unique artifact`);
+            }
+            if(!(Number(floor) >= 1 && Number(floor) <= dungeon_floor_count)) {
+                dungeon_issue(`The Undercroft has a relic on a floor that doesn't exist (${floor})`);
+            }
+        });
+        Object.keys(dungeon_record_achievements).forEach(floor => {
+            const achievement_id = dungeon_record_achievements[floor];
+            if(!achievements[achievement_id] || !regression_achievement_checks[achievement_id]) {
+                dungeon_issue(`The achievement of floor ${floor} of the Undercroft, "${achievement_id}", doesn't exist or has no check`);
+            }
+        });
+        if(!memories["Undercroft landings"]) {
+            dungeon_issue(`The memory "Undercroft landings" doesn't exist`);
+        }
+        const zones = Object.values(locations).filter(location => location.is_dungeon);
+        if(zones.length !== 1) {
+            dungeon_issue(`There should be one Undercroft (DungeonZone), there are ${zones.length}`);
+        }
+        zones.forEach(zone => {
+            const camp = zone.landing_camp;
+            if(!camp?.housing || !camp.tags?.safe_zone) {
+                dungeon_issue(`The landing camp of "${zone.id}" isn't a safe place with a bed`);
+            }
+            [zone.entrance, camp].filter(Boolean).forEach(parent => {
+                if(!parent.connected_locations?.some(connection => connection.location === zone)) {
+                    dungeon_issue(`"${parent.id}" leads out of "${zone.id}", but isn't connected to it`);
+                }
+            });
+        });
+        if(!(config.dungeon_floor_fights >= 1) || !Array.isArray(config.dungeon_group_size) || !(config.dungeon_group_size[0] >= 1)
+            || config.dungeon_group_size[1] < config.dungeon_group_size[0] || config.dungeon_group_size[1] > 8 || !(config.dungeon_denizen_weight > 0)
+            || !(config.dungeon_descend_minutes >= 0) || !(config.dungeon_chest_gems >= 0)) {
+            dungeon_issue("The Undercroft's config (dungeon_floor_fights, dungeon_group_size, dungeon_denizen_weight, dungeon_descend_minutes, dungeon_chest_gems) is invalid");
+        }
+    }
+    results[0] += dungeon_results[0];
+    results[1] += dungeon_results[1];
+    end_time = performance.now();
+    if(dungeon_results[1] > 0) {
+        console.log(`Finished verifying the Undercroft in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound ${dungeon_results[1]} issue(s) in ${dungeon_results[0]} strata`);
+    } else {
+        console.log(`Finished verifying the ${dungeon_results[0]} strata of the Undercroft in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
     }
 
     start_time = performance.now();
@@ -1404,6 +1922,13 @@ function Verify_Game_Objects() {
             has_issue = true;
             console.error(`The garden in "${location_id}" has no plots`);
         }
+        [gardens[location_id].conditions || {}, ...(gardens[location_id].alternative_conditions || [])].forEach(conditions => {
+            const issues = verify_time_conditions([conditions]);
+            issues.forEach(issue => console.error(`The garden in "${location_id}" has ${issue}`));
+            if(issues.length) {
+                has_issue = true;
+            }
+        });
         garden_results[0]++;
         garden_results[1]+=has_issue;
         results[0]++;
@@ -1776,6 +2301,14 @@ function Verify_Game_Objects() {
                     }
                 });
             }
+        } else if(template.kind === "survey") {
+            if(!regions[template.target?.region]) {
+                console.error(`${where} is a survey of a non-existent region "${template.target?.region}"`);
+                has_issue = true;
+            } else if(!Object.keys(exploration_sites).some(location_id => locations[location_id] && get_location_region_id(locations[location_id]) === template.target.region)) {
+                console.error(`${where} is a survey of region "${template.target.region}", which has no place to explore`);
+                has_issue = true;
+            }
         } else if(!item_templates[template.target?.item]) {
             console.error(`${where} targets a non-existent item "${template.target?.item}"`);
             has_issue = true;
@@ -1899,11 +2432,11 @@ function Verify_Game_Objects() {
             } else if(material === "pocket") {
                 is_valid = Number.isInteger(value) && value >= 0;
             } else {
-                is_valid = ["equipment", "storage", "properties", "paths"].includes(material) && typeof value === "boolean";
+                is_valid = ["equipment", "storage", "properties", "paths", "waystones"].includes(material) && typeof value === "boolean";
             }
             if(!is_valid) {
                 console.error(`Soul upgrade "${upgrade_id}" keeps "${material}" with an invalid value "${value}" `
-                            + `(money and level_share take a share from 0 to 1; pocket a whole number; equipment, storage, properties and paths take true or false)`);
+                            + `(money and level_share take a share from 0 to 1; pocket a whole number; equipment, storage, properties, paths and waystones take true or false)`);
                 has_issue = true;
             }
         });
@@ -2150,6 +2683,36 @@ function Verify_Game_Objects() {
     }
     if(!(config.imprint_cost_per_value >= 0 && config.imprint_min_cost >= 1)) {
         console.error(`config.imprint_cost_per_value should be at least 0 and config.imprint_min_cost at least 1`);
+        results[1]++;
+    }
+    //other cradles (docs/world.md, W6, data/origins.js): where a life that starts on the first day can begin
+    Object.keys(origins).forEach(origin_id => {
+        const origin = origins[origin_id];
+        const issues = [];
+        if(origin.id !== origin_id) {
+            issues.push(`an id "${origin.id}" that isn't its key`);
+        }
+        if(!locations[origin.location] || locations[origin.location].tags?.combat_zone) {
+            issues.push(`a location "${origin.location}" that doesn't exist or isn't a safe place`);
+        }
+        if(origin.memory && !memories[origin.memory]) {
+            issues.push(`a non-existent memory "${origin.memory}"`);
+        }
+        if(origin_id !== "Village" && !origin.memory) {
+            issues.push("no memory: an origin other than the village has to be remembered from a past life");
+        }
+        ["name", "description", "wake_text"].filter(key => !translations[language]?.[origin[key]]).forEach(key => {
+            issues.push(`no translation for its ${key} "${origin[key]}"`);
+        });
+        issues.forEach(issue => console.error(`Origin "${origin_id}" has ${issue}`));
+        if(!verify_rewards(origin.rewards, "origin", origin_id)) {
+            issues.push("invalid rewards");
+        }
+        results[0]++;
+        results[1] += issues.length > 0;
+    });
+    if(!origins["Village"]) {
+        console.error(`The origin "Village" is missing: a fresh game begins there`);
         results[1]++;
     }
     if(!(config.nemesis_damage_bonus >= 0 && config.nemesis_soul_multiplier >= 0)) {
@@ -2605,6 +3168,19 @@ function verify_rewards(rewards, source_type, source_key, subsource_key) {
                         is_correct = false;
                     }
                 });
+            } else if(reward_type === "skills") {
+                //skills to unlock (W6: the abbot's teachings unlock Meditation)
+                if(!Array.isArray(rewards_to_process[i][reward_type])) {
+                    console.error(create_reward_error_message(source_type, source_key, subsource_key) + "'skills' should be an array of skill ids");
+                    is_correct = false;
+                } else {
+                    rewards_to_process[i][reward_type].forEach(skill_id => {
+                        if(!skills[skill_id]) {
+                            console.error(create_reward_error_message(source_type, source_key, subsource_key) + `wrong skill id for 'skills', no such skill as '${skill_id}'`);
+                            is_correct = false;
+                        }
+                    });
+                }
             } else if(reward_type === "locations") {
                 for(let j = 0; j < rewards_to_process[i][reward_type].length; j++) {
                     if(!locations[rewards_to_process[i][reward_type][j].location]) {
@@ -2635,6 +3211,26 @@ function verify_rewards(rewards, source_type, source_key, subsource_key) {
                         is_correct = false;
                     });
                 }
+            } else if(reward_type === "chart") {
+                if(!Array.isArray(rewards_to_process[i][reward_type])) {
+                    console.error(create_reward_error_message(source_type, source_key, subsource_key) + `chart should be an array of region keys`);
+                    is_correct = false;
+                } else {
+                    rewards_to_process[i][reward_type].filter(region_id => !regions[region_id]).forEach(region_id => {
+                        console.error(create_reward_error_message(source_type, source_key, subsource_key) + `non-existent region '${region_id}' to chart`);
+                        is_correct = false;
+                    });
+                }
+            } else if(reward_type === "rumours") {
+                if(!Array.isArray(rewards_to_process[i][reward_type])) {
+                    console.error(create_reward_error_message(source_type, source_key, subsource_key) + `rumours should be an array of region keys`);
+                    is_correct = false;
+                } else {
+                    rewards_to_process[i][reward_type].filter(region_id => !regions[region_id]).forEach(region_id => {
+                        console.error(create_reward_error_message(source_type, source_key, subsource_key) + `non-existent region '${region_id}'`);
+                        is_correct = false;
+                    });
+                }
             } else if(reward_type === "guilds") {
                 if(!Array.isArray(rewards_to_process[i][reward_type])) {
                     console.error(create_reward_error_message(source_type, source_key, subsource_key) + `guilds should be an array of guild keys`);
@@ -2645,13 +3241,16 @@ function verify_rewards(rewards, source_type, source_key, subsource_key) {
                         is_correct = false;
                     });
                 }
-            } else if(reward_type === "guild_rank" || reward_type === "guild_xp") {
+            } else if(reward_type === "guild_rank" || reward_type === "guild_xp" || reward_type === "guild_reinstatement") {
                 Object.keys(rewards_to_process[i][reward_type]).forEach(guild_id => {
                     const value = rewards_to_process[i][reward_type][guild_id];
                     if(!guilds[guild_id]) {
                         console.error(create_reward_error_message(source_type, source_key, subsource_key) + `non-existent guild '${guild_id}' in '${reward_type}'`);
                         is_correct = false;
-                    } else if(reward_type === "guild_rank" && !(Number.isInteger(value) && value >= 0 && value < guilds[guild_id].rank_names.length)) {
+                    } else if(reward_type === "guild_reinstatement" && !guilds[guild_id].exam_memory) {
+                        console.error(create_reward_error_message(source_type, source_key, subsource_key) + `guild '${guild_id}' has no exam_memory, so it can't reinstate anyone`);
+                        is_correct = false;
+                    } else if((reward_type === "guild_rank" || reward_type === "guild_reinstatement") && !(Number.isInteger(value) && value >= 0 && value < guilds[guild_id].rank_names.length)) {
                         console.error(create_reward_error_message(source_type, source_key, subsource_key) + `rank '${value}' is outside of the ranks of guild '${guild_id}'`);
                         is_correct = false;
                     } else if(reward_type === "guild_xp" && typeof value !== "number") {

@@ -17,6 +17,7 @@
 
 import { current_game_time } from "../game_time.js";
 import { config } from "../config.js";
+import { region_modules } from "./regions/index.js";
 
 const market_demand = {
     "Village": [
@@ -57,6 +58,11 @@ const market_rush_materials = [
 ];
 
 const market_rush_regions = Object.keys(market_demand);
+
+//the markets of the regions added from W5 on (data/regions/index.js); added after the rush regions, so the weekly rushes stay what they were
+region_modules.forEach(module => Object.keys(module.market_demand || {}).forEach(region => {
+    market_demand[region] = [...(market_demand[region] || []), ...module.market_demand[region]];
+}));
 
 /**
  * @param {Object} rule

@@ -131,6 +131,11 @@
             "guild_key": Number
         }
 
+        guild_reinstatement: { //the guild can reinstate the hero at that rank, the highest of a past life, without the exams (docs/world.md, W1):
+                               //a member below it, who remembers the guild's exam_memory (see get_guild_reinstatement_rank() in main.js)
+            "guild_key": Number
+        }
+
         regression: { //the hero's past lives (see regression.js); every given part has to match
             loops: { //loops lived through, i.e. regressions so far
                 at_least: Number,
@@ -149,6 +154,10 @@
                 all: [String], //remembers all of them
                 any: [String], //remembers at least one of them
                 none: [String], //remembers none of them
+            },
+            origin: { //where the current life began (data/origins.js, docs/world.md, W6): "Village" or another origin's id; each a String or an array of Strings
+                yes: String|[String],
+                not: String|[String],
             },
         }
 
@@ -176,7 +185,7 @@ const condition_keys = [
     "money", "stats", "skills", "hero_level", "items_by_id", "items_by_tag", "items_by_material_type", "tools_by_slot",
     "location_clears", "quests_completed", "quests_not_completed", "season", "moon_phase", "day_of_week", "hours", "weather",
     "flags", "relative_height", "universal_height", "race", "not_race", "race_type", "effect_groups", "reputation",
-    "guild_ranks", "guild_exam", "regression", "world_events", "magic",
+    "guild_ranks", "guild_exam", "guild_reinstatement", "regression", "world_events", "magic", "tide",
 ];
 
 /**
@@ -383,6 +392,13 @@ const process_conditions = (conditions, context) => {
         }
     }
 
+    //checks the tide at Brinemouth (docs/world.md, W5; tides.js): "low" or "high"; a context without it meets no tide condition
+    if(conditions[0].tide) {
+        if(context.tide !== conditions[0].tide) {
+            met = 0;
+        }
+    }
+
     //checks the weather (a context without it meets no weather condition)
     if(conditions[0].weather) {
         const weather = context.weather;
@@ -528,6 +544,15 @@ const process_conditions = (conditions, context) => {
         });
     }
 
+    if(conditions[0].guild_reinstatement) {
+        //context.guild_reinstatements: guild id -> rank the guild can reinstate the hero at (main.js)
+        Object.keys(conditions[0].guild_reinstatement).forEach(guild => {
+            if(context.guild_reinstatements?.[guild] !== conditions[0].guild_reinstatement[guild]) {
+                met = 0;
+            }
+        });
+    }
+
     if(conditions[0].magic) {
         //context.magic: {awakened, known_spells} (magic.js); a context without it is not awakened
         const magic = context.magic || {awakened: false, known_spells: []};
@@ -585,6 +610,9 @@ const is_regression_condition_met = (rule, state) => {
         }
     }
     if("has_anchor" in rule && !!rule.has_anchor !== !!state.has_anchor) {
+        return false;
+    }
+    if(rule.origin && !is_value_allowed(state.origin || "Village", rule.origin)) {
         return false;
     }
     if(rule.memories) {

@@ -1,6 +1,7 @@
 "use strict";
 
 import { TradeItem, TradeItemGroup } from "../models/trade_item.js";
+import { region_modules } from "./regions/index.js";
 
 
 const item_conditions = { //key: conditions, for easier assignment
@@ -711,7 +712,15 @@ inventory_templates["Antiquarian"] =
     new TradeItemGroup({
         items: [
             new TradeItem({item_name: "Field guide to lesser beasts", count: [1]}),
+            new TradeItem({item_name: "Wayfarer's atlas", count: [1]}),
         ],
+    }),
+    //waystone shards (docs/world.md, W3), for a soul the stones answer
+    new TradeItemGroup({
+        items: [
+            new TradeItem({item_name: "Waystone shard", count: [2,4]}),
+        ],
+        start_conditions: {regression: {soul_class: {at_least: "C"}}},
     }),
 ]
 
@@ -918,5 +927,8 @@ inventory_templates["Blacksmith"] =
         ],
     }),
 ]
+
+//the stocks of the regions added from W5 on (data/regions/index.js)
+region_modules.forEach(module => module.inventory_templates?.({inventory_templates, TradeItem, TradeItemGroup}));
 
 export default inventory_templates;

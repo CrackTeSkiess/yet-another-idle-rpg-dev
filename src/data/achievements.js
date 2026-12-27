@@ -2,6 +2,7 @@
 
 import Achievement from "../models/achievement.js";
 import { availabilities } from "./component_references.js";
+import { region_modules } from "./regions/index.js";
 
 availabilities["achievement"] = {};
 availabilities["achievement_notification"] = {};
@@ -176,6 +177,48 @@ const achievements = {};
         }
     });
 
+    //the Undercroft (docs/world.md, W4): the deepest floor ever cleared, in all lives (regression_state.dungeon_record, checked in regression.js)
+    achievements["Delver"] = new Achievement({
+        name: "achievement delver name",
+        description: "achievement delver desc",
+        title: "achievement delver title",
+        bonuses: {
+            stats: {
+                attack_points: {multiplier: 1.02},
+            }
+        }
+    });
+    achievements["Deep delver"] = new Achievement({
+        name: "achievement deep delver name",
+        description: "achievement deep delver desc",
+        title: "achievement deep delver title",
+        bonuses: {
+            stats: {
+                evasion_points: {multiplier: 1.02},
+            }
+        }
+    });
+    achievements["Abyss walker"] = new Achievement({
+        name: "achievement abyss walker name",
+        description: "achievement abyss walker desc",
+        title: "achievement abyss walker title",
+        bonuses: {
+            stats: {
+                max_health: {multiplier: 1.03},
+            }
+        }
+    });
+    achievements["Heart of the Undercroft"] = new Achievement({
+        name: "achievement heart of the undercroft name",
+        description: "achievement heart of the undercroft desc",
+        title: "achievement heart of the undercroft title",
+        bonuses: {
+            xp_multipliers: {
+                all_skill: 1.05,
+            }
+        }
+    });
+
     //the bestiary (docs/bestiary.md, B6; checked by get_earned_bestiary_achievements() in bestiary_knowledge.js)
     achievements["Naturalist"] = new Achievement({
         //for killing every creature of classes F to D at least once, in any life
@@ -218,6 +261,44 @@ const achievements = {};
         bonuses: {
             xp_multipliers: {
                 all_skill: 1.02,
+            }
+        }
+    });
+
+    achievements["Cartographer"] = new Achievement({
+        //for config.cartographer_discoveries discoveries charted, in all lives (docs/world.md, W2; exploration.js)
+        name: "achievement cartographer name",
+        description: "achievement cartographer desc",
+        title: "achievement cartographer title",
+        bonuses: {
+            xp_multipliers: {
+                Exploration: 1.1,
+                Wanderlust: 1.1,
+            }
+        }
+    });
+
+    achievements["Seasoned traveller"] = new Achievement({
+        //for config.seasoned_traveller_passages passages taken, in all lives (docs/world.md, W3; data/passages.js)
+        name: "achievement seasoned traveller name",
+        description: "achievement seasoned traveller desc",
+        title: "achievement seasoned traveller title",
+        bonuses: {
+            xp_multipliers: {
+                Wanderlust: 1.1,
+            }
+        }
+    });
+
+    achievements["Stonewalker"] = new Achievement({
+        //for being attuned to every waystone at once (docs/world.md, W3; data/waystones.js)
+        name: "achievement stonewalker name",
+        description: "achievement stonewalker desc",
+        title: "achievement stonewalker title",
+        bonuses: {
+            xp_multipliers: {
+                "Mana control": 1.05,
+                Wanderlust: 1.05,
             }
         }
     });
@@ -381,6 +462,9 @@ const achievements = {};
 
 
 
+
+//the achievements of the regions added from W5 on (data/regions/index.js)
+region_modules.forEach(module => module.achievements?.({achievements, Achievement}));
 
 Object.keys(achievements).forEach(id => {
     achievements[id].achievement_id = id;

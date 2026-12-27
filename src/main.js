@@ -1,6 +1,6 @@
 "use strict";
 
-import { current_game_time, is_night } from "./game_time.js";
+import { current_game_time, is_night, format_time } from "./game_time.js";
 import { item_templates, item_log, getItem, book_stats, rarity_multipliers, getArmorSlot, getItemFromKey, getItemRarity, get_book_effect, Weapon} from "./items.js";
 import { loot_sold_count, market_region_mapping, recover_item_prices, trickle_market_saturations, set_loot_sold_count, capped_at } from "./market_saturation.js";
 import { locations, favourite_locations, location_types, get_property_price } from "./data/locations.js";
@@ -107,7 +107,7 @@ import { end_activity_animation,
          dialogue_div_to_talkable,
          get_article,
          update_bestiary_entry_name,
-         update_displayed_guilds,
+         update_displayed_guilds, update_displayed_atlas, update_displayed_passage_departures,
          update_displayed_contracts,
          update_displayed_mana,
          update_displayed_spells, update_displayed_spell_recasts,
@@ -130,12 +130,14 @@ import { simulate_combat_balance, format_combat_balance_report } from "./combat_
 import { regression_state, get_souls_for_kill, add_loop_souls, buy_upgrade, get_upgrade_bonuses, get_kept_material, close_loop, load_regression_state, build_regressed_save,
          wound_state, add_wound, heal_wounds, is_next_defeat_deadly, add_sleep_time, reset_sleep_streak, get_anchor_cost, set_anchor, release_anchor,
          get_anchor_slots, get_all_anchors, get_anchor_to_replace, release_spare_anchor, choose_destination,
-         record_character_level, record_guild_rank, register_zone_clear, get_max_wounds,
+         record_character_level, record_guild_rank, register_zone_clear, register_region_visit, add_region_rumour, get_max_wounds,
          get_active_challenges, has_challenge_rule, get_forbidden_slots, get_challenge_soul_multiplier, toggle_challenge, register_challenge_clear,
          get_hero_soul_class, get_earned_regression_achievements, remember, recover_lingering_souls,
          get_current_omens, get_omen_soul_multiplier, draw_omens, reroll_omen, start_omens, advance_omens,
          learn_world_event_outcome, get_imprint_slots, get_imprint_cost, get_saved_item_key, avenge_nemesis,
-         get_resonance_cost, get_resonance_bonus, get_resonance_obstacle, resonate_with_life } from "./regression.js";
+         get_resonance_cost, get_resonance_bonus, get_resonance_obstacle, resonate_with_life, register_dungeon_record,
+         origin_state, get_wake_origin, choose_origin, get_life_origin_id, is_origin_available } from "./regression.js";
+import { origins, village_origin_id } from "./data/origins.js";
 import { loop_challenges } from "./data/loop_challenges.js";
 import { memories } from "./data/memories.js";
 import { guilds, get_guild_xp_for_rank, get_guild_rank_name } from "./data/guilds.js";
@@ -144,9 +146,16 @@ import { contract_state, load_contract_state, get_contract_slots, refresh_boards
          get_delivery, is_contract_ready, advance_contracts, complete_contract, get_board_contracts } from "./contracts.js";
 import { omens } from "./data/omens.js";
 import { world_events, get_world_minutes, format_world_date } from "./data/world_events.js";
+import { get_tide } from "./tides.js";
 import { quests, questManager, active_quests } from "./quests.js";
-import { get_current_temperature_smoothed, is_raining, has_rained_recently } from "./weather.js";
-import { Pathfinder, speed_modifiers_from_skills } from "./pathfinding.js";
+import { get_current_temperature_smoothed, is_raining, has_rained_recently, is_hero_in_rain } from "./weather.js";
+import { Pathfinder, speed_modifiers_from_skills, is_connection_open, get_connection_toll, is_passage_open } from "./pathfinding.js";
+import { passages, passage_kinds, get_week_minute, format_week_minute } from "./data/passages.js";
+import { waystones } from "./data/waystones.js";
+import { waystone_state, is_waystone_attuned, attune_waystone, get_attuned_waystones, load_waystone_state } from "./waystones.js";
+import { dungeon_floor_count } from "./data/dungeon.js";
+import { dungeon_state, enter_dungeon, can_descend, go_down_one_floor, get_floor_fights, get_floor_rank, get_stratum, get_stratum_index, is_landing_floor,
+         get_floor_relic, get_dungeon_landing, load_dungeon_state } from "./dungeon.js";
 import { translationManager } from "./translation.js";
 import { characterCreator } from "./character_creation.js";
 import { config } from "./config.js";
@@ -157,6 +166,11 @@ import { property_upgrade_state, get_property_upgrade_effects, get_property_upgr
 import { property_upgrades } from "./data/property_upgrades.js";
 import { garden_state, is_garden_available, get_plant_obstacle, plant_crop, tick_garden, harvest_plot, dig_up_plot, load_garden_state } from "./garden.js";
 import { get_crop_by_seed } from "./data/garden.js";
+import { inn_state, is_bed_rented, extend_rent, take_expired_rents, load_inn_state } from "./inns.js";
+import { regions, get_location_region_id } from "./data/regions.js";
+import { exploration_sites, discoveries } from "./data/exploration.js";
+import { exploration_state, get_next_discovery, get_site_progress, mark_discovery_found, add_exploration_effort, is_discovery_found,
+         is_discovery_charted, chart_discovery, get_region_discoveries, load_exploration_state } from "./exploration.js";
 import { magic_state, set_magic_context_provider, is_awakened, get_mana_regeneration, get_spell_power, get_spell_effect_duration, get_spell_mana_cost,
     get_spell_mana_spent, get_cast_obstacle, has_debuff, start_spell_cooldown, reset_spell_cooldowns, start_spell_recast, tick_spell_recasts, awaken,
     learn_spell, set_loadout_slot, toggle_keep_up, get_spells_to_keep_up, get_magic_save_data, load_magic_state,
@@ -240,6 +254,8 @@ const game_stats = {
     strongest_hit: 0,
     gathered_materials: {},
     altar_offerings: 0, //offerings at the temple altar, in all lives (kept by a regression, like the other statistics)
+    passages_taken: 0, //passages boarded, in all lives (docs/world.md, W3)
+    waysteps: 0, //steps between waystones, in all lives (docs/world.md, W3)
 }
 
 
@@ -745,6 +761,224 @@ function update_pathing() {
 }
 
 /**
+ * @returns {Boolean} true if some way between locations has start_conditions or a toll waived by conditions, which can change
+ *                    with the hero's gear, skills or money, so the paths are found again before each departure
+ *                    (a few hundred ways: cheap enough not to be cached, and content added later by mods is seen)
+ */
+function has_conditional_connections() {
+    return Object.values(locations).some(location => location.connected_locations?.some(connection =>
+                                                    connection.start_conditions || connection.travel_cost_waived));
+}
+
+let last_tide_state = null; //the tide at the last tick (tides.js), to see it turn
+
+/**
+ * when the tide turns (docs/world.md, W5), the ways that need low or high water open or close: the hero's location is drawn again
+ */
+function check_tide_turn() {
+    const state = get_tide(current_game_time).state;
+    if(state === last_tide_state) {
+        return;
+    }
+    const was_known = last_tide_state !== null;
+    last_tide_state = state;
+    if(was_known) {
+        refresh_conditional_ways();
+    }
+}
+
+/**
+ * the ways out of the hero's location that have conditions may have opened or closed (a skill level, a piece of gear): finds the paths
+ * again and redraws the location if nothing is shown on top of it
+ */
+function refresh_conditional_ways() {
+    if(!pathfinder || !current_location?.tags.safe_zone || !current_location.connected_locations?.some(connection => connection.start_conditions || connection.travel_cost_waived)) {
+        return;
+    }
+    update_pathing();
+    if(content_stack.length === 0 && !is_in_trade() && !is_sleeping && !is_reading && !current_dialogue_source?.id && !current_game_action) {
+        reload_normal_location();
+    }
+}
+
+const passage_origins = new Set(Object.values(passages).map(passage => passage.from)); //places where a passage leaves (W3)
+let passage_paths_cache = null; //{pathfinder, location_id, minute, distances}: the paths with passages found last (docs/world.md, W3)
+
+/**
+ * @returns {Object|null} {target id: minutes} from where the hero stands, passages and their waits included (docs/world.md, W3),
+ *                        or null if no passage runs for the hero
+ */
+function get_passage_travel_times() {
+    if(!pathfinder || !current_location || !pathfinder.has_passages()) {
+        return null;
+    }
+    const minute = get_world_minutes(current_game_time);
+    if(passage_paths_cache?.pathfinder === pathfinder && passage_paths_cache.location_id === current_location.id && passage_paths_cache.minute === minute) {
+        return passage_paths_cache.distances;
+    }
+    const distances = pathfinder.find_shortest_paths(current_location.id, {with_passages: true, start_week_minute: get_week_minute(current_game_time)});
+    passage_paths_cache = {pathfinder, location_id: current_location.id, minute, distances};
+    return distances;
+}
+
+/**
+ * the fastest way from where the hero stands, for fast travel and the atlas: by road, or by passages when they are faster (with the wait
+ * for their departures, docs/world.md, W3)
+ * @param {String} location_id 
+ * @returns {Object} {time, cost (tolls and fares), steps (of the route with passages), passages (ids), with_passages}
+ */
+function get_best_travel(location_id) {
+    const road_time = travel_times[current_location?.id]?.[location_id] ?? Infinity;
+    const road = {time: road_time, cost: pathfinder?.get_travel_cost(current_location?.id, location_id) || 0, steps: [], passages: [], with_passages: false};
+    const by_passage = get_passage_travel_times();
+    if(!by_passage || !(by_passage[location_id] < road_time)) {
+        return road;
+    }
+    const steps = pathfinder.get_route(current_location.id, location_id, {with_passages: true});
+    const used = steps.filter(step => step.passage).map(step => step.passage);
+    if(used.length === 0) {
+        return road;
+    }
+    return {time: by_passage[location_id], cost: pathfinder.get_travel_cost(current_location.id, location_id, {with_passages: true}),
+            steps, passages: used, with_passages: true};
+}
+
+/**
+ * boards a passage that leaves from where the hero stands (docs/world.md, W3): pays the fare, waits for the departure, then travels its
+ * duration, and arrives
+ * @param {String} passage_id 
+ */
+function take_passage(passage_id) {
+    const passage = passages[passage_id];
+    if(!passage || current_location?.id !== passage.from || !current_location.tags.safe_zone) {
+        return;
+    }
+    const target = locations[passage.to];
+    if(!target?.canBeStarted(get_context())) {
+        return;
+    }
+    if(!pathfinder) {
+        update_pathing();
+    }
+    if(!is_passage_open(passage)) {
+        log_message(`${passage.name.charAt(0).toUpperCase() + passage.name.slice(1)} won't take you${passage.conditions_text ? ` (${passage.conditions_text})` : ""}`, "location_unlocked");
+        return;
+    }
+    if(character.money < passage.fare) {
+        log_message(`You can't pay the fare of ${format_money(passage.fare)} for ${passage.name}`, "location_unlocked");
+        return;
+    }
+    if(current_activity) {
+        end_activity();
+    }
+    character.money -= passage.fare;
+    update_displayed_money();
+
+    const wait = passage.getWait(get_week_minute(current_game_time));
+    const verb = passage_kinds[passage.kind]?.verb || "board";
+    log_message(`${wait >= 1 ? `You wait ${format_time({time: {minutes: wait}})}, then ${verb}` : `You ${verb}`} ${passage.name} to ${target.name}`
+              + (passage.fare > 0 ? ` (${format_money(passage.fare)})` : ""), "message_travel");
+    record_passage_taken(passage);
+    progress_time({value: wait + passage.duration, source: "travel"});
+    //habit skill: the minutes on the way, not the wait
+    add_xp_to_skill({skill: skills["Wanderlust"], xp_to_add: passage.duration});
+    change_location({location_id: passage.to, skip_travel_time: true});
+}
+
+/**
+ * counts a passage taken (game_stats.passages_taken) and reports it
+ * @param {Passage} passage 
+ */
+function record_passage_taken(passage) {
+    game_stats.passages_taken = (game_stats.passages_taken || 0) + 1;
+    report_game_event("passage", {passage_id: passage.id, kind: passage.kind, from: passage.from, to: passage.to});
+    if(game_stats.passages_taken >= config.seasoned_traveller_passages) {
+        process_rewards({rewards: {achievements: ["Seasoned traveller"]}, source_type: "location", source_name: passage.from});
+    }
+}
+
+/**
+ * @returns {Number} waystone shards the hero carries (docs/world.md, W3)
+ */
+function get_waystone_shard_count() {
+    return Object.values(character.getItems()).filter(stack => stack.item.id === "Waystone shard").reduce((sum, stack) => sum + stack.count, 0);
+}
+
+/**
+ * @returns {Object} what a Waystep would take now: {mana} once awakened with enough of it, else {shard: true} with a shard, else
+ *                   {missing: true}; mana goes first, so a mage keeps the shards
+ */
+function get_waystep_cost() {
+    if(is_awakened() && full_stats.mana >= config.waystep_mana_cost) {
+        return {mana: config.waystep_mana_cost};
+    }
+    if(get_waystone_shard_count() > 0) {
+        return {shard: true};
+    }
+    return {missing: true};
+}
+
+/**
+ * attunes the hero to the waystone where they stand (docs/world.md, W3), if its conditions hold
+ */
+function attune_to_waystone() {
+    const waystone = waystones[current_location?.id];
+    if(!waystone || is_waystone_attuned(waystone.location_id)) {
+        return;
+    }
+    if(waystone.attune_conditions && !process_conditions([waystone.attune_conditions], get_context())) {
+        log_message(`You lay your hand on ${waystone.name}, but it stays cold: ${waystone.attune_conditions_text}`, "location_unlocked");
+        return;
+    }
+    attune_waystone(waystone.location_id);
+    const count = get_attuned_waystones().length;
+    log_message(`You lay your hand on ${waystone.name}. It hums, and you feel the other stones you know, far away`
+              + (count > 1 ? ` (${count} stones attuned)` : ""), "location_unlocked");
+    report_game_event("attune", {location_id: waystone.location_id});
+    if(count === Object.keys(waystones).length) {
+        process_rewards({rewards: {achievements: ["Stonewalker"]}, source_type: "location", source_name: waystone.location_id});
+    }
+    if(content_stack.length === 0 && !is_in_trade() && !is_sleeping && !is_reading && !current_dialogue_source?.id && !current_game_action) {
+        reload_normal_location();
+    }
+}
+
+/**
+ * goes from the attuned waystone where the hero stands to another attuned one at once (docs/world.md, W3), for mana or a shard
+ * @param {String} location_id where the other stone stands
+ */
+function waystep(location_id) {
+    const here = current_location?.id;
+    if(!waystones[here] || !is_waystone_attuned(here) || location_id === here || !is_waystone_attuned(location_id)) {
+        return;
+    }
+    if(!locations[location_id]?.canBeStarted(get_context())) {
+        log_message(`${waystones[location_id].name} doesn't answer: the way there is closed`, "location_unlocked");
+        return;
+    }
+    const cost = get_waystep_cost();
+    if(cost.missing) {
+        log_message(`Stepping between the stones takes ${is_awakened() ? `${config.waystep_mana_cost} mana or ` : ""}a waystone shard`, "location_unlocked");
+        return;
+    }
+    if(current_activity) {
+        end_activity();
+    }
+    if(cost.mana) {
+        full_stats.mana = Math.max(0, full_stats.mana - cost.mana);
+        update_displayed_mana();
+    } else {
+        remove_matching_items(item => item.id === "Waystone shard", 1);
+    }
+    log_message(`You step into ${waystones[here].name} and out of ${waystones[location_id].name}`
+              + (cost.mana ? ` (${cost.mana} mana)` : " (a waystone shard crumbles)"), "message_travel");
+    game_stats.waysteps = (game_stats.waysteps || 0) + 1;
+    report_game_event("waystep", {from: here, to: location_id});
+    progress_time({value: config.waystep_minutes, source: "travel"});
+    change_location({location_id, skip_travel_time: true});
+}
+
+/**
  * Changes current_location value without triggering a full location change
  * @param {String} location_key 
  */
@@ -758,7 +992,7 @@ function change_current_location(location_key) {
  * @param {Event} params.event
  * @param {Boolean} params.skip_combat used to not call start_combat function, used in loading as it's only called after 'PLAY' button is clicked
  */
-function change_location({location_id, event, skip_travel_time = false, do_quest_events = true, skip_combat = false}) {
+function change_location({location_id, event, skip_travel_time = false, do_quest_events = true, skip_combat = false, fast_travel = false}) {
     if(event?.target.classList.contains("fast_travel_removal_button")) {
         return;
     }
@@ -769,6 +1003,66 @@ function change_location({location_id, event, skip_travel_time = false, do_quest
     if(location_id !== current_location?.name && !location.canBeStarted(get_context())) {
         //refuse to change location if it's finished and it's not the current one
         return;
+    }
+
+    //ways that open or close with the hero's gear, skills or money (docs/world.md, W1) are checked again before each departure
+    if(previous_location && previous_location.id !== location.id && pathfinder && has_conditional_connections()) {
+        update_pathing();
+    }
+
+    //a way that closed since it was drawn (docs/world.md, W1) can't be taken, unless there's another way there
+    if(previous_location && previous_location.id !== location.id && !skip_travel_time) {
+        const direct = previous_location.connected_locations?.find(connection => connection.location === location);
+        if(direct && !is_connection_open(direct) && !Number.isFinite(travel_times[previous_location.id]?.[location.id])) {
+            log_message(`The way to ${location.name} is closed to you${direct.conditions_text ? ` (${direct.conditions_text})` : ""}`, "location_unlocked");
+            return;
+        }
+    }
+
+    //fast travel takes passages when they are faster, with their waits and fares (docs/world.md, W3); without the money for the fares,
+    //the hero goes by road if there's one
+    let passage_travel = null;
+    if(fast_travel && previous_location && previous_location.id !== location.id && !skip_travel_time) {
+        const best = get_best_travel(location.id);
+        if(best.with_passages) {
+            if(character.money >= best.cost) {
+                passage_travel = best;
+            } else if(!Number.isFinite(travel_times[previous_location.id]?.[location.id])) {
+                log_message(`You can't pay the fares of ${format_money(best.cost)} on the way to ${location.name}`, "location_unlocked");
+                return;
+            } else {
+                log_message(`You can't pay the fares of ${format_money(best.cost)}, so you go to ${location.name} on foot`, "message_travel");
+            }
+        }
+    }
+
+    //tolls along the way are paid on departure
+    const toll = (previous_location && previous_location.id !== location.id && !skip_travel_time) 
+                    ? (passage_travel ? passage_travel.cost : (pathfinder?.get_travel_cost(previous_location.id, location.id) || 0)) : 0;
+    if(toll > 0) {
+        if(character.money < toll) {
+            log_message(`You can't pay the toll of ${format_money(toll)} on the way to ${location.name}`, "location_unlocked");
+            return;
+        }
+        character.money -= toll;
+        update_displayed_money();
+        if(passage_travel) {
+            const fares = passage_travel.passages.reduce((sum, passage_id) => sum + (passages[passage_id]?.fare || 0), 0);
+            if(toll - fares > 0) {
+                log_message(`You pay a toll of ${format_money(toll - fares)} on the way to ${location.name}`, "message_travel");
+            }
+        } else {
+            log_message(`You pay a toll of ${format_money(toll)} on the way to ${location.name}`, "message_travel");
+        }
+    }
+    if(passage_travel) {
+        passage_travel.steps.filter(step => step.passage).forEach(step => {
+            const passage = passages[step.passage];
+            const verb = passage_kinds[passage.kind]?.verb || "board";
+            log_message(`${step.wait >= 1 ? `You wait ${format_time({time: {minutes: step.wait}})}, then ${verb}` : `You ${verb}`} ${passage.name}`
+                      + ` to ${locations[passage.to]?.name || passage.to}` + (passage.fare > 0 ? ` (${format_money(passage.fare)})` : ""), "message_travel");
+            record_passage_taken(passage);
+        });
     }
 
     if(current_combat) {
@@ -794,6 +1088,10 @@ function change_location({location_id, event, skip_travel_time = false, do_quest
 
     if(typeof current_location !== "undefined" && current_location.id !== location.id){
         //so it's not called when initializing the location on page load or on reloading current location due to new unlocks
+        const region_id = get_location_region_id(location);
+        if(region_id && region_id !== get_location_region_id(current_location) && regions[region_id]) {
+            log_message(`[ ${translate(regions[region_id].name)} ]`, "message_travel");
+        }
         log_message(`[ Entering ${location.name} ]`, "message_travel");
     }
 
@@ -802,6 +1100,12 @@ function change_location({location_id, event, skip_travel_time = false, do_quest
     }
 
     clear_loot_information();
+
+    //going down into the Undercroft starts below the deepest landing (docs/world.md, W4); a save loaded there stays on its floor
+    if(location.is_dungeon && previous_location && previous_location.id !== location.id) {
+        enter_dungeon();
+        log_message(`You go down into the Undercroft, to floor ${dungeon_state.floor}`, "message_travel");
+    }
     
     current_location = location;
 
@@ -815,11 +1119,12 @@ function change_location({location_id, event, skip_travel_time = false, do_quest
     }
 
     if(previous_location && !skip_travel_time) {
-        const travel_time = travel_times[previous_location.id][current_location.id];
+        const travel_time = passage_travel ? passage_travel.time : travel_times[previous_location.id][current_location.id];
         progress_time({value: travel_time, source: "travel"});
-        if(travel_time > 0 && Number.isFinite(travel_time)) {
-            //habit skill: each minute of travel
-            add_xp_to_skill({skill: skills["Wanderlust"], xp_to_add: travel_time});
+        //habit skill: each minute of travel, not the waits for passages
+        const waits = passage_travel ? passage_travel.steps.reduce((sum, step) => sum + (step.wait || 0), 0) : 0;
+        if(travel_time - waits > 0 && Number.isFinite(travel_time)) {
+            add_xp_to_skill({skill: skills["Wanderlust"], xp_to_add: travel_time - waits});
         }
     }
 
@@ -848,8 +1153,231 @@ function change_location({location_id, event, skip_travel_time = false, do_quest
     }
 
     process_rewards({rewards: current_location.entrance_rewards});
+    visit_current_region();
+    find_charted_discoveries(location_id);
     check_lingering_souls();
     check_world_events();
+}
+
+/**
+ * records the first visit of the hero's region in all lives (docs/world.md, W1), which gives souls in a region with first_visit_souls
+ */
+/**
+ * @returns {Function} (conditions) => Boolean, for the conditions of discoveries and gardens
+ */
+function get_conditions_checker() {
+    const context = get_context();
+    return (conditions) => !!process_conditions([conditions || {}], context);
+}
+
+/**
+ * @returns {Object} {rate, skill, wanderlust, dark, rain}: effort of a minute of exploring where the hero is, and its factors
+ */
+function get_exploration_rate() {
+    const skill = character.getTotalSkillCoefficient({skill_id: "Exploration", scaling_type: "multiplicative"}) || 1;
+    const wanderlust = 1 / (character.getTotalSkillCoefficient({skill_id: "Wanderlust", scaling_type: "multiplicative"}) || 1);
+    let dark = 1;
+    if(current_location && (current_location.light_level === "dark" || (current_location.light_level === "normal" && is_night()))) {
+        //Night vision lightens the dark, up to no penalty at its max level
+        const night_vision = skills["Night vision"];
+        const share = night_vision ? Math.min(1, character.getTotalSkillLevel("Night vision") / night_vision.max_level) : 0;
+        dark = config.exploration_dark_multiplier + (1 - config.exploration_dark_multiplier) * share;
+    }
+    const rain = (current_location && !current_location.is_under_roof && is_hero_in_rain()) ? config.exploration_rain_multiplier : 1;
+    return {rate: skill * wanderlust * dark * rain, skill, wanderlust, dark, rain};
+}
+
+/**
+ * @param {Discovery} discovery 
+ * @returns {Boolean} true if what it gives is had already (its place, its gathering or its lines were unlocked another way, e.g. by
+ *                    "Remembered paths"), so it's found without any effort
+ */
+function is_discovery_already_had(discovery) {
+    if(discovery.kind === "location") {
+        return !!locations[discovery.target]?.isUnlocked();
+    }
+    if(discovery.kind === "resource") {
+        return !!locations[discovery.location_id]?.activities?.[discovery.target]?.isUnlocked();
+    }
+    if(discovery.kind === "textline") {
+        const dialogue = dialogues[discovery.target?.dialogue];
+        return !!dialogue && (discovery.target.lines || []).every(line => dialogue.textlines[line]?.isUnlocked() || dialogue.textlines[line]?.isFinished());
+    }
+    return false;
+}
+
+/**
+ * @param {String} location_id 
+ * @returns {Discovery|null} the next discovery to find at that place; those already had are marked found on the way
+ */
+function get_next_discovery_at(location_id) {
+    if(!location_id || !exploration_sites[location_id]) {
+        return null;
+    }
+    const are_conditions_met = get_conditions_checker();
+    let next = get_next_discovery(location_id, are_conditions_met);
+    while(next && is_discovery_already_had(next)) {
+        mark_discovery_found(next.id);
+        next = get_next_discovery(location_id, are_conditions_met);
+    }
+    return next;
+}
+
+/**
+ * @param {Discovery} discovery 
+ * @returns {Object} what finding it gives: its kind's reward, then its own rewards
+ */
+function get_discovery_rewards(discovery) {
+    const rewards = {...discovery.rewards};
+    if(discovery.kind === "location") {
+        rewards.locations = [...(rewards.locations || []), {location: discovery.target}];
+    } else if(discovery.kind === "resource") {
+        rewards.activities = [...(rewards.activities || []), {location: discovery.location_id, activity: discovery.target}];
+    } else if(discovery.kind === "item") {
+        rewards.items = [...(rewards.items || []), ...discovery.target];
+    } else if(discovery.kind === "textline") {
+        rewards.textlines = [...(rewards.textlines || []), {dialogue: discovery.target.dialogue, lines: [...discovery.target.lines]}];
+    }
+    return rewards;
+}
+
+/**
+ * gives what a discovery gives (it's marked found already)
+ * @param {Discovery} discovery 
+ * @param {Object} [options]
+ * @param {Boolean} [options.was_charted] it was charted before this find
+ */
+function give_discovery(discovery, {was_charted = false} = {}) {
+    log_message(`Discovered: ${discovery.name}${was_charted ? " (you knew where to look)" : ""}${discovery.text ? `. ${discovery.text}` : ""}`, "location_unlocked");
+    process_rewards({rewards: get_discovery_rewards(discovery), source_type: "discovery", source_name: discovery.name, inform_overall: true});
+    report_game_event("discover", {discovery_id: discovery.id, kind: discovery.kind, deep: discovery.deep, location_id: discovery.location_id,
+                                   region: get_location_region_id(locations[discovery.location_id])});
+    check_charted_progress();
+    if(document.getElementById("atlas_box_div")?.style.display === "block") {
+        update_displayed_atlas();
+    }
+}
+
+/**
+ * @param {Location} location 
+ * @returns {Boolean} whether a survey contract (docs/world.md, W2) of its region is taken and not done yet
+ */
+function has_unfinished_survey(location) {
+    if(!location) {
+        return false;
+    }
+    const region_id = get_location_region_id(location);
+    return contract_state.active.some(contract => contract_templates[contract.template_id]?.kind === "survey"
+                                                && contract_templates[contract.template_id].target.region === region_id && contract.progress < contract.count);
+}
+
+/**
+ * gives the memories of the regions whose discoveries are all charted, and the achievement "Cartographer"
+ */
+function check_charted_progress() {
+    const new_memories = Object.values(regions).filter(region => region.charted_memory && memories[region.charted_memory]
+                                                             && !regression_state.memories?.[region.charted_memory])
+                                               .filter(region => {
+                                                   const list = get_region_discoveries(region.id, get_location_region_id, locations);
+                                                   return list.length && list.every(discovery => is_discovery_charted(discovery.id));
+                                               })
+                                               .map(region => region.charted_memory);
+    if(new_memories.length) {
+        process_rewards({rewards: {memories: new_memories}, source_type: "exploration", source_name: "exploration"});
+    }
+    //a region's own achievement for charting it (docs/world.md, W5), also for a hero who had its memory before the achievement existed
+    const new_achievements = Object.values(regions).filter(region => region.charted_achievement && achievements[region.charted_achievement]
+                                                                   && !achievements[region.charted_achievement].isFinished()
+                                                                   && regression_state.memories?.[region.charted_memory])
+                                                   .map(region => region.charted_achievement);
+    if(new_achievements.length) {
+        process_rewards({rewards: {achievements: new_achievements}, source_type: "exploration", source_name: "exploration"});
+    }
+    const charted_count = Object.keys(regression_state.charted || {}).filter(id => discoveries[id]).length;
+    if(achievements["Cartographer"] && !achievements["Cartographer"].isFinished() && charted_count >= config.cartographer_discoveries) {
+        process_rewards({rewards: {achievements: ["Cartographer"]}, source_type: "exploration", source_name: "exploration"});
+    }
+}
+
+/**
+ * with the memory of a region charted (data/regions.js, charted_memory), arriving at one of its places finds there at once what was
+ * charted, as long as its conditions hold
+ * @param {String} location_id 
+ */
+function find_charted_discoveries(location_id) {
+    const site = exploration_sites[location_id];
+    if(!site || !has_game_started || regression_state.is_in_limbo) {
+        return;
+    }
+    const memory = regions[get_location_region_id(locations[location_id])]?.charted_memory;
+    if(!memory || !regression_state.memories?.[memory]) {
+        return;
+    }
+    const are_conditions_met = get_conditions_checker();
+    site.discoveries.filter(discovery => is_discovery_charted(discovery.id) && !is_discovery_found(discovery.id)
+                                      && (!discovery.conditions || are_conditions_met(discovery.conditions)))
+                    .forEach(discovery => {
+                        const was_had = is_discovery_already_had(discovery);
+                        mark_discovery_found(discovery.id);
+                        if(!was_had) {
+                            give_discovery(discovery, {was_charted: true});
+                        }
+                    });
+}
+
+/**
+ * a minute of exploring where the hero is
+ */
+function explore_tick() {
+    const location_id = current_location?.id;
+    if(!location_id || !exploration_sites[location_id]) {
+        return;
+    }
+    report_game_event("survey", {amount: 1/60, region: get_location_region_id(current_location), location_id});
+    const next = get_next_discovery_at(location_id);
+    if(!next) {
+        return; //only a survey to finish
+    }
+    const charted_before = Object.fromEntries(exploration_sites[location_id].discoveries.map(discovery => [discovery.id, is_discovery_charted(discovery.id)]));
+    const found = add_exploration_effort(location_id, get_exploration_rate().rate, get_conditions_checker());
+    found.forEach(discovery => give_discovery(discovery, {was_charted: charted_before[discovery.id]}));
+    if(found.length && !get_next_discovery_at(location_id)) {
+        const out_of_reach = get_site_progress(location_id, get_conditions_checker())?.out_of_reach || [];
+        if(out_of_reach.length) {
+            log_message(`There's nothing more you can find here for now, but something lies beyond your reach (${out_of_reach.map(discovery => discovery.conditions_text).filter(Boolean).join("; ")})`, "location_unlocked");
+        } else {
+            log_message(`You've found everything there is to find at the ${current_location.name}`, "location_unlocked");
+        }
+    }
+}
+
+function visit_current_region() {
+    if(regression_state.is_in_limbo || !current_location) {
+        return;
+    }
+    const region_id = get_location_region_id(current_location);
+    const region = regions[region_id];
+    if(!region) {
+        return;
+    }
+    const souls = register_region_visit(region_id, region.first_visit_souls ? get_region_soul_value(region_id) : 0);
+    if(souls > 0) {
+        log_message(`First visit of ${translate(region.name)}, in all your lives: the hourglass draws ${Math.floor(souls)} souls from the land`, "activity_unlocked");
+        update_displayed_souls();
+    }
+    //the atlas shows the travel times from where the hero is: redrawn when it's open
+    if(souls !== null || document.getElementById("atlas_box_div")?.style.display === "block") {
+        update_displayed_atlas();
+    }
+}
+
+/**
+ * @param {String} region_id 
+ * @returns {Number} highest soul value among the creatures of the region's combat zones (challenges left out)
+ */
+function get_region_soul_value(region_id) {
+    const zones = Object.values(locations).filter(location => location.tags.combat_zone && !location.is_challenge && get_location_region_id(location) === region_id);
+    return get_soul_value(Math.max(0, ...zones.map(zone => get_zone_max_rank(zone))));
 }
 
 function handle_location_icon_click() {
@@ -1369,6 +1897,49 @@ function end_sleeping() {
     end_activity_animation();
 }
 
+/**
+ * rents the bed of the current location, an inn's (docs/world.md, W1; inns.js), for its nights; renting it again adds them
+ */
+function rent_bed() {
+    const rent = current_location?.housing?.rent;
+    if(!rent) {
+        return;
+    }
+    if(character.money < rent.price) {
+        log_message(`You can't afford a bed at the ${current_location.name}, it costs ${format_money(rent.price)}`);
+        return;
+    }
+    const was_rented = is_bed_rented(current_location.id);
+    character.money -= rent.price;
+    update_displayed_money();
+    extend_rent(current_location.id, rent.nights);
+    unlocked_beds[current_location.id] = true;
+    log_message(was_rented ? `You pay for ${rent.nights} more night${rent.nights > 1 ? "s" : ""} at the ${current_location.name}`
+                           : `You rent a bed at the ${current_location.name} for ${rent.nights} night${rent.nights > 1 ? "s" : ""}`, "activity_unlocked");
+    change_location({location_id: current_location.id, skip_travel_time: true});
+}
+
+/**
+ * ends the rents that ran out: the bed is no longer the hero's (called every tick)
+ */
+function tick_rented_beds() {
+    const expired = take_expired_rents();
+    expired.forEach(location_id => {
+        delete unlocked_beds[location_id];
+        if(last_location_with_bed === location_id) {
+            last_location_with_bed = null;
+        }
+        log_message(`Your rent at the ${locations[location_id]?.name || location_id} has run out`, "location_unlocked");
+        if(current_location?.id === location_id) {
+            if(is_sleeping) {
+                end_sleeping();
+            } else if(current_location.tags.safe_zone && content_stack.length === 0 && !is_in_trade() && !is_reading) {
+                reload_normal_location();
+            }
+        }
+    });
+}
+
 function start_reading(book_key) {
     
     const book_id = is_JSON(book_key)?JSON.parse(book_key).id:book_key;
@@ -1800,6 +2371,38 @@ function process_rewards({rewards = {}, source_type, source_name, is_first_clear
         }
     }
 
+    if(rewards.rumours) {
+        //regions of the atlas the hero has heard of (data/regions.js), kept through regressions like the regions visited
+        rewards.rumours.forEach(region_id => {
+            if(!regions[region_id]) {
+                console.warn(`Tried to give a rumour of region "${region_id}", but no such region exists!`);
+                return;
+            }
+            if(add_region_rumour(region_id) && inform_overall && !is_from_loading && !regression_state.visited_regions?.[region_id]) {
+                log_message(`A new region in your atlas, heard of but never seen: ${translate(regions[region_id].name)}`);
+            }
+        });
+        update_displayed_atlas();
+    }
+
+    if(rewards.chart) {
+        //regions whose secrets are charted (docs/world.md, W2), deep ones left out: exploring finds them for a share of their effort,
+        //in this life and the next ones; knowledge, so given again on load (nothing changes then)
+        rewards.chart.forEach(region_id => {
+            if(!regions[region_id]) {
+                console.warn(`Tried to chart region "${region_id}", but no such region exists!`);
+                return;
+            }
+            const charted = get_region_discoveries(region_id, get_location_region_id, locations).filter(discovery => !discovery.deep && chart_discovery(discovery.id));
+            if(charted.length && inform_overall && !is_from_loading) {
+                log_message(`Your atlas marks ${charted.length} secret${charted.length > 1 ? "s" : ""} of ${translate(regions[region_id].name)}`);
+            }
+        });
+        if(!is_from_loading) {
+            check_charted_progress();
+        }
+    }
+
     if(rewards.memories) {
         //knowledge that survives regression (data/memories.js)
         rewards.memories.forEach(memory_id => {
@@ -1870,6 +2473,12 @@ function process_rewards({rewards = {}, source_type, source_name, is_first_clear
     if(rewards.guild_rank) {
         Object.keys(rewards.guild_rank).forEach(guild_id => {
             raise_guild_rank(guild_id, rewards.guild_rank[guild_id], {inform: inform_overall && !is_from_loading});
+        });
+    }
+
+    if(rewards.guild_reinstatement && !only_unlocks && !is_from_loading) {
+        Object.keys(rewards.guild_reinstatement).forEach(guild_id => {
+            reinstate_guild_rank(guild_id, rewards.guild_reinstatement[guild_id]);
         });
     }
 
@@ -2068,6 +2677,11 @@ function can_work(selected_activity) {
     //closed by its display conditions (e.g. during a world event); the ongoing activity is a copy, so its original is looked up
     const original_activity = selected_activity.getAvailabilityComponent ? selected_activity : current_location?.activities?.[selected_activity.id];
     if(original_activity?.getAvailabilityComponent && !original_activity.canBeDisplayed(get_context())) {
+        return false;
+    }
+
+    //exploring: only while there's something left to find here, or a survey of the region to finish (docs/world.md, W2)
+    if(activities[selected_activity.activity_name]?.tags?.exploring && !get_next_discovery_at(current_location?.id) && !has_unfinished_survey(current_location)) {
         return false;
     }
 
@@ -2277,12 +2891,15 @@ function get_context() {
             soul_classes: monster_classes.map(monster_class => monster_class.id),
             has_anchor: !!regression_state.anchor,
             memories: Object.keys(regression_state.memories || {}),
+            origin: get_life_origin_id(), //other cradles (docs/world.md, W6)
         },
     };
     //guild_id: rank of the exam the hero can take now (see get_guild_exam_rank), for the condition guild_exam
     context.guild_exams = {};
+    context.guild_reinstatements = {}; //guild_id: rank the guild can reinstate the hero at, for the condition guild_reinstatement
     Object.keys(guilds).forEach(guild_id => {
         context.guild_exams[guild_id] = get_guild_exam_rank(guild_id);
+        context.guild_reinstatements[guild_id] = get_guild_reinstatement_rank(guild_id);
     });
     //for the condition weather: the temperature is the one shown (updated every minute of game time)
     context.weather = {
@@ -2292,6 +2909,8 @@ function get_context() {
     };
     //for the condition magic (magic.js)
     context.magic = {awakened: is_awakened(), known_spells: [...magic_state.known_spells]};
+    //for the condition tide (docs/world.md, W5; tides.js)
+    context.tide = get_tide(current_game_time).state;
     //group tags of the active effects, for the condition effect_groups (e.g. no offering while a blessing is active)
     context.active_effect_groups = [...new Set(Object.keys(active_effects).flatMap(effect_key => Object.keys(effect_templates[effect_key]?.group_tags || {})))];
     context.world_events = {
@@ -2590,6 +3209,10 @@ function start_combat() {
 }
 
 function finish_combat_round(was_special_combat) {
+    if(current_location.is_dungeon) {
+        finish_dungeon_fight();
+        return;
+    }
     current_location.enemy_groups_killed += 1;
     if(current_location.enemy_groups_killed > 0 && current_location.enemy_groups_killed % current_location.enemy_count == 0) {
         //a first clear sends the hero back to the parent location, so the zone is remembered first
@@ -2612,21 +3235,161 @@ function finish_combat_round(was_special_combat) {
             //story fights don't count for loop challenges (or omens), as they aren't affected by soul pressure either
             if(!cleared_zone.is_challenge) {
                 report_game_event("clear", {class_index: get_monster_class(get_zone_max_rank(cleared_zone)).index, zone_id: cleared_zone.id});
-                const mastered = register_challenge_clear(get_monster_class(get_zone_max_rank(cleared_zone)).index);
-                if(mastered.length) {
-                    grant_regression_achievements();
-                    const soul_class = get_hero_soul_class();
-                    mastered.forEach(challenge_id => {
-                        log_message(`Challenge mastered at class ${soul_class.id}: ${translate(loop_challenges[challenge_id].name)}. `
-                                    + `Every soul you gather from now on is worth a little more`, "activity_unlocked");
-                    });
-                    update_displayed_souls();
-                }
+                master_challenges_at(get_monster_class(get_zone_max_rank(cleared_zone)).index);
             }
         }
     }
     update_location_kill_count(current_location);
     set_new_combat();
+}
+
+/**
+ * a combat zone (or a floor of the Undercroft) of that class was cleared: the active loop challenges are mastered at that class if it's
+ * at least the soul class
+ * @param {Number} class_index 
+ */
+function master_challenges_at(class_index) {
+    const mastered = register_challenge_clear(class_index);
+    if(mastered.length) {
+        grant_regression_achievements();
+        const soul_class = get_hero_soul_class();
+        mastered.forEach(challenge_id => {
+            log_message(`Challenge mastered at class ${soul_class.id}: ${translate(loop_challenges[challenge_id].name)}. `
+                        + `Every soul you gather from now on is worth a little more`, "activity_unlocked");
+        });
+        update_displayed_souls();
+    }
+}
+
+/**
+ * the end of a fight in the Undercroft (docs/world.md, W4): it counts for the floor, whose last fight opens the stairs down
+ */
+function finish_dungeon_fight() {
+    dungeon_state.fights += 1;
+    if(!dungeon_state.cleared && dungeon_state.fights >= get_floor_fights(dungeon_state.floor)) {
+        clear_dungeon_floor(dungeon_state.floor);
+    }
+    if(!current_location?.is_dungeon) {
+        return;
+    }
+    if(dungeon_state.auto_descend && can_descend()) {
+        descend_dungeon();
+        return;
+    }
+    update_location_kill_count(current_location);
+    set_new_combat();
+}
+
+/**
+ * the hero won the last fight of a floor of the Undercroft: the deepest floor ever pays souls, a landing opens its camp and its chest, and
+ * some floors hold a relic
+ * @param {Number} floor 
+ */
+function clear_dungeon_floor(floor) {
+    const zone = current_location;
+    const class_index = get_monster_class(Math.round(get_floor_rank(floor))).index;
+    dungeon_state.cleared = true;
+    dungeon_state.deepest = Math.max(dungeon_state.deepest || 0, floor);
+    log_message(floor < dungeon_floor_count ? `Floor ${floor} of the Undercroft is cleared: the stairs down are open`
+                                            : `The last floor of the Undercroft is cleared: there is nothing deeper than this`, "activity_unlocked");
+
+    const souls = register_dungeon_record(floor, get_soul_value(Math.round(get_floor_rank(floor))));
+    if(souls !== null) {
+        if(souls > 0) {
+            log_message(`Floor ${floor}, the deepest you have ever been in all your lives: the hourglass draws ${Math.floor(souls)} souls from the dark`, "activity_unlocked");
+        }
+        grant_regression_achievements();
+        update_displayed_souls();
+    }
+
+    const relic = get_floor_relic(floor);
+    if(relic) {
+        dungeon_state.relics[floor] = true;
+        log_message(`In the dust of floor ${floor}, something has waited a long time for you`, "activity_unlocked");
+        process_rewards({rewards: {items: [relic]}, source_type: "location", source_name: zone.name});
+    }
+
+    if(is_landing_floor(floor) && (dungeon_state.landing || 0) < floor) {
+        reach_dungeon_landing(floor);
+    }
+
+    report_game_event("clear", {class_index, zone_id: zone.id, floor});
+    master_challenges_at(class_index);
+    if(current_location === zone) {
+        update_displayed_combat_location(zone, {keep_tab: true});
+    }
+}
+
+/**
+ * the hero reached a landing of the Undercroft (the last floor of a stratum) in this life: its camp opens, with its bed, the hero will
+ * start below it from now on, and its chest is found once
+ * @param {Number} floor 
+ */
+function reach_dungeon_landing(floor) {
+    dungeon_state.landing = floor;
+    const stratum = get_stratum(floor);
+    log_message(`Floor ${floor} is a landing. Delvers of old made camp here, and their ropes still lead up: you will start below it from now on`, "activity_unlocked");
+    const rewards = {memories: ["Undercroft landings"]};
+    if(!dungeon_state.chests[floor]) {
+        dungeon_state.chests[floor] = true;
+        const class_index = get_monster_class(Math.round(get_floor_rank(floor))).index;
+        const gems = {};
+        for(let i = 0; i < config.dungeon_chest_gems; i++) {
+            const gem_id = get_random_gem_id(class_index);
+            gems[gem_id] = (gems[gem_id] || 0) + 1;
+        }
+        rewards.items = [...stratum.chest, ...Object.keys(gems).map(gem_id => ({item: gem_id, count: gems[gem_id]}))];
+        log_message(`The delvers left a chest at the landing of the ${stratum.id.toLowerCase()}`, "activity_unlocked");
+    }
+    process_rewards({rewards, source_type: "location", source_name: current_location?.name});
+    open_dungeon_landing_camp();
+}
+
+/**
+ * opens the camp of the Undercroft's landings once the hero has one (reached in this life, or remembered from an earlier one); leaving
+ * the Undercroft then goes up to it
+ * @param {Object} [param0]
+ * @param {Boolean} [param0.skip_message]
+ */
+function open_dungeon_landing_camp({skip_message = false} = {}) {
+    const camp = locations["Undercroft landing"];
+    if(!camp || camp.isUnlocked() || get_dungeon_landing() < 1) {
+        return;
+    }
+    unlock_location({location: camp, skip_message});
+    if(pathfinder && current_location) {
+        update_pathing(); //the Undercroft's way out is the camp now
+    }
+}
+
+/**
+ * takes the stairs down to the next floor of the Undercroft, once the current one is cleared
+ */
+function descend_dungeon() {
+    if(!current_location?.is_dungeon || !can_descend()) {
+        return;
+    }
+    const previous_stratum = get_stratum_index(dungeon_state.floor);
+    go_down_one_floor();
+    if(current_combat) {
+        end_combat();
+    }
+    const stratum = get_stratum(dungeon_state.floor);
+    log_message(`You go down to floor ${dungeon_state.floor}` + (get_stratum_index(dungeon_state.floor) !== previous_stratum ? `, into the ${stratum.id.toLowerCase()}` : ""), "message_travel");
+    progress_time({value: config.dungeon_descend_minutes, source: "travel"});
+    character.updateStatsAndDisplay(); //the stratum's location types
+    update_displayed_combat_location(current_location, {keep_tab: true});
+    start_combat();
+}
+
+/**
+ * @param {Boolean} [value] whether the hero goes down on their own once a floor is cleared (default: the other way)
+ */
+function toggle_dungeon_auto_descend(value) {
+    dungeon_state.auto_descend = typeof value === "boolean" ? value : !dungeon_state.auto_descend;
+    if(current_location?.is_dungeon) {
+        update_displayed_combat_location(current_location, {keep_tab: true}); //on a cleared floor, the hero goes down at the end of this fight
+    }
 }
 
 /**
@@ -2964,6 +3727,9 @@ function add_xp_to_skill({skill, xp_to_add = 1, should_info = true, use_bonus = 
                 travel_times[current_location.id] = pathfinder.find_shortest_paths(current_location.id);
                 //shouldn't need any display updates
             }
+            if(!is_from_loading) {
+                refresh_conditional_ways(); //a way out that needs this skill may be open now (docs/world.md, W1)
+            }
 
             if(tags_for_droprate_modifier_skills[skill.skill_id]) { 
                 //this skill affects some droprates, so bestiary update is required
@@ -3102,6 +3868,30 @@ function clear_loot_information() {
  * @param location game location object 
  * @returns whether it was actually unlocked (false meaning it was already available before)
  */
+/**
+ * opens the milestones (docs/world.md, W3: places halfway along a long road, with milestone_of) of the places the hero knows
+ * (unlocked or finished), without reloading the location; called when a location is unlocked, and at startup for older saves
+ * @param {Object} [param0]
+ * @param {Boolean} [param0.skip_message]
+ * @returns {Array} the milestones opened
+ */
+function open_milestones({skip_message = false} = {}) {
+    const opened = [];
+    Object.values(locations).forEach(location => {
+        if(!location.milestone_of || location.isUnlocked()) {
+            return;
+        }
+        if(location.milestone_of.some(location_id => locations[location_id]?.isUnlocked() || locations[location_id]?.isFinished?.())) {
+            location.setUnlocked(); //its bed becomes a fast travel target once the hero has been there, like any other bed
+            opened.push(location);
+            if(!skip_message) {
+                log_message(`You know a place to stop on the long road now: the ${location.name}`, "location_unlocked");
+            }
+        }
+    });
+    return opened;
+}
+
 function unlock_location({location, skip_message}) {
     let was_unlocked = false;
     if(!location.isUnlocked()){
@@ -3114,6 +3904,9 @@ function unlock_location({location, skip_message}) {
             const message = location.unlock_text || `Unlocked location "${location.name}"`;
             log_message(message, "location_unlocked");
         }
+
+        //a milestone on the road to it opens with it (docs/world.md, W3)
+        open_milestones({skip_message});
 
         //reloads the current location just in case it needs the new unlock to be added to current display
         //current action check most probably unnecessary
@@ -3663,6 +4456,7 @@ function character_equip_item(item_key) {
     character.equipItemFromInventory(item_key);
     check_stance_weapon();
     update_displayed_stance_list(current_stance);
+    refresh_conditional_ways();
     if(current_combat) {
         current_combat.resetCombatLoops(true);
         update_displayed_fighters_stats();
@@ -3681,6 +4475,7 @@ function character_unequip_item(item_slot) {
     character.unequipItem(item_slot);
     check_stance_weapon();
     update_displayed_stance_list(current_stance);
+    refresh_conditional_ways();
     if(current_combat) {
         current_combat.resetCombatLoops(true);
         update_displayed_fighters_stats();
@@ -4456,6 +5251,51 @@ function get_guild_exam_rank(guild_id) {
 }
 
 /**
+ * a later life skips what it has outgrown (docs/world.md, W1): a guild reinstates a member who remembers its exams (its exam_memory)
+ * at the highest rank they reached in a past life, for a fee, without the exams
+ * @param {String} guild_id 
+ * @returns {Number|undefined} that rank, if it's above the hero's
+ */
+function get_guild_reinstatement_rank(guild_id) {
+    const member = character.getGuildMemberComponent();
+    const exam_memory = guilds[guild_id]?.exam_memory;
+    if(!exam_memory || !regression_state.memories?.[exam_memory] || !member.belongsToGuild({guild_id})) {
+        return undefined;
+    }
+    const highest = regression_state.highest_guild_ranks?.[guild_id] ?? 0;
+    return highest > member.getGuildRank({guild_id}) ? highest : undefined;
+}
+
+/**
+ * @param {Number} rank_index 
+ * @returns {Number} the fee of a reinstatement at that rank
+ */
+function get_guild_reinstatement_fee(rank_index) {
+    return config.guild_reinstatement_fee_per_rank * rank_index;
+}
+
+/**
+ * reinstates the hero at a rank of a guild without its exams (rewards.guild_reinstatement); the exams skipped give their other rewards
+ * (a bed, a workshop, recipes, achievements...) as if passed
+ * @param {String} guild_id 
+ * @param {Number} rank_index 
+ */
+function reinstate_guild_rank(guild_id, rank_index) {
+    const member = character.getGuildMemberComponent();
+    const current = member.getGuildRank({guild_id});
+    Object.values(locations).filter(location => location.repeatable_reward?.guild_rank?.[guild_id] > current
+                                             && location.repeatable_reward.guild_rank[guild_id] <= rank_index)
+                            .sort((a, b) => a.repeatable_reward.guild_rank[guild_id] - b.repeatable_reward.guild_rank[guild_id])
+                            .forEach(exam => {
+        const rewards = {...exam.repeatable_reward};
+        delete rewards.guild_rank;
+        delete rewards.memories;
+        process_rewards({rewards, source_type: "location", source_name: exam.id, inform_overall: true});
+    });
+    raise_guild_rank(guild_id, rank_index);
+}
+
+/**
  * reports something the hero did to everything that follows it: the omens of this life and the contracts taken
  * @param {String} event one of omen_events (data/omens.js) or contract kinds (data/contracts.js): kill, gather, craft, clear...
  * @param {Object} details {amount, enemy, item_id, item...}, depending on the event
@@ -4495,6 +5335,8 @@ function get_contract_description(contract) {
         return `Gather ${contract.count} × ${template.target.item}`;
     } else if(template.kind === "craft") {
         return `Craft ${contract.count} × ${template.target.item}`;
+    } else if(template.kind === "survey") {
+        return `Explore ${translate(regions[template.target.region]?.name)} for ${contract.count} hours`;
     } else {
         return `Deliver ${contract.count} × ${template.target.item}${quality}`;
     }
@@ -5073,33 +5915,34 @@ function open_limbo() {
  */
 function get_anchor_description(anchor) {
     return anchor ? `your anchor in ${get_location_name(anchor.location_id)} (${anchor.game_time}, character level ${anchor.character_level})` 
-                  : "your very first awakening, in the village";
+                  : `your very first awakening, ${translate(get_wake_origin().name)}`;
 }
 
 /**
  * in the limbo: makes the regression again, to wake up at another anchor or at the awakening;
  * what was done in the limbo (upgrades, challenges, omens...) is kept
  * @param {Number|null} spare_index position in spare_anchors, or null for the awakening
+ * @returns {Boolean} true if the regression is made again (the page reloads)
  */
 function change_wake_destination(spare_index) {
     if(!regression_state.is_in_limbo) {
-        return;
+        return false;
     }
     const source = read_regression_source();
     if(!source) {
         log_message("The sand has settled: you can't choose another place to wake up in this limbo");
-        return;
+        return false;
     }
     const target = spare_index === null ? null : regression_state.spare_anchors[spare_index];
     if(spare_index !== null && !target) {
-        return;
+        return false;
     }
     if(!window.confirm(`Wake up at ${get_anchor_description(target)} instead?\n\n`
                       +"The hourglass turns once more. Your skills, knowledge and souls stay the same, and so does what you did in this limbo.")) {
-        return;
+        return false;
     }
     if(!choose_destination(spare_index)) {
-        return;
+        return false;
     }
     //material things kept by soul upgrades still depend on the upgrades bound before this regression, not on those bound in the limbo
     source.regression_material_upgrades ??= source.regression.upgrades;
@@ -5109,9 +5952,45 @@ function change_wake_destination(spare_index) {
     } catch(error) {
         console.error("The regression could not be made again", error);
         choose_destination(null); //nothing changed in the save, so neither should the state
-        return;
+        return false;
     }
     window.location.reload();
+    return true;
+}
+
+/**
+ * in the limbo: where a life that starts on the very first day begins (other cradles, docs/world.md, W6, data/origins.js);
+ * if the hero would wake up at an anchor, the regression is made again to the awakening (change_wake_destination)
+ * @param {String} origin_id 
+ */
+function choose_wake_origin(origin_id) {
+    if(!regression_state.is_in_limbo || !is_origin_available(origins[origin_id])) {
+        return;
+    }
+    const previous = regression_state.origin;
+    choose_origin(origin_id);
+    if(regression_state.anchor) {
+        if(!change_wake_destination(null)) {
+            regression_state.origin = previous;
+        }
+        return;
+    }
+    update_limbo_screen();
+}
+
+/**
+ * on waking up on the very first day (leave_limbo): the life begins at the chosen origin (docs/world.md, W6), whose rewards
+ * open the way and whose location the hero wakes up in
+ * @returns {Origin} the origin
+ */
+function wake_at_origin() {
+    const origin = get_wake_origin();
+    origin_state.current = origin.id === village_origin_id ? null : origin.id;
+    if(origin.id !== village_origin_id) {
+        process_rewards({rewards: origin.rewards, source_type: "origin", source_name: origin.id, inform_overall: false});
+        change_location({location_id: origin.location, skip_travel_time: true});
+    }
+    return origin;
 }
 
 /**
@@ -5375,7 +6254,7 @@ function leave_limbo() {
     if(regression_state.last_destination) {
         log_message(`You wake up in ${get_location_name(regression_state.last_destination)}, at your anchor, with the feeling that you have lived through this before`, "activity_unlocked");
     } else {
-        log_message("You wake up in the village, with a lingering feeling that you have lived through this before", "activity_unlocked");
+        log_message(translate(wake_at_origin().wake_text), "activity_unlocked");
     }
     const challenges = get_active_challenges();
     if(challenges.length) {
@@ -5395,6 +6274,7 @@ function leave_limbo() {
                     + "Reach that place in this life to take them back, before they fade", "activity_unlocked");
     }
     check_lingering_souls(); //in case the hero wakes up right where they fell
+    find_charted_discoveries(current_location?.id); //exploration (docs/world.md, W2): waking up at a charted place
     const resonance = regression_state.resonance;
     if(resonance) {
         log_message(`Your past life ${resonance.life} resonates with this one: +${Math.round(resonance.bonus * 100)}% ${resonance.category} skill xp`, "activity_unlocked");
@@ -5587,6 +6467,8 @@ function create_save() {
         save_data.strongest_hit = game_stats.strongest_hit;
         save_data.gathered_materials = game_stats.gathered_materials;
         save_data.altar_offerings = game_stats.altar_offerings;
+        save_data.passages_taken = game_stats.passages_taken;
+        save_data.waysteps = game_stats.waysteps;
         save_data.global_flags = global_flags;
         save_data.claimed_item_count_rewards = Object.keys(claimed_item_count_rewards);
         save_data.claimed_reputation_tiers = Object.keys(claimed_reputation_tiers);
@@ -5595,6 +6477,13 @@ function create_save() {
         save_data.contracts = contract_state;
         save_data.property_upgrades = property_upgrade_state;
         save_data.garden = garden_state;
+        save_data.rented_beds = inn_state.rented;
+        save_data.exploration = exploration_state;
+        save_data.waystones = waystone_state;
+        save_data.dungeon = dungeon_state;
+        if(origin_state.current) {
+            save_data.origin = origin_state.current; //where this life began (docs/world.md, W6), when not in the village
+        }
         save_data.magic = get_magic_save_data();
         save_data.picked_textlines = Object.keys(picked_textlines);
         save_data.world_events = {
@@ -5943,6 +6832,8 @@ function load(save_data) {
         game_stats.strongest_hit = save_data.strongest_hit || 0;
         game_stats.gathered_materials = save_data.gathered_materials || {};
         game_stats.altar_offerings = save_data.altar_offerings || 0;
+        game_stats.passages_taken = save_data.passages_taken || 0; //older saves: none (docs/world.md, W3)
+        game_stats.waysteps = save_data.waysteps || 0;
 
         (save_data.picked_textlines || []).forEach(key => {
             picked_textlines[key] = true;
@@ -5983,6 +6874,13 @@ function load(save_data) {
         load_property_upgrades(save_data.property_upgrades);
         //crops in the gardens (missing in older saves: none)
         load_garden_state(save_data.garden);
+        //beds rented at inns (missing in older saves: none)
+        load_inn_state(save_data.rented_beds);
+        load_exploration_state(save_data.exploration); //older saves: nothing explored yet
+        load_waystone_state(save_data.waystones); //older saves: no stone attuned (docs/world.md, W3)
+        load_dungeon_state(save_data.dungeon); //older saves: the descent never started (docs/world.md, W4)
+        //where this life began (docs/world.md, W6); older saves, and lives begun in the village, have none
+        origin_state.current = origins[save_data.origin] ? save_data.origin : null;
         //the awakening and spells (missing in older saves: not awakened); the stat bonuses come with the stat update below
         load_magic_state(save_data.magic);
         //tiers reached before: their unlocks are given again, without their messages and items (same as item count rewards)
@@ -7889,8 +8787,7 @@ function tick_gardens(minutes) {
  * @returns {Function} (conditions) => Boolean, to check a garden's conditions now
  */
 function get_garden_condition_checker() {
-    const context = get_context();
-    return (conditions) => !!process_conditions([conditions || {}], context);
+    return get_conditions_checker();
 }
 
 /**
@@ -8054,9 +8951,14 @@ function update() {
         const prev_day = current_game_time.day;
         update_timer();
         check_world_events();
+        check_tide_turn();
 
         check_item_count_rewards();
         check_reputation_tiers();
+        tick_rented_beds();
+        if(current_location?.tags.safe_zone && passage_origins.has(current_location.id)) {
+            update_displayed_passage_departures();
+        }
 
         if(start_date - last_rewarded_export > config.time_between_export_rewards) {
             document.getElementById("save_to_file_button").classList.add("export_button_with_reward");
@@ -8282,6 +9184,10 @@ function update() {
                     add_xp_to_skill({skill: skills["Patience"], xp_to_add: 1});
                 }
 
+                if(activities[current_activity.activity_name].tags?.exploring) {
+                    explore_tick();
+                }
+
                 if(!current_activity.xp_given_per_working_period) {
                     add_xp_to_activity_skills();
                 }
@@ -8498,12 +9404,17 @@ function run() {
     catch_up_memories();
     catch_up_finished_textlines();
     catch_up_mages_exam_unlocks();
+    if(open_milestones({skip_message: true}).length && pathfinder && current_location) { //saves from before the milestones (docs/world.md, W3)
+        update_pathing();
+    }
+    open_dungeon_landing_camp({skip_message: true}); //a landing remembered from an earlier life (docs/world.md, W4)
     update_bestiary_unknown_entries(); //creatures of the unlocked zones never killed show as "???" (docs/bestiary.md, B2)
     update_displayed_guilds();
     update_displayed_mana();
     update_displayed_spells();
     grant_regression_achievements();
     grant_bestiary_achievements();
+    check_charted_progress(); //exploration (docs/world.md, W2): for discoveries charted before their region's memory or the achievement existed
     if(regression_state.is_in_limbo) {
         open_limbo();
     }
@@ -8522,6 +9433,7 @@ window.turn_hourglass = turn_hourglass;
 window.buy_soul_upgrade = buy_soul_upgrade;
 window.leave_limbo = leave_limbo;
 window.change_wake_destination = change_wake_destination;
+window.choose_wake_origin = choose_wake_origin;
 window.release_limbo_anchor = release_limbo_anchor;
 window.imprint_item = imprint_item;
 window.resonate_with_past_life = resonate_with_past_life;
@@ -8538,6 +9450,13 @@ window.can_trade = can_trade;
 window.set_anchor_here = set_anchor_here;
 window.release_current_anchor = release_current_anchor;
 window.buy_property = buy_property;
+window.rent_bed = rent_bed;
+window.take_passage = take_passage;
+window.attune_to_waystone = attune_to_waystone;
+window.waystep = waystep;
+window.descend_dungeon = descend_dungeon;
+window.toggle_dungeon_auto_descend = toggle_dungeon_auto_descend;
+window.update_displayed_atlas = update_displayed_atlas;
 window.take_contract = take_contract;
 window.cast_spell = cast_spell;
 window.set_spell_loadout_slot = set_spell_loadout_slot;
@@ -9209,10 +10128,11 @@ export {
     kill_target, kill_player,
     process_current_loot, roll_gem_drop,
     socket_gem, fuse_gems, salvage_item, get_socket_obstacle, buy_property_upgrade, plant_seed, harvest_garden_plot, dig_up_garden_plot,
-    get_garden_condition_checker,
+    get_garden_condition_checker, get_exploration_rate, get_next_discovery_at, get_conditions_checker,
+    get_best_travel, get_waystep_cost, get_waystone_shard_count,
     flag_unlock_texts,
     remove_location_from_favourites,
-    change_location, change_current_location,
+    change_location, change_current_location, update_pathing,
     process_rewards,
     can_change_wake_destination,
     get_foreseen_world_events, world_event_state,

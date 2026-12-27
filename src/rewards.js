@@ -131,11 +131,21 @@ class Rewards {
         this.memories = data.memories;
         //[String], memory keys (see data/memories.js); kept through regressions, unlike flags
 
+        this.rumours = data.rumours;
+        //[String], region keys (see data/regions.js) an NPC speaks of: the atlas shows them before the hero has been there (kept through regressions)
+
+        this.chart = data.chart;
+        //[String], region keys whose discoveries (data/exploration.js), deep ones left out, are charted: exploring finds them for a share of
+        //their effort (kept through regressions, docs/world.md W2)
+
         this.guilds = data.guilds;
         //[String], guild keys (see data/guilds.js) the hero joins, at the lowest rank
 
         this.guild_rank = data.guild_rank;
         //{ "guild_key": Number } //raises the hero's rank in that guild to this rank index (never lowers it); replayed on load like other unlocks
+
+        this.guild_reinstatement = data.guild_reinstatement;
+        //{ "guild_key": Number } //reinstates the hero at that rank (the highest of a past life) without the exams, giving the exams' rewards on the way
 
         this.guild_xp = data.guild_xp;
         //{ "guild_key": Number } //guild xp gained (see contracts.js); not replayed on load
@@ -149,6 +159,10 @@ class Rewards {
 
         this.spells = data.spells;
         //[String], spell keys (see data/spells.js) the hero learns; kept by regressions
+
+        this.skills = data.skills;
+        //[String], skill keys (see data/skills.js) to unlock, such as Meditation, which starts locked; process_rewards gives a reward's
+        //skill_xp before it unlocks its skills, so don't give xp to a skill in the reward that unlocks it
 
         this.locks = data.locks;
         /*
@@ -205,8 +219,8 @@ const reward_keys = [
     "actions", "activities", "crafting", "dialogues", "flags", "global_activities",
     "housing", "items", "locations", "locks", "messages", "money", "move_to", "npcs",
     "quest_progress", "quests", "recipes", "reputation", "skill_xp", "skills", "stances",
-    "textlines", "traders", "xp", "active_effects", "progress_timer", "achievements", "memories",
-    "guilds", "guild_rank", "guild_xp", "blessing", "awaken", "spells",
+    "textlines", "traders", "xp", "active_effects", "progress_timer", "achievements", "memories", "rumours", "chart",
+    "guilds", "guild_rank", "guild_reinstatement", "guild_xp", "blessing", "awaken", "spells",
 ];
 const special_keys = ["required_clear_count", "chance"];
 const lock_keys = ["actions", "locations", "npcs", "quests", "textlines"];

@@ -1,5 +1,7 @@
 "use strict";
 
+import { region_modules } from "./data/regions/index.js";
+
 /*
     item_templates contain some predefined equipment for easier access (instead of having to create them with proper components each time)
 
@@ -1654,6 +1656,21 @@ book_stats["Atlas of markets"] = new BookData({
     },
 });
 
+book_stats["Wayfarer's atlas"] = new BookData({
+    //docs/world.md, W2: charts the secrets of the lands around the village (not the deep ones), so they're found for a share of their
+    //effort, in this life and the next ones (regression_state.charted)
+    required_time: 360,
+    literacy_xp_rate: 3,
+    rewards: {
+        chart: ["Village", "Forest road", "Slums", "Caves"],
+    },
+    bonuses: {
+        xp_multipliers: {
+            Exploration: 1.1,
+        },
+    },
+});
+
 book_stats["Salvager's handbook"] = new BookData({
     required_time: 240,
     literacy_xp_rate: 2,
@@ -1949,6 +1966,13 @@ book_stats["Bestiary of the far wilds"] = new BookData({
         value: 50000,
         additional_description: "Teaches the spell Close wound, and Mending xp is 10% higher",
     });
+    item_templates["Wayfarer's atlas"] = new Book({
+        //sold in the antique store (docs/world.md, W2)
+        name: "Wayfarer's atlas",
+        description: "A traveller's atlas of the lands around the village, its margins full of crosses, arrows and notes in a cramped hand: \"under the hedge\", \"behind the rocks\", \"follow the smoke\"",
+        value: 800,
+        additional_description: "Once read, the secrets of the village, the slums, the caves and the forest road (not the deepest ones) are charted: exploring finds them for a quarter of the effort",
+    });
     item_templates["Field guide to lesser beasts"] = new Book({
         //sold in the antique store (docs/bestiary.md, B6)
         name: "Field guide to lesser beasts",
@@ -1981,6 +2005,13 @@ book_stats["Bestiary of the far wilds"] = new BookData({
         value: 1,
         saturates_market: false,
         tags: {unique: true, unsellable: true},
+    });
+    item_templates["Waystone shard"] = new OtherItem({
+        //docs/world.md, W3: a Waystep without mana takes one (main.js, waystep())
+        name: "Waystone shard",
+        description: "A sliver of the same grey stone as the old waystones, cold and faintly humming. Pressed against an attuned stone, it lets you "
+                    +"step to another one, and crumbles",
+        value: 2000,
     });
     item_templates["Rat fang"] = new OtherItem({
         name: "Rat fang",
@@ -3952,6 +3983,67 @@ function add_gear() {
 
         //zone guardians' trophies (see the guardians in enemies.js and their zones in data/locations.js): unique, between the pendants and
         //the best gear of their class; not hunting trophies, so the altar doesn't take them
+        //relics of the Undercroft (docs/world.md, W4, dungeon_relics in data/dungeon.js): found the first time in a life the hero clears floor 25, 50, 75 or 100
+        item_templates["Undercroft lantern"] = new Artifact({
+            name: "Undercroft lantern",
+            description: "A delver's lantern of brass, lit by someone who went down long before you. It has never gone out, and its light reaches a little further than it should",
+            value: 800,
+            tags: {unique: true, unsellable: true},
+            stats: {
+                attack_points: {
+                    multiplier: 1.05,
+                },
+                evasion_points: {
+                    multiplier: 1.05,
+                },
+            }
+        });
+        item_templates["Crypt-iron signet"] = new Artifact({
+            name: "Crypt-iron signet",
+            description: "A heavy ring of black iron, with the seal of a town that stood here before this one. Wearing it, you feel the weight of all who wore it before",
+            value: 2500,
+            tags: {unique: true, unsellable: true},
+            stats: {
+                defense: {
+                    multiplier: 1.08,
+                },
+                max_health: {
+                    multiplier: 1.05,
+                },
+            }
+        });
+        item_templates["Abyssal pearl"] = new Artifact({
+            name: "Abyssal pearl",
+            description: "A pearl as black as the water of the drowned vault, as large as an eye. Something moves inside it when you look away",
+            value: 6000,
+            tags: {unique: true, unsellable: true},
+            stats: {
+                magic_resistance: {
+                    multiplier: 1.1,
+                },
+                intuition: {
+                    multiplier: 1.08,
+                },
+            }
+        });
+        item_templates["Crown of echoes"] = new Artifact({
+            name: "Crown of echoes",
+            description: "A circlet of grey light that weighs nothing at all. When you put it on, you hear, very far away, every voice that ever echoed in the Undercroft",
+            value: 15000,
+            tags: {unique: true, unsellable: true},
+            stats: {
+                strength: {
+                    multiplier: 1.08,
+                },
+                agility: {
+                    multiplier: 1.08,
+                },
+                dexterity: {
+                    multiplier: 1.08,
+                },
+            }
+        });
+
         item_templates["Horned elder's horn"] = new Artifact({
             name: "Horned elder's horn",
             description: "The spiralling horn of the oldest almiraj of the meadow. Holding it, you feel the urge to run",
@@ -5452,6 +5544,9 @@ function setup_ids() {
     });
 }
 
+
+//the items of the regions added from W5 on (data/regions/index.js)
+region_modules.forEach(module => module.items?.({item_templates, OtherItem, Material, UsableItem, Artifact}));
 
 add_gear_components();
 crafting_component_manager.fill_components();

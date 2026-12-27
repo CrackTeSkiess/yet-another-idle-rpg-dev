@@ -12,6 +12,7 @@ import { levels, bios } from "../data/component_references.js";
 import { Person } from "./person.js";
 import { guild_members, GuildMemberComponent } from "../components/guild_member_component.js";
 import { get_magic_stat_bonus } from "../magic.js";
+import { region_modules } from "../data/regions/index.js";
 
 class Hero extends Person {
 
@@ -28,6 +29,10 @@ class Hero extends Person {
                 Town: 0,
                 Swamp: 0, //the Swampland tribe; reputation is rebuilt on load, so older saves need nothing
         };
+        //the regions added from W5 on that have a reputation (data/regions/index.js)
+        region_modules.forEach(module => Object.keys(module.reputation_tiers || {}).forEach(region => {
+            this.reputation[region] = 0;
+        }));
         this.money = 0;
 
         this.id = data.id;

@@ -5,6 +5,7 @@ import DialogueAction from "../models/dialogue_action.js";
 import {DialogueComponent, Textline} from "../components/dialogue_component.js";
 import { Rewards } from "../rewards.js";
 import { config } from "../config.js";
+import { region_modules } from "./regions/index.js";
 
 const dialogues = {};
 
@@ -19,17 +20,39 @@ const dialogues = {};
             "hello": new Textline({
                 name: "elder hello",
                 text: "elder hello answ",
+                display_conditions: {
+                    regression: {origin: {yes: "Village"}},
+                },
                 rewards: {
                     textlines: [{dialogue: "village elder", lines: ["what happened", "where am i", "dont remember", "about", "hourglass"]}],
                 },
                 locks_lines: ["hello"],
+            }),
+            "stranger": new Textline({
+                //a hero whose life began elsewhere (data/origins.js, docs/world.md W6): the villagers never found them in the forest
+                name: "elder stranger",
+                text: "elder stranger answ",
+                display_conditions: {
+                    regression: {origin: {not: "Village"}},
+                },
+                rewards: {
+                    textlines: [{dialogue: "village elder", lines: ["about", "hourglass", "rats", "equipment"]}],
+                    locations: [{location: "Infested field"}],
+                    activities: [{location:"Village", activity:"weightlifting"}, {location:"Village",activity:"running"}],
+                    quest_progress: [
+                        {quest_id: "Lost memory", task_index: 0},
+                        {quest_id: "Lost memory", task_index: 1},
+                    ],
+                    memories: ["Elder's request"],
+                },
+                locks_lines: ["hello", "what happened", "where am i", "dont remember", "ask to leave 1", "need to", "deja vu", "stranger"],
             }),
             "deja vu": new Textline({
                 //for a hero who remembers the elder's request from a past loop: skips the introduction
                 name: "elder deja vu",
                 text: "elder deja vu answ",
                 display_conditions: {
-                    regression: {memories: {all: ["Elder's request"]}},
+                    regression: {memories: {all: ["Elder's request"]}, origin: {yes: "Village"}},
                 },
                 rewards: {
                     textlines: [{dialogue: "village elder", lines: ["about", "hourglass", "rats", "ask to leave 2", "starting gear"]}],
@@ -40,7 +63,7 @@ const dialogues = {};
                         {quest_id: "Lost memory", task_index: 1},
                     ]
                 },
-                locks_lines: ["hello", "what happened", "where am i", "dont remember", "ask to leave 1", "need to", "deja vu"],
+                locks_lines: ["hello", "what happened", "where am i", "dont remember", "ask to leave 1", "need to", "deja vu", "stranger"],
             }),
             "hourglass": new Textline({
                 name: "elder hourglass",
@@ -124,7 +147,7 @@ const dialogues = {};
                     ],
                     memories: ["Elder's request"],
                 },
-                locks_lines: ["need to", "deja vu"],
+                locks_lines: ["need to", "deja vu", "stranger"],
             }),
             "starting gear": new Textline({
                 name: "elder starting gear",
@@ -386,7 +409,7 @@ const dialogues = {};
                 text: "elder cave clear answ",
                 is_unlocked: false,
                 rewards: {
-                    textlines: [{dialogue: "village elder", lines: ["ask to leave 4", "crab rumors", "amulet"]}],
+                    textlines: [{dialogue: "village elder", lines: ["ask to leave 4", "crab rumors", "amulet", "amulet remember"]}],
                     locations: [{location: "Forest road"}, {location: "Infested field"}, {location: "Nearby cave"}],
                     dialogues: ["village guard"],
                     quest_progress: [
@@ -402,19 +425,45 @@ const dialogues = {};
                 rewards: {
                     locations: [{location: "Forest road"}, {location: "Infested field"}, {location: "Nearby cave"}],
                     dialogues: ["village guard", "old craftsman"],
-                    textlines: [{dialogue: "village elder", lines: ["about guard", "amulet"]}],
+                    textlines: [{dialogue: "village elder", lines: ["about guard", "amulet", "amulet remember"]}],
                 },
             }),
             "amulet": new Textline({
                 name: "elder amulet",
                 text: "elder amulet answ",
                 is_unlocked: false,
-                locks_lines: ["amulet"],
+                locks_lines: ["amulet", "amulet remember"],
+                rewards: {
+                    items: ["Old ram's horn"],
+                    memories: ["The elder's first flock"],
+                },
+                display_conditions: {
+                    reputation: {Village: 400},
+                },
+            }),
+            "amulet remember": new Textline({
+                //a later life skips what it has outgrown (docs/world.md, W1): a hero who remembers the story of the horn can tell it to him long
+                //before the village trusts them that much
+                name: "elder amulet remember",
+                text: "elder amulet remember answ",
+                is_unlocked: false,
+                locks_lines: ["amulet", "amulet remember"],
                 rewards: {
                     items: ["Old ram's horn"],
                 },
                 display_conditions: {
-                    reputation: {Village: 400},
+                    reputation: {Village: 100},
+                    regression: {memories: {all: ["The elder's first flock"]}},
+                },
+            }),
+            "well": new Textline({
+                //opened by exploring the village (the discovery "Marks on the old well", docs/world.md W2): what the marks mean
+                name: "elder well",
+                text: "elder well answ",
+                is_unlocked: false,
+                locks_lines: ["well"],
+                rewards: {
+                    rumours: ["Caves"],
                 },
             }),
             "about guard": new Textline({
@@ -581,7 +630,7 @@ const dialogues = {};
                 name: "guard hello",
                 text: "guard hello answ",
                 rewards: {
-                    textlines: [{dialogue: "village guard", lines: ["tips", "job", "hi"]}],
+                    textlines: [{dialogue: "village guard", lines: ["tips", "job", "hi", "hi strong"]}],
                     flags: ["is_guard_met"],
                 },
                 locks_lines: ["hello"],
@@ -594,7 +643,7 @@ const dialogues = {};
                     regression: {memories: {all: ["Guard's drills"]}},
                 },
                 rewards: {
-                    textlines: [{dialogue: "village guard", lines: ["tips", "job", "hi"]}],
+                    textlines: [{dialogue: "village guard", lines: ["tips", "job", "hi", "hi strong"]}],
                     flags: ["is_guard_met"],
                     locations: [{location: "Sparring with the village guard (quick)"}, {location: "Sparring with the village guard (heavy)"}],
                 },
@@ -627,7 +676,22 @@ const dialogues = {};
                 rewards: {
                     actions: [{dialogue: "village guard", action: "ask for pats"}, {dialogue: "village guard", action: "try to pat"}],
                 },
-                locks_lines: ["hi"],
+                locks_lines: ["hi", "hi strong"],
+            }),
+            "hi strong": new Textline({
+                //a later life skips what it has outgrown (docs/world.md, W1): a hero whose fighting skill (kept by a regression) shows wins
+                //her over before the village vouches for them
+                name: "guard hi",
+                is_unlocked: false,
+                text: "guard hi strong answ",
+                display_conditions: {
+                    reputation: {Village: 50},
+                    skills: {Combat: config.guard_respect_combat_level},
+                },
+                rewards: {
+                    actions: [{dialogue: "village guard", action: "ask for pats"}, {dialogue: "village guard", action: "try to pat"}],
+                },
+                locks_lines: ["hi", "hi strong"],
             }),
             "teach": new Textline({
                 name: "guard teach",
@@ -680,7 +744,7 @@ const dialogues = {};
                 locks_lines: ["wide"],
                 rewards: {
                     stances: ["wide"],
-                    textlines: [{dialogue: "village guard", lines: ["serious", "hi", "tips 2", "teach more"]}],
+                    textlines: [{dialogue: "village guard", lines: ["serious", "hi", "hi strong", "tips 2", "teach more"]}],
                     skill_xp: {
                         Combat: 100,
                     }
@@ -1884,6 +1948,42 @@ const dialogues = {};
     });
 
 
+    dialogues["forest hermit"] = new DialogueComponent({
+        //the hermit of the forest road, whose hut is found by exploring (docs/world.md, W2): talks of the far places, and tells a
+        //herbalist where the night grove is
+        name: "forest hermit",
+        description: "forest hermit description",
+        textlines: {
+            "hello": new Textline({
+                name: "forest hermit hello",
+                text: "forest hermit hello answ",
+                rewards: {
+                    textlines: [{dialogue: "forest hermit", lines: ["world", "herbs"]}],
+                },
+                locks_lines: ["hello"],
+            }),
+            "world": new Textline({
+                name: "forest hermit world",
+                text: "forest hermit world answ",
+                is_unlocked: false,
+                rewards: {
+                    rumours: ["Motherwood", "Swamp"],
+                },
+                locks_lines: ["world"],
+            }),
+            "herbs": new Textline({
+                name: "forest hermit herbs",
+                text: "forest hermit herbs answ",
+                is_unlocked: false,
+                rewards: {
+                    items: [{item: "Moonpetal seeds", count: 2}],
+                    skill_xp: {Herbalism: 300},
+                },
+                locks_lines: ["herbs"],
+            }),
+        },
+    });
+
     dialogues["swampland chief"] = new DialogueComponent({
         //lizard like everyone in triber, aggressive and proud
         name: "swampland chief",
@@ -2998,6 +3098,24 @@ const dialogues = {};
         });
     }
 
+    //a later life skips what it has outgrown (docs/world.md, W1): with the memory "Guild exams", the receptionist reinstates a member at the
+    //highest rank of a past life for a fee, without the exams (get_guild_reinstatement_rank() in main.js); one line per rank, as the fee depends on it
+    for(let rank = 1; rank < rank_names.length; rank++) {
+        exam_textlines[`reinstate ${rank_names[rank]}`] = new Textline({
+            name: `guild reinstate ${rank_names[rank]}`,
+            text: "guild reinstate answ",
+            display_conditions: {
+                guild_reinstatement: {Adventurer: rank},
+            },
+            start_conditions: {
+                money: {number: config.guild_reinstatement_fee_per_rank * rank, remove: true},
+            },
+            rewards: {
+                guild_reinstatement: {Adventurer: rank},
+            },
+        });
+    }
+
     dialogues["guild receptionist"] = new DialogueComponent({
         //a cheerful elf behind the counter, who has seen every kind of adventurer come and go
         name: "guild receptionist",
@@ -3098,6 +3216,20 @@ const dialogues = {};
     //exams of the Mages' guild (data/guilds.js): shown while the hero can take the exam to that rank, opens the exam's fight (locations.js)
     const mages_exam_textlines = {};
     ["Apprentice", "Journeyman", "Adept", "Magus", "Archmagus"].forEach((rank_name, index) => {
+        //with the memory "Mages' trials", the magus reinstates a member at the highest rank of a past life for a fee (docs/world.md, W1)
+        mages_exam_textlines[`reinstate ${rank_name}`] = new Textline({
+            name: `magus reinstate ${rank_name}`,
+            text: "magus reinstate answ",
+            display_conditions: {
+                guild_reinstatement: {Mages: index + 1},
+            },
+            start_conditions: {
+                money: {number: config.guild_reinstatement_fee_per_rank * (index + 1), remove: true},
+            },
+            rewards: {
+                guild_reinstatement: {Mages: index + 1},
+            },
+        });
         mages_exam_textlines[`exam ${rank_name}`] = new Textline({
             name: `magus exam ${rank_name}`,
             text: `magus exam ${rank_name} answ`,
@@ -3269,6 +3401,9 @@ const dialogues = {};
         },
     });
 })();
+
+//the dialogues of the regions added from W5 on (data/regions/index.js)
+region_modules.forEach(module => module.dialogues?.({dialogues, DialogueComponent, Textline, DialogueAction, config}));
 
 //setup ids in case they might be needed for something
 Object.keys(dialogues).forEach(dialogue_key => {

@@ -5,6 +5,7 @@ import { soul_upgrades } from "./data/soul_upgrades.js";
 import { monster_classes, get_soul_class, get_soul_value, get_soul_pressure_gap } from "./data/monster_classes.js";
 import { loop_challenges } from "./data/loop_challenges.js";
 import { omens } from "./data/omens.js";
+import { origins, village_origin_id } from "./data/origins.js";
 
 /*
     regression: the cracked hourglass the hero wakes up with can send them back to that awakening
@@ -85,6 +86,24 @@ const regression_state = {
     resonance: null,
     resonated_callings: {}, //category: times a past life with that calling was resonated with
     highest_guild_ranks: {}, //guild_id: highest rank index reached in any loop (with the memory "Guild exams", lower exams are skipped)
+    //regions of the atlas (data/regions.js, docs/world.md, W1): region_id: life in which the hero first set foot there; a region's first
+    //visit in all lives gives souls, if it has first_visit_souls; heard of: region_id: life in which an NPC first spoke of it (rewards.rumours)
+    visited_regions: {},
+    region_rumours: {},
+    //exploration (docs/world.md, W2, exploration.js): discovery_id: life in which it was first found (or charted by a book); a charted
+    //discovery is found for a share of its effort in later lives
+    charted: {},
+    //the Undercroft (docs/world.md, W4, dungeon.js): the deepest floor cleared in any life; going past it pays souls
+    dungeon_record: 0,
+    //other cradles (docs/world.md, W6, data/origins.js): where a life that starts on the very first day begins, chosen in the limbo
+    //among the origins the hero remembers (null: the village); kept, so the next awakening begins there too
+    origin: null,
+};
+
+//where the current life began (data/origins.js; null: the village); it belongs to the world of this life, so it's saved with it
+//(as "origin", an anchor keeps its own) and a fresh life starts without one, until leave_limbo() sets the origin it wakes up at
+const origin_state = {
+    current: null,
 };
 
 //wounds belong to the current loop: saved on their own and reset by a regression
@@ -283,7 +302,7 @@ function get_upgrade_bonuses() {
  *      pocket: how many favourite stacks of the carried inventory; level_share: share of the highest character level to start at
  */
 function get_kept_material(upgrades = regression_state.upgrades) {
-    const kept = {money: 0, equipment: false, storage: false, properties: false, paths: false, pocket: 0, level_share: 0};
+    const kept = {money: 0, equipment: false, storage: false, properties: false, paths: false, pocket: 0, level_share: 0, waystones: false};
     Object.keys(upgrades || {}).forEach(upgrade_id => {
         const keeps = soul_upgrades[upgrade_id]?.getBonus(upgrades[upgrade_id] || 0).keeps;
         if(!keeps) {
@@ -294,6 +313,7 @@ function get_kept_material(upgrades = regression_state.upgrades) {
         kept.storage ||= !!keeps.storage;
         kept.properties ||= !!keeps.properties;
         kept.paths ||= !!keeps.paths;
+        kept.waystones ||= !!keeps.waystones;
         kept.pocket += keeps.pocket || 0;
         kept.level_share = Math.min(1, kept.level_share + (keeps.level_share || 0));
     });
@@ -348,6 +368,9 @@ function close_loop({cause = "hourglass", character_level = 0, playtime = 0, kil
         challenges: [...(regression_state.active_challenges || [])],
         soul_class: get_hero_soul_class().id,
     };
+    if(origin_state.current) {
+        entry.origin = origin_state.current; //other cradles (docs/world.md, W6): a life that didn't begin in the village
+    }
     if(life_omens.length) {
         entry.omens = life_omens.filter(omen => omen.done).length;
         entry.omen_total = life_omens.length;
@@ -547,6 +570,11 @@ const regression_achievement_checks = {
     "Fate-changer": () => (regression_state.changed_fates || 0) >= 1,
     "Avenger": () => (regression_state.vengeances || 0) >= 1,
     "Resonant soul": () => Object.keys(regression_state.resonated_callings || {}).length >= config.resonance_achievement_callings,
+    //the deepest floor of the Undercroft ever cleared (docs/world.md, W4, dungeon_record_achievements in data/dungeon.js)
+    "Delver": () => (regression_state.dungeon_record || 0) >= 25,
+    "Deep delver": () => (regression_state.dungeon_record || 0) >= 50,
+    "Abyss walker": () => (regression_state.dungeon_record || 0) >= 75,
+    "Heart of the Undercroft": () => (regression_state.dungeon_record || 0) >= 100,
 };
 
 /**
@@ -739,8 +767,52 @@ function load_regression_state(saved) {
          highest_character_level: 0, cleared_zones: {}, active_challenges: [], challenge_records: {},
          loop_history: [], loop_end_counts: {hourglass: 0, death: 0}, best_loop: null, loop_start: null, loop_wounds: 0, memories: {},
          lingering_souls: null, faded_souls: null, omens: null, event_outcomes: {}, changed_fates: 0, limbo_imprints: [],
-         nemesis: null, vengeances: 0, resonance: null, resonated_callings: {}, highest_guild_ranks: {}}, 
+         nemesis: null, vengeances: 0, resonance: null, resonated_callings: {}, highest_guild_ranks: {},
+         visited_regions: {}, region_rumours: {}, charted: {}, dungeon_record: 0, origin: null}, 
         saved || {});
+}
+
+/**
+ * @param {Origin} origin data/origins.js
+ * @returns {Boolean} true if the hero can choose to begin a life there: the village, or an origin whose memory they have
+ */
+function is_origin_available(origin) {
+    return !!origin && (!origin.memory || !!regression_state.memories?.[origin.memory]);
+}
+
+/**
+ * @returns {Array<Origin>} the origins the hero can choose in the limbo, the village first
+ */
+function get_available_origins() {
+    return Object.values(origins).filter(origin => is_origin_available(origin));
+}
+
+/**
+ * @returns {Origin} where a life that starts on the very first day begins: the chosen origin, if the hero can still choose it,
+ *                   else the village
+ */
+function get_wake_origin() {
+    const chosen = origins[regression_state.origin];
+    return is_origin_available(chosen) ? chosen : origins[village_origin_id];
+}
+
+/**
+ * @param {String} origin_id 
+ * @returns {Boolean} true if it was chosen (it's an origin the hero remembers)
+ */
+function choose_origin(origin_id) {
+    if(!is_origin_available(origins[origin_id])) {
+        return false;
+    }
+    regression_state.origin = origin_id === village_origin_id ? null : origin_id;
+    return true;
+}
+
+/**
+ * @returns {String} the id of the origin of the current life
+ */
+function get_life_origin_id() {
+    return origin_state.current || village_origin_id;
 }
 
 /**
@@ -778,6 +850,53 @@ function register_zone_clear(zone_id, soul_value, multiplier) {
     const souls = (multiplier ?? config.soul_first_clear_multiplier) * (soul_value || 0) * get_soul_gain_multiplier();
     regression_state.loop_souls += souls;
     return souls;
+}
+
+/**
+ * records the hero's first visit of a region of the atlas, in all lives
+ * @param {String} region_id 
+ * @param {Number} soul_value highest soul value among the creatures of the region, for a region whose first visit gives souls (else 0)
+ * @returns {Number|null} souls given (0 if none), or null if the region was visited before
+ */
+function register_region_visit(region_id, soul_value) {
+    regression_state.visited_regions ||= {};
+    if(regression_state.visited_regions[region_id] !== undefined) {
+        return null;
+    }
+    regression_state.visited_regions[region_id] = regression_state.loop_count + 1;
+    const souls = config.region_first_visit_soul_multiplier * (soul_value || 0) * get_soul_gain_multiplier();
+    regression_state.loop_souls += souls;
+    return souls;
+}
+
+/**
+ * records a floor of the Undercroft cleared (docs/world.md, W4); going deeper than ever, in all lives, gives souls
+ * @param {Number} floor 
+ * @param {Number} soul_value soul value of the floor's rank
+ * @returns {Number|null} souls given, or null if the hero has been that deep before
+ */
+function register_dungeon_record(floor, soul_value) {
+    if(floor <= (regression_state.dungeon_record || 0)) {
+        return null;
+    }
+    regression_state.dungeon_record = floor;
+    const souls = config.soul_first_clear_multiplier * (soul_value || 0) * get_soul_gain_multiplier();
+    regression_state.loop_souls += souls;
+    return souls;
+}
+
+/**
+ * an NPC spoke of a region (rewards.rumours): the atlas shows it before the hero has been there
+ * @param {String} region_id 
+ * @returns {Boolean} true if it wasn't known before
+ */
+function add_region_rumour(region_id) {
+    regression_state.region_rumours ||= {};
+    if(regression_state.region_rumours[region_id] !== undefined) {
+        return false;
+    }
+    regression_state.region_rumours[region_id] = regression_state.loop_count + 1;
+    return true;
 }
 
 /**
@@ -1016,6 +1135,7 @@ const kept_save_keys = [
     //statistics
     "total_playtime", "total_deaths", "total_crafting_attempts", "total_crafting_successes", "total_kills", "total_crits_done",
     "total_crits_taken", "total_hits_done", "total_hits_taken", "strongest_hit", "gathered_materials", "altar_offerings",
+    "passages_taken", "waysteps",
     //knowledge
     "books", "enemy_killcount", "item_log", "picked_textlines", "claimed_item_count_rewards",
     //the awakening, known spells, the loadout and spells kept up (magic.js): magic belongs to the soul; mana is full on waking up
@@ -1133,6 +1253,10 @@ function build_regressed_save({fresh, previous, hero_id, property_ids = [], path
             }
         });
     }
+    if(kept.waystones && previous.waystones) {
+        //the stones the hero was attuned to (docs/world.md, W3, waystones.js), on top of those of an anchor
+        save.waystones = {attuned: {...(save.waystones?.attuned || {}), ...(previous.waystones.attuned || {})}};
+    }
     if(kept.pocket > 0) {
         //favourite stacks of the carried inventory, in inventory order, added to what the new start has
         const previous_items = previous.inventories?.person?.[hero_id] || {};
@@ -1179,7 +1303,7 @@ export {
     get_souls_for_kill, add_loop_souls, get_soul_gain_multiplier,
     get_upgrade_level, get_upgrade_cost, buy_upgrade, get_upgrade_bonuses, get_kept_material,
     get_hero_soul_class, get_upgrade_max_level, get_upgrade_unlock_class,
-    close_loop, load_regression_state, build_regressed_save, record_character_level, record_guild_rank, register_zone_clear, get_max_wounds,
+    close_loop, load_regression_state, build_regressed_save, record_character_level, record_guild_rank, register_zone_clear, register_region_visit, add_region_rumour, register_dungeon_record, get_max_wounds,
     wound_state, add_wound, heal_wounds, is_next_defeat_deadly, add_sleep_time, reset_sleep_streak,
     get_anchor_cost, set_anchor, release_anchor, get_anchor_slots, get_all_anchors, get_anchor_to_replace, release_spare_anchor, choose_destination,
     get_active_challenges, has_challenge_rule, get_forbidden_slots, get_challenge_soul_multiplier, get_challenge_mastery_count,
@@ -1189,4 +1313,5 @@ export {
     learn_world_event_outcome, get_nemesis_damage_multiplier, avenge_nemesis,
     get_calling, get_resonance_bonus, get_resonance_cost, get_resonance_obstacle, resonate_with_life,
     get_imprint_slots, get_imprint_cost, get_saved_item_key, does_save_hold_item,
+    origin_state, is_origin_available, get_available_origins, get_wake_origin, choose_origin, get_life_origin_id,
 };

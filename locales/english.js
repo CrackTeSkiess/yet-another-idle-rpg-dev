@@ -15,6 +15,9 @@ const dialogues = {
             + "It would seem you were on your way to a nearby town when someone attacked you and hit you really hard in the head.",
     "elder who": "Who are you?",
     "elder who answ": "I'm the unofficial leader of this village. If you have any questions, come to me.",
+    "elder stranger": "Hello. I'm not from around here.",
+    "elder stranger answ": "So I see. Not many travellers come this way, and fewer still with that look about them, as if they didn't quite know where they were going. "
+            + "*[He glances at the hourglass at your belt]* If you mean to stay a while, there's work: the fields are full of wolf rats. Kill a few, and you'll be stronger for it, and the village will owe you.",
     "elder deja vu": "I know. You found me in the forest, and you want me to clear the fields of wolf rats before I go anywhere.",
     "elder deja vu answ": "...I haven't said a word of that yet. You have the look of someone who has already lived through this day. "
             + "Well, if you already know, there's no point in me repeating myself. The fields are yours, and there's a spare weapon for you if you want one.",
@@ -116,6 +119,13 @@ const dialogues = {
     "elder further work": "Are there more projects now that dragonflies are gone?",
     "elder further work answ": "Not yet, but hopefully soon.",
     "elder amulet": "Why are you looking at me like that?",
+    "elder well": "Someone carved marks on the stones of the old well. Do you know what they mean?",
+    "elder well answ": "*[The old man smiles]* You have sharp eyes. Those marks are older than me, older than my grandfather. They say the village was built over "
+                     +"a vault, back when this land belonged to someone else, and the well was its door. Nobody has gone down there in my lifetime, mind you: the water is cold and deep, "
+                     +"and the stories say the cave in the hills is one end of the same old tunnels. Leave it be, if you value your life.",
+    "elder amulet remember": "Tell me about the first flock you tended. There was a ram, wasn't there?",
+    "elder amulet remember answ": "*[The old man goes still]* ...Nobody alive should know about that ram. I was barely more than a boy. *[He looks at you for a long moment, "
+                                 +"then takes an amulet of worn horn from around his neck]* I don't know how you know, and I don't think I want to. But it seems you were meant to have this. Keep it, and be strong.",
     "elder amulet answ": "Ah, sorry for startling you. I'm just thankful for all your help in the village, it means a lot to an old man like me, so I wanted you to have this. It's an amulet made of a horn of one of the rams from the first flock of sheep that was ever under my care. Please, keep it and be strong.",
     "mofu#elder amulet answ": "Ah, sorry for startling you. I'm just thankful for all your help in the village, it means a lot to an old man like me, so I wanted you to have this. It's an amulet made of a horn I shed many long years ago, back in my prime. Please, keep it and be strong.",
     
@@ -184,6 +194,8 @@ const dialogues = {
     "guard wide answ": `It's usually called "broad arc". Instead of focusing on a single target, you make a wide swing to hit as many as possible. ` 
                     +"It might work great against groups of weaker enemies, but it will also significantly reduce the power of your attacks and will be even more tiring than the other two stances.",
     "guard hi": "Hi again, how's it going?",
+    "guard hi strong answ": "Hey there. *[She watches the way you stand, the way your hand rests near your weapon]* You've done this for years, haven't you? "
+                           +"Good. We could use someone like you around here, cutie~\n *[She bends forward and pats your head a few times with a surprisingly gentle touch]*",
     "guard hi answ": "Hey there. I heard you've been helping around a lot, good job cutie~\n *[As she says that, she bends forward and pats your head a few times with a surprisingly gentle touch]*",
     "mofu#guard hi answ": "Hey there. I heard you've been helping around a lot, good job cutie~ \n "
                             +"*[As she says that, she bends forward and pats your head a few times with a surprisingly gentle touch, her tail slightly wagging]*",
@@ -855,11 +867,32 @@ const dialogues = {
     "guild exam A answ": "Rank A... Very few get this far. One of our elite will meet you in the yard. Please come back in one piece.",
     "guild exam X": "I'd like to take the exam for rank X",
     "guild exam X answ": "*She puts down her quill* The guild master wants to test you in person. Nobody has passed this one in years.",
+    "guild reinstate E": "I held rank E here once. Can you put me back on the rolls? (4 silver)",
+    "guild reinstate D": "I held rank D here once. Can you put me back on the rolls? (8 silver)",
+    "guild reinstate C": "I held rank C here once. Can you put me back on the rolls? (12 silver)",
+    "guild reinstate B": "I held rank B here once. Can you put me back on the rolls? (16 silver)",
+    "guild reinstate A": "I held rank A here once. Can you put me back on the rolls? (20 silver)",
+    "guild reinstate X": "I held rank X here once. Can you put me back on the rolls? (24 silver)",
+    "guild reinstate answ": "*She frowns at you, then pulls a dusty ledger from under the counter and leafs through it for a long while* "
+                           +"...There's no record of you. And yet you know the examiners by name, and how each of them fights. *She sighs and takes the coins* "
+                           +"Fine. The paperwork will say you passed. Just don't make me regret it.",
     "guild mages": "Are there other guilds in town?",
     "guild mages answ": "A few. The Mages' guild is in the grey tower across the square. They asked us to send them anyone who, how did they put it, "
                        +"\"walks with an unusual thread\". *She glances at the cracked hourglass at your belt* I'd say that's you. Ask for the magus.",
 
     //MAGUS (MAGES' GUILD)
+    "forest hermit description": "A thin old man with a long beard and very bright eyes, wrapped in a cloak that was green once. He moves slowly, but nothing escapes him.",
+    "forest hermit hello": "Hello? I didn't think anyone lived out here.",
+    "forest hermit hello answ": "Nobody does, except me. And now you, for a while. *[He pours you a cup of something that smells of pine]* Sit. People who find this hut "
+                             +"usually came looking for something. Or running from something. Which is it for you?",
+    "forest hermit world": "Have you always lived here?",
+    "forest hermit world answ": "Oh no. I walked a long way before I got tired of walking. East of the forest, past the canyon, the trees grow so tall that the sky "
+                              +"disappears: people call that place the Motherwood. And south, past the river, there are swamps where people live on stilts and hunt things "
+                              +"you wouldn't believe. Go and see them, while your legs still carry you.",
+    "forest hermit herbs": "What are all these herbs for?",
+    "forest hermit herbs answ": "Teas, poultices, and a few things that are none of your business. *[He chuckles]* Here, take these seeds. Moonpetals: they only open "
+                              +"under the full moon. There's a grove in this forest where they grow wild, if you know how to look for it. When you can tell a moonpetal "
+                              +"from a weed in the dark, you'll find it.",
     "magus description": "The head of the Mages' guild sits behind a desk buried under scrolls, in robes the colour of ash. "
                         +"Their eyes keep following something in the air that nobody else seems to see.",
     "magus hello": "Hello. Is this the Mages' guild?",
@@ -880,6 +913,13 @@ const dialogues = {
     "magus awaken answ": "*[The magus has you kneel in the circle, presses a cold hand to your forehead and speaks a single word]* ...There. Open your eyes. "
                         +"That faint pressure behind them is your mana. It isn't much yet, but it grows as you use it. I've taught you five simple spells: "
                         +"Spark and Mend you'll cast on your own in a fight, Ward when danger is close, and Warmth and Light are for the road. Welcome to the guild, novice.",
+    "magus reinstate Apprentice": "I passed the trial of the apprentice in another life. Will the guild take my word for it? (4 silver)",
+    "magus reinstate Journeyman": "I passed the trial of the journeyman in another life. Will the guild take my word for it? (8 silver)",
+    "magus reinstate Adept": "I passed the trial of the adept in another life. Will the guild take my word for it? (12 silver)",
+    "magus reinstate Magus": "I passed the trial of the magus in another life. Will the guild take my word for it? (16 silver)",
+    "magus reinstate Archmagus": "I passed the trial of the archmagus in another life. Will the guild take my word for it? (20 silver)",
+    "magus reinstate answ": "*[The magus follows something in the air around you, a thread only they can see, back and back]* "
+                           +"Yes... the trials left their mark on you, even if the world forgot them. Take your rank back. The fee is for the ink, nothing more.",
     "magus recognise": "I'd like to join the guild.",
     "magus recognise answ": "*[The magus looks at you, then at the air around you, and frowns]* Your mana is already open. Someone awakened you, and yet nobody here did... "
                            +"*[Their eyes stop on the cracked hourglass at your belt]* Ah. Someone you haven't met yet, then. Or someone you met in a life that didn't happen. "
@@ -1170,8 +1210,11 @@ const locations = {
     "sleep text cot": "Take a nap on the cot",
     "sleep text open cot": "Lie down on an open cot",
     "sleep text straw mattress": "Lie down on the straw mattress",
+    "sleep text lean-to": "Curl up under the lean-to by the fire",
+    "sleep text undercroft": "Unroll a delvers' bedroll against the wall of the landing",
     "sleep text bed": "Sleep in your own bed",
     "sleep text guild bunk": "Sleep in a bunk of the guild",
+    "sleep text inn": "Sleep in your room at the inn",
     
     "craft default": "Try to craft something",
     "craft cook": "Cook something on a campfire",
@@ -1179,6 +1222,7 @@ const locations = {
     "craft tribe": "Use the tribe's workhuts to craft something",
     "craft artisans": "Rent a workbench in one of the guild workshops",
     "craft workshop": "Work in your own workshop",
+    "craft loft": "Work at the bench of your loft",
     "craft overgrown": "Work at the ancient anvils and benches",
     "craft timeless": "Work at the timeless forge",
 }
@@ -1238,10 +1282,48 @@ const achievements = {
     "achievement not dead yet title": "the Undeterred",
     "achievement fate name": "Twisted fate",
     "achievement fate desc": "Learned that your fate broke and remade itself on the day you should have died",
+    "region village name": "The Village",
+    "region village desc": "The farming village where every life starts: its fields, the mill and the woods around it, pests and wolves at its edge.",
+    "region caves name": "The caves",
+    "region caves desc": "The cave in the hills near the Village and the tunnels under it, which go deeper than anyone in the Village has dared to follow.",
+    "region mountains name": "The mountains",
+    "region mountains desc": "The path up from the cave, the camp of the high slopes and the passes above it, where the air thins and the beasts grow larger.",
+    "region forest road name": "The forest road",
+    "region forest road desc": "The long road through the forest between the Village and the Town, with its dens, its canyon and its lake.",
+    "region town name": "The Town",
+    "region town desc": "The walled town at the end of the forest road: its square and guilds, its temple and artisans, and the farms outside its walls.",
+    "region slums name": "The slums",
+    "region slums desc": "The crowded quarter outside the town walls, with its gangs and the sewers beneath it.",
+    "region river name": "The river",
+    "region river desc": "The river that runs past the Village, its banks downstream, the lake it feeds and the waterfall at its head.",
+    "region swamp name": "The swamp",
+    "region swamp desc": "The wetlands beyond the waterfall and the tribe that lives in them, far from anywhere else.",
+    "region motherwood name": "The Motherwood",
+    "region motherwood desc": "The primeval forest past the lake, older than the Town and anything in it, and the ruins it has swallowed.",
+    "region starfall crater name": "Starfall crater",
+    "region starfall crater desc": "The crater where a star once fell into the Motherwood; strange metal still glints at its floor.",
+    "region hollow of ages name": "The Hollow of ages",
+    "region hollow of ages desc": "A hollow so deep in the Motherwood that time itself seems to pool in it, home to the oldest creatures of the world.",
+    "region undercroft name": "The Undercroft",
+    "region undercroft desc": "A hundred floors of old dark under the town, in ten strata, from root cellars to a hollow so vast its walls are lost. Every creature of the world above seems to echo somewhere in it.",
     "memory elder request name": "The elder's request",
     "memory elder request desc": "The village elder wants the fields cleared of wolf rats before letting you go. You can tell him so before he asks.",
     "memory craftsman lessons name": "The craftsman's lessons",
     "memory craftsman lessons desc": "The old craftsman of the village taught you the basics of gathering and crafting, and gave you his old tools. You can tell him so and skip the lesson.",
+    "memory charted village name": "Charted: the village",
+    "memory charted village desc": "You know every secret of the village by heart: arriving there, you go straight to them",
+    "memory charted caves name": "Charted: the caves",
+    "memory charted caves desc": "You know every secret of the caves by heart: arriving there, you go straight to them",
+    "memory charted mountains name": "Charted: the mountains",
+    "memory charted mountains desc": "You know every secret of the mountains by heart: arriving there, you go straight to them",
+    "memory charted forest road name": "Charted: the forest road",
+    "memory charted forest road desc": "You know every secret of the forest road, the canyon and the lake by heart: arriving there, you go straight to them",
+    "memory charted slums name": "Charted: the slums",
+    "memory charted slums desc": "You know every secret of the slums by heart: arriving there, you go straight to them",
+    "memory charted motherwood name": "Charted: the Motherwood",
+    "memory charted motherwood desc": "You know every secret of the Motherwood by heart: arriving there, you go straight to them",
+    "memory elder flock name": "The elder's first flock",
+    "memory elder flock desc": "The village elder keeps a horn of a ram from the first flock he ever tended, and gives it to those who earn his gratitude. You know its story: telling it to him moves him long before the village trusts you that much.",
     "memory guard drills name": "The guard's drills",
     "memory guard drills desc": "The village guard teaches three standard techniques to those who know the basics. You can ask him for the sparring right away.",
     "memory boar problem name": "The boar problem",
@@ -1318,6 +1400,8 @@ const achievements = {
     "memory ruined mill desc": "If the riverbank isn't reinforced, the flood ruins the mill and the fields for five days.",
     "memory first weaver name": "The first weaver",
     "memory first weaver desc": "You fought the first weaver in the depths of the Hollow of ages. You remember how it tore its own web to fight on, unbound, with its brood at its side.",
+    "memory undercroft landings name": "Undercroft landings",
+    "memory undercroft landings desc": "You reached a landing of the Undercroft, where delvers of old made camp. You remember their ropes, and the way down: in a later life, you can start ten floors above the deepest you went.",
     "memory market rushes name": "Market rushes",
     "memory market rushes desc": "You read in the Atlas of markets which goods each market craves, week after week. The weeks come back with every life, and so do their rushes.",
     "bestiary first weaver note": "You remember this fight: once beaten, the first weaver tears its own web and fights on, unbound, faster and stronger, with two aeon weavers at its side. Leaving between the two halves of the fight gives it time to spin its web again.",
@@ -1423,12 +1507,33 @@ const achievements = {
     "achievement fate-changer name": "Fate-changer",
     "achievement fate-changer desc": "Made an event end otherwise than in a past life",
     "achievement fate-changer title": "the Fate-changer",
+    "achievement cartographer name": "Cartographer",
+    "achievement cartographer desc": "Charted fifteen secrets of the world, in any of your lives",
+    "achievement cartographer title": "the Cartographer",
+    "achievement seasoned traveller name": "Seasoned traveller",
+    "achievement seasoned traveller desc": "Took ten passages on barges, wagons and ships, in any of your lives",
+    "achievement seasoned traveller title": "the Seasoned Traveller",
+    "achievement stonewalker name": "Stonewalker",
+    "achievement stonewalker desc": "Attuned to every waystone of the world at once",
+    "achievement stonewalker title": "the Stonewalker",
     "achievement avenger name": "Avenger",
     "achievement avenger desc": "Killed the monster that killed you in a past life",
     "achievement avenger title": "the Avenger",
     "achievement resonant soul name": "Resonant soul",
     "achievement resonant soul desc": "Resonated with past lives of three different callings",
     "achievement resonant soul title": "of Many Lives",
+    "achievement delver name": "Delver",
+    "achievement delver desc": "Cleared the 25th floor of the Undercroft, in any of your lives",
+    "achievement delver title": "the Delver",
+    "achievement deep delver name": "Deep delver",
+    "achievement deep delver desc": "Cleared the 50th floor of the Undercroft, in any of your lives",
+    "achievement deep delver title": "the Deep Delver",
+    "achievement abyss walker name": "Abyss walker",
+    "achievement abyss walker desc": "Cleared the 75th floor of the Undercroft, in any of your lives",
+    "achievement abyss walker title": "who Walks the Abyss",
+    "achievement heart of the undercroft name": "Heart of the Undercroft",
+    "achievement heart of the undercroft desc": "Cleared the hundredth and last floor of the Undercroft, in any of your lives",
+    "achievement heart of the undercroft title": "of the Hundred Floors",
     "achievement naturalist name": "Naturalist",
     "achievement naturalist desc": "Slew every kind of creature of classes F to D, in any of your lives",
     "achievement naturalist title": "the Naturalist",
@@ -1471,6 +1576,8 @@ const achievements = {
     "soul upgrade soul imprint desc": "Whatever your soul clings to hard enough, the hourglass can't take from you",
     "soul upgrade soul echo name": "Soul echo",
     "soul upgrade soul echo desc": "Your body remembers some of the strength it once had",
+    "soul upgrade attuned soul name": "Attuned soul",
+    "soul upgrade attuned soul desc": "The hum of the waystones stays in you, and they still know you when the world has forgotten you",
     "soul upgrade remembered paths name": "Remembered paths",
     "soul upgrade remembered paths desc": "The places you found stay open to you, though the world has forgotten that you ever went there. Homes and story fights are not included",
     "soul upgrade enduring soul name": "Enduring soul",
@@ -1531,6 +1638,8 @@ const achievements = {
     "omen contractor desc": "Hand in {%param(0)%} contracts or commissions",
     "omen arcana name": "Omen of the arcane",
     "omen arcana desc": "Cast {%param(0)%} spells",
+    "omen wayfarer name": "Omen of the wayfarer",
+    "omen wayfarer desc": "Discover {%param(0)%} secrets by exploring",
     "omen first sight name": "Omen of first sight",
     "omen first sight desc": "Slay {%param(0)%} kinds of creatures never slain in any of your lives",
     "omen vengeance name": "Omen of vengeance",
@@ -1590,10 +1699,297 @@ const achievements = {
     "spell storm brand desc": "Makes sparks crawl over your weapon: each blow that lands takes a little mana and adds a hit of lightning. Not with a wand or a staff, whose blows are magic already.",
 }
 
-const english = {...dialogues, ...racial, ...ui, ...stats, ...skills, ...bio, ...misc_texts, ...locations, ...location_types, ...achievements};
+//the Kingsway (docs/world.md, W5; data/regions/kingsway.js)
+const kingsway = {
+    "region kingsway name": "The Kingsway",
+    "region kingsway desc": "The old royal road from the town to Brinemouth: a toll bridge, an inn at the crossroads, a fort of road wardens, and robbers, barrows and fords on either side.",
+
+    "crossroads innkeeper description": "A broad woman with flour on her sleeves and a voice that carries over the whole common room. She knows everyone who has passed through in the last twenty years, and most of their secrets.",
+    "crossroads innkeeper hello": "Busy place you have here.",
+    "crossroads innkeeper hello answ": "Busiest on the Kingsway, and the only one with a roof between the town and the sea. *[She wipes her hands on her apron]* A bed's forty copper for three nights, meals are extra, and fights go outside. What else do you need?",
+    "crossroads innkeeper road": "Is the road safe?",
+    "crossroads innkeeper road answ": "By day, mostly. But there's a copse of hazel a short walk east, right by the road, and the highwaymen have made it their home. They stop coaches, they rob carters, and the wardens up at the fort can't be everywhere. If you can swing that thing on your belt, you'd do us all a favour.",
+    "crossroads innkeeper raiders": "Is it only the highwaymen?",
+    "crossroads innkeeper raiders answ": "*[She lowers her voice]* Carters say there's a band of raiders in the hills, worse than any highwayman, and that the men in the copse are their eyes on the road. If the raiders ever come down, they'll know exactly where to strike. I'd sleep better with that copse empty.",
+    "crossroads innkeeper ford": "Where does the other road go?",
+    "crossroads innkeeper ford answ": "That's the drovers' road, down to the Reedmere ford. The drovers stopped using it since the pike got so big they started taking calves. Good fishing, though, if you can thin them out first.",
+    "crossroads innkeeper rumours": "Heard anything interesting lately?",
+    "crossroads innkeeper rumours answ": "Every day! Brinemouth, at the end of the road, where the river meets the sea: ships from everywhere, a fish market that you can smell from a league away, and an old town half under water since the great storm. Sailors say there are islands out past the lighthouse, too, that you can only reach at the right tide.",
+    "crossroads innkeeper held": "I heard the raiders came down?",
+    "crossroads innkeeper held answ": "They did, and found nobody to tell them where to strike. The wardens drove them back up into the hills before they could burn a single roof. *[She puts a plate in front of you]* Eat. It's on the house, for as long as I remember who cleared that copse.",
+
+    "toll keeper description": "A thin man with ink-stained fingers and a ledger under his arm. He looks at every traveller as if he already knows how much they're carrying.",
+    "toll keeper hello": "Why is there a toll?",
+    "toll keeper hello answ": "Because bridges don't mend themselves, and the king who built this one has been dead a few hundred years. Fifty copper a crossing, either way. *[He taps his ledger]* Unless the town council knows you well enough to vouch for you: then you cross for free. I keep a list.",
+    "toll keeper quarry": "What's upstream?",
+    "toll keeper quarry answ": "The old quarry, where they cut the stone for this bridge. Good iron in the rock too, and seams of coal. Nobody works it since the lizards moved in: grey brutes as long as a cart, that look like the stone until they bite. Clear them out and the face is yours to work.",
+
+    "road warden description": "A grizzled woman in a warden's green cloak, with a crossbow on the table next to her and a map of the road pinned on the wall behind her.",
+    "road warden hello": "Are you in charge here?",
+    "road warden hello answ": "Of twelve wardens, a leaking fort and forty leagues of road, yes. *[She looks you over]* You look like you can handle yourself. That's always welcome on the Kingsway.",
+    "road warden bounties": "Do you need help?",
+    "road warden bounties answ": "Always. I post bounties on the board by the gate every week: robbers, lizards, the dead of the barrows, whatever troubles the road. Do the job, bring proof, and I pay. The town pays me to keep the road safe, and I'd rather pay you than bury carters.",
+    "road warden barrows": "What are those mounds behind the fort?",
+    "road warden barrows answ": "The Barrowfield. Old graves, older than the road. Most nights they're quiet. Some nights the dead climb out and walk, and the shades rise over the cairns. My wardens won't go out there after dark, and I don't blame them.",
+    "road warden captain": "Who leads the highwaymen?",
+    "road warden captain answ": "A man in a red coat that calls himself the captain. He never shows himself while his men can do the work, but he's in that copse somewhere. Beat his men often enough and he'll come out himself: he's too proud not to.",
+    "road warden captain remember": "I know where the captain hides.",
+    "road warden captain remember answ": "*[She raises an eyebrow as you describe the hollow oak, the path behind the thorns, the red coat]* You've never been in that copse, and yet you know it better than my wardens. I won't ask how. Go, and take him down before his men warn him.",
+    "road warden old map": "I found this old map in your store room.",
+    "road warden old map answ": "*[She spreads it on the table, and her eyes go wide]* The first wardens' map! Look, the old waystones along the road, the ones nobody could find. Here, take this: a shard of one of them, which my wardens dug up and nobody could make sense of. You'll make better use of it than me.",
+
+    "board warden": "The road warden's bounties",
+    "board guild kingsway": "The guild's notices at the fort",
+
+    "memory charted kingsway name": "The Kingsway charted",
+    "memory charted kingsway desc": "You know every secret of the Kingsway: in a later life, arriving at one of its places finds them there at once.",
+    "memory raiders on the road name": "Raiders on the road",
+    "memory raiders on the road desc": "Raiders came down on the Kingsway on the 10th of May, at dusk. The highwaymen of the copse were their eyes on the road.",
+    "memory highwayman captain name": "The highwayman captain",
+    "memory highwayman captain desc": "You beat the captain of the Kingsway's highwaymen. In a later life, you know where he hides, and the road warden can take you to him at once.",
+
+    "world event raiders on the road name": "Raiders on the road",
+    "world event raiders on the road desc": "Raiders come down from the hills onto the Kingsway, guided by the highwaymen of the copse.",
+    "world event raiders on the road notice": "Smoke rises over the hills along the Kingsway. Raiders are coming down on the road!",
+    "world event raiders on the road witness": "Carters whip their horses into the inn's yard, shouting about raiders on the road. The wardens ride out from the fort.",
+    "world event raiders on the road outcome held": "the road held",
+    "world event raiders on the road outcome held text": "With nobody left in the copse to guide them, the raiders blunder into the wardens and flee back to the hills. The road held.",
+    "world event raiders on the road outcome burned": "the road burned",
+    "world event raiders on the road outcome burned text": "Guided by the highwaymen, the raiders burn a farmstead by the road and camp in its ashes. The Kingsway is less safe than ever.",
+
+    "achievement roadwise name": "Roadwise",
+    "achievement roadwise desc": "Charted every secret of the Kingsway",
+    "achievement roadwise title": "the Roadwise",
+    "achievement captains end name": "Captain's end",
+    "achievement captains end desc": "Beat the highwayman captain of the Kingsway",
+    "achievement captains end title": "Bane of Highwaymen",
+    "achievement warden of the kingsway name": "Warden of the Kingsway",
+    "achievement warden of the kingsway desc": "Reached the highest reputation on the Kingsway",
+    "achievement warden of the kingsway title": "Warden of the Kingsway",
+}
+
+//Brinemouth (docs/world.md, W5; data/regions/brinemouth.js)
+const brinemouth = {
+    "region brinemouth name": "Brinemouth",
+    "region brinemouth desc": "The second city, a harbour where the river meets the sea: ships from everywhere, a fish market, an old town half under water since the great storm, and caves under the lighthouse that only the low tide uncovers.",
+
+    "harbourmaster description": "A stout man in a blue coat with brass buttons, a speaking trumpet at his belt and a tide table pinned to every wall of his office.",
+    "harbourmaster hello": "Is this your harbour?",
+    "harbourmaster hello answ": "Mine to run, the council's to own, and the sea's to wreck whenever it likes. *[He shakes your hand]* Welcome to Brinemouth. Don't fall off the quays, and don't trust anyone who sells you a map of the caves.",
+    "harbourmaster tides": "Why does everyone here talk about the tide?",
+    "harbourmaster tides answ": "Because it runs the town! Twice a day the sea draws back from the rocks under the lighthouse, for four hours or so, and comes back in. Each day an hour later or near enough, on a table older than the harbour. At low tide you can walk to the rocks and into the caves. At high tide they're under ten feet of angry water, and so is anyone who stayed too long.",
+    "harbourmaster sewers": "Any trouble in town?",
+    "harbourmaster sewers answ": "The sewers. The tide floods them twice a day and leaves eels behind, and rats from every ship that ever docked here live down there. They've started biting the sewermen. There's an entrance in the old town, if you've the stomach for it.",
+    "harbourmaster smugglers": "What's in the caves under the lighthouse?",
+    "harbourmaster smugglers answ": "Smugglers. They row in at low tide, without lights, unload where my customs men can't follow, and row out before the sea comes back. I can't prove a thing. But if someone cleared them out, I wouldn't ask questions.",
+    "harbourmaster brinejaw": "The gulls are gone from the rocks.",
+    "harbourmaster brinejaw answ": "*[He goes pale]* Then Old Brinejaw is awake. The biggest conger that ever lived, older than the lighthouse. It lives in a cave at the foot of the rocks, and when the gulls go quiet, it comes out at low tide to hunt. Fishermen say it's taken a dozen boats. If you go, go at the lowest of the tide, and don't stay when it turns.",
+    "harbourmaster brinejaw remember": "I know where Old Brinejaw lives.",
+    "harbourmaster brinejaw remember answ": "*[He stares at you as you describe the sea cave, the scarred jaw, the harpoon barbs in its fangs]* Nobody has seen that beast in twenty years and come back to describe it. I don't know how you know. But if you mean to go, the next low tide is yours.",
+
+    "fishmonger description": "A woman with arms like a docker's and a knife that never stops moving. Her stall has the best fish in Brinemouth, and she'll tell you so.",
+    "fishmonger hello": "What's good today?",
+    "fishmonger hello answ": "Everything, or it wouldn't be on my table. *[She slaps a mackerel down]* The boats bring in more than the town can eat, so fish is cheap here, love. Inland, they pay double. Bring me good fish and I'll pay you well for it, mind: my customers are fussy.",
+    "fishmonger fish": "Any tips for a fisherman?",
+    "fishmonger fish answ": "Fish the turn of the tide, when the water moves and the fish feed. Keep your line out of the weed. And never fish from the lighthouse rocks: you'll catch a gull, or something worse will catch you.",
+
+    "shipwright description": "A wiry old man covered in sawdust and pitch, who looks at every piece of timber you carry as if he could build a ship from it.",
+    "shipwright hello": "What are you building?",
+    "shipwright hello answ": "A packet boat for the river, and a fishing smack for the Gullhaven run. Timber's dear on the coast, and sailcloth dearer. Bring me good wood or cloth and I'll pay more than anyone inland. *[He spits]* The coach leaves from my gate too, twice a week, for the town.",
+    "shipwright boats": "Where do the boats go?",
+    "shipwright boats answ": "The river packet goes up to the Riverbank twice a week, towed by horses along the bank, and drifts back down the next day. The big ships go to places I've never seen. One day, maybe, someone will build a ship that can reach the islands past the lighthouse. Not me. Not yet.",
+
+    "tide priestess description": "A tall woman in robes the colour of the sea, with shells braided in her grey hair. Her voice is low and carries like the tide.",
+    "tide priestess hello": "What is this temple?",
+    "tide priestess hello answ": "The temple of the tides. We pray to the sea that feeds us and drowns us, and we keep the table of the tides, so the town knows when the sea will come and go. *[She bows]* All are welcome. The sea doesn't choose, and neither do we.",
+    "tide priestess offerings": "Can I make an offering?",
+    "tide priestess offerings answ": "At the tide altar, yes. The sea takes what it takes from us: give it fish from your nets, or a pearl it made, and it may bless you, by the moon that pulls it. Only one blessing at a time. The sea isn't greedy, and neither should you be.",
+    "tide priestess drowned": "What happened to the lower town?",
+    "tide priestess drowned answ": "The great storm, forty years ago. The sea stood up like a wall and the lower streets went under, with everyone who couldn't climb in time. They're still there. At night you can hear one of my sisters, drowned in the temple below, singing to the tide. If you go, let them rest.",
+
+    "brinemouth guild clerk description": "A young clerk with ink on her nose and a stack of contracts taller than she is.",
+    "brinemouth guild clerk hello": "Is this the guild?",
+    "brinemouth guild clerk hello answ": "The Brinemouth branch, yes! Members of the guild can take the contracts on our board, the same as in the town: sewers, smugglers, gulls, and whatever the drowned quarter throws up this week. *[She pushes a stack of papers aside]* Not a member? The guild in the town will register you.",
+
+    "sailors' rest keeper description": "A one-eyed old sailor with a parrot that only knows rude words, and a laugh you can hear from the quay.",
+    "sailors' rest keeper hello": "Do you have a room?",
+    "sailors' rest keeper hello answ": "Sixty copper for three nights, and the bed doesn't rock, which is more than most sailors are used to. *[The parrot says something unrepeatable]* Ignore him. He was a sailor too.",
+    "sailors' rest keeper isles": "Where have you sailed?",
+    "sailors' rest keeper isles answ": "Everywhere and nowhere. But I'll tell you this: past the lighthouse, out where the water turns from green to black, there are islands. Scattered all over the sea like crumbs. Some you can only reach at the right tide. Some, only once a year. I saw one once, in a fog. *[He taps his empty eye socket]* Cost me this.",
+    "sailors' rest keeper regatta": "What's this I hear about a race?",
+    "sailors' rest keeper regatta answ": "The regatta! Every year, in the middle of June: rowing, swimming, knots, and the whole town on the quays. The prizes are good, if you can beat the fishermen, which you can't.",
+
+    "tide altar description": "A great shell of white stone, filled with seawater that rises and falls with the tide outside, though there's no channel to the sea.",
+    "tide altar look": "Take a closer look",
+    "tide altar look answ": "The water in the shell is cold and smells of the sea. As you watch, it rises a finger's breadth, slowly, like breathing. Carvings of fish and waves run around the rim, worn smooth by hands.",
+    "tide altar wait": "Wait",
+    "tide altar wait answ": "The sea's blessing is still with you. The water in the shell lies still.",
+    "tide altar fish": "Offer three fish from your catch",
+    "tide altar fish answ": "You lay the fish in the shell. The water rises over them, and when it falls, they're gone. You feel the pull of the moon on you, like on the tide.",
+    "tide altar fish not": "You need three medium fish to offer",
+    "tide altar pearl": "Offer a tide pearl",
+    "tide altar pearl answ": "You drop the pearl into the shell. The water swirls, glows the colour of the sea at dusk, and the pearl is gone. The moon's pull fills you like a rising tide.",
+    "tide altar pearl not": "You have no tide pearl to offer",
+
+    "board guild brinemouth": "The guild's board in the old town",
+    "board fishmonger": "The fishmonger's orders",
+
+    "memory charted brinemouth name": "Brinemouth charted",
+    "memory charted brinemouth desc": "You know every secret of Brinemouth: in a later life, arriving at one of its places finds them there at once.",
+    "memory regatta name": "The regatta",
+    "memory regatta desc": "The regatta of Brinemouth takes place on the 14th of June, from ten in the morning until eight in the evening, with three contests at the harbour.",
+    "memory old brinejaw name": "Old Brinejaw",
+    "memory old brinejaw desc": "You beat Old Brinejaw, the old conger of the lighthouse rocks. In a later life, you know where its cave is, and the harbourmaster can send you there at once.",
+    "bestiary old brinejaw memory note": "You remember its cave, at the foot of the lighthouse rocks: in another life, you found it without waiting for the gulls to fall silent.",
+
+    "world event regatta name": "The regatta",
+    "world event regatta desc": "Brinemouth's yearly regatta: rowing, swimming and knot-tying contests at the harbour.",
+    "world event regatta notice": "Flags go up all over the harbour of Brinemouth, and boats line up for the regatta!",
+    "world event regatta witness": "The quays are packed with people, the boats are decked with flags, and the judges call for contestants.",
+
+    "achievement tidewise name": "Tidewise",
+    "achievement tidewise desc": "Charted every secret of Brinemouth",
+    "achievement tidewise title": "the Tidewise",
+    "achievement brinejaws bane name": "Brinejaw's bane",
+    "achievement brinejaws bane desc": "Beat Old Brinejaw, the guardian of Brinemouth",
+    "achievement brinejaws bane title": "Brinejaw's Bane",
+    "achievement freedom of brinemouth name": "Freedom of Brinemouth",
+    "achievement freedom of brinemouth desc": "Reached the highest reputation in Brinemouth",
+    "achievement freedom of brinemouth title": "Freeman of Brinemouth",
+}
+
+//Gullhaven (docs/world.md, W6, data/regions/gullhaven.js): a fishing hamlet, and another cradle
+const gullhaven = {
+    "region gullhaven name": "Gullhaven",
+    "region gullhaven desc": "A fishing hamlet at the end of the coast, a day past the salt pans: a dozen huts on a grey beach, crabs, gulls, a seal skerry, and wreckers in a cellar under the cliff. Some lives begin here.",
+
+    "origin gullhaven name": "on the beach of Gullhaven",
+    "origin gullhaven desc": "The very first day begins on the shingle of a fishing hamlet at the end of the coast, far from the village, where a net-mender finds you",
+    "origin gullhaven wake": "You wake up on cold wet shingle, with the sea in your ears and the hourglass in your fist. A woman with a net over her shoulder is looking down at you",
+
+    "memory gullhaven name": "Gullhaven",
+    "memory gullhaven desc": "You remember a hamlet of tarred huts at the end of the coast, and the net-mender who lives there. If you wake up on the very first day again, it could be on its beach.",
+
+    "achievement child of the tide name": "Child of the tide",
+    "achievement child of the tide desc": "Began a life on the beach of Gullhaven",
+    "achievement child of the tide title": "Child of the Tide",
+
+    "net-mender description": "An old woman with hands as brown and knotted as her nets, who sits on an upturned boat and never stops knotting, even while she talks.",
+    "net-mender washed up": "Where am I?",
+    "net-mender washed up answ": "Gullhaven, love, at the end of the world. *[She doesn't stop knotting]* I found you at dawn on the shingle, half drowned, holding that little hourglass so tight I couldn't open your hand. No boat, no wreck, nothing. The sea brings things in, now and then. *[She looks at you, then at the hourglass]* I dreamt of you, you know. Here: a gutting knife, and the loft over my hut is yours. The crabs on the beach could use thinning, when you're on your feet.",
+    "net-mender hello": "Good day. Is this Gullhaven?",
+    "net-mender hello answ": "What's left of it. *[She looks you up and down without stopping her knotting]* Strangers don't come down the coast much. You've got a look about you, like someone the sea brought in. If you ever find yourself lost, love, it might bring you here again. *[She laughs]* Don't mind me. I'm old.",
+    "net-mender hamlet": "What is there around Gullhaven?",
+    "net-mender hamlet answ": "Sea in front, dunes behind, and the coast going north a day to the salt pans, then another to Brinemouth's lighthouse. The smack goes up to Brinemouth twice a week, if you've coin for it. The village you talk of in your sleep? Never heard of it. Inland, past Brinemouth and the Kingsway, I suppose. A long way.",
+    "net-mender loft": "Could I sleep somewhere?",
+    "net-mender loft answ": "The loft over my hut, for twenty copper, and you'll eat what I eat. It smells of tar. You'll get used to it.",
+    "net-mender crabs": "Can I help with anything?",
+    "net-mender crabs answ": "The crabs on the beach have got bold this year: they cut my nets on the shingle and pinch the children. And the fleas, ugh. Go and thin them out, and I'll find you something for your trouble.",
+    "net-mender crabs done": "The beach is clear of crabs.",
+    "net-mender crabs done answ": "*[She looks down the beach and nods]* So it is. Here: my old pole, and something to eat. You'll catch more with the pole than with your knife. North of the huts are the gull rocks, if you want more of the same, only with wings.",
+
+    "old lookout description": "A one-legged old sailor in a sealskin coat, who spends his days on a bench at the top of the cliff with a spyglass and a pipe.",
+    "old lookout hello": "What are you watching for?",
+    "old lookout hello answ": "Ships in trouble. The coast eats them, and when it does, the hamlet rows out. *[He taps his wooden leg]* Can't climb down to the boats any more, so I watch. You've got two good legs: take a turn on the cliff, and the hamlet will pay you a few coppers for it.",
+    "old lookout lights": "Do ships often wreck here?",
+    "old lookout lights answ": "Too often, and not by accident. *[He lowers his voice]* Wreckers. They light false fires on stormy nights, and when a ship comes onto the rocks, they strip it before we can row out. They hide what they take in the old smokehouse cellar under the cliff, and they keep a lookout on the stairs. I'm too old. You're not.",
+    "old lookout lights done": "The wreckers' cellar is empty.",
+    "old lookout lights done answ": "*[He puts down his spyglass]* Is it now. Then the false lights won't burn this winter, and some sailor will see his children again. Here: the hamlet put this aside for whoever did it. And take my old boarding spear. I won't be boarding anything again.",
+
+    "gullhaven fishwife description": "A broad, red-cheeked woman with a basket of fish on her hip and a laugh you can hear from the boats.",
+    "gullhaven fishwife hello": "What do you sell?",
+    "gullhaven fishwife hello answ": "Fish, love, what else? And bread when the smack brings it, and a few tools for those who'd rather catch their own. Prices are fair. Fairer than in Brinemouth, anyway.",
+    "gullhaven fishwife seals": "Is the fishing good?",
+    "gullhaven fishwife seals answ": "It would be, but for the bull seal on the skerry. Ugly old brute: he chases the fish out of the bay and charges our boats. At low tide you can walk to the skerry over the sandbar. If someone taught him some manners, I'd pay for it.",
+    "gullhaven fishwife seals done": "The bull seal won't bother your boats any more.",
+    "gullhaven fishwife seals done answ": "*[She laughs and slaps your back]* The fish are back in the bay already! Here, as promised, and some powder for your bruises. That brute must have given you plenty.",
+}
+
+//the Saltmarsh coast (docs/world.md, W6, data/regions/saltmarsh.js)
+const saltmarsh = {
+    "region saltmarsh name": "The Saltmarsh coast",
+    "region saltmarsh desc": "A day of coast between Brinemouth's lighthouse and Gullhaven: salt pans behind a sea wall, cliffs of gulls and skuas, rock pools that the low tide uncovers, a cove of wrecks and the kelp beyond it.",
+
+    "memory charted saltmarsh name": "The Saltmarsh coast charted",
+    "memory charted saltmarsh desc": "You know every secret of the coast, from the salt pans to the kelp. When you come back, you'll find them at once.",
+    "memory old shellback name": "The Old Shellback",
+    "memory old shellback desc": "You beat the old crab of the kelp shallows. You remember where it sleeps, and the salt warden will believe you in any life.",
+
+    "achievement salt in the blood name": "Salt in the blood",
+    "achievement salt in the blood desc": "Charted every secret of the Saltmarsh coast",
+    "achievement salt in the blood title": "Salt-blooded",
+    "achievement shellbreaker name": "Shellbreaker",
+    "achievement shellbreaker desc": "Beat the Old Shellback, the guardian of the Saltmarsh coast",
+    "achievement shellbreaker title": "Shellbreaker",
+
+    "salt warden description": "A thin, sunburnt man with a rake over his shoulder and salt in the creases of his face, who counts every sack that leaves the pans.",
+    "salt warden hello": "What is this place?",
+    "salt warden hello answ": "The Saltpans. Sea water in, sun and wind, and salt out. Brinemouth eats it, the town pays double for it, and the duty pays my wages. *[He hands you a rake]* If you want to work, rake a pan. You keep what you rake, and you pay the duty when you sell it. Everyone does. Nearly everyone.",
+    "salt warden coast": "Where does the coast go?",
+    "salt warden coast answ": "North, a day to the lighthouse of Brinemouth. South, a day to Gullhaven, a hamlet of fishermen at the end of everything. In between: the gull cliffs, the rock pools when the tide's out, and the wreck cove. Stay out of the cove.",
+    "salt warden wreckers": "Why stay out of the wreck cove?",
+    "salt warden wreckers answ": "Wreckers. They hang red lamps on the dunes on stormy nights, the ships think it's a harbour, and the rocks do the rest. Then they strip the wrecks, and the morays eat what's left. *[He spits]* The guild pays for every one of them taken off the coast. The cove's south, past the dunes.",
+    "salt warden shellback": "Something is stirring in the kelp shallows.",
+    "salt warden shellback answ": "*[He drops his rake]* Then the Old Shellback is awake. A crab as big as a boat, older than the pans. My grandfather saw it once, and never went into the water again. It sleeps under the kelp at the edge of the shallows, and when its larder is empty, it comes up to fill it.",
+    "salt warden shellback remember": "I know where the Old Shellback sleeps.",
+    "salt warden shellback remember answ": "*[He listens to you describe the barnacled shell, the legs like masts, the seal bones in the weed]* My grandfather told it just like that. Nobody else alive has seen it. If you mean to wake it, it's at the edge of the shallows, under the thickest kelp.",
+
+    "bestiary old shellback memory note": "You remember its shell: the joints behind its legs are where it can be hurt",
+}
+
+//Stillpeak cloister (docs/world.md, W6, data/regions/stillpeak.js): a monastery above the Mountain path, and another cradle
+const stillpeak = {
+    "region stillpeak name": "Stillpeak",
+    "region stillpeak desc": "A cloister of grey stone high above the Mountain path, above the clouds, where monks sit in the snow. Hares and goats on the slopes, wolves on the pass, and an ice cellar under it all. Some lives begin here.",
+
+    "origin stillpeak name": "at the gate of Stillpeak",
+    "origin stillpeak desc": "The very first day begins in the snow at the gate of a cloister high on the mountain, above the Mountain path, where the monks find you",
+    "origin stillpeak wake": "You wake up in deep snow at the foot of a stone gate, numb with cold, the hourglass in your fist. A bell is ringing somewhere above you",
+
+    "memory stillpeak name": "Stillpeak",
+    "memory stillpeak desc": "You remember a cloister above the clouds, its abbot, and the way up from the Mountain path. If you wake up on the very first day again, it could be at its gate.",
+
+    "achievement snowborn name": "Snowborn",
+    "achievement snowborn desc": "Began a life in the snow at the gate of Stillpeak",
+    "achievement snowborn title": "Snowborn",
+
+    "abbot description": "A small, very old man in a grey robe, barefoot in the snow, whose eyes are calm in a way that makes you want to sit down.",
+    "abbot snow": "Where am I?",
+    "abbot snow answ": "At Stillpeak, child, and alive, which you nearly weren't. *[He wraps his own cloak around your shoulders]* The old bell rang by itself at dawn, and when brother cellarer opened the gate, there you were, holding that hourglass so tight your hand had frozen around it. *[He looks at it for a long moment]* The sand in it runs strangely. Rest in the guest cell for as long as you need. Take the spear by the gate: the wolves on the pass don't respect robes. And when you're ready, the hall of silence is open to you.",
+    "abbot hello": "Greetings. What is this place?",
+    "abbot hello answ": "Stillpeak, pilgrim. A cloister above the clouds, where we sit and listen. *[He smiles]* You climbed far to get here, or you remember the way better than you know. There's a cot in the guest cell for anyone who climbs this high. Stay as long as you need.",
+    "abbot teachings": "What do you teach here?",
+    "abbot teachings answ": "Stillness. *[He gestures at the monks sitting in the snow of the courtyard]* To sit in the hall of silence until your mind is a still pond, and to sit in the snow until the cold no longer owns you. It sounds simple. It takes a life. Some say several.",
+    "abbot wolves": "Is the road down safe?",
+    "abbot wolves answ": "Not this year. A pack follows the pilgrims over the pass, and they've grown bold enough to take the stragglers. The brothers are men of peace. You, I think, are not, or not yet. The pass is below the cloister, where the road crosses the saddle.",
+    "abbot vigil": "The monks in the snow don't seem cold. How?",
+    "abbot vigil answ": "*[His eyes sharpen]* Ah. You felt it. Those who sit the whole night through, in the courtyard, without moving, sometimes feel what moves under the cold. Mana, the mages of the town call it. Few have a mind quiet enough. If you keep the vigil and feel it, come to me: for an offering to the cloister, I can open what you felt.",
+    "abbot awaken": "I kept the vigil. I felt it.",
+    "abbot awaken answ": "*[He lays his hand on your forehead, and the warmth from the vigil rushes up to meet it]* There. It was always there; now it's awake. We don't teach fire here: only to mend, to ward, to keep warm, and to make light. The mages of the town would teach you more, and they'll know you for what you are.",
+    "abbot mana": "I can feel mana. Can you teach me to control it?",
+    "abbot mana answ": "Breathe out slowly, and let it go out with your breath, no faster. *[He makes you do it a hundred times]* Most waste half of what they draw. Now you'll waste less.",
+    "abbot mind": "There was something in the ice cellar.",
+    "abbot mind answ": "Brother Anselm. He went down to fetch the winter's meat, forty years ago, and the cold took him. Since then, it whispers to whoever goes down there. *[He closes his eyes]* You heard it, and you came back up. Sit with me: I'll teach you to close your mind to such voices, the way the brothers do.",
+
+    "cellarer description": "A round, cheerful monk with frost in his beard and a ring of keys at his belt, who smells of bread and smoke.",
+    "cellarer hello": "Do you need help with anything, brother?",
+    "cellarer hello answ": "Always, always! The terraces need hands from spring to autumn, and I pay in coppers and soup. And if you need bread or a blanket, I can spare a little, for a fair price. *[He jingles his keys]*",
+    "cellarer cellar": "The wolves on the pass are thinned out.",
+    "cellarer cellar answ": "Bless you! Now I can bring the winter's grain up from the village. *[His smile fades]* But I'd need the ice cellar to put it in, and nobody goes down there any more. Beetles have got into the stores, and there's something in the bottom room. Would you? Here's the key.",
+}
+
+//other cradles (docs/world.md, W6, data/origins.js): the village, where a fresh game begins; the other origins are in their regions' sections
+const origin_texts = {
+    "origin village name": "in the village",
+    "origin village desc": "Everything starts over from the very first day, in the village where you first woke up",
+    "origin village wake": "You wake up in the village, with a lingering feeling that you have lived through this before",
+}
+
+const english = {...dialogues, ...racial, ...ui, ...stats, ...skills, ...bio, ...misc_texts, ...locations, ...location_types, ...achievements,
+                 ...kingsway, ...brinemouth, ...gullhaven, ...saltmarsh, ...stillpeak, ...origin_texts};
 //separation exists purely for easier management
 
-const translations_for_verifier = { dialogues, racial, ui, stats, skills, bio, misc_texts, locations, location_types, achievements };
+const translations_for_verifier = { dialogues, racial, ui, stats, skills, bio, misc_texts, locations, location_types, achievements, kingsway, brinemouth, gullhaven, saltmarsh, stillpeak, origin_texts };
 //kept separately so that it's also possible to check for accidental overwrites
 
 export default english;

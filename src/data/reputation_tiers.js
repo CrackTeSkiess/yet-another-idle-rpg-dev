@@ -1,6 +1,7 @@
 "use strict";
 
 import { character } from "./character.js";
+import { region_modules } from "./regions/index.js";
 
 /*
     Reputation tiers of each region (see docs/gameplay.md, 2)
@@ -158,6 +159,9 @@ function get_reputation_tier_entry(tier_id) {
     const [region, index] = tier_id.split(":");
     return reputation_tiers[region]?.[Number(index)];
 }
+
+//the reputations of the regions added from W5 on (data/regions/index.js)
+region_modules.forEach(module => Object.assign(reputation_tiers, module.reputation_tiers || {}));
 
 export {
     reputation_tiers, reputation_tier_thresholds, reputation_tier_names, claimed_reputation_tiers,

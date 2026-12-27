@@ -1,5 +1,7 @@
 "use strict";
 
+import { region_modules } from "./regions/index.js";
+
 /*
     contracts (see src/contracts.js for the state and the logic, docs/gameplay.md items 1 and 12)
 
@@ -16,6 +18,7 @@
     - craft: craft target.item
     - deliver: hand in target.item at the board, at min_quality or better (only items with a quality have one); handing in takes
       the lowest stacks that are good enough, so the best ones are kept
+    - survey: explore in target.region (data/regions.js) for count hours (docs/world.md, W2)
 
     count: [min, max], drawn when the offer is made
     rank: lowest guild rank (index in the guild's rank_names) that gets the template; the board draws from the hero's rank and the
@@ -27,7 +30,7 @@
     rewards: other rewards when handed in (see rewards.js)
 */
 
-const contract_kinds = ["kill", "gather", "craft", "deliver"];
+const contract_kinds = ["kill", "gather", "craft", "deliver", "survey"];
 
 class ContractBoard {
     constructor({id, name, location_id, guild_id = null, npc_id = null, region = null, refresh = "weekly", offer_count = 1, offers_per_rank = 0,
@@ -81,6 +84,10 @@ class ContractTemplate {
         }
         if(this.kind === "kill") {
             return this.target.enemies.includes(details.enemy) && (!this.target.by_spell || !!details.by_spell);
+        }
+        if(this.kind === "survey") {
+            //docs/world.md, W2: hours of exploring in a region (target.region), counted by the minute
+            return details.region === this.target.region;
         }
         return details.item_id === this.target.item;
     }
@@ -183,6 +190,13 @@ function add_template(data) {
         {id: "guild wolf pelts", rank: 0, kind: "deliver", target: {item: "Wolf pelt"}, count: [8, 16], per_unit: {money: 30, guild_xp: 3}},
         //the creatures of docs/bestiary.md (B3 to B6), and bounties on the rare ones: they only come out at some times, so a bounty
         //only counts kills made then; it's offered less often (weight) and pays several times a common kill
+        //surveys (docs/world.md, W2): hours of exploring in a region, counted while there's something left to find there or a survey to finish
+        {id: "guild survey village", rank: 0, kind: "survey", target: {region: "Village"}, count: [2, 4], per_unit: {money: 60, guild_xp: 6}},
+        {id: "guild survey slums", rank: 1, kind: "survey", target: {region: "Slums"}, count: [2, 4], per_unit: {money: 120, guild_xp: 15}},
+        {id: "guild survey forest road", rank: 1, kind: "survey", target: {region: "Forest road"}, count: [3, 5], per_unit: {money: 120, guild_xp: 15}},
+        {id: "guild survey caves", rank: 2, kind: "survey", target: {region: "Caves"}, count: [3, 5], per_unit: {money: 250, guild_xp: 50}},
+        {id: "guild survey mountains", rank: 3, kind: "survey", target: {region: "Mountains"}, count: [3, 5], per_unit: {money: 500, guild_xp: 150}},
+        {id: "guild survey motherwood", rank: 4, kind: "survey", target: {region: "Motherwood"}, count: [3, 5], per_unit: {money: 1500, guild_xp: 500}},
         {id: "guild vermin", rank: 0, kind: "kill", target: {enemies: ["Cave bat", "Giant centipede", "Carrion crow", "Stray dog"]}, count: [15, 30], per_unit: {money: 10, guild_xp: 1}},
         //E
         {id: "guild boars", rank: 1, kind: "kill", target: {enemies: ["Boar", "Boar matriarch"]}, count: [8, 16], per_unit: {money: 80, guild_xp: 8}},
@@ -318,5 +332,8 @@ function add_template(data) {
         {id: "alchemist potent potions", target: {item: "Potent healing potion"}, count: [3, 6], conditions: {skills: {Alchemy: 20}}},
     ]);
 })();
+
+//the boards and contracts of the regions added from W5 on (data/regions/index.js)
+region_modules.forEach(module => module.contracts?.({add_board, add_template, ContractBoard}));
 
 export { contract_boards, contract_templates, contract_kinds, ContractBoard, ContractTemplate };

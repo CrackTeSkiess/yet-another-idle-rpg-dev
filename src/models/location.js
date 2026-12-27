@@ -14,23 +14,40 @@ import { get_enemy_soul_pressure } from "../regression.js";
 import { Rewards } from "../rewards.js";
 import { is_hero_in_rain } from "../weather.js";
 import { process_conditions } from "../conditions.js";
+import { is_bed_rented } from "../inns.js";
+import { strata } from "../data/dungeon.js";
+import { dungeon_state, get_stratum, draw_floor_group, get_floor_rank } from "../dungeon.js";
 
 
 availabilities["location"] = {};
 
 class LocationHousing {
     #availability;
+    /**
+     * @param {Object} param0 
+     * @param {Object} [param0.rent] {price, nights}: an inn's bed (docs/world.md, W1), the hero's only while rented (inns.js);
+     *                               its availability is then ignored
+     */
     constructor({
         is_unlocked = true, 
         sleeping_xp_per_tick = 1,
         text_to_sleep = "sleep text generic",
+        rent = null,
     }) {
         this.#availability = new AvailabilityComponent({is_unlocked});
         this.sleeping_xp_per_tick = sleeping_xp_per_tick;
         this.text_to_sleep = text_to_sleep
+        this.rent = rent;
+        this.location_id = null; //set by its SafeLocation
     }
     getAvailabilityComponent() {
         return this.#availability;
+    }
+    isUnlocked() {
+        if(this.rent) {
+            return is_bed_rented(this.location_id);
+        }
+        return this.#availability.getStatus().is_unlocked;
     }
 }
 
@@ -129,6 +146,7 @@ class BaseLocation {
         is_under_roof = false,
         entrance_rewards = {}, //rewards gained on entering it
         start_conditions = {}, //conditions to enter it and see it among the connected locations, e.g. a world event (see conditions.js)
+        region = null, //id of its region of the atlas (data/regions.js); a combat zone or a challenge without one is in its parent location's
     }) {
 
 
@@ -152,6 +170,7 @@ class BaseLocation {
         this.temperature_range_modifier = temperature_range_modifier; //multiplier to how much temperature varies from base; lower value will make both max and min temps closer do base
         this.temperature_modifier = temperature_modifier; //flat modifier to temperature, applied AFTER range modifier
         this.is_under_roof = is_under_roof; //only for weather display
+        this.region = region;
     }
 
     getAvailabilityComponent() {
@@ -219,6 +238,7 @@ class SafeLocation extends BaseLocation {
                 is_under_roof = false,
                 entrance_rewards, //rewards gained on entering it, because why not
                 start_conditions = {}, //e.g. closed while a world event lasts (the Slums during the "Quarantine"); a hero inside can still leave
+                region = null, //id of its region of the atlas (data/regions.js), required
             }) {
         // always a safe zone
 
@@ -226,7 +246,7 @@ class SafeLocation extends BaseLocation {
             name, id, description, getDescription,
             types, light_level, tags, 
             is_temperature_static, static_temperature, reverse_day_night_temperatures, temperature_range_modifier, temperature_modifier, is_under_roof,
-            entrance_rewards, is_unlocked, start_conditions
+            entrance_rewards, is_unlocked, start_conditions, region
         });
 
         this.background_noises = background_noises;
@@ -247,7 +267,10 @@ class SafeLocation extends BaseLocation {
         this.actions = {};
         this.housing = housing;
         if(housing) {
-            availabilities["location"][this.id+":housing"] = this.housing.getAvailabilityComponent();
+            this.housing.location_id = this.id;
+            if(!housing.rent) { //a rented bed is saved with the rents (inns.js)
+                availabilities["location"][this.id+":housing"] = this.housing.getAvailabilityComponent();
+            }
         }
         this.crafting = crafting;
         if(crafting) {
@@ -293,13 +316,14 @@ class CombatZone extends BaseLocation {
                  start_conditions = {}, //e.g. {world_events: {active: "Wolf raid"}} for a zone that is only there during a world event
                  first_clear_soul_multiplier, //souls of the first clear in all loops, × the zone's highest soul value (default: config.soul_first_clear_multiplier)
                  resets_progress_on_leave = false, //true: leaving before the clear starts the zone's groups over (a fight in several phases)
+                 region = null, //its region of the atlas, when it isn't its parent location's
                 }) {
 
         super({
             name, id, description, getDescription,
             types, light_level, tags, 
             is_temperature_static, static_temperature, reverse_day_night_temperatures, temperature_range_modifier, temperature_modifier, is_under_roof,
-            entrance_rewards, is_unlocked, start_conditions
+            entrance_rewards, is_unlocked, start_conditions, region
         });
 
         this.unlock_text = unlock_text;
@@ -421,6 +445,15 @@ class CombatZone extends BaseLocation {
     get_next_enemies({context} = {}) {
 
         const enemies = [];
+        const enemy_group = this.draw_enemy_group({context});
+        return this.create_enemies(enemy_group, {context, enemies});
+    }
+
+    /**
+     * @param {Object} [context] get_context()
+     * @returns {Array} enemy ids of the next fight
+     */
+    draw_enemy_group({context} = {}) {
         let enemy_group = [];
 
         if(this.enemy_groups_list.length > 0 && this.enemy_groups_killed%this.predefined_lineup_on_nth_group == 0 && (this.enemy_groups_killed > 0 || this.predefined_lineup_on_nth_group == 1)) { // PREDEFINED GROUPS EXIST
@@ -445,7 +478,17 @@ class CombatZone extends BaseLocation {
                 enemy_group.push(pick_weighted(spawns.length ? spawns : this.enemy_spawns)?.enemy);
             }
         }
- 
+        return enemy_group;
+    }
+
+    /**
+     * @param {Array} enemy_group enemy ids
+     * @param {Object} [param1]
+     * @param {Object} [param1.context] get_context(), for conditional traits
+     * @param {Array} [param1.enemies] the list to fill
+     * @returns {Array} the enemies, with their stat variation, soul pressure and traits
+     */
+    create_enemies(enemy_group, {context, enemies = []} = {}) {
         for(let i = 0; i < enemy_group.length; i++) {
             const enemy = enemy_templates[enemy_group[i]];
             let stats;
@@ -500,6 +543,77 @@ class CombatZone extends BaseLocation {
             enemies.push(newEnemy);
         }
         return enemies;
+    }
+}
+
+/**
+ * the Undercroft (docs/world.md, W4): one combat zone for the hundred floors of the dungeon; its fights, location types and description
+ * follow the floor the hero is on (dungeon_state), and leaving it goes up to the landing camp once the hero has reached a landing
+ */
+class DungeonZone extends CombatZone {
+    constructor({entrance, ...data}) {
+        //the creatures that live only there, for the bestiary and the zone's tooltip (its echoes are listed in their own zones)
+        const own_creatures = strata.flatMap(stratum => [stratum.denizen, stratum.guardian]);
+        super({...data, parent_location: entrance, enemies_list: own_creatures, enemy_count: Number.MAX_SAFE_INTEGER, enemy_group_size: [1, 1]});
+        this.is_dungeon = true;
+        this.landing_camp = null; //set by data/locations.js
+        delete this.getDescription; //BaseLocation's would hide the method below
+    }
+
+    get parent_location() {
+        return this.landing_camp?.isUnlocked() ? this.landing_camp : this.entrance;
+    }
+    set parent_location(location) {
+        this.entrance = location;
+    }
+
+    //the current floor's stratum gives the location types, the skills they train and the light
+    get types() {
+        return get_stratum(dungeon_state.floor).types;
+    }
+    set types(value) {
+    }
+    get gained_skills() {
+        return this.types.map(type => ({skill: skills[location_types[type.type].stages[type.stage || 1].related_skill], xp: type.xp_gain}))
+                         .filter(skill => skill.skill);
+    }
+    set gained_skills(value) {
+    }
+    get light_level() {
+        return this.types.some(type => type.type === "dark") ? "dark" : "normal";
+    }
+    set light_level(value) {
+    }
+
+    getDescription() {
+        const stratum = get_stratum(dungeon_state.floor);
+        return `Floor ${dungeon_state.floor} of the Undercroft, in the ${stratum.id.toLowerCase()}. ${stratum.description}`;
+    }
+
+    /**
+     * @returns {String} the name with the floor, for the location's title
+     */
+    get_display_name() {
+        return `${this.name}, floor ${dungeon_state.floor}`;
+    }
+
+    /**
+     * @returns {Array} the denizens of the strata: what can be farmed there besides the echoes, which are farmed in their own zones too;
+     *                  the guardians fight once per landing and life
+     */
+    get_farmable_enemy_ids() {
+        return strata.map(stratum => stratum.denizen);
+    }
+
+    draw_enemy_group() {
+        return draw_floor_group(dungeon_state.floor);
+    }
+
+    /**
+     * @returns {Number} rank of the current floor, rounded (its soul value, its class)
+     */
+    get_floor_rank() {
+        return Math.round(get_floor_rank(dungeon_state.floor));
     }
 }
 
@@ -728,6 +842,6 @@ availability_havers.push(BaseLocation, LocationHousing, LocationCrafting, Locati
 
 export {
     LocationHousing, LocationCrafting, LocationProperty, LocationGatheringActivity, LocationType, LocationActivity,
-    SafeLocation, CombatZone, ChallengeZone,
+    SafeLocation, CombatZone, ChallengeZone, DungeonZone,
     get_location_type_penalty
 };
