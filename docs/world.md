@@ -1,12 +1,16 @@
 # World: plan
 
-The goal is a world too big for one life. Today, one loop crosses the whole map, and the next loop crosses it again by the
-same roads. Over the thousands of hours it takes to reach an S-class soul, the hero lives about fifty lives in the same
-twenty places. This plan has three aims:
+The goal is a world too big for one life.
 
-- make the world several times larger;
-- make each life a different journey;
-- give it a depth that outlasts regressions.
+Lives are not identical. What a life keeps lets the next one skip the zones, quests and schools it has outgrown. But past
+the early classes, every life ends at the same frontier. From the ninth life on, the hero reaches it in 15 to 18 hours of a
+60-hour life, and spends the rest in the same thirteen A and S zones, until the S soul, some 45 lives later.
+
+This plan has three aims:
+
+- make the world several times larger, so that the 45 hours of each life at the frontier are spread over many regions;
+- make each life a different journey, chosen from what it inherits: its stats, gear, skills, schools and memories;
+- give the world a depth that outlasts regressions.
 
 It puts most of the new content where the hours go, at classes B to S.
 
@@ -44,13 +48,32 @@ Rules for every phase:
 At one game minute per second, the farthest place (the Swampland tribe) is about 42 game hours away. That is 42 real minutes.
 The Hollow of ages is under 10 game hours away.
 
-**The time.** The soul model (`balance_report()`, default assumptions) gives:
+**What a later life keeps:**
 
-- **Each loop climbs F to C in its first 18 hours.** Over 53 loops, that's about 950 hours on the same early road.
-- **The hero can farm A at 60 hours into a loop, and S at 100 hours.**
-- **The soul class gets to A at 480 hours (loop 8), and to S at 3180 hours (loop 53).** About 2700 hours, 45 lives, pass at
-  soul class A. They're spent in the same thirteen A and S zones of five hubs: the Eyrie, Starfall crater, Hollow of ages,
-  Miasma meadow and Wyrm's roost.
+- skills, known spells, books, stances, achievements and the bestiary;
+- the soul upgrades: attributes (flat stats), "Sharpened soul" and the others, "Soulbound" purse, chest, gear, deeds and pocket,
+  imprinted items, the level share;
+- memories, which cut the NPC chains short: the elder, the craftsman, the guard, the farm, the swamp chief, the fate reading,
+  the guild exams and the mages' trials;
+- "Remembered paths" (soul class C), which keeps every place found, so the clears that open zones aren't needed again.
+
+What it loses is the world: reputation, guild rank, quest flags, money and the carried items (unless Soulbound), and the
+places found (without "Remembered paths").
+
+**The time.** The soul model (`balance_report()`, default assumptions) shortens each life's climb with what it keeps: ×0.92 per
+loop and the upgrades, down to about ×0.15.
+
+| Life | To farm C | To farm A | To farm S | Soul class at the end |
+|---|---|---|---|---|
+| 1 | 18 h | 60 h | 100 h | C |
+| 3 | 8 h | 28 h | 47 h | B |
+| 9 | 3 h | 11 h | 18 h | A |
+| 21 to 53 | under 3 h | about 9 h | about 15 h | A (S at life 53, 3180 h) |
+
+- **The early road is skipped.** The F to C climb takes about 190 hours over all 53 lives.
+- **The frontier is where the hours go.** From the ninth life, about 45 of each life's 60 hours pass at the A–S frontier. That
+  comes to about 2000 hours in the same thirteen A and S zones of five hubs: the Eyrie, Starfall crater, Hollow of ages, Miasma
+  meadow and Wyrm's roost.
 - **A 60-hour loop lasts about 150 game days**, from 1 April (summer) to the end of August (autumn). Winter starts on day 183, so
   it's only reached in long loops or from an anchor. All eleven world events fall between 3 and 22 April.
 
@@ -60,8 +83,13 @@ The Hollow of ages is under 10 game hours away.
 
 1. **A world bigger than a life.** At the A–S stage, one loop should reach about a third of the world. Neighbouring regions
    are one to three game days apart (24 to 72 real minutes); far ones are a week or more.
-2. **Different lives.** Several regions of each class are open at once, and fresh loops can start from other places
-   ("Other cradles"). Events are spread over the whole 150 days of a loop. So each life is planned: where to go, and when.
+2. **Different lives.** Each life chooses where to spend its hours:
+   - several regions of each class are open at once;
+   - a life skips what it has outgrown and goes straight where its inherited power lets it;
+   - fresh loops can start from other places ("Other cradles");
+   - events are spread over the whole 150 days of a loop.
+
+   So each life is planned: where to go, when, and what to leave aside.
 3. **Depth that persists.** A deep dungeon whose record survives regressions. Exploration whose knowledge is kept as memories.
    A first visit to a region pays souls once in all lives.
 4. **Breadth where the hours are.** Most new zones and creatures are at classes B to S.
@@ -107,16 +135,44 @@ The Hollow of ages is under 10 game hours away.
    - a quest or a memory.
 
    Two or three regions of each class are open at once, so the order is the player's choice.
-6. **The calendar fills the loop.** New world events are spread from April to winter, mostly in the regions far from the
+6. **A later life skips what it has outgrown.**
+   - **Every gate has a way that a later life meets from what it keeps:** a skill, the soul class, a memory, a book, Soulbound
+     or imprinted gear, a soul upgrade. A gate on the world alone (a reputation, a guild rank, zone clears, a quest flag) always
+     has such an alternative, so no life must replay a chain to get somewhere.
+   - **A region is entered when the hero is ready, not after its story.** Its quests and its NPCs' chains give rewards and
+     reputation, but none of them is the only door, and each long chain has a memory that cuts it short, like the elder's.
+   - **Skipping loses nothing.** The first-visit souls, the first clears, the guardian and the charted secrets wait for
+     whichever life comes.
+   - **Inherited power opens what a first life can't.** About a third of the hidden places (W2) are in lower regions, behind a
+     high skill or a soul class: an old well that leads to a flooded vault at Swimming 40, a ledge at Climbing 45, a sealed
+     shrine at Strength of mind 30. A strong hero going back through an old region finds something new there.
+7. **Regions feed callings and schools.** Each region trains some skill categories more than others (the categories a
+   resonance reads), and teaches the later spells of one or two schools:
+
+   | Region | Categories it trains most | School |
+   |---|---|---|
+   | Brinemouth, the Saltmarsh coast | Gathering (fishing), Activity (swimming), Character (haggling) | — |
+   | Duneveil | Environmental (Heat resistance), Character (Breathing, Persistence) | Elementalism (fire) |
+   | The Scattered isles | Activity (swimming, climbing), Gathering (fishing) | Warding (Tidebreath) |
+   | Frostmarch | Environmental (Cold resistance), Weapon | Elementalism (frost) |
+   | The Gloamwood, Mirefen | Environmental (Strength of mind), Character (Poison resistance, Medicine), Crafting (alchemy) | Mending |
+   | The Underdeep | Environmental (Strength of mind, Scrambling), Gathering (mining) | Warding (Mind ward) |
+   | The Cinder reaches | Crafting (smelting, forging), Environmental (Heat resistance) | Elementalism (fire) |
+   | Skyreach | Activity (climbing, Equilibrium), Character (Breathing) | Elementalism (lightning) |
+   | The Unwound lands | Magic | Chronomancy |
+
+   A life planned around a calling (with a resonance) or a school picks its regions. A life that leaves a school aside can
+   still go there, but has nothing to learn from its teachers.
+8. **The calendar fills the loop.** New world events are spread from April to winter, mostly in the regions far from the
    Village. Seasonal places (a lake that freezes in winter, a desert bloom after the autumn rains) reward long loops and late anchors.
-7. **The interface stays readable.** No place lists more than about eight exits: a region's hub leads to its sub-areas. Fast
+9. **The interface stays readable.** No place lists more than about eight exits: a region's hub leads to its sub-areas. Fast
    travel and the atlas group places by region.
-8. **Balance after each region.**
+10. **Balance after each region.**
    - Souls decay per kind of creature, so more kinds per class make souls come faster. Re-tune the thresholds after each
      region phase, to keep the S soul at about 3200 hours.
    - The soul model gains a `travel_hours` assumption: the hours a loop spends reaching its frontier.
    - The combat model takes the new creatures into each class's median.
-9. **What this plan leaves out:** mounts, procedural or random regions, classes above S, settlements the player builds,
+11. **What this plan leaves out:** mounts, procedural or random regions, classes above S, settlements the player builds,
    and naval combat.
 
 ## Regions
@@ -127,19 +183,19 @@ ages. The fourteen new regions:
 
 | Region | Classes | Reached from | Travel | Gate | Settlement | Twist |
 |---|---|---|---|---|---|---|
-| The Kingsway | E–D | Town outskirts | 1 day | a toll (or Town reputation 300) | Crossroads inn | road toll, an inn's rented bed, highwaymen |
+| The Kingsway | E–D | Town outskirts | 1 day | a toll (waived at Town reputation 300) | Crossroads inn | road toll, an inn's rented bed, highwaymen |
 | Brinemouth | D–C | the Kingsway | 1 day | none | the port city | ships, tides, imports and exports |
 | The Saltmarsh coast | C | Brinemouth, Gullhaven | 1 day | none | Gullhaven (origin) | zones open at low tide only |
 | Gullhaven (origin) | F–E | the coast | — | memory | fishing hamlet | another start for a fresh loop |
 | Stillpeak cloister (origin) | F–E | Mountain path | 1 day | memory, or Climbing 10 | the cloister | another start; meditation, early magic |
-| Duneveil | C–B | Town farms | 2 days | a desert guide, or Town reputation 600 | Mirage well (oasis town) | heat, sandstorms, cold nights, a buried city |
-| The Scattered isles | B–A | Brinemouth, by ship | 2–3 days | a passage, guild rank C | Shellharbour | underwater zones, storms, island hopping |
-| Frostmarch | B–A | Mountain camp, over the High pass | 2 days | a warm coat or Cold resistance 15, 3 clears of the High pass | Rimehold (fort town) | cold, frozen places, a winter-only crossing, migrating herds |
+| Duneveil | C–B | Town farms | 2 days | a desert guide (a quest), Heat resistance 15, or the memory "The desert road" | Mirage well (oasis town) | heat, sandstorms, cold nights, a buried city |
+| The Scattered isles | B–A | Brinemouth, by ship | 2–3 days | a passage (the fare) | Shellharbour | underwater zones, storms, island hopping |
+| Frostmarch | B–A | Mountain camp, over the High pass | 2 days | a warm coat or Cold resistance 15; the north road opens after 3 clears of the High pass, or with the memory "The north road" | Rimehold (fort town) | cold, frozen places, a winter-only crossing, migrating herds |
 | The Gloamwood | B–A | the Motherwood | 1 day | follow the wisps at night, Strength of mind 10 | the Thorn court (fey) | endless dusk, illusions, bargains, the wild hunt |
-| Mirefen | A | the Sunken grove | 1 day | Swamp reputation 1000 | the bog witch's stilt-house | leeches, rot, a drowned keep |
+| Mirefen | A | the Sunken grove | 1 day | the bog witch's punt (Swamp reputation 1000), or Poison resistance 25 | the bog witch's stilt-house | leeches, rot, a drowned keep |
 | The Underdeep | B–S | the Mysterious depths' second gate | 1 day down | the gate's test (was M8) | Glimmerhold (the lantern-keepers) | no daylight, crystal mining, eldritch depths |
-| The Cinder reaches | A–S | Starfall crater | 2 days | Heat resistance 20, guild rank B | the Ember forge (smiths' enclave) | ash and heat, eruptions, a second tier 7 forge |
-| Skyreach | A–S | the Eyrie, by griffon flight | half a day | guild rank A, a flight's fare | the Windward abbey | flights at dawn, gales, falls |
+| The Cinder reaches | A–S | Starfall crater | 2 days | Heat resistance 20, or soul class A | the Ember forge (smiths' enclave) | ash and heat, eruptions, a second tier 7 forge |
+| Skyreach | A–S | the Eyrie, by griffon flight | half a day | a flight (guild rank A and the fare), or the Wind stair (Climbing 40) | the Windward abbey | flights at dawn, gales, falls |
 | The Unwound lands | S | the Hollow of ages | 2 days | the memory "The first weaver", soul class A | the Still hour (a village stuck in one hour) | broken time; where the cracked hourglass was cast |
 
 Plus **the Undercroft**: a deep dungeon of 100 floors under the Town (F to S), at the old "Dungeon entrance".
@@ -339,6 +395,13 @@ Past the Hollow of ages, where time has come apart.
   stays the same; each new source of reputation is replayed there.
 - **Fast travel:** its list is grouped by region.
 - **Content:** W1 moves no existing place into a new file. It only names the eleven groups of the existing places.
+- **Skips in the existing world.** "Remembered paths" already keeps the places found, and memories cut the main NPC chains
+  short. What's left is a few gates on the world alone, which W1 gives a way around:
+  - guild ranks: the guild rank A that the Wyrm's roost and the A and S guardians ask for, and the ranks that gate the boards.
+    With the memory "Guild exams", the receptionist reinstates the hero at the highest rank of a past life for a fee, without
+    the exams. The mages' guild does the same with "Mages' trials".
+  - reputation gates that "Remembered paths" doesn't cover (the Village garden, the dialogue lines at Village 200 and 400):
+    each gets a memory or a kept skill as a second way.
 
 ### Exploration (W2)
 
@@ -364,6 +427,9 @@ Past the Hollow of ages, where time has come apart.
   - a `discover` event in `report_game_event()`.
 - **Content:** W2 hides about fifteen secrets in the existing world: a hermit in the forest, a shrine in the canyon, a third
   cave tunnel, a sunken boat on the lake and others. So the existing world gets something to find too.
+  - About a third of them are deep secrets, behind a skill or a soul class that only a later life has: a flooded vault under the
+    village well (Swimming 40, a B zone), a ledge above the canyon (Climbing 45, an A zone), a sealed shrine in the Motherwood
+    (Strength of mind 30, a chest and a lore).
 
 ### Ways of travel (W3)
 
@@ -437,6 +503,8 @@ Past the Hollow of ages, where time has come apart.
     3200 hours;
   - `travel_hours`: the hours a loop spends reaching its frontier region (1 to 3 at A–S).
 - **The combat model:** each class's median takes the new creatures. Keep them inside their bands and the goals hold.
+- **Most of the gain is at the frontier.** From the ninth life, the 45 hours a life spends at the A–S frontier are spread over
+  six regions instead of five hubs. The early regions mostly serve first lives, origins and the strong hero's deep secrets.
 - **Regions of one class are alternatives, not a ladder.** The B regions are about as hard as one another, and so are the A
   ones. A region's "twist" asks for preparation (gear, a skill), not for a higher class.
 - **Exploration:** a region's discoveries take 10 to 30 hours of exploring at the base rate in the first life, and a quarter
@@ -460,8 +528,8 @@ Past the Hollow of ages, where time has come apart.
 
 | Phase | Content |
 |---|---|
-| W1 | Regions and the atlas: `Region`, a region on every place, the atlas tab, connection costs and conditions, inns, fast travel by region, the existing world in eleven regions |
-| W2 | Exploration: discoveries, "Explore the surroundings", the skill Exploration, charted memories, regional atlases, the omen and survey contracts, fifteen secrets in the existing world |
+| W1 | Regions and the atlas: `Region`, a region on every place, the atlas tab, connection costs and conditions, inns, fast travel by region, the existing world in eleven regions, skips for its last world-only gates (guild reinstatement) |
+| W2 | Exploration: discoveries, "Explore the surroundings", the skill Exploration, charted memories, regional atlases, the omen and survey contracts, fifteen secrets in the existing world (a third of them deep secrets for later lives) |
 | W3 | Ways of travel: passages (ships, caravans, flights), waystones, "Waystep", "Attuned soul", milestones |
 | W4 | The Undercroft: `DungeonZone`, 100 floors in ten strata, landings, records kept by regressions, ten dungeon creatures, rewards |
 | W5 | The Kingsway and Brinemouth (E–C): the second city, tides, imports and exports, the first passages, about 14 creatures |
