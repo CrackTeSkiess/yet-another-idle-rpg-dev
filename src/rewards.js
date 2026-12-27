@@ -134,6 +134,10 @@ class Rewards {
         this.rumours = data.rumours;
         //[String], region keys (see data/regions.js) an NPC speaks of: the atlas shows them before the hero has been there (kept through regressions)
 
+        this.chart = data.chart;
+        //[String], region keys whose discoveries (data/exploration.js), deep ones left out, are charted: exploring finds them for a share of
+        //their effort (kept through regressions, docs/world.md W2)
+
         this.guilds = data.guilds;
         //[String], guild keys (see data/guilds.js) the hero joins, at the lowest rank
 
@@ -211,7 +215,7 @@ const reward_keys = [
     "actions", "activities", "crafting", "dialogues", "flags", "global_activities",
     "housing", "items", "locations", "locks", "messages", "money", "move_to", "npcs",
     "quest_progress", "quests", "recipes", "reputation", "skill_xp", "skills", "stances",
-    "textlines", "traders", "xp", "active_effects", "progress_timer", "achievements", "memories", "rumours",
+    "textlines", "traders", "xp", "active_effects", "progress_timer", "achievements", "memories", "rumours", "chart",
     "guilds", "guild_rank", "guild_reinstatement", "guild_xp", "blessing", "awaken", "spells",
 ];
 const special_keys = ["required_clear_count", "chance"];

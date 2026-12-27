@@ -23,8 +23,11 @@
 */
 
 class Region {
-    constructor({id, name, description, classes, hub, first_visit_souls = false, achievements = []}) {
+    constructor({id, name, description, classes, hub, first_visit_souls = false, achievements = [], charted_memory = null}) {
         this.id = id;
+        //exploration (docs/world.md, W2): the memory given once every discovery of the region is charted; with it, arriving at one of its
+        //places finds there at once what was charted (main.js, find_charted_discoveries())
+        this.charted_memory = charted_memory;
         this.name = name;
         this.description = description;
         this.classes = classes;
@@ -38,24 +41,28 @@ const regions = {};
 
 //the world as it was before W1, in eleven regions
 regions["Village"] = new Region({
+    charted_memory: "Charted village",
     name: "region village name",
     description: "region village desc",
     classes: {from: "F", to: "D"},
     hub: "Village",
 });
 regions["Caves"] = new Region({
+    charted_memory: "Charted caves",
     name: "region caves name",
     description: "region caves desc",
     classes: {from: "F", to: "B"},
     hub: "Nearby cave",
 });
 regions["Mountains"] = new Region({
+    charted_memory: "Charted mountains",
     name: "region mountains name",
     description: "region mountains desc",
     classes: {from: "E", to: "S"},
     hub: "Mountain camp",
 });
 regions["Forest road"] = new Region({
+    charted_memory: "Charted forest road",
     name: "region forest road name",
     description: "region forest road desc",
     classes: {from: "F", to: "B"},
@@ -68,6 +75,7 @@ regions["Town"] = new Region({
     hub: "Town square",
 });
 regions["Slums"] = new Region({
+    charted_memory: "Charted slums",
     name: "region slums name",
     description: "region slums desc",
     classes: {from: "F", to: "D"},
@@ -86,6 +94,7 @@ regions["Swamp"] = new Region({
     hub: "Swampland tribe",
 });
 regions["Motherwood"] = new Region({
+    charted_memory: "Charted Motherwood",
     name: "region motherwood name",
     description: "region motherwood desc",
     classes: {from: "D", to: "S"},

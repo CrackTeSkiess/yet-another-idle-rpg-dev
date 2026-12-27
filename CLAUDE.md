@@ -66,7 +66,7 @@ docs/               design notes (materials.md: materials by monster class and t
                     gameplay improvements; magic.md: the plan of magic, in phases M1 to M8, and what each did (M1 to M6);
                     bestiary.md: the plan of the bestiary: sub-tiers, families, traits, spawn tables, knowledge, 45 new creatures, phases B1 to B7;
                     world.md: the plan of a far larger world: regions and the atlas, exploration, ways of travel, the Undercroft,
-                    other cradles, 14 new regions, phases W1 to W14, and what W1 did)
+                    other cradles, 14 new regions, phases W1 to W14, and what W1 and W2 did)
 build.js            esbuild bundling + version string rewrite in index.html
 locales/english.js  all translatable text (dialogues, UI, skills, locations, achievements...)
 resources/          fonts, images, HackTimer (keeps timers running in background tabs)
@@ -86,12 +86,12 @@ src/
   garden.js (garden plots and crops), magic.js (mana, spells, casting state),
                     enemy_traits.js (traits of creatures), bestiary_knowledge.js (knowledge levels from the kill counts),
                     enemy_weaknesses.js (weaknesses of families against weapon types and spell elements),
-                    inns.js (rented beds)
+                    inns.js (rented beds), exploration.js (what was explored, charted discoveries)
   data/             content definitions and registries: locations, dialogues, skills, npcs,
                     traders, inventory_templates, interactables, achievements, guilds,
                     storage, character, component_references, soul_upgrades, monster_classes,
                     loop_challenges, memories, omens, world_events, gems, contracts,
-                    market_demand, property_upgrades, garden, spells, regions
+                    market_demand, property_upgrades, garden, spells, regions, exploration (discoveries)
   models/           classes: Location types, Person/Hero/NPC, Interactable, Skill, Combat,
                     GameAction/DialogueAction, Achievement, StatHaver, TradeItem, Story
   components/       composable parts: availability, dialogue, inventory, equipment,
@@ -600,6 +600,24 @@ src/
   reward `guild_reinstatement` gives the skipped exams' `repeatable_reward`s (without rank and memory) for
   `config.guild_reinstatement_fee_per_rank` × the rank; the Village garden's `alternative_conditions` (Herbalism), the guard's "hi
   strong" (Combat) and the elder's "amulet remember" (memory "The elder's first flock") get around the Village reputation gates.
+- **Exploration** (`src/exploration.js`, data in `src/data/exploration.js`, "Done (W2)" in `docs/world.md`): `add_site(location_id,
+  [discoveries])` makes a safe place a site (`exploration_sites`; ids unique in `discoveries`), and the IIFE before "setup ids" in
+  data/locations.js gives each site the activity "exploring" (`Exploring`, a `Training` with `tags.exploring`, skill "Exploration"),
+  listed under its own "Explore" menu (not "Train"). A discovery has a `kind` (`location`: a connected location to unlock, `resource`: a
+  gathering of the site to unlock, `item`: `[{item, count}]`, `textline`: `{dialogue, lines}`, `lore`: its `text`), an `effort` in minutes
+  at the base rate, `conditions` + `conditions_text`, `deep` (for a later life: books don't chart it; a zone it opens takes
+  `is_deep_secret`, which the region class check skips) and `rewards`. Each minute, `explore_tick()` reports `survey` (1/60 of an hour,
+  with the region) and adds `get_exploration_rate()` (Exploration coefficient × 1/Wanderlust's × the dark, lightened by Night vision ×
+  the rain) to the site; finds come lowest effort first among those whose conditions hold (`get_next_discovery()`), the same in every
+  loop, and `give_discovery()` gives the kind's reward and its rewards, reports `discover` (omen "Wayfarer") and checks the charts.
+  `get_next_discovery_at()` (main.js; use it, not the bare one) marks found what is already had another way. `can_work()` stops exploring
+  when nothing is left in reach, unless a `survey` contract of the region (`target.region`, count in hours) is under way.
+  `exploration_state` is saved as `exploration` and reset by a regression; `regression_state.charted` (id → life) is kept, and a charted
+  discovery costs `config.charted_effort_share`. The reward `chart: [region_id]` charts a region's non-deep discoveries (the
+  "Wayfarer's atlas"). A `Region`'s `charted_memory` is given once all its discoveries are charted (`check_charted_progress()`, also the
+  achievement "Cartographer"); with it, arriving at a site of the region finds its charted discoveries at once
+  (`find_charted_discoveries()`, in `change_location()` and `leave_limbo()`). The atlas counts the secrets and keeps the charted lore.
+  The verifier checks sites, discoveries, survey templates, `chart` and `charted_memory`.
 - **Inline HTML handlers**: `index.html` and the generated HTML call functions through `window.*`
   assignments at the bottom of `main.js`. A function used from markup must be exported there.
 - **Save / load** (`create_save` / `load` in `main.js`): JSON in localStorage. The keys are

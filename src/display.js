@@ -20,6 +20,7 @@ import { game_options,
     get_limbo_imprint_choices,
     get_location_boards, get_contract_description, get_contract_rewards, get_guild_exam_rank, get_board_place_name,
     get_garden_condition_checker,
+    get_exploration_rate, get_next_discovery_at, get_conditions_checker,
     translate} from "./main.js";
 import { contract_boards, contract_templates } from "./data/contracts.js";
 import { contract_state, get_board_offers, get_board_contracts, get_guild_contracts, get_contract_slots, get_contract_progress,
@@ -34,6 +35,8 @@ import { get_reputation_tier } from "./data/reputation_tiers.js";
 import { get_location_type_penalty } from "./models/location.js";
 import { is_connection_open, get_connection_toll } from "./pathfinding.js";
 import { get_rent_minutes_left } from "./inns.js";
+import { exploration_sites, discoveries } from "./data/exploration.js";
+import { exploration_state, get_site_progress, is_discovery_charted, get_discovery_cost, get_region_discoveries } from "./exploration.js";
 import { enemy_killcount, enemy_templates, enemy_families } from "./enemies.js";
 import { enemy_traits } from "./enemy_traits.js";
 import { knowledge_levels, get_knowledge_level, is_known_at_least, get_next_knowledge_level, get_weakness_knowledge, is_family_weakness_known } from "./bestiary_knowledge.js";
@@ -2646,6 +2649,7 @@ function update_displayed_normal_location(location) {
     //add buttons to start training
 
     const available_trainings = Object.values(location.activities).filter(activity => activities[activity.activity_name].type === "TRAINING" 
+                                                                    && !activities[activity.activity_name].tags?.exploring
                                                                     && activities[activity.activity_name].canBeDisplayed(get_context())
                                                                     && activity.canBeDisplayed(get_context())
                                                                     && activities[activity.activity_name].base_skills_names.filter(skill => !skills[skill].isUnlocked()).length == 0);
@@ -2654,6 +2658,17 @@ function update_displayed_normal_location(location) {
         location_choice_divs["trainings"] = create_location_choice_dropdown({name: "Train", icon: "fitness_center", class_name: "choice_train"});
 
         location_choice_divs["trainings"].append(...create_location_choices({location: location, category: "train"}));
+    }
+
+    ////////////////////////////////
+    //exploring (docs/world.md, W2)
+
+    const available_explorations = Object.values(location.activities).filter(activity => activities[activity.activity_name]?.tags?.exploring
+                                                                    && activity.canBeDisplayed(get_context()));
+    if(available_explorations.length > 0) {
+        location_choice_divs["explorations"] = create_location_choice_dropdown({name: "Explore", icon: "explore", class_name: "choice_explore"});
+
+        location_choice_divs["explorations"].append(...create_location_choices({location: location, category: "explore"}));
     }
 
     ////////////////////////////////
@@ -2719,7 +2734,11 @@ function format_contract_rewards(rewards) {
  */
 function format_contract_progress(contract) {
     const progress = get_contract_progress(contract, character.getItems());
-    const prefix = contract_templates[contract.template_id].kind === "deliver" ? "held: " : "";
+    const kind = contract_templates[contract.template_id].kind;
+    if(kind === "survey") {
+        return `${Math.floor(progress * 10) / 10}/${contract.count} h`; //hours of exploring, counted by the minute
+    }
+    const prefix = kind === "deliver" ? "held: " : "";
     return `${prefix}${progress}/${contract.count}`;
 }
 
@@ -2916,6 +2935,58 @@ function update_displayed_contracts() {
 /**
  * the atlas (docs/world.md, W1): the regions the hero has been to, in this life or an earlier one, or heard of
  */
+/**
+ * @param {String} location_id 
+ * @returns {String} what exploring a place still holds: what's found, the time to the next find at the hero's pace, what's out of reach
+ */
+function get_exploration_summary_html(location_id) {
+    const progress = get_site_progress(location_id, get_conditions_checker());
+    if(!progress) {
+        return "";
+    }
+    const pace = get_exploration_rate();
+    get_next_discovery_at(location_id); //marks found what's already had, so the next one is right
+    const next = get_site_progress(location_id, get_conditions_checker()).next;
+    let html = `Found ${progress.found} of ${progress.total} secrets here`;
+    if(next) {
+        const minutes = Math.max(0, get_discovery_cost(next) - progress.effort) / (pace.rate || 1);
+        html += `<br>Next find in about ${format_time({time: {minutes: Math.ceil(minutes)}})} of exploring at your pace`;
+        if(is_discovery_charted(next.id)) {
+            html += ` (you remember something here)`;
+        }
+    } else if(progress.out_of_reach.length) {
+        html += `<br>Nothing more you can find for now`;
+    } else {
+        html += `<br>Nothing left to find`;
+    }
+    if(progress.out_of_reach.length) {
+        html += `<br>Something lies beyond your reach: ${progress.out_of_reach.map(discovery => discovery.conditions_text || "?").join("; ")}`;
+    }
+    const factors = [`Exploration ×${pace.skill.toFixed(2)}`];
+    if(pace.wanderlust !== 1) {
+        factors.push(`Wanderlust ×${pace.wanderlust.toFixed(2)}`);
+    }
+    if(pace.dark !== 1) {
+        factors.push(`the dark ×${pace.dark.toFixed(2)}`);
+    }
+    if(pace.rain !== 1) {
+        factors.push(`the rain ×${pace.rain.toFixed(2)}`);
+    }
+    html += `<br>Your pace: ×${pace.rate.toFixed(2)} (${factors.join(", ")})`;
+    const found = (exploration_state.sites[location_id]?.found || []).map(id => discoveries[id]?.name).filter(Boolean);
+    if(found.length) {
+        html += `<br>Found: ${found.join(", ")}`;
+    }
+    return html;
+}
+
+function create_exploration_tooltip(location_id) {
+    const tooltip = document.createElement("div");
+    tooltip.classList.add("job_tooltip", "exploration_tooltip");
+    insert_HTML(tooltip, get_exploration_summary_html(location_id));
+    return tooltip;
+}
+
 function update_displayed_atlas() {
     const list = document.getElementById("atlas_list");
     if(!list) {
@@ -2961,11 +3032,20 @@ function update_displayed_atlas() {
         } else {
             html += `<div class="atlas_region_details">Heard of, never visited</div>`;
         }
+        const secrets = get_region_discoveries(region.id, get_location_region_id, locations);
+        if(secrets.length && is_visited) {
+            const found_secrets = secrets.filter(discovery => exploration_state.sites[discovery.location_id]?.found.includes(discovery.id)).length;
+            const charted_secrets = secrets.filter(discovery => is_discovery_charted(discovery.id)).length;
+            html += `<div class="atlas_region_details">Secrets found: ${found_secrets} of ${secrets.length}`
+                  + (charted_secrets > found_secrets ? ` · ${charted_secrets} known from other lives` : "") + `</div>`;
+        }
         if(region.achievements?.length) {
             const earned = region.achievements.filter(achievement_id => achievements[achievement_id]?.isFinished()).length;
             html += `<div class="atlas_region_details">Feats: ${earned} of ${region.achievements.length}</div>`;
         }
-        html += `<div class="atlas_tooltip job_tooltip">${translate(region.description)}</div>`;
+        const lore = secrets.filter(discovery => discovery.kind === "lore" && is_discovery_charted(discovery.id));
+        html += `<div class="atlas_tooltip job_tooltip">${translate(region.description)}`
+              + lore.map(discovery => `<br><br><b>${discovery.name}</b>: ${discovery.text}`).join("") + `</div>`;
         insert_HTML(entry, html);
         list.appendChild(entry);
     });
@@ -3240,9 +3320,30 @@ function create_location_choices({location, category, is_combat = false}) {
             insert_HTML(activity_div, `<i class="material-icons location_choice_icon">check_box_outline_blank</i> ` + location.activities[key].starting_text);
             choice_list.push(activity_div);
         });
+    } else if (category === "explore") {
+        Object.keys(location.activities).forEach(key => {
+            if(!activities[location.activities[key].activity_name]?.tags?.exploring || !location.activities[key]?.canBeDisplayed(get_context())) {
+                return;
+            }
+            const activity_div = document.createElement("div");
+            activity_div.classList.add("activity_div", "location_choice");
+            activity_div.setAttribute("data-activity", key);
+            if(can_work(location.activities[key])) {
+                activity_div.classList.add("start_activity");
+                activity_div.setAttribute("onclick", "start_activity(this.getAttribute('data-activity'));");
+            } else {
+                activity_div.classList.add("activity_unavailable");
+            }
+            activity_div.appendChild(create_exploration_tooltip(location.id));
+            const progress = get_site_progress(location.id, get_conditions_checker());
+            insert_HTML(activity_div, `<i class="material-icons location_choice_icon">check_box_outline_blank</i> ` + location.activities[key].starting_text
+                                    + ` <span class="exploration_count">(${progress.found} of ${progress.total} found)</span>`);
+            choice_list.push(activity_div);
+        });
     } else if (category === "train") {
         Object.keys(location.activities).forEach(key => {
             if(!activities[location.activities[key].activity_name]?.canBeDisplayed(get_context())
+                || activities[location.activities[key].activity_name].tags?.exploring
                 || !location.activities[key]?.canBeDisplayed(get_context())
                 || activities[location.activities[key].activity_name].type !== "TRAINING"
                 || activities[location.activities[key].activity_name].base_skills_names.filter(skill => !skills[skill].isUnlocked()).length > 0) 
@@ -4527,6 +4628,9 @@ function create_gathering_tooltip(location_activity) {
  * @returns 
  */
 function update_gathering_tooltip(activity) {
+    if(!activity.gained_resources) {
+        return; //not a gathering (e.g. exploring, whose menu entry also has a tooltip)
+    }
     let parent = document.querySelector(`[data-activity="${activity.activity_id}"]`);
     let gathering_tooltip;
     if(parent) {
@@ -5574,6 +5678,12 @@ function start_activity_display(current_activity) {
         action_div.insertBefore(time_info_div, action_div.children[2]);
     }
 
+    if(base_activity.tags?.exploring) {
+        const exploration_div = document.createElement("div");
+        exploration_div.id = "exploration_progress_div";
+        action_div.insertBefore(exploration_div, action_div.children[2]);
+    }
+
     start_activity_animation();
     update_displayed_ongoing_activity(current_activity);
 }
@@ -5589,6 +5699,13 @@ function update_displayed_ongoing_activity(current_activity) {
             time_info_div.innerText = `There's not enough time left to earn more, but ${character.name} might still learn something...`;
         } else {
             time_info_div.innerText = `Next earnings in: ${format_working_time(current_activity.gathering_time_needed - current_activity.gathering_time%current_activity.gathering_time_needed)}`;
+        }
+    }
+
+    if(base_activity.tags?.exploring) {
+        const exploration_div = document.getElementById("exploration_progress_div");
+        if(exploration_div) {
+            set_HTML(exploration_div, get_exploration_summary_html(current_location.id));
         }
     }
 

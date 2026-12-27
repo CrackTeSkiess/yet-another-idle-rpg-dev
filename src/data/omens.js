@@ -31,7 +31,7 @@
 import { config } from "../config.js";
 import { monster_classes } from "./monster_classes.js";
 
-const omen_events = ["kill", "clear", "craft", "gather", "level", "lingering", "end", "wound", "vengeance", "contract", "cast"];
+const omen_events = ["kill", "clear", "craft", "gather", "level", "lingering", "end", "wound", "vengeance", "contract", "cast", "discover"];
 
 class Omen {
     constructor({id, name, description, event, fail_event = null, target = 1, soul_bonus = 0.05, weight = 1,
@@ -206,6 +206,15 @@ omens["First sight"] = new Omen({
     target: 3,
     advance: (omen, {first_kill}) => omen.progress + (first_kill ? 1 : 0),
     isAvailable: (context) => (context.unknown_enemies || []).filter(enemy => enemy.class_index <= (context.soul_index || 0) + 1).length >= 3,
+});
+
+omens["Wayfarer"] = new Omen({
+    //docs/world.md, W2: discoveries found by exploring in this life (data/exploration.js), charted ones included
+    name: "omen wayfarer name",
+    description: "omen wayfarer desc",
+    event: "discover",
+    target: 3,
+    advance: (omen) => omen.progress + 1,
 });
 
 Object.keys(omens).forEach(omen_id => {

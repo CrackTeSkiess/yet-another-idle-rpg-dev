@@ -116,6 +116,10 @@ const dialogues = {
     "elder further work": "Are there more projects now that dragonflies are gone?",
     "elder further work answ": "Not yet, but hopefully soon.",
     "elder amulet": "Why are you looking at me like that?",
+    "elder well": "Someone carved marks on the stones of the old well. Do you know what they mean?",
+    "elder well answ": "*[The old man smiles]* You have sharp eyes. Those marks are older than me, older than my grandfather. They say the village was built over "
+                     +"a vault, back when this land belonged to someone else, and the well was its door. Nobody has gone down there in my lifetime, mind you: the water is cold and deep, "
+                     +"and the stories say the cave in the hills is one end of the same old tunnels. Leave it be, if you value your life.",
     "elder amulet remember": "Tell me about the first flock you tended. There was a ram, wasn't there?",
     "elder amulet remember answ": "*[The old man goes still]* ...Nobody alive should know about that ram. I was barely more than a boy. *[He looks at you for a long moment, "
                                  +"then takes an amulet of worn horn from around his neck]* I don't know how you know, and I don't think I want to. But it seems you were meant to have this. Keep it, and be strong.",
@@ -874,6 +878,18 @@ const dialogues = {
                        +"\"walks with an unusual thread\". *She glances at the cracked hourglass at your belt* I'd say that's you. Ask for the magus.",
 
     //MAGUS (MAGES' GUILD)
+    "forest hermit description": "A thin old man with a long beard and very bright eyes, wrapped in a cloak that was green once. He moves slowly, but nothing escapes him.",
+    "forest hermit hello": "Hello? I didn't think anyone lived out here.",
+    "forest hermit hello answ": "Nobody does, except me. And now you, for a while. *[He pours you a cup of something that smells of pine]* Sit. People who find this hut "
+                             +"usually came looking for something. Or running from something. Which is it for you?",
+    "forest hermit world": "Have you always lived here?",
+    "forest hermit world answ": "Oh no. I walked a long way before I got tired of walking. East of the forest, past the canyon, the trees grow so tall that the sky "
+                              +"disappears: people call that place the Motherwood. And south, past the river, there are swamps where people live on stilts and hunt things "
+                              +"you wouldn't believe. Go and see them, while your legs still carry you.",
+    "forest hermit herbs": "What are all these herbs for?",
+    "forest hermit herbs answ": "Teas, poultices, and a few things that are none of your business. *[He chuckles]* Here, take these seeds. Moonpetals: they only open "
+                              +"under the full moon. There's a grove in this forest where they grow wild, if you know how to look for it. When you can tell a moonpetal "
+                              +"from a weed in the dark, you'll find it.",
     "magus description": "The head of the Mages' guild sits behind a desk buried under scrolls, in robes the colour of ash. "
                         +"Their eyes keep following something in the air that nobody else seems to see.",
     "magus hello": "Hello. Is this the Mages' guild?",
@@ -1285,6 +1301,18 @@ const achievements = {
     "memory elder request desc": "The village elder wants the fields cleared of wolf rats before letting you go. You can tell him so before he asks.",
     "memory craftsman lessons name": "The craftsman's lessons",
     "memory craftsman lessons desc": "The old craftsman of the village taught you the basics of gathering and crafting, and gave you his old tools. You can tell him so and skip the lesson.",
+    "memory charted village name": "Charted: the village",
+    "memory charted village desc": "You know every secret of the village by heart: arriving there, you go straight to them",
+    "memory charted caves name": "Charted: the caves",
+    "memory charted caves desc": "You know every secret of the caves by heart: arriving there, you go straight to them",
+    "memory charted mountains name": "Charted: the mountains",
+    "memory charted mountains desc": "You know every secret of the mountains by heart: arriving there, you go straight to them",
+    "memory charted forest road name": "Charted: the forest road",
+    "memory charted forest road desc": "You know every secret of the forest road, the canyon and the lake by heart: arriving there, you go straight to them",
+    "memory charted slums name": "Charted: the slums",
+    "memory charted slums desc": "You know every secret of the slums by heart: arriving there, you go straight to them",
+    "memory charted motherwood name": "Charted: the Motherwood",
+    "memory charted motherwood desc": "You know every secret of the Motherwood by heart: arriving there, you go straight to them",
     "memory elder flock name": "The elder's first flock",
     "memory elder flock desc": "The village elder keeps a horn of a ram from the first flock he ever tended, and gives it to those who earn his gratitude. You know its story: telling it to him moves him long before the village trusts you that much.",
     "memory guard drills name": "The guard's drills",
@@ -1468,6 +1496,9 @@ const achievements = {
     "achievement fate-changer name": "Fate-changer",
     "achievement fate-changer desc": "Made an event end otherwise than in a past life",
     "achievement fate-changer title": "the Fate-changer",
+    "achievement cartographer name": "Cartographer",
+    "achievement cartographer desc": "Charted fifteen secrets of the world, in any of your lives",
+    "achievement cartographer title": "the Cartographer",
     "achievement avenger name": "Avenger",
     "achievement avenger desc": "Killed the monster that killed you in a past life",
     "achievement avenger title": "the Avenger",
@@ -1576,6 +1607,8 @@ const achievements = {
     "omen contractor desc": "Hand in {%param(0)%} contracts or commissions",
     "omen arcana name": "Omen of the arcane",
     "omen arcana desc": "Cast {%param(0)%} spells",
+    "omen wayfarer name": "Omen of the wayfarer",
+    "omen wayfarer desc": "Discover {%param(0)%} secrets by exploring",
     "omen first sight name": "Omen of first sight",
     "omen first sight desc": "Slay {%param(0)%} kinds of creatures never slain in any of your lives",
     "omen vengeance name": "Omen of vengeance",

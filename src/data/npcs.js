@@ -96,6 +96,9 @@ NPCRegistry.add("magus", new NPC({name: "magus", dialogue: dialogues["magus"]}))
 NPCRegistry.add("magesLibrarian", new NPC({name: "mages' librarian", trader: traders["mages library"]}));
 NPCRegistry.add("antiquarian", new NPC({name: "antiquarian", trader: traders["antiquarian"]}));
 
+//found by exploring (docs/world.md, W2)
+NPCRegistry.add("forestHermit", new NPC({name: "forest hermit", dialogue: dialogues["forest hermit"]}));
+
 //swamp
 NPCRegistry.add("swamplandChief", new NPC({name: "swampland chief", dialogue: dialogues["swampland chief"]}));
 NPCRegistry.add("swamplandCook", new NPC({name: "swampland cook", dialogue: dialogues["swampland cook"]}));

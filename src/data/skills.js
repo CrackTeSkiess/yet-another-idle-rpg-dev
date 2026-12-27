@@ -3541,6 +3541,51 @@ One more spell slot at level ${config.spell_slots_spellcasting_level}`;
         }
     });
 
+    skills["Exploration"] = new Skill({
+        //docs/world.md, W2: trained by exploring ("Explore the surroundings"); kept by regressions like every skill, so a later life
+        //finds places faster
+        names: {0: "Exploration"},
+        description: "Knowing where to look. Gains experience for each minute spent exploring",
+        flavour_text: "There's always something behind the next hill",
+        base_xp_cost: 30,
+        xp_scaling: 1.3,
+        category: "Activity",
+        max_level: 30,
+        max_level_coefficient: 2.5, //effort of exploring ×2.5 at max level (main.js, get_exploration_rate())
+        get_effect_description: ()=> {
+            const value = character.getTotalSkillCoefficient({skill_id: "Exploration", scaling_type: "multiplicative"});
+            return `Multiplies the effort of exploring by ${Math.round(value*1000)/1000}`;
+        },
+        milestones: {
+            3: {
+                xp_multipliers: {
+                    Wanderlust: 1.05,
+                },
+            },
+            5: {
+                xp_multipliers: {
+                    "Night vision": 1.1,
+                },
+            },
+            10: {
+                stats: {
+                    max_stamina: {flat: 10},
+                },
+            },
+            15: {
+                xp_multipliers: {
+                    Climbing: 1.1,
+                    Swimming: 1.1,
+                },
+            },
+            20: {
+                xp_multipliers: {
+                    Wanderlust: 1.1,
+                    Herbalism: 1.05,
+                },
+            },
+        },
+    });
     skills["Wanderlust"] = new Skill({
         names: {0: "Wanderlust"},
         description: "There's always another road. Gains experience for each minute spent travelling",

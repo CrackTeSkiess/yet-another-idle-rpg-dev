@@ -145,7 +145,7 @@ import { contract_state, load_contract_state, get_contract_slots, refresh_boards
 import { omens } from "./data/omens.js";
 import { world_events, get_world_minutes, format_world_date } from "./data/world_events.js";
 import { quests, questManager, active_quests } from "./quests.js";
-import { get_current_temperature_smoothed, is_raining, has_rained_recently } from "./weather.js";
+import { get_current_temperature_smoothed, is_raining, has_rained_recently, is_hero_in_rain } from "./weather.js";
 import { Pathfinder, speed_modifiers_from_skills, is_connection_open, get_connection_toll } from "./pathfinding.js";
 import { translationManager } from "./translation.js";
 import { characterCreator } from "./character_creation.js";
@@ -159,6 +159,9 @@ import { garden_state, is_garden_available, get_plant_obstacle, plant_crop, tick
 import { get_crop_by_seed } from "./data/garden.js";
 import { inn_state, is_bed_rented, extend_rent, take_expired_rents, load_inn_state } from "./inns.js";
 import { regions, get_location_region_id } from "./data/regions.js";
+import { exploration_sites, discoveries } from "./data/exploration.js";
+import { exploration_state, get_next_discovery, get_site_progress, mark_discovery_found, add_exploration_effort, is_discovery_found,
+         is_discovery_charted, chart_discovery, get_region_discoveries, load_exploration_state } from "./exploration.js";
 import { magic_state, set_magic_context_provider, is_awakened, get_mana_regeneration, get_spell_power, get_spell_effect_duration, get_spell_mana_cost,
     get_spell_mana_spent, get_cast_obstacle, has_debuff, start_spell_cooldown, reset_spell_cooldowns, start_spell_recast, tick_spell_recasts, awaken,
     learn_spell, set_loadout_slot, toggle_keep_up, get_spells_to_keep_up, get_magic_save_data, load_magic_state,
@@ -905,6 +908,7 @@ function change_location({location_id, event, skip_travel_time = false, do_quest
 
     process_rewards({rewards: current_location.entrance_rewards});
     visit_current_region();
+    find_charted_discoveries(location_id);
     check_lingering_souls();
     check_world_events();
 }
@@ -912,6 +916,187 @@ function change_location({location_id, event, skip_travel_time = false, do_quest
 /**
  * records the first visit of the hero's region in all lives (docs/world.md, W1), which gives souls in a region with first_visit_souls
  */
+/**
+ * @returns {Function} (conditions) => Boolean, for the conditions of discoveries and gardens
+ */
+function get_conditions_checker() {
+    const context = get_context();
+    return (conditions) => !!process_conditions([conditions || {}], context);
+}
+
+/**
+ * @returns {Object} {rate, skill, wanderlust, dark, rain}: effort of a minute of exploring where the hero is, and its factors
+ */
+function get_exploration_rate() {
+    const skill = character.getTotalSkillCoefficient({skill_id: "Exploration", scaling_type: "multiplicative"}) || 1;
+    const wanderlust = 1 / (character.getTotalSkillCoefficient({skill_id: "Wanderlust", scaling_type: "multiplicative"}) || 1);
+    let dark = 1;
+    if(current_location && (current_location.light_level === "dark" || (current_location.light_level === "normal" && is_night()))) {
+        //Night vision lightens the dark, up to no penalty at its max level
+        const night_vision = skills["Night vision"];
+        const share = night_vision ? Math.min(1, character.getTotalSkillLevel("Night vision") / night_vision.max_level) : 0;
+        dark = config.exploration_dark_multiplier + (1 - config.exploration_dark_multiplier) * share;
+    }
+    const rain = (current_location && !current_location.is_under_roof && is_hero_in_rain()) ? config.exploration_rain_multiplier : 1;
+    return {rate: skill * wanderlust * dark * rain, skill, wanderlust, dark, rain};
+}
+
+/**
+ * @param {Discovery} discovery 
+ * @returns {Boolean} true if what it gives is had already (its place, its gathering or its lines were unlocked another way, e.g. by
+ *                    "Remembered paths"), so it's found without any effort
+ */
+function is_discovery_already_had(discovery) {
+    if(discovery.kind === "location") {
+        return !!locations[discovery.target]?.isUnlocked();
+    }
+    if(discovery.kind === "resource") {
+        return !!locations[discovery.location_id]?.activities?.[discovery.target]?.isUnlocked();
+    }
+    if(discovery.kind === "textline") {
+        const dialogue = dialogues[discovery.target?.dialogue];
+        return !!dialogue && (discovery.target.lines || []).every(line => dialogue.textlines[line]?.isUnlocked() || dialogue.textlines[line]?.isFinished());
+    }
+    return false;
+}
+
+/**
+ * @param {String} location_id 
+ * @returns {Discovery|null} the next discovery to find at that place; those already had are marked found on the way
+ */
+function get_next_discovery_at(location_id) {
+    if(!location_id || !exploration_sites[location_id]) {
+        return null;
+    }
+    const are_conditions_met = get_conditions_checker();
+    let next = get_next_discovery(location_id, are_conditions_met);
+    while(next && is_discovery_already_had(next)) {
+        mark_discovery_found(next.id);
+        next = get_next_discovery(location_id, are_conditions_met);
+    }
+    return next;
+}
+
+/**
+ * @param {Discovery} discovery 
+ * @returns {Object} what finding it gives: its kind's reward, then its own rewards
+ */
+function get_discovery_rewards(discovery) {
+    const rewards = {...discovery.rewards};
+    if(discovery.kind === "location") {
+        rewards.locations = [...(rewards.locations || []), {location: discovery.target}];
+    } else if(discovery.kind === "resource") {
+        rewards.activities = [...(rewards.activities || []), {location: discovery.location_id, activity: discovery.target}];
+    } else if(discovery.kind === "item") {
+        rewards.items = [...(rewards.items || []), ...discovery.target];
+    } else if(discovery.kind === "textline") {
+        rewards.textlines = [...(rewards.textlines || []), {dialogue: discovery.target.dialogue, lines: [...discovery.target.lines]}];
+    }
+    return rewards;
+}
+
+/**
+ * gives what a discovery gives (it's marked found already)
+ * @param {Discovery} discovery 
+ * @param {Object} [options]
+ * @param {Boolean} [options.was_charted] it was charted before this find
+ */
+function give_discovery(discovery, {was_charted = false} = {}) {
+    log_message(`Discovered: ${discovery.name}${was_charted ? " (you knew where to look)" : ""}${discovery.text ? `. ${discovery.text}` : ""}`, "location_unlocked");
+    process_rewards({rewards: get_discovery_rewards(discovery), source_type: "discovery", source_name: discovery.name, inform_overall: true});
+    report_game_event("discover", {discovery_id: discovery.id, kind: discovery.kind, deep: discovery.deep, location_id: discovery.location_id,
+                                   region: get_location_region_id(locations[discovery.location_id])});
+    check_charted_progress();
+    if(document.getElementById("atlas_box_div")?.style.display === "block") {
+        update_displayed_atlas();
+    }
+}
+
+/**
+ * @param {Location} location 
+ * @returns {Boolean} whether a survey contract (docs/world.md, W2) of its region is taken and not done yet
+ */
+function has_unfinished_survey(location) {
+    if(!location) {
+        return false;
+    }
+    const region_id = get_location_region_id(location);
+    return contract_state.active.some(contract => contract_templates[contract.template_id]?.kind === "survey"
+                                                && contract_templates[contract.template_id].target.region === region_id && contract.progress < contract.count);
+}
+
+/**
+ * gives the memories of the regions whose discoveries are all charted, and the achievement "Cartographer"
+ */
+function check_charted_progress() {
+    const new_memories = Object.values(regions).filter(region => region.charted_memory && memories[region.charted_memory]
+                                                             && !regression_state.memories?.[region.charted_memory])
+                                               .filter(region => {
+                                                   const list = get_region_discoveries(region.id, get_location_region_id, locations);
+                                                   return list.length && list.every(discovery => is_discovery_charted(discovery.id));
+                                               })
+                                               .map(region => region.charted_memory);
+    if(new_memories.length) {
+        process_rewards({rewards: {memories: new_memories}, source_type: "exploration", source_name: "exploration"});
+    }
+    const charted_count = Object.keys(regression_state.charted || {}).filter(id => discoveries[id]).length;
+    if(achievements["Cartographer"] && !achievements["Cartographer"].isFinished() && charted_count >= config.cartographer_discoveries) {
+        process_rewards({rewards: {achievements: ["Cartographer"]}, source_type: "exploration", source_name: "exploration"});
+    }
+}
+
+/**
+ * with the memory of a region charted (data/regions.js, charted_memory), arriving at one of its places finds there at once what was
+ * charted, as long as its conditions hold
+ * @param {String} location_id 
+ */
+function find_charted_discoveries(location_id) {
+    const site = exploration_sites[location_id];
+    if(!site || !has_game_started || regression_state.is_in_limbo) {
+        return;
+    }
+    const memory = regions[get_location_region_id(locations[location_id])]?.charted_memory;
+    if(!memory || !regression_state.memories?.[memory]) {
+        return;
+    }
+    const are_conditions_met = get_conditions_checker();
+    site.discoveries.filter(discovery => is_discovery_charted(discovery.id) && !is_discovery_found(discovery.id)
+                                      && (!discovery.conditions || are_conditions_met(discovery.conditions)))
+                    .forEach(discovery => {
+                        const was_had = is_discovery_already_had(discovery);
+                        mark_discovery_found(discovery.id);
+                        if(!was_had) {
+                            give_discovery(discovery, {was_charted: true});
+                        }
+                    });
+}
+
+/**
+ * a minute of exploring where the hero is
+ */
+function explore_tick() {
+    const location_id = current_location?.id;
+    if(!location_id || !exploration_sites[location_id]) {
+        return;
+    }
+    report_game_event("survey", {amount: 1/60, region: get_location_region_id(current_location), location_id});
+    const next = get_next_discovery_at(location_id);
+    if(!next) {
+        return; //only a survey to finish
+    }
+    const charted_before = Object.fromEntries(exploration_sites[location_id].discoveries.map(discovery => [discovery.id, is_discovery_charted(discovery.id)]));
+    const found = add_exploration_effort(location_id, get_exploration_rate().rate, get_conditions_checker());
+    found.forEach(discovery => give_discovery(discovery, {was_charted: charted_before[discovery.id]}));
+    if(found.length && !get_next_discovery_at(location_id)) {
+        const out_of_reach = get_site_progress(location_id, get_conditions_checker())?.out_of_reach || [];
+        if(out_of_reach.length) {
+            log_message(`There's nothing more you can find here for now, but something lies beyond your reach (${out_of_reach.map(discovery => discovery.conditions_text).filter(Boolean).join("; ")})`, "location_unlocked");
+        } else {
+            log_message(`You've found everything there is to find at the ${current_location.name}`, "location_unlocked");
+        }
+    }
+}
+
 function visit_current_region() {
     if(regression_state.is_in_limbo || !current_location) {
         return;
@@ -1946,6 +2131,24 @@ function process_rewards({rewards = {}, source_type, source_name, is_first_clear
         update_displayed_atlas();
     }
 
+    if(rewards.chart) {
+        //regions whose secrets are charted (docs/world.md, W2), deep ones left out: exploring finds them for a share of their effort,
+        //in this life and the next ones; knowledge, so given again on load (nothing changes then)
+        rewards.chart.forEach(region_id => {
+            if(!regions[region_id]) {
+                console.warn(`Tried to chart region "${region_id}", but no such region exists!`);
+                return;
+            }
+            const charted = get_region_discoveries(region_id, get_location_region_id, locations).filter(discovery => !discovery.deep && chart_discovery(discovery.id));
+            if(charted.length && inform_overall && !is_from_loading) {
+                log_message(`Your atlas marks ${charted.length} secret${charted.length > 1 ? "s" : ""} of ${translate(regions[region_id].name)}`);
+            }
+        });
+        if(!is_from_loading) {
+            check_charted_progress();
+        }
+    }
+
     if(rewards.memories) {
         //knowledge that survives regression (data/memories.js)
         rewards.memories.forEach(memory_id => {
@@ -2220,6 +2423,11 @@ function can_work(selected_activity) {
     //closed by its display conditions (e.g. during a world event); the ongoing activity is a copy, so its original is looked up
     const original_activity = selected_activity.getAvailabilityComponent ? selected_activity : current_location?.activities?.[selected_activity.id];
     if(original_activity?.getAvailabilityComponent && !original_activity.canBeDisplayed(get_context())) {
+        return false;
+    }
+
+    //exploring: only while there's something left to find here, or a survey of the region to finish (docs/world.md, W2)
+    if(activities[selected_activity.activity_name]?.tags?.exploring && !get_next_discovery_at(current_location?.id) && !has_unfinished_survey(current_location)) {
         return false;
     }
 
@@ -4699,6 +4907,8 @@ function get_contract_description(contract) {
         return `Gather ${contract.count} × ${template.target.item}`;
     } else if(template.kind === "craft") {
         return `Craft ${contract.count} × ${template.target.item}`;
+    } else if(template.kind === "survey") {
+        return `Explore ${translate(regions[template.target.region]?.name)} for ${contract.count} hours`;
     } else {
         return `Deliver ${contract.count} × ${template.target.item}${quality}`;
     }
@@ -5599,6 +5809,7 @@ function leave_limbo() {
                     + "Reach that place in this life to take them back, before they fade", "activity_unlocked");
     }
     check_lingering_souls(); //in case the hero wakes up right where they fell
+    find_charted_discoveries(current_location?.id); //exploration (docs/world.md, W2): waking up at a charted place
     const resonance = regression_state.resonance;
     if(resonance) {
         log_message(`Your past life ${resonance.life} resonates with this one: +${Math.round(resonance.bonus * 100)}% ${resonance.category} skill xp`, "activity_unlocked");
@@ -5800,6 +6011,7 @@ function create_save() {
         save_data.property_upgrades = property_upgrade_state;
         save_data.garden = garden_state;
         save_data.rented_beds = inn_state.rented;
+        save_data.exploration = exploration_state;
         save_data.magic = get_magic_save_data();
         save_data.picked_textlines = Object.keys(picked_textlines);
         save_data.world_events = {
@@ -6190,6 +6402,7 @@ function load(save_data) {
         load_garden_state(save_data.garden);
         //beds rented at inns (missing in older saves: none)
         load_inn_state(save_data.rented_beds);
+        load_exploration_state(save_data.exploration); //older saves: nothing explored yet
         //the awakening and spells (missing in older saves: not awakened); the stat bonuses come with the stat update below
         load_magic_state(save_data.magic);
         //tiers reached before: their unlocks are given again, without their messages and items (same as item count rewards)
@@ -8096,8 +8309,7 @@ function tick_gardens(minutes) {
  * @returns {Function} (conditions) => Boolean, to check a garden's conditions now
  */
 function get_garden_condition_checker() {
-    const context = get_context();
-    return (conditions) => !!process_conditions([conditions || {}], context);
+    return get_conditions_checker();
 }
 
 /**
@@ -8490,6 +8702,10 @@ function update() {
                     add_xp_to_skill({skill: skills["Patience"], xp_to_add: 1});
                 }
 
+                if(activities[current_activity.activity_name].tags?.exploring) {
+                    explore_tick();
+                }
+
                 if(!current_activity.xp_given_per_working_period) {
                     add_xp_to_activity_skills();
                 }
@@ -8712,6 +8928,7 @@ function run() {
     update_displayed_spells();
     grant_regression_achievements();
     grant_bestiary_achievements();
+    check_charted_progress(); //exploration (docs/world.md, W2): for discoveries charted before their region's memory or the achievement existed
     if(regression_state.is_in_limbo) {
         open_limbo();
     }
@@ -9419,7 +9636,7 @@ export {
     kill_target, kill_player,
     process_current_loot, roll_gem_drop,
     socket_gem, fuse_gems, salvage_item, get_socket_obstacle, buy_property_upgrade, plant_seed, harvest_garden_plot, dig_up_garden_plot,
-    get_garden_condition_checker,
+    get_garden_condition_checker, get_exploration_rate, get_next_discovery_at, get_conditions_checker,
     flag_unlock_texts,
     remove_location_from_favourites,
     change_location, change_current_location, update_pathing,

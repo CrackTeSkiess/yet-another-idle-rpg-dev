@@ -125,6 +125,12 @@ const config = {
     //adventurers' guild (data/guilds.js, contracts.js): guild xp for the exam to rank r is guild_rank_base_xp × xp_scaling^(r - 1)
     guild_rank_base_xp: 100,
     guild_registration_fee: 5000, //5 silver (money is in wood coins: 10 per copper, 1000 per silver); free with the memory "Guild exams"
+    //exploration (docs/world.md, W2, exploration.js): effort a minute is 1 × the Exploration skill × Wanderlust (its travel coefficient
+    //inverted) × these when they apply; the dark (a dark place, or the night outside) is lightened by Night vision, up to no penalty at its max level
+    exploration_dark_multiplier: 0.5,
+    exploration_rain_multiplier: 0.8,
+    charted_effort_share: 0.25, //a discovery found in an earlier life (or charted by a book) costs this share of its effort
+    cartographer_discoveries: 15, //discoveries charted for the achievement "Cartographer"
     village_garden_herbalism_level: 20, //a herbalist this skilled gets the Village garden without its reputation (data/garden.js, docs/world.md, W1)
     guard_respect_combat_level: 20, //the village guard's "hi" line, for a fighter this skilled, at Village reputation 50 instead of 200 (W1)
     guild_reinstatement_fee_per_rank: 4000, //a guild reinstates a member who remembers its exams at their highest past rank for this × the rank index (docs/world.md, W1)
@@ -149,7 +155,7 @@ const config = {
     mana_regen_percent: 0.5, //% of the max mana regenerated each minute once awakened
     awakened_mana_regen: 1.3, //flat mana regenerated each minute once awakened (in combat too: about one action a minute)
     meditation_mana_multiplier: 6, //mana regeneration while meditating
-    mana_rich_locations: ["Nearby cave"], //where meditating doubles that again (the wolf rats' magical energy)
+    mana_rich_locations: ["Nearby cave", "Canyon shrine"], //where meditating doubles that again (the wolf rats' magical energy; the shrine found by exploring, docs/world.md W2)
     sleeping_mana_multiplier: 3, //mana regeneration while sleeping
     meditation_mana_regen_per_level: 0.03, //flat mana per minute per level of Meditation, once awakened
     enemy_magic_resistance_share: 0.15, //magic resistance of an enemy without its own value: this share of its defense

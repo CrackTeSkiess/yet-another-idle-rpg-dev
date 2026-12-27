@@ -222,6 +222,19 @@ const achievements = {};
         }
     });
 
+    achievements["Cartographer"] = new Achievement({
+        //for config.cartographer_discoveries discoveries charted, in all lives (docs/world.md, W2; exploration.js)
+        name: "achievement cartographer name",
+        description: "achievement cartographer desc",
+        title: "achievement cartographer title",
+        bonuses: {
+            xp_multipliers: {
+                Exploration: 1.1,
+                Wanderlust: 1.1,
+            }
+        }
+    });
+
     //reputation tiers (data/reputation_tiers.js)
     achievements["Pride of the village"] = new Achievement({
         //for reaching the "Honoured" tier in the village

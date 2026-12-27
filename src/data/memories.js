@@ -45,6 +45,15 @@ memories["The elder's first flock"] = new Memory({
     description: "memory elder flock desc",
 });
 
+//exploration (docs/world.md, W2): every secret of a region charted (data/regions.js, charted_memory)
+[["Charted village", "village"], ["Charted caves", "caves"], ["Charted mountains", "mountains"], ["Charted forest road", "forest road"],
+ ["Charted slums", "slums"], ["Charted Motherwood", "motherwood"]].forEach(([id, key]) => {
+    memories[id] = new Memory({
+        name: `memory charted ${key} name`,
+        description: `memory charted ${key} desc`,
+    });
+});
+
 memories["The boar problem"] = new Memory({
     //from the farm supervisor's "fight" textline; "boars" gives the boar hunt without proving one's strength first
     name: "memory boar problem name",

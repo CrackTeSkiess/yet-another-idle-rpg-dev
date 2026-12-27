@@ -44,6 +44,7 @@ import { property_upgrades } from "./data/property_upgrades.js";
 import { crops, gardens } from "./data/garden.js";
 import { spells, cast_conditions } from "./data/spells.js";
 import { stat_names } from "./misc.js";
+import { exploration_sites, discoveries, discovery_kinds } from "./data/exploration.js";
 
 const trc = 1000000; //time rounding precision
 
@@ -911,7 +912,8 @@ function Verify_Game_Objects() {
             has_issue = true;
         } else {
             //the creatures of its combat zones (challenges and story fights left out) are inside its classes
-            places.filter(location => location.tags["combat_zone"] && !location.is_challenge).forEach(zone => {
+            //(a deep secret found by exploring, docs/world.md W2, is above them on purpose: it's for a later life)
+            places.filter(location => location.tags["combat_zone"] && !location.is_challenge && !location.is_deep_secret).forEach(zone => {
                 const enemy_ids = [...(zone.enemies_list || []), ...(zone.enemy_groups_list || []).flatMap(group => group.enemies)];
                 [...new Set(enemy_ids)].filter(enemy_id => enemy_templates[enemy_id]).forEach(enemy_id => {
                     const monster_class = get_monster_class(enemy_templates[enemy_id].rank);
@@ -930,6 +932,10 @@ function Verify_Game_Objects() {
             console.error(`Region "${key}" lists a non-existent achievement "${achievement_id}"`);
             has_issue = true;
         });
+        if(region.charted_memory && !memories[region.charted_memory]) {
+            console.error(`Region "${key}" has a non-existent charted_memory "${region.charted_memory}"`);
+            has_issue = true;
+        }
         region_results[0]++;
         region_results[1]+=has_issue;
         results[0]++;
@@ -945,6 +951,118 @@ function Verify_Game_Objects() {
         console.log(`Finished verifying regions in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound issue in ${region_results[1]} out of ${region_results[0]}`);
     } else {
         console.log(`Finished verifying ${region_results[0]} regions in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
+    }
+
+    start_time = performance.now();
+    let exploration_results = [0,0];
+    console.log("Began verifying exploration.");
+    {
+        //docs/world.md, W2: the sites are safe places that can be explored, and each discovery gives something real
+        Object.keys(exploration_sites).forEach(location_id => {
+            const location = locations[location_id];
+            if(!location || !location.tags?.["safe_zone"]) {
+                console.error(`Exploration site "${location_id}" isn't an existing safe location`);
+                exploration_results[1]++;
+            } else if(!location.activities?.["exploring"]) {
+                console.error(`Exploration site "${location_id}" has no "exploring" activity`);
+                exploration_results[1]++;
+            }
+        });
+        Object.values(discoveries).forEach(discovery => {
+            let has_issue = false;
+            const where = `Discovery "${discovery.id}" (${discovery.location_id})`;
+            const location = locations[discovery.location_id];
+            if(!discovery.name) {
+                console.error(`${where} has no name`);
+                has_issue = true;
+            }
+            if(!discovery_kinds.includes(discovery.kind)) {
+                console.error(`${where} has an unknown kind "${discovery.kind}" (should be one of ${discovery_kinds.join(", ")})`);
+                has_issue = true;
+            } else if(discovery.kind === "location") {
+                //(whether what a discovery opens starts locked can't be told from a game under way: "Remembered paths" keeps it open)
+                const target = locations[discovery.target];
+                if(!target) {
+                    console.error(`${where} targets a non-existent location "${discovery.target}"`);
+                    has_issue = true;
+                } else if(!location?.connected_locations?.some(connection => connection.location?.id === target.id)) {
+                    console.error(`${where} opens "${discovery.target}", which isn't connected to the site`);
+                    has_issue = true;
+                }
+            } else if(discovery.kind === "resource") {
+                const activity = location?.activities?.[discovery.target];
+                if(!activity) {
+                    console.error(`${where} targets a non-existent activity "${discovery.target}" of its site`);
+                    has_issue = true;
+                } else if(activities[activity.activity_name]?.type !== "GATHERING") {
+                    console.error(`${where} targets "${discovery.target}", which isn't a gathering`);
+                    has_issue = true;
+                }
+            } else if(discovery.kind === "item") {
+                if(!Array.isArray(discovery.target) || !discovery.target.length) {
+                    console.error(`${where} is an item discovery without a list of items`);
+                    has_issue = true;
+                } else {
+                    discovery.target.filter(entry => !item_templates[entry?.item] || !(entry.count >= 1)).forEach(entry => {
+                        console.error(`${where} gives a non-existent item or a bad count: ${JSON.stringify(entry)}`);
+                        has_issue = true;
+                    });
+                }
+            } else if(discovery.kind === "textline") {
+                const dialogue = dialogues[discovery.target?.dialogue];
+                if(!dialogue || !Array.isArray(discovery.target.lines) || !discovery.target.lines.length) {
+                    console.error(`${where} targets a non-existent dialogue "${discovery.target?.dialogue}", or no lines`);
+                    has_issue = true;
+                } else {
+                    discovery.target.lines.forEach(line => {
+                        if(!dialogue.textlines[line]) {
+                            console.error(`${where} targets a non-existent textline "${line}" of "${discovery.target.dialogue}"`);
+                            has_issue = true;
+                        }
+                    });
+                }
+            } else if(discovery.kind === "lore" && !discovery.text) {
+                console.error(`${where} is lore without a text`);
+                has_issue = true;
+            }
+            if(!(Number.isFinite(discovery.effort) && discovery.effort > 0)) {
+                console.error(`${where} has an invalid effort "${discovery.effort}" (minutes, more than 0)`);
+                has_issue = true;
+            }
+            if(discovery.conditions) {
+                if(!discovery.conditions_text) {
+                    console.error(`${where} has conditions but no conditions_text`);
+                    has_issue = true;
+                }
+                verify_time_conditions([discovery.conditions]).forEach(issue => {
+                    console.error(`${where} has ${issue}`);
+                    has_issue = true;
+                });
+            }
+            if(discovery.rewards && Object.keys(discovery.rewards).length && !verify_rewards(discovery.rewards, "discovery", discovery.id)) {
+                has_issue = true;
+            }
+            exploration_results[0]++;
+            exploration_results[1] += has_issue;
+        });
+        [["charted_effort_share", 0, 1], ["exploration_dark_multiplier", 0, 1], ["exploration_rain_multiplier", 0, 1]].forEach(([key, min, max]) => {
+            if(!(config[key] > min && config[key] <= max)) {
+                console.error(`config.${key} should be a number above ${min} and at most ${max}`);
+                exploration_results[1]++;
+            }
+        });
+        if(!(Number.isInteger(config.cartographer_discoveries) && config.cartographer_discoveries >= 1 && config.cartographer_discoveries <= Object.keys(discoveries).length)) {
+            console.error(`config.cartographer_discoveries should be a whole number from 1 to the number of discoveries (${Object.keys(discoveries).length})`);
+            exploration_results[1]++;
+        }
+    }
+    results[0] += exploration_results[0];
+    results[1] += exploration_results[1];
+    end_time = performance.now();
+    if(exploration_results[1] > 0) {
+        console.log(`Finished verifying exploration in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound ${exploration_results[1]} issue(s) in ${exploration_results[0]} discoveries`);
+    } else {
+        console.log(`Finished verifying ${exploration_results[0]} discoveries in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
     }
 
     start_time = performance.now();
@@ -1906,6 +2024,14 @@ function Verify_Game_Objects() {
                     }
                 });
             }
+        } else if(template.kind === "survey") {
+            if(!regions[template.target?.region]) {
+                console.error(`${where} is a survey of a non-existent region "${template.target?.region}"`);
+                has_issue = true;
+            } else if(!Object.keys(exploration_sites).some(location_id => locations[location_id] && get_location_region_id(locations[location_id]) === template.target.region)) {
+                console.error(`${where} is a survey of region "${template.target.region}", which has no place to explore`);
+                has_issue = true;
+            }
         } else if(!item_templates[template.target?.item]) {
             console.error(`${where} targets a non-existent item "${template.target?.item}"`);
             has_issue = true;
@@ -2762,6 +2888,16 @@ function verify_rewards(rewards, source_type, source_key, subsource_key) {
                 } else {
                     rewards_to_process[i][reward_type].filter(memory_id => !memories[memory_id]).forEach(memory_id => {
                         console.error(create_reward_error_message(source_type, source_key, subsource_key) + `non-existent memory '${memory_id}'`);
+                        is_correct = false;
+                    });
+                }
+            } else if(reward_type === "chart") {
+                if(!Array.isArray(rewards_to_process[i][reward_type])) {
+                    console.error(create_reward_error_message(source_type, source_key, subsource_key) + `chart should be an array of region keys`);
+                    is_correct = false;
+                } else {
+                    rewards_to_process[i][reward_type].filter(region_id => !regions[region_id]).forEach(region_id => {
+                        console.error(create_reward_error_message(source_type, source_key, subsource_key) + `non-existent region '${region_id}' to chart`);
                         is_correct = false;
                     });
                 }

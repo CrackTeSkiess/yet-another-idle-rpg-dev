@@ -615,3 +615,96 @@ or two regions, with their creatures, items, events, a guardian and a balance pa
   - an inn: renting, fast travel by region, the save, the end of the rent;
   - both guilds' reinstatement, and the three second ways;
   - a reload, the verifier, and no page error.
+
+## Done (W2)
+
+- **Discoveries** (`src/data/exploration.js`, pure data): `add_site(location_id, [{id, name, kind, target, effort, conditions,
+  conditions_text, deep, text, rewards}])` fills `exploration_sites` (location → `{location_id, discoveries}`) and `discoveries` (id →
+  `Discovery`, ids unique over all sites).
+  - **Deviation:** the plan put `exploration` on the location. The sites are their own registry instead, so that data/exploration.js
+    imports nothing and the existing definitions don't move.
+  - `kind` is one of `discovery_kinds`:
+    - `location`: `target` is a location id, connected to the site, which a find unlocks;
+    - `resource`: `target` is an activity key of the site (a gathering), which a find unlocks;
+    - `item`: `target` is `[{item, count}]`, given at each find (once per life);
+    - `textline`: `target` is `{dialogue, lines}`, unlocked by a find;
+    - `lore`: only its `text`, which the atlas keeps.
+  - `effort` is in minutes of exploring at the base rate. `deep` marks a secret for a later life; books don't chart those.
+- **"Explore the surroundings"** (`activities["exploring"]`, class `Exploring`, a `Training` with `tags.exploring` and the skill
+  "Exploration"): an IIFE at the end of data/locations.js gives each site a `LocationActivity` "exploring" (2 xp a tick).
+  - It's listed in its own "Explore" menu (icon `explore`), with "(x of y found)" and a tooltip (`get_exploration_summary_html()` in
+    display.js): the finds, the time to the next one at the hero's pace, what's beyond reach (each `conditions_text`), the pace and
+    its factors, and what was found. The ongoing activity shows the same (`#exploration_progress_div`). It isn't in "Train".
+  - `can_work()` refuses it when nothing is left to find there (`get_next_discovery_at()`), unless a survey of the region is taken and
+    not done (`has_unfinished_survey()`), so it stops by itself.
+  - **Each minute** (`explore_tick()`, from the activity tick): `report_game_event("survey", {amount: 1/60, region, location_id})`, then
+    `add_exploration_effort()` with `get_exploration_rate().rate`.
+- **The pace** (`get_exploration_rate()` in main.js): the Exploration coefficient (max level 30, ×2.5) × 1 / Wanderlust's travel
+  coefficient (×1.11 at its max) × the dark × the rain.
+  - The dark: a `dark` place, or a `normal` place at night, gives `config.exploration_dark_multiplier` (0.5), lightened up to 1 by
+    Night vision's share of its max level.
+  - **Deviation:** the plan had a light source cancel the dark. There is no light source item, so Night vision does it.
+  - The rain: `config.exploration_rain_multiplier` (0.8) when `is_hero_in_rain()` and the place has no roof.
+- **Order:** the next discovery is the lowest `effort` among those not found whose conditions hold, ties in the order listed
+  (`get_next_discovery()` in exploration.js). Leftover effort carries over to the next find. With nothing left in reach, the effort
+  left over is dropped.
+  - A discovery whose target is already had (a place kept by "Remembered paths", a line or a gathering unlocked another way) is
+    marked found without effort (`is_discovery_already_had()`), and charted.
+  - When the last one in reach is found, the log says whether something lies beyond reach (with its texts) or nothing is left.
+- **On a find** (`give_discovery()`): "Discovered: … (you knew where to look)" when it was charted, then its kind's reward and its
+  `rewards` (`get_discovery_rewards()`), `report_game_event("discover", {discovery_id, kind, deep, location_id, region})`,
+  `check_charted_progress()`, and the atlas is redrawn if it's open.
+- **State** (`src/exploration.js`):
+  - `exploration_state` (`sites: {location → {effort, found}}`, `found_count`, `minutes`) is saved as `exploration`. A regression
+    resets it with the world (it isn't a kept key). `load_exploration_state()` drops sites and discoveries that are gone (older saves:
+    nothing explored).
+  - `regression_state.charted` (discovery id → the life it was first found or charted in) is kept by regressions. A charted
+    discovery costs `config.charted_effort_share` (0.25) of its effort (`get_discovery_cost()`).
+- **Region memories:** a `Region` takes `charted_memory`. Six regions have one ("Charted village", "Charted caves", "Charted
+  mountains", "Charted forest road", "Charted slums", "Charted Motherwood"). `check_charted_progress()` (on a find, on a chart, at
+  startup) gives it once every discovery of the region is charted, deep ones included.
+  - With the memory, arriving at one of the region's sites (`change_location()`, and waking up in `leave_limbo()`) finds its charted
+    discoveries at once, when their conditions hold (`find_charted_discoveries()`). Items come again, since the world is new.
+- **Charting:** the reward `chart: [region_id]` charts the non-deep discoveries of those regions (knowledge, so given again on load
+  without effect). The "Wayfarer's atlas" (a book, 6 h, sold by the antiquarian) charts the Village, the forest road, the slums and
+  the caves.
+- **The atlas** shows "Secrets found: x of y" per visited region, "· n known from other lives" when more are charted than found, and
+  the charted lore in the region's tooltip.
+- **Omen and contracts:**
+  - The omen "Wayfarer" (event `discover`, added to `omen_events`): three discoveries in a life.
+  - The contract kind `survey` (`contract_kinds`): `target.region`, `count` in hours, counted by the minute of exploring in that
+    region (progress rounded to 1e-6, shown in hours with one decimal). Six guild templates, from the Village (F) to the Motherwood
+    (B).
+  - "Cartographer" (an achievement with a title, +10% Exploration and Wanderlust xp): `config.cartographer_discoveries` (15)
+    discoveries charted, in all lives.
+- **The fifteen secrets** (five deep):
+
+  | Site | Discovery | Kind | Effort | Needs |
+  |---|---|---|---|---|
+  | Village | Marks on the old well (the elder's "well" line, a rumour of the caves) | textline | 60 | |
+  | Village | A lost satchel (3 weak healing powders, 15C) | item | 120 | |
+  | Village | **The flooded vault** (a B zone: stone crab, frog, amphisbaena) | location | 240 | Swimming 40 |
+  | Forest road | The hermit's hut (the forest hermit: rumours of the Motherwood and the swamp, moonpetal seeds) | location | 180 | |
+  | Forest road | **The night grove** (moonpetals, more at night) | resource | 300 | Herbalism 40 |
+  | Carya Canyon | The canyon shrine (meditation, mana-rich) | location | 150 | |
+  | Carya Canyon | **The high ledge** (an A zone: gryphon, manticore) | location | 360 | Climbing 45 |
+  | Forest lake | Carvings on the shore | lore | 90 | |
+  | Forest lake | A sunken boat (cloudy gems, 30C) | item | 120 | Swimming 10 |
+  | Nearby cave | A collapsed tunnel (a D–C zone: red ants) | location | 240 | |
+  | Nearby cave | **The echoing chamber** (polished gems) | item | 300 | soul class B |
+  | Mountain camp | An abandoned camp (healing powders, iron ore, 40C) | item | 180 | |
+  | Motherwood | Roots of the Motherwood | lore | 120 | |
+  | Motherwood | **The sealed shrine** (brilliant gems, 3S, a tale) | item | 360 | Strength of mind 30 |
+  | Slums | A forgotten cellar (weak healing powders, 25C) | item | 120 | |
+
+  The deep zones have `is_deep_secret`: the verifier's check of a region's classes skips them, as they're above them on purpose.
+- **Verifier:** the sites are safe places with the "exploring" activity; each discovery has a name, a known kind, an existing target
+  (a location connected to the site, a gathering of the site, items, lines), an effort above 0, valid conditions with a text, and
+  valid rewards; the config values; survey templates name a region with a place to explore; `chart` rewards and `charted_memory`
+  name real regions and memories.
+- **Fixed on the way:** `update_gathering_tooltip()` took the Explore menu's tooltip for a gathering's (same `data-activity` and
+  `job_tooltip`) and threw on every tick, which stopped the game loop. It returns early for an activity without resources now.
+- **Test:** `t_worldB` (scratchpad) checks the data and the verifier, the menu and its tooltip, two finds in order and their rewards,
+  the stop with what's out of reach, the skill, the pace and its factors, the charted cost, the deep vault with Swimming 40, the
+  region memory and its finds on arrival in a new life, the regressed save, the atlas (secrets, lore), the book's chart, the
+  hermit, a survey in a fully found place, the omen and the Cartographer, a reload and the loading of bad data.

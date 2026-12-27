@@ -89,6 +89,9 @@ const regression_state = {
     //visit in all lives gives souls, if it has first_visit_souls; heard of: region_id: life in which an NPC first spoke of it (rewards.rumours)
     visited_regions: {},
     region_rumours: {},
+    //exploration (docs/world.md, W2, exploration.js): discovery_id: life in which it was first found (or charted by a book); a charted
+    //discovery is found for a share of its effort in later lives
+    charted: {},
 };
 
 //wounds belong to the current loop: saved on their own and reset by a regression
@@ -744,7 +747,7 @@ function load_regression_state(saved) {
          loop_history: [], loop_end_counts: {hourglass: 0, death: 0}, best_loop: null, loop_start: null, loop_wounds: 0, memories: {},
          lingering_souls: null, faded_souls: null, omens: null, event_outcomes: {}, changed_fates: 0, limbo_imprints: [],
          nemesis: null, vengeances: 0, resonance: null, resonated_callings: {}, highest_guild_ranks: {},
-         visited_regions: {}, region_rumours: {}}, 
+         visited_regions: {}, region_rumours: {}, charted: {}}, 
         saved || {});
 }
 

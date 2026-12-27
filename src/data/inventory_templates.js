@@ -711,6 +711,7 @@ inventory_templates["Antiquarian"] =
     new TradeItemGroup({
         items: [
             new TradeItem({item_name: "Field guide to lesser beasts", count: [1]}),
+            new TradeItem({item_name: "Wayfarer's atlas", count: [1]}),
         ],
     }),
 ]

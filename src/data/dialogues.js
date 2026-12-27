@@ -433,6 +433,16 @@ const dialogues = {};
                     regression: {memories: {all: ["The elder's first flock"]}},
                 },
             }),
+            "well": new Textline({
+                //opened by exploring the village (the discovery "Marks on the old well", docs/world.md W2): what the marks mean
+                name: "elder well",
+                text: "elder well answ",
+                is_unlocked: false,
+                locks_lines: ["well"],
+                rewards: {
+                    rumours: ["Caves"],
+                },
+            }),
             "about guard": new Textline({
                 name: "elder about guard",
                 text: "elder about guard answ",
@@ -1914,6 +1924,42 @@ const dialogues = {};
         }
     });
 
+
+    dialogues["forest hermit"] = new DialogueComponent({
+        //the hermit of the forest road, whose hut is found by exploring (docs/world.md, W2): talks of the far places, and tells a
+        //herbalist where the night grove is
+        name: "forest hermit",
+        description: "forest hermit description",
+        textlines: {
+            "hello": new Textline({
+                name: "forest hermit hello",
+                text: "forest hermit hello answ",
+                rewards: {
+                    textlines: [{dialogue: "forest hermit", lines: ["world", "herbs"]}],
+                },
+                locks_lines: ["hello"],
+            }),
+            "world": new Textline({
+                name: "forest hermit world",
+                text: "forest hermit world answ",
+                is_unlocked: false,
+                rewards: {
+                    rumours: ["Motherwood", "Swamp"],
+                },
+                locks_lines: ["world"],
+            }),
+            "herbs": new Textline({
+                name: "forest hermit herbs",
+                text: "forest hermit herbs answ",
+                is_unlocked: false,
+                rewards: {
+                    items: [{item: "Moonpetal seeds", count: 2}],
+                    skill_xp: {Herbalism: 300},
+                },
+                locks_lines: ["herbs"],
+            }),
+        },
+    });
 
     dialogues["swampland chief"] = new DialogueComponent({
         //lizard like everyone in triber, aggressive and proud

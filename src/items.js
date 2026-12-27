@@ -1654,6 +1654,21 @@ book_stats["Atlas of markets"] = new BookData({
     },
 });
 
+book_stats["Wayfarer's atlas"] = new BookData({
+    //docs/world.md, W2: charts the secrets of the lands around the village (not the deep ones), so they're found for a share of their
+    //effort, in this life and the next ones (regression_state.charted)
+    required_time: 360,
+    literacy_xp_rate: 3,
+    rewards: {
+        chart: ["Village", "Forest road", "Slums", "Caves"],
+    },
+    bonuses: {
+        xp_multipliers: {
+            Exploration: 1.1,
+        },
+    },
+});
+
 book_stats["Salvager's handbook"] = new BookData({
     required_time: 240,
     literacy_xp_rate: 2,
@@ -1948,6 +1963,13 @@ book_stats["Bestiary of the far wilds"] = new BookData({
         description: "A surgeon-mage's life's work, on closing what should take weeks to heal, and on what it costs",
         value: 50000,
         additional_description: "Teaches the spell Close wound, and Mending xp is 10% higher",
+    });
+    item_templates["Wayfarer's atlas"] = new Book({
+        //sold in the antique store (docs/world.md, W2)
+        name: "Wayfarer's atlas",
+        description: "A traveller's atlas of the lands around the village, its margins full of crosses, arrows and notes in a cramped hand: \"under the hedge\", \"behind the rocks\", \"follow the smoke\"",
+        value: 800,
+        additional_description: "Once read, the secrets of the village, the slums, the caves and the forest road (not the deepest ones) are charted: exploring finds them for a quarter of the effort",
     });
     item_templates["Field guide to lesser beasts"] = new Book({
         //sold in the antique store (docs/bestiary.md, B6)

@@ -304,7 +304,8 @@ function advance_contracts(event, details = {}) {
             return;
         }
         const amount = event === "kill" ? 1 : (details.items ?? details.amount ?? 1);
-        contract.progress = Math.min(contract.count, contract.progress + amount);
+        //rounded, as surveys add 1/60 of an hour each minute
+        contract.progress = Math.min(contract.count, Math.round((contract.progress + amount) * 1e6) / 1e6);
         if(contract.progress >= contract.count) {
             ready.push(contract);
         }

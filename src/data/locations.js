@@ -12,6 +12,7 @@ import { LocationType, SafeLocation, CombatZone, ChallengeZone, LocationCrafting
     LocationHousing, LocationProperty, LocationActivity, LocationGatheringActivity } from "../models/location.js";
 import { config } from "../config.js";
 import { regions, get_location_region_id } from "./regions.js";
+import { exploration_sites } from "./exploration.js";
 const locations = {}; //contains all the created locations
 const location_types = {};
 
@@ -5412,6 +5413,148 @@ You almost muster the courage to venture in, but hesitate at the last moment`],
         }),
     };
 
+})();
+
+//secrets found by exploring (docs/world.md, W2; their discoveries are in data/exploration.js): all start locked, and a discovery
+//unlocks them; the zones that are deep secrets (is_deep_secret) are above their region's classes, for a later life coming back
+(function(){
+    locations["Flooded vault"] = new CombatZone({
+        description: "Under the village well, a vault of old stone, half under water. Whatever the village kept here is long gone, and what came in with the water stayed",
+        enemies_list: ["Stone crab", {enemy: "Frog", weight: 0.6}, {enemy: "Amphisbaena", weight: 0.4}],
+        enemy_count: 40,
+        enemy_group_size: [1,2],
+        is_unlocked: false,
+        enemy_stat_variation: 0.2,
+        name: "Flooded vault",
+        leave_text: "Swim back up the well",
+        types: [{type: "dark", stage: 2, xp_gain: 5}, {type: "narrow", stage: 1, xp_gain: 3}],
+        parent_location: locations["Village"],
+        first_reward: {
+            xp: 8000,
+        },
+        repeatable_reward: {
+            xp: 3000,
+        },
+        is_temperature_static: true,
+        static_temperature: 12,
+        is_under_roof: true,
+    });
+    locations["Flooded vault"].is_deep_secret = true;
+    locations["Village"].connected_locations.push({location: locations["Flooded vault"], custom_text: "Dive down the old well into the [Flooded vault]", travel_time: 20, travel_time_skills: ["Swimming"]});
+
+    locations["Hermit's hut"] = new SafeLocation({
+        connected_locations: [{location: locations["Forest road"], custom_text: "Follow the trail back to the [Forest road]", travel_time: 40}],
+        description: "A hut of logs and moss in a hollow of the forest, with bundles of herbs drying under its eaves. The hermit who lives here has seen more of the world than he lets on",
+        name: "Hermit's hut",
+        region: "Forest road",
+        is_unlocked: false,
+        npcs: ["forestHermit"],
+        getBackgroundNoises: function() {
+            return ["*The fire crackles*", "*Something bubbles in a pot*", "*A woodpecker, somewhere close*"];
+        },
+        is_under_roof: true,
+    });
+    locations["Forest road"].connected_locations.push({location: locations["Hermit's hut"], custom_text: "Follow the trail to the [Hermit's hut]", travel_time: 40});
+
+    locations["Canyon shrine"] = new SafeLocation({
+        connected_locations: [{location: locations["Carya Canyon"], custom_text: "Go back down the steps to the [Carya Canyon]", travel_time: 20}],
+        description: "A small shrine cut into the canyon wall, so old that the face of its statue has worn away. The air hums faintly here, and it's easy to lose yourself in thought",
+        name: "Canyon shrine",
+        region: "Forest road",
+        is_unlocked: false,
+        is_under_roof: true,
+    });
+    locations["Canyon shrine"].activities = {
+        "meditating": new LocationActivity({
+            activity_name: "meditating",
+            starting_text: "Sit before the statue and meditate",
+            skill_xp_per_tick: 2,
+            is_unlocked: true,
+        }),
+    };
+    locations["Carya Canyon"].connected_locations.push({location: locations["Canyon shrine"], custom_text: "Climb the steps to the [Canyon shrine]", travel_time: 20});
+
+    locations["High ledge"] = new CombatZone({
+        description: "A ledge high on the canyon wall, covered in feathers and bones, where the great beasts of the sky make their nests",
+        enemies_list: ["Gryphon", {enemy: "Manticore", weight: 0.6}],
+        enemy_count: 40,
+        enemy_group_size: [1,1],
+        is_unlocked: false,
+        enemy_stat_variation: 0.2,
+        name: "High ledge",
+        leave_text: "Climb back down into the canyon",
+        types: [{type: "open", stage: 2, xp_gain: 7}, {type: "perilous", stage: 1, xp_gain: 4}],
+        parent_location: locations["Carya Canyon"],
+        first_reward: {
+            xp: 18000,
+        },
+        repeatable_reward: {
+            xp: 6000,
+        },
+    });
+    locations["High ledge"].is_deep_secret = true;
+    locations["Carya Canyon"].connected_locations.push({location: locations["High ledge"], custom_text: "Climb up the wall to the [High ledge]", travel_time: 120, travel_time_skills: ["Climbing"]});
+
+    locations["Collapsed tunnel"] = new CombatZone({
+        description: "A tunnel behind a rockfall, warm and dry, where red ants have dug their nest into the walls",
+        enemies_list: ["Red ant swarm", {enemy: "Red ant queen", weight: 0.3}],
+        enemy_count: 40,
+        enemy_group_size: [1,2],
+        is_unlocked: false,
+        enemy_stat_variation: 0.1,
+        name: "Collapsed tunnel",
+        leave_text: "Squeeze back through the rocks",
+        types: [{type: "narrow", stage: 1, xp_gain: 3}, {type: "dark", stage: 1, xp_gain: 3}],
+        parent_location: locations["Nearby cave"],
+        first_reward: {
+            xp: 1500,
+        },
+        repeatable_reward: {
+            xp: 500,
+        },
+        is_temperature_static: true,
+        static_temperature: 22,
+        is_under_roof: true,
+    });
+    locations["Nearby cave"].connected_locations.push({location: locations["Collapsed tunnel"], custom_text: "Squeeze into the [Collapsed tunnel]", travel_time: 30});
+
+    //a gathering of the Forest road, opened by the discovery "The night grove"
+    locations["Forest road"].activities["night grove"] = new LocationGatheringActivity({
+        activity_name: "herbalism",
+        starting_text: "Gather in the night grove",
+        skill_xp_per_tick: 4,
+        is_unlocked: false,
+        gained_resources: {
+            resources: [
+                {name: "Moonpetal", chance: [0.1, 0.4]},
+                {name: "Golmoon leaf", ammount: [[1,2], [2,4]], chance: [0.3, 0.9]},
+                {   //the grove opens at night
+                    name: "Moonpetal", chance: [0.2, 0.6],
+                    conditions: [{hours: {from: 20, to: 4}}],
+                    conditions_text: "only at night",
+                },
+            ],
+            time_period: [120, 30],
+            skill_required: [40, 60],
+        },
+        require_tool: true,
+    });
+})();
+
+//exploration (docs/world.md, W2): every place with discoveries (data/exploration.js) can be explored
+(function(){
+    Object.keys(exploration_sites).forEach(location_id => {
+        if(!locations[location_id]) {
+            return; //reported by the verifier
+        }
+        locations[location_id].activities ||= {};
+        locations[location_id].activities["exploring"] = new LocationActivity({
+            activity_name: "exploring",
+            starting_text: "Explore the surroundings",
+            skill_xp_per_tick: 2,
+            is_unlocked: true,
+        });
+    });
 })();
 
 //setup ids
