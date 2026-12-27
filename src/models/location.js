@@ -14,23 +14,38 @@ import { get_enemy_soul_pressure } from "../regression.js";
 import { Rewards } from "../rewards.js";
 import { is_hero_in_rain } from "../weather.js";
 import { process_conditions } from "../conditions.js";
+import { is_bed_rented } from "../inns.js";
 
 
 availabilities["location"] = {};
 
 class LocationHousing {
     #availability;
+    /**
+     * @param {Object} param0 
+     * @param {Object} [param0.rent] {price, nights}: an inn's bed (docs/world.md, W1), the hero's only while rented (inns.js);
+     *                               its availability is then ignored
+     */
     constructor({
         is_unlocked = true, 
         sleeping_xp_per_tick = 1,
         text_to_sleep = "sleep text generic",
+        rent = null,
     }) {
         this.#availability = new AvailabilityComponent({is_unlocked});
         this.sleeping_xp_per_tick = sleeping_xp_per_tick;
         this.text_to_sleep = text_to_sleep
+        this.rent = rent;
+        this.location_id = null; //set by its SafeLocation
     }
     getAvailabilityComponent() {
         return this.#availability;
+    }
+    isUnlocked() {
+        if(this.rent) {
+            return is_bed_rented(this.location_id);
+        }
+        return this.#availability.getStatus().is_unlocked;
     }
 }
 
@@ -129,6 +144,7 @@ class BaseLocation {
         is_under_roof = false,
         entrance_rewards = {}, //rewards gained on entering it
         start_conditions = {}, //conditions to enter it and see it among the connected locations, e.g. a world event (see conditions.js)
+        region = null, //id of its region of the atlas (data/regions.js); a combat zone or a challenge without one is in its parent location's
     }) {
 
 
@@ -152,6 +168,7 @@ class BaseLocation {
         this.temperature_range_modifier = temperature_range_modifier; //multiplier to how much temperature varies from base; lower value will make both max and min temps closer do base
         this.temperature_modifier = temperature_modifier; //flat modifier to temperature, applied AFTER range modifier
         this.is_under_roof = is_under_roof; //only for weather display
+        this.region = region;
     }
 
     getAvailabilityComponent() {
@@ -219,6 +236,7 @@ class SafeLocation extends BaseLocation {
                 is_under_roof = false,
                 entrance_rewards, //rewards gained on entering it, because why not
                 start_conditions = {}, //e.g. closed while a world event lasts (the Slums during the "Quarantine"); a hero inside can still leave
+                region = null, //id of its region of the atlas (data/regions.js), required
             }) {
         // always a safe zone
 
@@ -226,7 +244,7 @@ class SafeLocation extends BaseLocation {
             name, id, description, getDescription,
             types, light_level, tags, 
             is_temperature_static, static_temperature, reverse_day_night_temperatures, temperature_range_modifier, temperature_modifier, is_under_roof,
-            entrance_rewards, is_unlocked, start_conditions
+            entrance_rewards, is_unlocked, start_conditions, region
         });
 
         this.background_noises = background_noises;
@@ -247,7 +265,10 @@ class SafeLocation extends BaseLocation {
         this.actions = {};
         this.housing = housing;
         if(housing) {
-            availabilities["location"][this.id+":housing"] = this.housing.getAvailabilityComponent();
+            this.housing.location_id = this.id;
+            if(!housing.rent) { //a rented bed is saved with the rents (inns.js)
+                availabilities["location"][this.id+":housing"] = this.housing.getAvailabilityComponent();
+            }
         }
         this.crafting = crafting;
         if(crafting) {
@@ -293,13 +314,14 @@ class CombatZone extends BaseLocation {
                  start_conditions = {}, //e.g. {world_events: {active: "Wolf raid"}} for a zone that is only there during a world event
                  first_clear_soul_multiplier, //souls of the first clear in all loops, × the zone's highest soul value (default: config.soul_first_clear_multiplier)
                  resets_progress_on_leave = false, //true: leaving before the clear starts the zone's groups over (a fight in several phases)
+                 region = null, //its region of the atlas, when it isn't its parent location's
                 }) {
 
         super({
             name, id, description, getDescription,
             types, light_level, tags, 
             is_temperature_static, static_temperature, reverse_day_night_temperatures, temperature_range_modifier, temperature_modifier, is_under_roof,
-            entrance_rewards, is_unlocked, start_conditions
+            entrance_rewards, is_unlocked, start_conditions, region
         });
 
         this.unlock_text = unlock_text;

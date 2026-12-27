@@ -37,7 +37,8 @@ function is_garden_available(location_id, are_conditions_met = () => true) {
     if(locations[location_id].property && !locations[location_id].isUnlocked()) {
         return false;
     }
-    return are_conditions_met(garden.conditions || {});
+    //alternative_conditions: other ways to get it, any of which is enough
+    return are_conditions_met(garden.conditions || {}) || (garden.alternative_conditions || []).some(conditions => are_conditions_met(conditions));
 }
 
 /**

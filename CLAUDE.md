@@ -66,7 +66,7 @@ docs/               design notes (materials.md: materials by monster class and t
                     gameplay improvements; magic.md: the plan of magic, in phases M1 to M8, and what each did (M1 to M6);
                     bestiary.md: the plan of the bestiary: sub-tiers, families, traits, spawn tables, knowledge, 45 new creatures, phases B1 to B7;
                     world.md: the plan of a far larger world: regions and the atlas, exploration, ways of travel, the Undercroft,
-                    other cradles, 14 new regions, phases W1 to W14)
+                    other cradles, 14 new regions, phases W1 to W14, and what W1 did)
 build.js            esbuild bundling + version string rewrite in index.html
 locales/english.js  all translatable text (dialogues, UI, skills, locations, achievements...)
 resources/          fonts, images, HackTimer (keeps timers running in background tabs)
@@ -85,12 +85,13 @@ src/
   contracts.js (contract engine), salvage.js (taking equipment apart), properties.js (home upgrades),
   garden.js (garden plots and crops), magic.js (mana, spells, casting state),
                     enemy_traits.js (traits of creatures), bestiary_knowledge.js (knowledge levels from the kill counts),
-                    enemy_weaknesses.js (weaknesses of families against weapon types and spell elements)
+                    enemy_weaknesses.js (weaknesses of families against weapon types and spell elements),
+                    inns.js (rented beds)
   data/             content definitions and registries: locations, dialogues, skills, npcs,
                     traders, inventory_templates, interactables, achievements, guilds,
                     storage, character, component_references, soul_upgrades, monster_classes,
                     loop_challenges, memories, omens, world_events, gems, contracts,
-                    market_demand, property_upgrades, garden, spells
+                    market_demand, property_upgrades, garden, spells, regions
   models/           classes: Location types, Person/Hero/NPC, Interactable, Skill, Combat,
                     GameAction/DialogueAction, Achievement, StatHaver, TradeItem, Story
   components/       composable parts: availability, dialogue, inventory, equipment,
@@ -583,6 +584,22 @@ src/
   frontier, `learned_at`). Plan of M7 (magic in gathering and crafting) and M8 (the magic dungeon) in `docs/magic.md`.
   The verifier checks spells, rewards, conditions, guilds, the magic config, foci, wands and staffs, station locations, extra materials,
   enemies' `attack_damage_type`, spells' combat modifiers, brands and `skill_stat_multipliers`.
+- **Regions, ways and inns** (`src/data/regions.js`, `src/inns.js`, plan and "Done (W1)" in `docs/world.md`): a `Region` (`id`, `name`,
+  `description`: `region <id> name/desc` texts, `classes: {from, to}`, `hub`, `first_visit_souls`, `achievements`) groups places;
+  every location needs one (`region` on a `BaseLocation`, or the table `existing_region_places` at the end of `data/locations.js`; zones
+  and challenges take their parent's, `get_location_region_id()`), and the verifier checks that its zones' creatures fit its classes.
+  `regression_state.visited_regions` and `region_rumours` (reward `rumours: [region_id]`) are kept by regressions; the first visit in all
+  lives of a region with `first_visit_souls` gives `config.region_first_visit_soul_multiplier` × the soul value of its highest creature
+  (`register_region_visit()`). The journal's "Atlas" tab is `update_displayed_atlas()`; fast travel is grouped by region. A connection
+  takes `travel_cost` (a toll paid on departure along the fastest path, `Pathfinder.get_travel_cost()`, waived by `travel_cost_waived`
+  conditions) and `start_conditions` + `conditions_text` (a closed way is out of the pathfinding, `is_connection_open()`, and greyed;
+  paths are found again before each departure, and on gear changes and level-ups, `refresh_conditional_ways()`). An inn is a
+  `LocationHousing({rent: {price, nights}})`: `rent_bed()`, `inn_state.rented` saved as `rented_beds` (reset by a regression),
+  `tick_rented_beds()` ends rents. **Skips** for a later life: with a guild's `exam_memory`, the condition `guild_reinstatement: {guild:
+  rank}` (the highest rank of a past life, above the current one) shows the receptionist's and the magus's "reinstate" lines, whose
+  reward `guild_reinstatement` gives the skipped exams' `repeatable_reward`s (without rank and memory) for
+  `config.guild_reinstatement_fee_per_rank` × the rank; the Village garden's `alternative_conditions` (Herbalism), the guard's "hi
+  strong" (Combat) and the elder's "amulet remember" (memory "The elder's first flock") get around the Village reputation gates.
 - **Inline HTML handlers**: `index.html` and the generated HTML call functions through `window.*`
   assignments at the bottom of `main.js`. A function used from markup must be exported there.
 - **Save / load** (`create_save` / `load` in `main.js`): JSON in localStorage. The keys are

@@ -131,11 +131,17 @@ class Rewards {
         this.memories = data.memories;
         //[String], memory keys (see data/memories.js); kept through regressions, unlike flags
 
+        this.rumours = data.rumours;
+        //[String], region keys (see data/regions.js) an NPC speaks of: the atlas shows them before the hero has been there (kept through regressions)
+
         this.guilds = data.guilds;
         //[String], guild keys (see data/guilds.js) the hero joins, at the lowest rank
 
         this.guild_rank = data.guild_rank;
         //{ "guild_key": Number } //raises the hero's rank in that guild to this rank index (never lowers it); replayed on load like other unlocks
+
+        this.guild_reinstatement = data.guild_reinstatement;
+        //{ "guild_key": Number } //reinstates the hero at that rank (the highest of a past life) without the exams, giving the exams' rewards on the way
 
         this.guild_xp = data.guild_xp;
         //{ "guild_key": Number } //guild xp gained (see contracts.js); not replayed on load
@@ -205,8 +211,8 @@ const reward_keys = [
     "actions", "activities", "crafting", "dialogues", "flags", "global_activities",
     "housing", "items", "locations", "locks", "messages", "money", "move_to", "npcs",
     "quest_progress", "quests", "recipes", "reputation", "skill_xp", "skills", "stances",
-    "textlines", "traders", "xp", "active_effects", "progress_timer", "achievements", "memories",
-    "guilds", "guild_rank", "guild_xp", "blessing", "awaken", "spells",
+    "textlines", "traders", "xp", "active_effects", "progress_timer", "achievements", "memories", "rumours",
+    "guilds", "guild_rank", "guild_reinstatement", "guild_xp", "blessing", "awaken", "spells",
 ];
 const special_keys = ["required_clear_count", "chance"];
 const lock_keys = ["actions", "locations", "npcs", "quests", "textlines"];

@@ -39,6 +39,12 @@ memories["Guard's drills"] = new Memory({
     description: "memory guard drills desc",
 });
 
+memories["The elder's first flock"] = new Memory({
+    //from the village elder's "amulet" textline; "amulet remember" lets the hero ask for the horn long before the village trusts them that much
+    name: "memory elder flock name",
+    description: "memory elder flock desc",
+});
+
 memories["The boar problem"] = new Memory({
     //from the farm supervisor's "fight" textline; "boars" gives the boar hunt without proving one's strength first
     name: "memory boar problem name",

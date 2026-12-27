@@ -131,6 +131,11 @@
             "guild_key": Number
         }
 
+        guild_reinstatement: { //the guild can reinstate the hero at that rank, the highest of a past life, without the exams (docs/world.md, W1):
+                               //a member below it, who remembers the guild's exam_memory (see get_guild_reinstatement_rank() in main.js)
+            "guild_key": Number
+        }
+
         regression: { //the hero's past lives (see regression.js); every given part has to match
             loops: { //loops lived through, i.e. regressions so far
                 at_least: Number,
@@ -176,7 +181,7 @@ const condition_keys = [
     "money", "stats", "skills", "hero_level", "items_by_id", "items_by_tag", "items_by_material_type", "tools_by_slot",
     "location_clears", "quests_completed", "quests_not_completed", "season", "moon_phase", "day_of_week", "hours", "weather",
     "flags", "relative_height", "universal_height", "race", "not_race", "race_type", "effect_groups", "reputation",
-    "guild_ranks", "guild_exam", "regression", "world_events", "magic",
+    "guild_ranks", "guild_exam", "guild_reinstatement", "regression", "world_events", "magic",
 ];
 
 /**
@@ -523,6 +528,15 @@ const process_conditions = (conditions, context) => {
         //the hero can take the exam to that rank (context.guild_exams: guild id -> rank of the exam the hero can take, see contracts.js)
         Object.keys(conditions[0].guild_exam).forEach(guild => {
             if(context.guild_exams?.[guild] !== conditions[0].guild_exam[guild]) {
+                met = 0;
+            }
+        });
+    }
+
+    if(conditions[0].guild_reinstatement) {
+        //context.guild_reinstatements: guild id -> rank the guild can reinstate the hero at (main.js)
+        Object.keys(conditions[0].guild_reinstatement).forEach(guild => {
+            if(context.guild_reinstatements?.[guild] !== conditions[0].guild_reinstatement[guild]) {
                 met = 0;
             }
         });

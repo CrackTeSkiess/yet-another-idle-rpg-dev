@@ -545,3 +545,73 @@ Past the Hollow of ages, where time has come apart.
 
 W1 to W4 are the engine, and give the existing world its regions, secrets, travel and the dungeon. Each later phase is one
 or two regions, with their creatures, items, events, a guardian and a balance pass. M7 (`docs/magic.md`) can go in any time.
+
+## Done (W1)
+
+- **Regions** (`src/data/regions.js`): `new Region({id, name, description, classes: {from, to}, hub, first_visit_souls,
+  achievements})` in the registry `regions` (ids from the keys, names and descriptions as `region <id> name/desc` texts). The eleven
+  regions of the existing world are the Village (F–D), the caves (F–B), the mountains (E–S), the forest road (F–B), the Town (D–C),
+  the slums (F–D), the river (C–B), the swamp (A), the Motherwood (D–S), Starfall crater (A–S) and the Hollow of ages (S).
+  - A `BaseLocation` takes `region`. The existing places get theirs from a table at the end of `data/locations.js`
+    (`existing_region_places`), so no definition moved. `get_location_region_id(location)` follows the parent of a combat zone or a
+    challenge, and `get_region_locations(region_id)` lists a region's places.
+  - **Deviation:** `climate`, `reputation_region` and `memory` wait for the regions that need them (W5 on). `first_visit_souls` is
+    new. With it, the first visit of the region in all lives gives `config.region_first_visit_soul_multiplier` (50) × the soul value
+    of the region's highest zone creature × the soul gain multiplier (`register_region_visit()` in regression.js). No existing region
+    has it, so the existing world gives nothing more.
+  - `regression_state.visited_regions` (region → life of the first visit) and `region_rumours` (region → life) are kept by
+    regressions. Older saves start with the regions they stand in.
+- **Region changes:** `change_location()` logs `[ The caves ]` before `[ Entering … ]` when the region changes, and
+  `visit_current_region()` records the visit (not in the limbo).
+- **Rumours:** the reward `rumours: [region_id]` puts a region in the atlas as "heard of, never visited". No NPC gives one yet (W5
+  on); the verifier checks the ids.
+- **The atlas** (journal, "Atlas" tab, `update_displayed_atlas()`): the regions known, which are the current one, the visited ones,
+  the rumoured ones and those with a place the hero can reach (`get_reachable_location_ids()`, so places unlocked from the start but
+  out of reach don't count). Each shows:
+  - its classes;
+  - the places found out of all of its places (challenges left out);
+  - the travel time to its hub ("you are here", "no known way from here");
+  - the feats among its `achievements`;
+  - the description in a tooltip.
+
+  The header counts the regions known. It is redrawn on a new visit, and on each region change while it's open.
+- **Ways between places:**
+  - A connection takes `travel_cost` (money, paid on departure for every toll on the fastest path, `Pathfinder.get_travel_cost()`;
+    `travel_cost_waived` conditions skip it) and `start_conditions` with `conditions_text`.
+  - A closed way is left out of the pathfinding (`is_connection_open()` in pathfinding.js), and shows greyed with "block" and its
+    text. Taking it anyway (a stale button) is refused unless another way is open.
+  - When some way has conditions, the paths are found again before each departure. Equipping, taking off and a skill level-up redraw
+    the location when one of its ways has conditions (`refresh_conditional_ways()`).
+  - Without the money for the toll, the hero stays ("You can't pay the toll of …"). The travel list shows ", toll 3C". No existing
+    way has a toll or conditions yet: the new regions bring them.
+- **Inns:**
+  - `new LocationHousing({rent: {price, nights}})`. Its `isUnlocked()` reads `is_bed_rented()` (`src/inns.js`, `inn_state.rented`:
+    location → end in world minutes, saved as `rented_beds`, reset by a regression with the world).
+  - "Rent a bed for N nights" / "Stay N more nights for … (time left)" calls `rent_bed()`. It adds the nights to what's left and
+    makes the bed a fast travel target (`unlocked_beds`). An inn has no personal chest.
+  - `tick_rented_beds()` ends the rents that ran out. It takes the bed off the fast travel targets, wakes a hero asleep there and
+    redraws the place.
+  - The verifier checks the price and nights, and that a property isn't an inn. No existing place is an inn yet.
+- **Fast travel** lists each target once, the current region's first, then in the order of `regions`, with a header per region when
+  there are several.
+- **Skips:**
+  - **Guild reinstatement.** With a guild's `exam_memory` remembered and the hero a member below the highest rank of a past life,
+    the condition `guild_reinstatement: {guild: rank}` holds (`context.guild_reinstatements`, `get_guild_reinstatement_rank()`).
+    - The receptionist ("reinstate E" … "reinstate X") and the magus ("reinstate Apprentice" … "reinstate Archmagus") offer it for
+      `config.guild_reinstatement_fee_per_rank` (4S) × the rank: 4S for E, 16S for B, 24S for X.
+    - The reward `guild_reinstatement: {guild: rank}` (`reinstate_guild_rank()`) gives the other `repeatable_reward`s of the exams
+      skipped, in order (the guild's bed, the hunter's notes, the Mages' workshop, recipes, achievements), then raises the rank.
+    - The exams' `first_reward` (xp) isn't given: it comes from fighting.
+  - **The Village reputation gates:**
+    - The Village garden takes `alternative_conditions` (any is enough, `is_garden_available()`): Herbalism
+      `config.village_garden_herbalism_level` (20).
+    - The guard's "hi" (Village 200) has a second line, "hi strong", at Village 50 with Combat `config.guard_respect_combat_level`
+      (20).
+    - The elder's "amulet" (Village 400) gives the memory "The elder's first flock". In a later life, "amulet remember" gets the
+      horn at Village 100. Each line locks the other.
+- **Test:** `t_worldA` (scratchpad) checks:
+  - the regions, the atlas, first visits and rumours;
+  - a toll and a closed way, which opens with the skill;
+  - an inn: renting, fast travel by region, the save, the end of the rent;
+  - both guilds' reinstatement, and the three second ways;
+  - a reload, the verifier, and no page error.

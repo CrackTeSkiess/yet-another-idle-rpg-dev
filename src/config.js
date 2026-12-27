@@ -51,6 +51,7 @@ const config = {
     soul_first_kill_multiplier: 5, //bonus for the first kill of an enemy type ever, as a multiplier of its soul value
     soul_first_clear_multiplier: 20, //bonus for the first clear of a combat zone ever (story fights included), as a multiplier of the highest soul value among its enemies
     guardian_soul_multiplier: 100, //the same for zone guardians (classes C to S, data/locations.js), whose zones set it as their first_clear_soul_multiplier
+    region_first_visit_soul_multiplier: 50, //the first visit of a region of the atlas in all lives (data/regions.js, regions with first_visit_souls), as a multiplier of the highest soul value among its creatures
     bestiarist_studied_kinds: 50, //kinds of creatures studied (50 kills each, bestiary_knowledge.js) for the achievement "Bestiarist"
     bestiary_min_per_class: 10, //the verifier wants at least this many farmable bestiary creatures in each monster class (docs/bestiary.md)
     weakness_damage_multiplier: 1.25, //the hero's hits of a kind a creature is weak to (enemy_weaknesses.js, docs/bestiary.md B7)
@@ -124,6 +125,9 @@ const config = {
     //adventurers' guild (data/guilds.js, contracts.js): guild xp for the exam to rank r is guild_rank_base_xp × xp_scaling^(r - 1)
     guild_rank_base_xp: 100,
     guild_registration_fee: 5000, //5 silver (money is in wood coins: 10 per copper, 1000 per silver); free with the memory "Guild exams"
+    village_garden_herbalism_level: 20, //a herbalist this skilled gets the Village garden without its reputation (data/garden.js, docs/world.md, W1)
+    guard_respect_combat_level: 20, //the village guard's "hi" line, for a fighter this skilled, at Village reputation 50 instead of 200 (W1)
+    guild_reinstatement_fee_per_rank: 4000, //a guild reinstates a member who remembers its exams at their highest past rank for this × the rank index (docs/world.md, W1)
     guild_registration_level: 5,
     guild_contract_slots: 3, //contracts held at once, +1 for each of the guild's contract_slot_ranks reached
     guild_board_offers: 4, //offers on the guild's board, +1 per rank

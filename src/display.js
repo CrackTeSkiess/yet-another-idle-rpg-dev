@@ -28,9 +28,12 @@ import { guilds, get_guild_xp_for_rank, get_guild_rank_name } from "./data/guild
 import { activities } from "./activities.js";
 import { format_time, current_game_time, seasons, night_time } from "./game_time.js";
 import { book_stats, item_templates, Weapon, Armor, Shield, rarity_multipliers, getItemRarity, getItemFromKey, item_log, get_book_effect, is_book_read } from "./items.js";
-import { favourite_locations, location_types, locations, get_properties_for_sale, get_property_price } from "./data/locations.js";
+import { favourite_locations, location_types, locations, get_properties_for_sale, get_property_price, get_region_locations } from "./data/locations.js";
+import { regions, get_location_region_id } from "./data/regions.js";
 import { get_reputation_tier } from "./data/reputation_tiers.js";
 import { get_location_type_penalty } from "./models/location.js";
+import { is_connection_open, get_connection_toll } from "./pathfinding.js";
+import { get_rent_minutes_left } from "./inns.js";
 import { enemy_killcount, enemy_templates, enemy_families } from "./enemies.js";
 import { enemy_traits } from "./enemy_traits.js";
 import { knowledge_levels, get_knowledge_level, is_known_at_least, get_next_knowledge_level, get_weakness_knowledge, is_family_weakness_known } from "./bestiary_knowledge.js";
@@ -2506,9 +2509,28 @@ function update_displayed_normal_location(location) {
         open_storage_div.setAttribute('onclick', 'openStorage()');
 
         location_choice_divs["sleeping"] = start_sleeping_div;
-        location_choice_divs["storage"] = open_storage_div;
+        if(!location.housing.rent) { //a rented room at an inn doesn't hold the personal chest
+            location_choice_divs["storage"] = open_storage_div;
+        }
         //action_div.appendChild(start_sleeping_div);
         //action_div.appendChild(open_storage_div);
+    }
+
+    //an inn's bed is rented for some nights (docs/world.md, W1; inns.js)
+    if(location.housing?.rent) {
+        const rent_div = document.createElement("div");
+        const {price, nights} = location.housing.rent;
+        const minutes_left = get_rent_minutes_left(location.id);
+        rent_div.id = "rent_bed_div";
+        rent_div.classList.add("location_choices", "choice_rent");
+        if(minutes_left > 0) {
+            insert_HTML(rent_div, `<i class="material-icons">hotel</i> Stay ${nights} more night${nights > 1 ? "s" : ""} for ${format_money(price)} `
+                                + `<span class="rent_time_left">(${format_time({time: {minutes: minutes_left}})} left)</span>`);
+        } else {
+            insert_HTML(rent_div, `<i class="material-icons">hotel</i> Rent a bed for ${nights} night${nights > 1 ? "s" : ""}, ${format_money(price)}`);
+        }
+        rent_div.setAttribute("onclick", "rent_bed()");
+        location_choice_divs["rent"] = rent_div;
     }
 
     ///////////////////////////////////////////////
@@ -2891,6 +2913,64 @@ function update_displayed_contracts() {
 /**
  * fills the journal's guild tab: rank and guild xp in each guild the hero belongs to, and all the contracts taken
  */
+/**
+ * the atlas (docs/world.md, W1): the regions the hero has been to, in this life or an earlier one, or heard of
+ */
+function update_displayed_atlas() {
+    const list = document.getElementById("atlas_list");
+    if(!list) {
+        return;
+    }
+    clear_HTML_content(list);
+
+    const here = current_location ? get_location_region_id(current_location) : null;
+    //places found: those linked to where the hero is through open places (many places are unlocked from the start, but out of reach)
+    const reachable = get_reachable_location_ids();
+    const shown = Object.values(regions).filter(region => region.id === here
+                                                      || regression_state.visited_regions?.[region.id] !== undefined
+                                                      || regression_state.region_rumours?.[region.id] !== undefined
+                                                      || get_region_locations(region.id).some(location => !location.is_challenge && reachable.has(location.id)));
+    const known_count = Object.keys(regions).length;
+    insert_HTML(list, `<div class="atlas_header">${shown.length} of ${known_count} regions known</div>`);
+
+    shown.forEach(region => {
+        const places = get_region_locations(region.id).filter(location => !location.is_challenge);
+        const found = places.filter(location => reachable.has(location.id)).length;
+        const is_visited = region.id === here || regression_state.visited_regions?.[region.id] !== undefined || found > 0;
+        const classes = region.classes.from === region.classes.to ? region.classes.from : `${region.classes.from}–${region.classes.to}`;
+
+        const entry = document.createElement("div");
+        entry.classList.add("atlas_entry");
+        if(region.id === here) {
+            entry.classList.add("atlas_current");
+        }
+        entry.setAttribute("data-region", region.id);
+
+        let html = `<div class="atlas_entry_header"><span class="atlas_region_name">${translate(region.name)}</span>`
+                 + `<span class="atlas_region_classes">class ${classes}</span></div>`;
+        if(is_visited) {
+            let way;
+            if(region.id === here) {
+                way = "you are here";
+            } else if(Number.isFinite(travel_times[current_location?.id]?.[region.hub])) {
+                way = `${format_time({time: {minutes: travel_times[current_location.id][region.hub]}})} to ${locations[region.hub]?.name || region.hub}`;
+            } else {
+                way = "no known way from here";
+            }
+            html += `<div class="atlas_region_details">Places found: ${found} of ${places.length} · ${way}</div>`;
+        } else {
+            html += `<div class="atlas_region_details">Heard of, never visited</div>`;
+        }
+        if(region.achievements?.length) {
+            const earned = region.achievements.filter(achievement_id => achievements[achievement_id]?.isFinished()).length;
+            html += `<div class="atlas_region_details">Feats: ${earned} of ${region.achievements.length}</div>`;
+        }
+        html += `<div class="atlas_tooltip job_tooltip">${translate(region.description)}</div>`;
+        insert_HTML(entry, html);
+        list.appendChild(entry);
+    });
+}
+
 function update_displayed_guilds() {
     const header = document.getElementById("guild_header");
     const list = document.getElementById("guild_list");
@@ -3233,8 +3313,21 @@ function create_location_choices({location, category, is_combat = false}) {
 
                 const action = document.createElement("div");
                 let action_html_content = "";
+
+                //a way whose conditions fail is shown greyed, with what it needs (docs/world.md, W1)
+                const connection = location.connected_locations[i];
+                if(!is_connection_open(connection)) {
+                    action.classList.add("travel_normal", "travel_closed", "location_choice");
+                    const text = "custom_text" in connection ? connection.custom_text : `Go to [${connection.location.name}]`;
+                    insert_HTML(action, `<div class='location_choice_icon_box'><i class="material-icons location_choice_icon">block</i></div> ${text}`
+                                      + (connection.conditions_text ? ` <span class="travel_conditions_text">(${connection.conditions_text})</span>` : ""));
+                    choice_list.push(action);
+                    continue;
+                }
+                const toll = get_connection_toll(connection);
                 
-                const travel_time = format_time({time: {minutes: travel_times[location.id][location.connected_locations[i].location.id]}});
+                const travel_time = format_time({time: {minutes: travel_times[location.id][location.connected_locations[i].location.id]}})
+                                  + (toll > 0 ? `, toll ${format_money(toll)}` : "");
 
                 if(location.connected_locations[i].location.tags.safe_zone) {// check again if connected location is normal or combat
                     action.classList.add("travel_normal");
@@ -3387,6 +3480,7 @@ function create_fast_travel_choices() {
     if(last_combat_location && !available_fast_travel.includes(last_combat_location)) {
         available_fast_travel.push(last_combat_location);
     }
+    available_fast_travel = [...new Set(available_fast_travel)]; //a favourite can also be a rented bed
 
     available_fast_travel = available_fast_travel.sort((a,b) => {
         if(locations[a].housing?.isUnlocked() && !locations[b].housing?.isUnlocked()) {
@@ -3404,9 +3498,31 @@ function create_fast_travel_choices() {
         }
     });
 
+    //grouped by region of the atlas (docs/world.md, W1): the hero's own first, then in the atlas's order
+    const region_order = Object.keys(regions);
+    const here = get_location_region_id(current_location);
+    const get_region_rank = (location_id) => {
+        const region_id = get_location_region_id(locations[location_id]);
+        return region_id === here ? -1 : (region_order.includes(region_id) ? region_order.indexOf(region_id) : region_order.length);
+    };
+    available_fast_travel = available_fast_travel.filter(location_id => is_fast_travel_target(location_id))
+                                                 .sort((a,b) => get_region_rank(a) - get_region_rank(b));
+    const shown_regions = new Set(available_fast_travel.map(location_id => get_location_region_id(locations[location_id])));
+    let last_region;
+
     for(let i = 0; i < available_fast_travel.length; i++) { 
         if(!is_fast_travel_target(available_fast_travel[i])) { //skip if not unlocked, finished, unreachable, or the current location
             continue;
+        }
+
+        const region_id = get_location_region_id(locations[available_fast_travel[i]]);
+        if(shown_regions.size > 1 && region_id !== last_region) {
+            const header = document.createElement("div");
+            header.classList.add("fast_travel_region_header");
+            header.setAttribute("data-region", region_id || "");
+            header.textContent = regions[region_id] ? translate(regions[region_id].name) : "Elsewhere";
+            choice_list.push(header);
+            last_region = region_id;
         }
 
         const action = document.createElement("div");
@@ -8737,6 +8853,7 @@ export {
     update_export_button_tooltip,
     update_displayed_reputation,
     update_displayed_guilds,
+    update_displayed_atlas,
     update_displayed_contracts,
     hide_loading_screen, set_loading_screen_versions, set_loading_screen_errors_warning, 
     set_loading_screen_progress, hide_loading_text, show_play_button, set_loading_screen_warnings_warning, set_play_button_text,

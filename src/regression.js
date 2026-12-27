@@ -85,6 +85,10 @@ const regression_state = {
     resonance: null,
     resonated_callings: {}, //category: times a past life with that calling was resonated with
     highest_guild_ranks: {}, //guild_id: highest rank index reached in any loop (with the memory "Guild exams", lower exams are skipped)
+    //regions of the atlas (data/regions.js, docs/world.md, W1): region_id: life in which the hero first set foot there; a region's first
+    //visit in all lives gives souls, if it has first_visit_souls; heard of: region_id: life in which an NPC first spoke of it (rewards.rumours)
+    visited_regions: {},
+    region_rumours: {},
 };
 
 //wounds belong to the current loop: saved on their own and reset by a regression
@@ -739,7 +743,8 @@ function load_regression_state(saved) {
          highest_character_level: 0, cleared_zones: {}, active_challenges: [], challenge_records: {},
          loop_history: [], loop_end_counts: {hourglass: 0, death: 0}, best_loop: null, loop_start: null, loop_wounds: 0, memories: {},
          lingering_souls: null, faded_souls: null, omens: null, event_outcomes: {}, changed_fates: 0, limbo_imprints: [],
-         nemesis: null, vengeances: 0, resonance: null, resonated_callings: {}, highest_guild_ranks: {}}, 
+         nemesis: null, vengeances: 0, resonance: null, resonated_callings: {}, highest_guild_ranks: {},
+         visited_regions: {}, region_rumours: {}}, 
         saved || {});
 }
 
@@ -778,6 +783,37 @@ function register_zone_clear(zone_id, soul_value, multiplier) {
     const souls = (multiplier ?? config.soul_first_clear_multiplier) * (soul_value || 0) * get_soul_gain_multiplier();
     regression_state.loop_souls += souls;
     return souls;
+}
+
+/**
+ * records the hero's first visit of a region of the atlas, in all lives
+ * @param {String} region_id 
+ * @param {Number} soul_value highest soul value among the creatures of the region, for a region whose first visit gives souls (else 0)
+ * @returns {Number|null} souls given (0 if none), or null if the region was visited before
+ */
+function register_region_visit(region_id, soul_value) {
+    regression_state.visited_regions ||= {};
+    if(regression_state.visited_regions[region_id] !== undefined) {
+        return null;
+    }
+    regression_state.visited_regions[region_id] = regression_state.loop_count + 1;
+    const souls = config.region_first_visit_soul_multiplier * (soul_value || 0) * get_soul_gain_multiplier();
+    regression_state.loop_souls += souls;
+    return souls;
+}
+
+/**
+ * an NPC spoke of a region (rewards.rumours): the atlas shows it before the hero has been there
+ * @param {String} region_id 
+ * @returns {Boolean} true if it wasn't known before
+ */
+function add_region_rumour(region_id) {
+    regression_state.region_rumours ||= {};
+    if(regression_state.region_rumours[region_id] !== undefined) {
+        return false;
+    }
+    regression_state.region_rumours[region_id] = regression_state.loop_count + 1;
+    return true;
 }
 
 /**
@@ -1179,7 +1215,7 @@ export {
     get_souls_for_kill, add_loop_souls, get_soul_gain_multiplier,
     get_upgrade_level, get_upgrade_cost, buy_upgrade, get_upgrade_bonuses, get_kept_material,
     get_hero_soul_class, get_upgrade_max_level, get_upgrade_unlock_class,
-    close_loop, load_regression_state, build_regressed_save, record_character_level, record_guild_rank, register_zone_clear, get_max_wounds,
+    close_loop, load_regression_state, build_regressed_save, record_character_level, record_guild_rank, register_zone_clear, register_region_visit, add_region_rumour, get_max_wounds,
     wound_state, add_wound, heal_wounds, is_next_defeat_deadly, add_sleep_time, reset_sleep_streak,
     get_anchor_cost, set_anchor, release_anchor, get_anchor_slots, get_all_anchors, get_anchor_to_replace, release_spare_anchor, choose_destination,
     get_active_challenges, has_challenge_rule, get_forbidden_slots, get_challenge_soul_multiplier, get_challenge_mastery_count,

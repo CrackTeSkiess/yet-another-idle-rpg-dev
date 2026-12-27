@@ -11,6 +11,7 @@ import { get_property_discount } from "./reputation_tiers.js";
 import { LocationType, SafeLocation, CombatZone, ChallengeZone, LocationCrafting, 
     LocationHousing, LocationProperty, LocationActivity, LocationGatheringActivity } from "../models/location.js";
 import { config } from "../config.js";
+import { regions, get_location_region_id } from "./regions.js";
 const locations = {}; //contains all the created locations
 const location_types = {};
 
@@ -5468,4 +5469,37 @@ function get_location_region(location) {
     return undefined;
 }
 
-export { locations, location_types, favourite_locations, get_properties_for_sale, get_property_price, get_location_region, get_mages_workshop_tier };
+//regions of the atlas (docs/world.md, W1) of the places that were there before them; a place added later names its region in its
+//constructor; combat zones and challenges are in the region of their parent location (get_location_region_id() in data/regions.js)
+const existing_region_places = {
+    "Village": ["Village", "Shack", "Eastern mill"],
+    "Caves": ["Nearby cave", "Mysterious depths"],
+    "Mountains": ["Mountain path", "Small flat area in mountains", "Mountain camp"],
+    "Forest road": ["Forest road", "Carya Canyon", "Forest lake"],
+    "Town": ["Town outskirts", "Town farms", "Town square", "Gallows", "Cat cafe", "Nekomimi cafe", "Antique store", "Adventurers' guild",
+             "Mages guild", "Mages' workshop", "Temple district", "Temple", "Artisans' quarter", "Dungeon entrance", "Townhouse", "Townhouse workshop"],
+    "Slums": ["Slums", "Slum hovel"],
+    "River": ["Downstream from the village", "Riverbank", "Further downstream", "Lake beach", "Waterfall basin"],
+    "Swamp": ["Swampland fields", "Swampland tribe", "Longhouse"],
+    "Motherwood": ["Motherwood", "Overgrown workshop"],
+    "Starfall crater": ["Starfall crater"],
+    "Hollow of ages": ["Hollow of ages", "Timeless forge"],
+};
+Object.keys(existing_region_places).forEach(region_id => {
+    existing_region_places[region_id].forEach(location_id => {
+        if(locations[location_id] && !locations[location_id].region) {
+            locations[location_id].region = region_id;
+        }
+    });
+});
+
+/**
+ * @param {String} region_id 
+ * @returns {Array} the locations of a region of the atlas, combat zones and challenges included
+ */
+function get_region_locations(region_id) {
+    return Object.values(locations).filter(location => get_location_region_id(location) === region_id);
+}
+
+export { locations, location_types, favourite_locations, get_properties_for_sale, get_property_price, get_location_region, get_mages_workshop_tier,
+         get_region_locations };

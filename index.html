@@ -410,6 +410,7 @@
                         <div id = "journal_show_quests" class = "journal_control_button active_selection_button notificationable" onclick = "showQuests()"> Quests </div>
                         <div id = "journal_show_bestiary" class = "journal_control_button" onclick = "showBestiary()"> Bestiary </div>
                         <div id = "journal_show_guild" class = "journal_control_button" onclick = "showGuild()"> Guild </div>
+                        <div id = "journal_show_atlas" class = "journal_control_button" onclick = "showAtlas()"> Atlas </div>
                         <div id = "journal_show_books" class = "journal_control_button" onclick = "showReadBooks()"> Anthology </div>
                         <div id = "journal_show_achievements" class = "journal_control_button hidden" onclick = "showAchievements()" data-notificationable_button> Achievements </div>
                         <div id = "journal_show_data" class = "journal_control_button" onclick = "showData()"> Data </div>
@@ -453,6 +454,11 @@
 
                             </div>
                             <div id = "guild_list">
+
+                            </div>
+                        </div>
+                        <div id = "atlas_box_div">
+                            <div id = "atlas_list">
 
                             </div>
                         </div>
@@ -959,6 +965,10 @@
             }
             function showGuild() {
                 changeTab(document.getElementById("guild_box_div"));
+            }
+            function showAtlas() {
+                window.update_displayed_atlas?.();
+                changeTab(document.getElementById("atlas_box_div"));
             }
             function showAchievements() {
                 changeTab(document.getElementById("achievement_box_div"));

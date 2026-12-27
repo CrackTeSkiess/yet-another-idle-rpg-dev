@@ -2716,16 +2716,16 @@ i {
 				height: 255px;
 			}
 
-			#data_box_div, #books_box_div, #bestiary_box_div, #quests_box_div, #item_box_div, #achievement_box_div, #guild_box_div {
+			#data_box_div, #books_box_div, #bestiary_box_div, #quests_box_div, #item_box_div, #achievement_box_div, #guild_box_div, #atlas_box_div {
 				width: 100%;
 				overflow-y: scroll;
 			}
 
-			#data_box_div, #books_box_div, #bestiary_box_div, #item_box_div, #achievement_box_div, #guild_box_div {
+			#data_box_div, #books_box_div, #bestiary_box_div, #item_box_div, #achievement_box_div, #guild_box_div, #atlas_box_div {
 				height: 284px;
 			}
 
-			#data_box_div, #books_box_div, #bestiary_box_div, #item_box_div, #achievement_box_div, #guild_box_div {
+			#data_box_div, #books_box_div, #bestiary_box_div, #item_box_div, #achievement_box_div, #guild_box_div, #atlas_box_div {
 				display: none;
 			}
 
@@ -3985,4 +3985,58 @@ i {
 }
 .spell_modifier_active {
 	color: #8cf;
+}
+
+/* ways closed by their conditions (docs/world.md, W1) */
+.travel_closed {
+	color: gray;
+	cursor: not-allowed;
+}
+.travel_conditions_text {
+	font-size: 0.9em;
+	font-style: italic;
+}
+
+/* the atlas (docs/world.md, W1) */
+.atlas_header {
+	font-size: 0.9em;
+	padding: 2px 5px;
+	color: lightgray;
+}
+.atlas_entry {
+	position: relative;
+	border-bottom: 1px solid #555;
+	padding: 3px 5px;
+}
+.atlas_current {
+	background-color: rgba(255, 255, 255, 0.07);
+}
+.atlas_entry_header {
+	display: flex;
+	justify-content: space-between;
+}
+.atlas_region_name {
+	font-weight: bold;
+}
+.atlas_region_classes, .atlas_region_details {
+	font-size: 0.9em;
+	color: lightgray;
+}
+.atlas_entry .atlas_tooltip {
+	display: none;
+}
+.atlas_entry:hover .atlas_tooltip {
+	display: block;
+	visibility: visible;
+}
+.fast_travel_region_header {
+	font-size: 0.85em;
+	color: lightgray;
+	padding: 3px 5px 1px 5px;
+	border-bottom: 1px solid #555;
+	cursor: default;
+}
+.rent_time_left {
+	font-size: 0.8em;
+	color: lightgray;
 }

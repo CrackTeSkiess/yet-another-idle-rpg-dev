@@ -116,6 +116,9 @@ const dialogues = {
     "elder further work": "Are there more projects now that dragonflies are gone?",
     "elder further work answ": "Not yet, but hopefully soon.",
     "elder amulet": "Why are you looking at me like that?",
+    "elder amulet remember": "Tell me about the first flock you tended. There was a ram, wasn't there?",
+    "elder amulet remember answ": "*[The old man goes still]* ...Nobody alive should know about that ram. I was barely more than a boy. *[He looks at you for a long moment, "
+                                 +"then takes an amulet of worn horn from around his neck]* I don't know how you know, and I don't think I want to. But it seems you were meant to have this. Keep it, and be strong.",
     "elder amulet answ": "Ah, sorry for startling you. I'm just thankful for all your help in the village, it means a lot to an old man like me, so I wanted you to have this. It's an amulet made of a horn of one of the rams from the first flock of sheep that was ever under my care. Please, keep it and be strong.",
     "mofu#elder amulet answ": "Ah, sorry for startling you. I'm just thankful for all your help in the village, it means a lot to an old man like me, so I wanted you to have this. It's an amulet made of a horn I shed many long years ago, back in my prime. Please, keep it and be strong.",
     
@@ -184,6 +187,8 @@ const dialogues = {
     "guard wide answ": `It's usually called "broad arc". Instead of focusing on a single target, you make a wide swing to hit as many as possible. ` 
                     +"It might work great against groups of weaker enemies, but it will also significantly reduce the power of your attacks and will be even more tiring than the other two stances.",
     "guard hi": "Hi again, how's it going?",
+    "guard hi strong answ": "Hey there. *[She watches the way you stand, the way your hand rests near your weapon]* You've done this for years, haven't you? "
+                           +"Good. We could use someone like you around here, cutie~\n *[She bends forward and pats your head a few times with a surprisingly gentle touch]*",
     "guard hi answ": "Hey there. I heard you've been helping around a lot, good job cutie~\n *[As she says that, she bends forward and pats your head a few times with a surprisingly gentle touch]*",
     "mofu#guard hi answ": "Hey there. I heard you've been helping around a lot, good job cutie~ \n "
                             +"*[As she says that, she bends forward and pats your head a few times with a surprisingly gentle touch, her tail slightly wagging]*",
@@ -855,6 +860,15 @@ const dialogues = {
     "guild exam A answ": "Rank A... Very few get this far. One of our elite will meet you in the yard. Please come back in one piece.",
     "guild exam X": "I'd like to take the exam for rank X",
     "guild exam X answ": "*She puts down her quill* The guild master wants to test you in person. Nobody has passed this one in years.",
+    "guild reinstate E": "I held rank E here once. Can you put me back on the rolls? (4 silver)",
+    "guild reinstate D": "I held rank D here once. Can you put me back on the rolls? (8 silver)",
+    "guild reinstate C": "I held rank C here once. Can you put me back on the rolls? (12 silver)",
+    "guild reinstate B": "I held rank B here once. Can you put me back on the rolls? (16 silver)",
+    "guild reinstate A": "I held rank A here once. Can you put me back on the rolls? (20 silver)",
+    "guild reinstate X": "I held rank X here once. Can you put me back on the rolls? (24 silver)",
+    "guild reinstate answ": "*She frowns at you, then pulls a dusty ledger from under the counter and leafs through it for a long while* "
+                           +"...There's no record of you. And yet you know the examiners by name, and how each of them fights. *She sighs and takes the coins* "
+                           +"Fine. The paperwork will say you passed. Just don't make me regret it.",
     "guild mages": "Are there other guilds in town?",
     "guild mages answ": "A few. The Mages' guild is in the grey tower across the square. They asked us to send them anyone who, how did they put it, "
                        +"\"walks with an unusual thread\". *She glances at the cracked hourglass at your belt* I'd say that's you. Ask for the magus.",
@@ -880,6 +894,13 @@ const dialogues = {
     "magus awaken answ": "*[The magus has you kneel in the circle, presses a cold hand to your forehead and speaks a single word]* ...There. Open your eyes. "
                         +"That faint pressure behind them is your mana. It isn't much yet, but it grows as you use it. I've taught you five simple spells: "
                         +"Spark and Mend you'll cast on your own in a fight, Ward when danger is close, and Warmth and Light are for the road. Welcome to the guild, novice.",
+    "magus reinstate Apprentice": "I passed the trial of the apprentice in another life. Will the guild take my word for it? (4 silver)",
+    "magus reinstate Journeyman": "I passed the trial of the journeyman in another life. Will the guild take my word for it? (8 silver)",
+    "magus reinstate Adept": "I passed the trial of the adept in another life. Will the guild take my word for it? (12 silver)",
+    "magus reinstate Magus": "I passed the trial of the magus in another life. Will the guild take my word for it? (16 silver)",
+    "magus reinstate Archmagus": "I passed the trial of the archmagus in another life. Will the guild take my word for it? (20 silver)",
+    "magus reinstate answ": "*[The magus follows something in the air around you, a thread only they can see, back and back]* "
+                           +"Yes... the trials left their mark on you, even if the world forgot them. Take your rank back. The fee is for the ink, nothing more.",
     "magus recognise": "I'd like to join the guild.",
     "magus recognise answ": "*[The magus looks at you, then at the air around you, and frowns]* Your mana is already open. Someone awakened you, and yet nobody here did... "
                            +"*[Their eyes stop on the cracked hourglass at your belt]* Ah. Someone you haven't met yet, then. Or someone you met in a life that didn't happen. "
@@ -1238,10 +1259,34 @@ const achievements = {
     "achievement not dead yet title": "the Undeterred",
     "achievement fate name": "Twisted fate",
     "achievement fate desc": "Learned that your fate broke and remade itself on the day you should have died",
+    "region village name": "The Village",
+    "region village desc": "The farming village where every life starts: its fields, the mill and the woods around it, pests and wolves at its edge.",
+    "region caves name": "The caves",
+    "region caves desc": "The cave in the hills near the Village and the tunnels under it, which go deeper than anyone in the Village has dared to follow.",
+    "region mountains name": "The mountains",
+    "region mountains desc": "The path up from the cave, the camp of the high slopes and the passes above it, where the air thins and the beasts grow larger.",
+    "region forest road name": "The forest road",
+    "region forest road desc": "The long road through the forest between the Village and the Town, with its dens, its canyon and its lake.",
+    "region town name": "The Town",
+    "region town desc": "The walled town at the end of the forest road: its square and guilds, its temple and artisans, and the farms outside its walls.",
+    "region slums name": "The slums",
+    "region slums desc": "The crowded quarter outside the town walls, with its gangs and the sewers beneath it.",
+    "region river name": "The river",
+    "region river desc": "The river that runs past the Village, its banks downstream, the lake it feeds and the waterfall at its head.",
+    "region swamp name": "The swamp",
+    "region swamp desc": "The wetlands beyond the waterfall and the tribe that lives in them, far from anywhere else.",
+    "region motherwood name": "The Motherwood",
+    "region motherwood desc": "The primeval forest past the lake, older than the Town and anything in it, and the ruins it has swallowed.",
+    "region starfall crater name": "Starfall crater",
+    "region starfall crater desc": "The crater where a star once fell into the Motherwood; strange metal still glints at its floor.",
+    "region hollow of ages name": "The Hollow of ages",
+    "region hollow of ages desc": "A hollow so deep in the Motherwood that time itself seems to pool in it, home to the oldest creatures of the world.",
     "memory elder request name": "The elder's request",
     "memory elder request desc": "The village elder wants the fields cleared of wolf rats before letting you go. You can tell him so before he asks.",
     "memory craftsman lessons name": "The craftsman's lessons",
     "memory craftsman lessons desc": "The old craftsman of the village taught you the basics of gathering and crafting, and gave you his old tools. You can tell him so and skip the lesson.",
+    "memory elder flock name": "The elder's first flock",
+    "memory elder flock desc": "The village elder keeps a horn of a ram from the first flock he ever tended, and gives it to those who earn his gratitude. You know its story: telling it to him moves him long before the village trusts you that much.",
     "memory guard drills name": "The guard's drills",
     "memory guard drills desc": "The village guard teaches three standard techniques to those who know the basics. You can ask him for the sparring right away.",
     "memory boar problem name": "The boar problem",

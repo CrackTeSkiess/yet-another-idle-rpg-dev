@@ -6,7 +6,8 @@ import { enemy_templates, attack_damage_types, enemy_families } from "./enemies.
 import { enemy_traits } from "./enemy_traits.js";
 import { damage_kinds, weakness_levels, family_weaknesses, has_own_weaknesses } from "./enemy_weaknesses.js";
 import { item_templates, book_stats, book_effect_kinds, Weapon } from "./items.js";
-import { locations } from "./data/locations.js";
+import { locations, get_region_locations } from "./data/locations.js";
+import { regions, get_location_region_id } from "./data/regions.js";
 import { skills, skill_categories, weapon_type_to_skill, skill_stat_multipliers } from "./data/skills.js";
 import { quests } from "./quests.js";
 import { market_region_mapping } from "./market_saturation.js";
@@ -426,10 +427,64 @@ function Verify_Game_Objects() {
             }
 
             for(let i = 0; i < location.connected_locations.length; i++) {
-                if(!location.connected_locations[i].location) {
+                const connection = location.connected_locations[i];
+                if(!connection.location) {
                     console.error(`Location "${key}" is connected to a non-existent location.`);
                     has_issue = true;
+                    continue;
                 }
+                //ways with conditions or a toll (docs/world.md, W1)
+                const way = `Location "${key}": the way to "${connection.location.id}"`;
+                if(connection.start_conditions) {
+                    const issues = verify_time_conditions([connection.start_conditions]);
+                    issues.forEach(issue => console.error(`${way} has ${issue}`));
+                    if(issues.length) {
+                        has_issue = true;
+                    }
+                    if(!connection.conditions_text) {
+                        console.error(`${way} has start_conditions but no conditions_text to say what it needs`);
+                        has_issue = true;
+                    }
+                    if(connection.location.is_challenge) {
+                        console.error(`${way} has start_conditions, but it's a challenge, which takes its own start_conditions`);
+                        has_issue = true;
+                    }
+                }
+                if(connection.travel_cost !== undefined && (!Number.isInteger(connection.travel_cost) || connection.travel_cost <= 0)) {
+                    console.error(`${way} needs a travel_cost that is a positive integer, but has "${connection.travel_cost}"`);
+                    has_issue = true;
+                }
+                if(connection.travel_cost_waived) {
+                    if(connection.travel_cost === undefined) {
+                        console.error(`${way} has travel_cost_waived but no travel_cost`);
+                        has_issue = true;
+                    }
+                    const issues = verify_time_conditions([connection.travel_cost_waived]);
+                    issues.forEach(issue => console.error(`${way} has, in travel_cost_waived, ${issue}`));
+                    if(issues.length) {
+                        has_issue = true;
+                    }
+                }
+            }
+            if(location.housing?.rent) {
+                const {price, nights} = location.housing.rent;
+                if(!Number.isInteger(price) || price <= 0 || !Number.isInteger(nights) || nights <= 0) {
+                    console.error(`Location "${key}" rents its bed with a price and a number of nights that should be positive integers, but has ${price} and ${nights}`);
+                    has_issue = true;
+                }
+                if(location.property) {
+                    console.error(`Location "${key}" is a property and an inn: a rented bed belongs to an inn`);
+                    has_issue = true;
+                }
+            }
+            //every place of the world is in a region of the atlas (data/regions.js)
+            const region_id = get_location_region_id(location);
+            if(!region_id) {
+                console.error(`Location "${key}" has no region (SafeLocation's region, or its parent location's)`);
+                has_issue = true;
+            } else if(!regions[region_id]) {
+                console.error(`Location "${key}" is in a non-existent region "${region_id}"`);
+                has_issue = true;
             }
             if(location.housing && !translations[language]?.[location.housing.text_to_sleep]) {
                 console.error(`Location "${key}" has no translation provided for its sleeping text ("${location.housing.text_to_sleep}") for your chosen language "${language}"`);
@@ -822,6 +877,74 @@ function Verify_Game_Objects() {
         console.log(`Finished verifying traders in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound issue in ${trader_results[1]} out of ${trader_results[0]}`);
     } else {
         console.log(`Finished verifying ${trader_results[0]} traders in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
+    }
+
+    start_time = performance.now();
+    let region_results = [0,0];
+    console.log("Began verifying regions.");
+    for(const [key, region] of Object.entries(regions)) {
+        let has_issue = false;
+        if(region.id !== key) {
+            console.error(`Region "${key}" has the id "${region.id}"`);
+            has_issue = true;
+        }
+        ["name", "description"].forEach(text_key => {
+            if(!translations[language]?.[region[text_key]]) {
+                console.error(`Region "${key}" has no translation for its ${text_key} "${region[text_key]}"`);
+                has_issue = true;
+            }
+        });
+        const places = get_region_locations(key);
+        if(!places.length) {
+            console.error(`Region "${key}" has no locations`);
+            has_issue = true;
+        }
+        const hub = locations[region.hub];
+        if(!hub || !hub.tags["safe_zone"] || get_location_region_id(hub) !== key) {
+            console.error(`Region "${key}" needs a hub that is a safe location of the region, but has "${region.hub}"`);
+            has_issue = true;
+        }
+        const from = get_class_by_id(region.classes?.from);
+        const to = get_class_by_id(region.classes?.to);
+        if(!from || !to || from.index > to.index) {
+            console.error(`Region "${key}" needs classes {from, to} that are monster classes, from the lower one, but has ${JSON.stringify(region.classes)}`);
+            has_issue = true;
+        } else {
+            //the creatures of its combat zones (challenges and story fights left out) are inside its classes
+            places.filter(location => location.tags["combat_zone"] && !location.is_challenge).forEach(zone => {
+                const enemy_ids = [...(zone.enemies_list || []), ...(zone.enemy_groups_list || []).flatMap(group => group.enemies)];
+                [...new Set(enemy_ids)].filter(enemy_id => enemy_templates[enemy_id]).forEach(enemy_id => {
+                    const monster_class = get_monster_class(enemy_templates[enemy_id].rank);
+                    if(monster_class.index < from.index || monster_class.index > to.index) {
+                        console.error(`Region "${key}" is of classes ${region.classes.from} to ${region.classes.to}, but "${enemy_id}" of "${zone.id}" is of class ${monster_class.id}`);
+                        has_issue = true;
+                    }
+                });
+            });
+        }
+        if(region.first_visit_souls && !places.some(location => location.tags["combat_zone"] && !location.is_challenge)) {
+            console.error(`Region "${key}" gives souls on its first visit, but has no combat zone whose creatures would set them`);
+            has_issue = true;
+        }
+        (region.achievements || []).filter(achievement_id => !achievements[achievement_id]).forEach(achievement_id => {
+            console.error(`Region "${key}" lists a non-existent achievement "${achievement_id}"`);
+            has_issue = true;
+        });
+        region_results[0]++;
+        region_results[1]+=has_issue;
+        results[0]++;
+        results[1]+=has_issue;
+    }
+    if(!Number.isFinite(config.region_first_visit_soul_multiplier) || config.region_first_visit_soul_multiplier < 0) {
+        console.error(`config.region_first_visit_soul_multiplier should be a number of at least 0`);
+        region_results[1]++;
+        results[1]++;
+    }
+    end_time = performance.now();
+    if(region_results[1] > 0) {
+        console.log(`Finished verifying regions in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound issue in ${region_results[1]} out of ${region_results[0]}`);
+    } else {
+        console.log(`Finished verifying ${region_results[0]} regions in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
     }
 
     start_time = performance.now();
@@ -1404,6 +1527,13 @@ function Verify_Game_Objects() {
             has_issue = true;
             console.error(`The garden in "${location_id}" has no plots`);
         }
+        [gardens[location_id].conditions || {}, ...(gardens[location_id].alternative_conditions || [])].forEach(conditions => {
+            const issues = verify_time_conditions([conditions]);
+            issues.forEach(issue => console.error(`The garden in "${location_id}" has ${issue}`));
+            if(issues.length) {
+                has_issue = true;
+            }
+        });
         garden_results[0]++;
         garden_results[1]+=has_issue;
         results[0]++;
@@ -2635,6 +2765,16 @@ function verify_rewards(rewards, source_type, source_key, subsource_key) {
                         is_correct = false;
                     });
                 }
+            } else if(reward_type === "rumours") {
+                if(!Array.isArray(rewards_to_process[i][reward_type])) {
+                    console.error(create_reward_error_message(source_type, source_key, subsource_key) + `rumours should be an array of region keys`);
+                    is_correct = false;
+                } else {
+                    rewards_to_process[i][reward_type].filter(region_id => !regions[region_id]).forEach(region_id => {
+                        console.error(create_reward_error_message(source_type, source_key, subsource_key) + `non-existent region '${region_id}'`);
+                        is_correct = false;
+                    });
+                }
             } else if(reward_type === "guilds") {
                 if(!Array.isArray(rewards_to_process[i][reward_type])) {
                     console.error(create_reward_error_message(source_type, source_key, subsource_key) + `guilds should be an array of guild keys`);
@@ -2645,13 +2785,16 @@ function verify_rewards(rewards, source_type, source_key, subsource_key) {
                         is_correct = false;
                     });
                 }
-            } else if(reward_type === "guild_rank" || reward_type === "guild_xp") {
+            } else if(reward_type === "guild_rank" || reward_type === "guild_xp" || reward_type === "guild_reinstatement") {
                 Object.keys(rewards_to_process[i][reward_type]).forEach(guild_id => {
                     const value = rewards_to_process[i][reward_type][guild_id];
                     if(!guilds[guild_id]) {
                         console.error(create_reward_error_message(source_type, source_key, subsource_key) + `non-existent guild '${guild_id}' in '${reward_type}'`);
                         is_correct = false;
-                    } else if(reward_type === "guild_rank" && !(Number.isInteger(value) && value >= 0 && value < guilds[guild_id].rank_names.length)) {
+                    } else if(reward_type === "guild_reinstatement" && !guilds[guild_id].exam_memory) {
+                        console.error(create_reward_error_message(source_type, source_key, subsource_key) + `guild '${guild_id}' has no exam_memory, so it can't reinstate anyone`);
+                        is_correct = false;
+                    } else if((reward_type === "guild_rank" || reward_type === "guild_reinstatement") && !(Number.isInteger(value) && value >= 0 && value < guilds[guild_id].rank_names.length)) {
                         console.error(create_reward_error_message(source_type, source_key, subsource_key) + `rank '${value}' is outside of the ranks of guild '${guild_id}'`);
                         is_correct = false;
                     } else if(reward_type === "guild_xp" && typeof value !== "number") {

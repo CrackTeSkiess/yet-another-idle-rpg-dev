@@ -3,6 +3,7 @@
 import { skills } from "./data/skills.js";
 import { character } from "./data/character.js";
 import { get_context, current_location } from "./main.js";
+import { process_conditions } from "./conditions.js";
 
 
 const speed_modifiers_from_skills = {};
@@ -11,6 +12,36 @@ const default_travel_time = 60; //realistically shouldn't be relied upon, try to
 const max_modifier_from_skill = 4;
 //skills that shorten every travel (their own coefficient, e.g. Wanderlust: ×0.9 at max level), on top of the connection's skills
 const global_travel_skills = ["Wanderlust"];
+
+/**
+ * a connection of connected_locations (docs/world.md, W1) can have start_conditions (conditions.js, with a conditions_text shown
+ * when they fail: the way is drawn greyed and pathfinding leaves it out) and a travel_cost (money taken on departure, a toll),
+ * which travel_cost_waived (conditions) can waive
+ * @param {Object} connection 
+ * @param {Object} [context] get_context()
+ * @returns {Boolean} true if the way can be taken
+ */
+function is_connection_open(connection, context = get_context()) {
+    if(!connection.start_conditions) {
+        return true;
+    }
+    return !!process_conditions([connection.start_conditions], context);
+}
+
+/**
+ * @param {Object} connection 
+ * @param {Object} [context] get_context()
+ * @returns {Number} money taken when leaving by that way
+ */
+function get_connection_toll(connection, context = get_context()) {
+    if(!connection.travel_cost) {
+        return 0;
+    }
+    if(connection.travel_cost_waived && process_conditions([connection.travel_cost_waived], context)) {
+        return 0;
+    }
+    return connection.travel_cost;
+}
 
 class PriorityQueue {
     constructor() {
@@ -39,6 +70,7 @@ class Pathfinder {
     constructor() {
         this.adjacent = {};
         this.vertice_count = 0;
+        this.costs = {}; //starting location id: {target id: tolls along the fastest way there}, filled by find_shortest_paths
     }
 
     /**
@@ -47,13 +79,13 @@ class Pathfinder {
      * @param {*} loc2 
      * @param {*} distance 
      */
-    add_connection(loc1, loc2, travel_time) {
+    add_connection(loc1, loc2, travel_time, toll = 0) {
 
         if(!this.adjacent[loc1]) {
             this.adjacent[loc1] = [];
         }
 
-        this.adjacent[loc1].push([loc2,travel_time]);
+        this.adjacent[loc1].push([loc2,travel_time,toll]);
     }
 
     /**
@@ -110,6 +142,7 @@ class Pathfinder {
     fill_connections(locations) {
         this.update_time_skill_modifiers();
         const global_modifier = this.get_global_travel_modifier();
+        const context = get_context();
         Object.values(locations).forEach(location => {
             //don't bother if it's unavailable, unless the hero is there (a location closed while they're in it can still be left)
             if(location.canBeStarted(get_context()) || location.id === current_location?.id) {
@@ -124,13 +157,16 @@ class Pathfinder {
                     this.add_connection(location.id, location.parent_location.id, travel_time_to_here*skill_modifier);
                 } else {
                     for(let i = 0; i < location.connected_locations.length; i++) {
-                        if(location.connected_locations[i].location.canBeStarted(get_context())) { //check if the connected one is available
+                        const connection = location.connected_locations[i];
+                        //check if the connected one is available, and the way to it open
+                        if(connection.location.canBeStarted(context) && is_connection_open(connection, context)) {
 
-                            const used_skills = location.connected_locations[i].travel_time_skills || [default_travel_skill];
+                            const used_skills = connection.travel_time_skills || [default_travel_skill];
                             
                             const skill_modifier = this.get_total_skills_modifier(used_skills) * global_modifier;
 
-                            this.add_connection(location.id, location.connected_locations[i].location.id, (location.connected_locations[i].travel_time ?? default_travel_time)*skill_modifier);
+                            this.add_connection(location.id, connection.location.id, (connection.travel_time ?? default_travel_time)*skill_modifier,
+                                                get_connection_toll(connection, context));
                         }
                     }
                 }
@@ -146,20 +182,23 @@ class Pathfinder {
     find_shortest_paths(starting_location) {
         const priority_queue = new PriorityQueue();
         const distance = {};
+        const cost = {}; //tolls along the fastest way
 
         priority_queue.add_to_queue([0,starting_location]);
         distance[starting_location] = 0;
+        cost[starting_location] = 0;
 
         while(!priority_queue.is_queue_empty()) {
             const [, loc1] = priority_queue.shift_from_queue();
             if(this.adjacent[loc1]) { //a minor check for that singular case of having only 1 location, therefore no adjacents, which would throw an error in next line
-                for(const [loc2, weight] of this.adjacent[loc1]) {
+                for(const [loc2, weight, toll] of this.adjacent[loc1]) {
 
                     if(distance[loc1] == undefined) distance[loc1] = Infinity;
                     if(distance[loc2] == undefined) distance[loc2] = Infinity;
 
                     if(distance[loc2] > distance[loc1] + weight) {
                         distance[loc2] = distance[loc1] + weight;
+                        cost[loc2] = (cost[loc1] || 0) + (toll || 0);
                         priority_queue.add_to_queue([distance[loc2], loc2]);
                     }
                 }
@@ -169,8 +208,18 @@ class Pathfinder {
         Object.keys(distance).forEach(target => {
             distance[target] = Math.round(distance[target]);
         });
+        this.costs[starting_location] = cost;
         return distance;
     } 
+
+    /**
+     * @param {String} from location id, whose paths were found
+     * @param {String} to location id
+     * @returns {Number} tolls along the fastest way
+     */
+    get_travel_cost(from, to) {
+        return this.costs[from]?.[to] || 0;
+    }
 }
 
-export {Pathfinder, speed_modifiers_from_skills};
+export {Pathfinder, speed_modifiers_from_skills, is_connection_open, get_connection_toll};

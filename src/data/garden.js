@@ -83,9 +83,11 @@ gardens["Townhouse"] = {
 };
 
 gardens["Village"] = {
-    //a plot the villagers lend to someone they've come to count on (second tier of Village reputation)
+    //a plot the villagers lend to someone they've come to count on (second tier of Village reputation), or to a skilled herbalist,
+    //which a later life may already be (skills are kept by a regression, docs/world.md, W1)
     plots: config.garden_plots,
     conditions: {reputation: {Village: reputation_tier_thresholds[1]}},
+    alternative_conditions: [{skills: {Herbalism: config.village_garden_herbalism_level}}],
 };
 
 /**

@@ -107,7 +107,7 @@ import { end_activity_animation,
          dialogue_div_to_talkable,
          get_article,
          update_bestiary_entry_name,
-         update_displayed_guilds,
+         update_displayed_guilds, update_displayed_atlas,
          update_displayed_contracts,
          update_displayed_mana,
          update_displayed_spells, update_displayed_spell_recasts,
@@ -130,7 +130,7 @@ import { simulate_combat_balance, format_combat_balance_report } from "./combat_
 import { regression_state, get_souls_for_kill, add_loop_souls, buy_upgrade, get_upgrade_bonuses, get_kept_material, close_loop, load_regression_state, build_regressed_save,
          wound_state, add_wound, heal_wounds, is_next_defeat_deadly, add_sleep_time, reset_sleep_streak, get_anchor_cost, set_anchor, release_anchor,
          get_anchor_slots, get_all_anchors, get_anchor_to_replace, release_spare_anchor, choose_destination,
-         record_character_level, record_guild_rank, register_zone_clear, get_max_wounds,
+         record_character_level, record_guild_rank, register_zone_clear, register_region_visit, add_region_rumour, get_max_wounds,
          get_active_challenges, has_challenge_rule, get_forbidden_slots, get_challenge_soul_multiplier, toggle_challenge, register_challenge_clear,
          get_hero_soul_class, get_earned_regression_achievements, remember, recover_lingering_souls,
          get_current_omens, get_omen_soul_multiplier, draw_omens, reroll_omen, start_omens, advance_omens,
@@ -146,7 +146,7 @@ import { omens } from "./data/omens.js";
 import { world_events, get_world_minutes, format_world_date } from "./data/world_events.js";
 import { quests, questManager, active_quests } from "./quests.js";
 import { get_current_temperature_smoothed, is_raining, has_rained_recently } from "./weather.js";
-import { Pathfinder, speed_modifiers_from_skills } from "./pathfinding.js";
+import { Pathfinder, speed_modifiers_from_skills, is_connection_open, get_connection_toll } from "./pathfinding.js";
 import { translationManager } from "./translation.js";
 import { characterCreator } from "./character_creation.js";
 import { config } from "./config.js";
@@ -157,6 +157,8 @@ import { property_upgrade_state, get_property_upgrade_effects, get_property_upgr
 import { property_upgrades } from "./data/property_upgrades.js";
 import { garden_state, is_garden_available, get_plant_obstacle, plant_crop, tick_garden, harvest_plot, dig_up_plot, load_garden_state } from "./garden.js";
 import { get_crop_by_seed } from "./data/garden.js";
+import { inn_state, is_bed_rented, extend_rent, take_expired_rents, load_inn_state } from "./inns.js";
+import { regions, get_location_region_id } from "./data/regions.js";
 import { magic_state, set_magic_context_provider, is_awakened, get_mana_regeneration, get_spell_power, get_spell_effect_duration, get_spell_mana_cost,
     get_spell_mana_spent, get_cast_obstacle, has_debuff, start_spell_cooldown, reset_spell_cooldowns, start_spell_recast, tick_spell_recasts, awaken,
     learn_spell, set_loadout_slot, toggle_keep_up, get_spells_to_keep_up, get_magic_save_data, load_magic_state,
@@ -745,6 +747,30 @@ function update_pathing() {
 }
 
 /**
+ * @returns {Boolean} true if some way between locations has start_conditions or a toll waived by conditions, which can change
+ *                    with the hero's gear, skills or money, so the paths are found again before each departure
+ *                    (a few hundred ways: cheap enough not to be cached, and content added later by mods is seen)
+ */
+function has_conditional_connections() {
+    return Object.values(locations).some(location => location.connected_locations?.some(connection =>
+                                                    connection.start_conditions || connection.travel_cost_waived));
+}
+
+/**
+ * the ways out of the hero's location that have conditions may have opened or closed (a skill level, a piece of gear): finds the paths
+ * again and redraws the location if nothing is shown on top of it
+ */
+function refresh_conditional_ways() {
+    if(!pathfinder || !current_location?.tags.safe_zone || !current_location.connected_locations?.some(connection => connection.start_conditions || connection.travel_cost_waived)) {
+        return;
+    }
+    update_pathing();
+    if(content_stack.length === 0 && !is_in_trade() && !is_sleeping && !is_reading && !current_dialogue_source?.id && !current_game_action) {
+        reload_normal_location();
+    }
+}
+
+/**
  * Changes current_location value without triggering a full location change
  * @param {String} location_key 
  */
@@ -771,6 +797,32 @@ function change_location({location_id, event, skip_travel_time = false, do_quest
         return;
     }
 
+    //ways that open or close with the hero's gear, skills or money (docs/world.md, W1) are checked again before each departure
+    if(previous_location && previous_location.id !== location.id && pathfinder && has_conditional_connections()) {
+        update_pathing();
+    }
+
+    //a way that closed since it was drawn (docs/world.md, W1) can't be taken, unless there's another way there
+    if(previous_location && previous_location.id !== location.id && !skip_travel_time) {
+        const direct = previous_location.connected_locations?.find(connection => connection.location === location);
+        if(direct && !is_connection_open(direct) && !Number.isFinite(travel_times[previous_location.id]?.[location.id])) {
+            log_message(`The way to ${location.name} is closed to you${direct.conditions_text ? ` (${direct.conditions_text})` : ""}`, "location_unlocked");
+            return;
+        }
+    }
+
+    //tolls along the way are paid on departure
+    const toll = (previous_location && previous_location.id !== location.id && !skip_travel_time) ? (pathfinder?.get_travel_cost(previous_location.id, location.id) || 0) : 0;
+    if(toll > 0) {
+        if(character.money < toll) {
+            log_message(`You can't pay the toll of ${format_money(toll)} on the way to ${location.name}`, "location_unlocked");
+            return;
+        }
+        character.money -= toll;
+        update_displayed_money();
+        log_message(`You pay a toll of ${format_money(toll)} on the way to ${location.name}`, "message_travel");
+    }
+
     if(current_combat) {
         end_combat();
     }
@@ -794,6 +846,10 @@ function change_location({location_id, event, skip_travel_time = false, do_quest
 
     if(typeof current_location !== "undefined" && current_location.id !== location.id){
         //so it's not called when initializing the location on page load or on reloading current location due to new unlocks
+        const region_id = get_location_region_id(location);
+        if(region_id && region_id !== get_location_region_id(current_location) && regions[region_id]) {
+            log_message(`[ ${translate(regions[region_id].name)} ]`, "message_travel");
+        }
         log_message(`[ Entering ${location.name} ]`, "message_travel");
     }
 
@@ -848,8 +904,41 @@ function change_location({location_id, event, skip_travel_time = false, do_quest
     }
 
     process_rewards({rewards: current_location.entrance_rewards});
+    visit_current_region();
     check_lingering_souls();
     check_world_events();
+}
+
+/**
+ * records the first visit of the hero's region in all lives (docs/world.md, W1), which gives souls in a region with first_visit_souls
+ */
+function visit_current_region() {
+    if(regression_state.is_in_limbo || !current_location) {
+        return;
+    }
+    const region_id = get_location_region_id(current_location);
+    const region = regions[region_id];
+    if(!region) {
+        return;
+    }
+    const souls = register_region_visit(region_id, region.first_visit_souls ? get_region_soul_value(region_id) : 0);
+    if(souls > 0) {
+        log_message(`First visit of ${translate(region.name)}, in all your lives: the hourglass draws ${Math.floor(souls)} souls from the land`, "activity_unlocked");
+        update_displayed_souls();
+    }
+    //the atlas shows the travel times from where the hero is: redrawn when it's open
+    if(souls !== null || document.getElementById("atlas_box_div")?.style.display === "block") {
+        update_displayed_atlas();
+    }
+}
+
+/**
+ * @param {String} region_id 
+ * @returns {Number} highest soul value among the creatures of the region's combat zones (challenges left out)
+ */
+function get_region_soul_value(region_id) {
+    const zones = Object.values(locations).filter(location => location.tags.combat_zone && !location.is_challenge && get_location_region_id(location) === region_id);
+    return get_soul_value(Math.max(0, ...zones.map(zone => get_zone_max_rank(zone))));
 }
 
 function handle_location_icon_click() {
@@ -1369,6 +1458,49 @@ function end_sleeping() {
     end_activity_animation();
 }
 
+/**
+ * rents the bed of the current location, an inn's (docs/world.md, W1; inns.js), for its nights; renting it again adds them
+ */
+function rent_bed() {
+    const rent = current_location?.housing?.rent;
+    if(!rent) {
+        return;
+    }
+    if(character.money < rent.price) {
+        log_message(`You can't afford a bed at the ${current_location.name}, it costs ${format_money(rent.price)}`);
+        return;
+    }
+    const was_rented = is_bed_rented(current_location.id);
+    character.money -= rent.price;
+    update_displayed_money();
+    extend_rent(current_location.id, rent.nights);
+    unlocked_beds[current_location.id] = true;
+    log_message(was_rented ? `You pay for ${rent.nights} more night${rent.nights > 1 ? "s" : ""} at the ${current_location.name}`
+                           : `You rent a bed at the ${current_location.name} for ${rent.nights} night${rent.nights > 1 ? "s" : ""}`, "activity_unlocked");
+    change_location({location_id: current_location.id, skip_travel_time: true});
+}
+
+/**
+ * ends the rents that ran out: the bed is no longer the hero's (called every tick)
+ */
+function tick_rented_beds() {
+    const expired = take_expired_rents();
+    expired.forEach(location_id => {
+        delete unlocked_beds[location_id];
+        if(last_location_with_bed === location_id) {
+            last_location_with_bed = null;
+        }
+        log_message(`Your rent at the ${locations[location_id]?.name || location_id} has run out`, "location_unlocked");
+        if(current_location?.id === location_id) {
+            if(is_sleeping) {
+                end_sleeping();
+            } else if(current_location.tags.safe_zone && content_stack.length === 0 && !is_in_trade() && !is_reading) {
+                reload_normal_location();
+            }
+        }
+    });
+}
+
 function start_reading(book_key) {
     
     const book_id = is_JSON(book_key)?JSON.parse(book_key).id:book_key;
@@ -1800,6 +1932,20 @@ function process_rewards({rewards = {}, source_type, source_name, is_first_clear
         }
     }
 
+    if(rewards.rumours) {
+        //regions of the atlas the hero has heard of (data/regions.js), kept through regressions like the regions visited
+        rewards.rumours.forEach(region_id => {
+            if(!regions[region_id]) {
+                console.warn(`Tried to give a rumour of region "${region_id}", but no such region exists!`);
+                return;
+            }
+            if(add_region_rumour(region_id) && inform_overall && !is_from_loading && !regression_state.visited_regions?.[region_id]) {
+                log_message(`A new region in your atlas, heard of but never seen: ${translate(regions[region_id].name)}`);
+            }
+        });
+        update_displayed_atlas();
+    }
+
     if(rewards.memories) {
         //knowledge that survives regression (data/memories.js)
         rewards.memories.forEach(memory_id => {
@@ -1870,6 +2016,12 @@ function process_rewards({rewards = {}, source_type, source_name, is_first_clear
     if(rewards.guild_rank) {
         Object.keys(rewards.guild_rank).forEach(guild_id => {
             raise_guild_rank(guild_id, rewards.guild_rank[guild_id], {inform: inform_overall && !is_from_loading});
+        });
+    }
+
+    if(rewards.guild_reinstatement && !only_unlocks && !is_from_loading) {
+        Object.keys(rewards.guild_reinstatement).forEach(guild_id => {
+            reinstate_guild_rank(guild_id, rewards.guild_reinstatement[guild_id]);
         });
     }
 
@@ -2281,8 +2433,10 @@ function get_context() {
     };
     //guild_id: rank of the exam the hero can take now (see get_guild_exam_rank), for the condition guild_exam
     context.guild_exams = {};
+    context.guild_reinstatements = {}; //guild_id: rank the guild can reinstate the hero at, for the condition guild_reinstatement
     Object.keys(guilds).forEach(guild_id => {
         context.guild_exams[guild_id] = get_guild_exam_rank(guild_id);
+        context.guild_reinstatements[guild_id] = get_guild_reinstatement_rank(guild_id);
     });
     //for the condition weather: the temperature is the one shown (updated every minute of game time)
     context.weather = {
@@ -2963,6 +3117,9 @@ function add_xp_to_skill({skill, xp_to_add = 1, should_info = true, use_bonus = 
                 travel_times = {};
                 travel_times[current_location.id] = pathfinder.find_shortest_paths(current_location.id);
                 //shouldn't need any display updates
+            }
+            if(!is_from_loading) {
+                refresh_conditional_ways(); //a way out that needs this skill may be open now (docs/world.md, W1)
             }
 
             if(tags_for_droprate_modifier_skills[skill.skill_id]) { 
@@ -3663,6 +3820,7 @@ function character_equip_item(item_key) {
     character.equipItemFromInventory(item_key);
     check_stance_weapon();
     update_displayed_stance_list(current_stance);
+    refresh_conditional_ways();
     if(current_combat) {
         current_combat.resetCombatLoops(true);
         update_displayed_fighters_stats();
@@ -3681,6 +3839,7 @@ function character_unequip_item(item_slot) {
     character.unequipItem(item_slot);
     check_stance_weapon();
     update_displayed_stance_list(current_stance);
+    refresh_conditional_ways();
     if(current_combat) {
         current_combat.resetCombatLoops(true);
         update_displayed_fighters_stats();
@@ -4453,6 +4612,51 @@ function get_guild_exam_rank(guild_id) {
         return next;
     }
     return undefined;
+}
+
+/**
+ * a later life skips what it has outgrown (docs/world.md, W1): a guild reinstates a member who remembers its exams (its exam_memory)
+ * at the highest rank they reached in a past life, for a fee, without the exams
+ * @param {String} guild_id 
+ * @returns {Number|undefined} that rank, if it's above the hero's
+ */
+function get_guild_reinstatement_rank(guild_id) {
+    const member = character.getGuildMemberComponent();
+    const exam_memory = guilds[guild_id]?.exam_memory;
+    if(!exam_memory || !regression_state.memories?.[exam_memory] || !member.belongsToGuild({guild_id})) {
+        return undefined;
+    }
+    const highest = regression_state.highest_guild_ranks?.[guild_id] ?? 0;
+    return highest > member.getGuildRank({guild_id}) ? highest : undefined;
+}
+
+/**
+ * @param {Number} rank_index 
+ * @returns {Number} the fee of a reinstatement at that rank
+ */
+function get_guild_reinstatement_fee(rank_index) {
+    return config.guild_reinstatement_fee_per_rank * rank_index;
+}
+
+/**
+ * reinstates the hero at a rank of a guild without its exams (rewards.guild_reinstatement); the exams skipped give their other rewards
+ * (a bed, a workshop, recipes, achievements...) as if passed
+ * @param {String} guild_id 
+ * @param {Number} rank_index 
+ */
+function reinstate_guild_rank(guild_id, rank_index) {
+    const member = character.getGuildMemberComponent();
+    const current = member.getGuildRank({guild_id});
+    Object.values(locations).filter(location => location.repeatable_reward?.guild_rank?.[guild_id] > current
+                                             && location.repeatable_reward.guild_rank[guild_id] <= rank_index)
+                            .sort((a, b) => a.repeatable_reward.guild_rank[guild_id] - b.repeatable_reward.guild_rank[guild_id])
+                            .forEach(exam => {
+        const rewards = {...exam.repeatable_reward};
+        delete rewards.guild_rank;
+        delete rewards.memories;
+        process_rewards({rewards, source_type: "location", source_name: exam.id, inform_overall: true});
+    });
+    raise_guild_rank(guild_id, rank_index);
 }
 
 /**
@@ -5595,6 +5799,7 @@ function create_save() {
         save_data.contracts = contract_state;
         save_data.property_upgrades = property_upgrade_state;
         save_data.garden = garden_state;
+        save_data.rented_beds = inn_state.rented;
         save_data.magic = get_magic_save_data();
         save_data.picked_textlines = Object.keys(picked_textlines);
         save_data.world_events = {
@@ -5983,6 +6188,8 @@ function load(save_data) {
         load_property_upgrades(save_data.property_upgrades);
         //crops in the gardens (missing in older saves: none)
         load_garden_state(save_data.garden);
+        //beds rented at inns (missing in older saves: none)
+        load_inn_state(save_data.rented_beds);
         //the awakening and spells (missing in older saves: not awakened); the stat bonuses come with the stat update below
         load_magic_state(save_data.magic);
         //tiers reached before: their unlocks are given again, without their messages and items (same as item count rewards)
@@ -8057,6 +8264,7 @@ function update() {
 
         check_item_count_rewards();
         check_reputation_tiers();
+        tick_rented_beds();
 
         if(start_date - last_rewarded_export > config.time_between_export_rewards) {
             document.getElementById("save_to_file_button").classList.add("export_button_with_reward");
@@ -8538,6 +8746,8 @@ window.can_trade = can_trade;
 window.set_anchor_here = set_anchor_here;
 window.release_current_anchor = release_current_anchor;
 window.buy_property = buy_property;
+window.rent_bed = rent_bed;
+window.update_displayed_atlas = update_displayed_atlas;
 window.take_contract = take_contract;
 window.cast_spell = cast_spell;
 window.set_spell_loadout_slot = set_spell_loadout_slot;
@@ -9212,7 +9422,7 @@ export {
     get_garden_condition_checker,
     flag_unlock_texts,
     remove_location_from_favourites,
-    change_location, change_current_location,
+    change_location, change_current_location, update_pathing,
     process_rewards,
     can_change_wake_destination,
     get_foreseen_world_events, world_event_state,
