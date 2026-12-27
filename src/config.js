@@ -194,6 +194,9 @@ const config = {
     awakening_fee: 5000, //5 silver paid to the magus for the awakening, as much as registering at the Adventurers' guild
     novice_grimoire_price: 1000, //1 silver for the magus's "Novice's grimoire" (teaches Clarity)
     awakening_meditation_level: 5, //Meditation needed for the test in the circle
+    //the early awakening of Stillpeak cloister (docs/world.md, W6, data/regions/stillpeak.js): a harder test, a smaller offering
+    cloister_vigil_meditation_level: 10, //Meditation needed to sit the abbot's vigil through
+    cloister_awakening_fee: 3000, //3 silver offered to the cloister
 };
 
 

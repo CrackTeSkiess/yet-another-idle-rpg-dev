@@ -23,7 +23,8 @@ import { config } from "../config.js";
     to 320k, 2.5M and 23.5M, which keeps an S soul at about 3240 h; the twelve B and A creatures of docs/bestiary.md (B5) took
     them to 450k, 3.5M and 26M, which keeps the B, A and S souls at 180, 480 and 3180 h, as before them; the eight S creatures (B6)
     took S to 34.5M (an S soul at 3180 h again, rather than 2160 h); the ten denizens of the Undercroft (docs/world.md, W4) took A and S
-    to 3.9M and 36M (480 and 3180 h again, rather than 420 and 3000 h)
+    to 3.9M and 36M (480 and 3180 h again, rather than 420 and 3000 h); the F, E and C creatures of Gullhaven, the Saltmarsh coast and
+    Stillpeak (W6) took S to 36.5M (3180 h again, rather than 3120 h)
 */
 
 const monster_classes = [
@@ -33,7 +34,7 @@ const monster_classes = [
     {id: "C", min_rank: 10, soul_value: 50,  soul_threshold: 25000},
     {id: "B", min_rank: 13, soul_value: 120, soul_threshold: 450000},
     {id: "A", min_rank: 16, soul_value: 300, soul_threshold: 3900000},
-    {id: "S", min_rank: 19, soul_value: 800, soul_threshold: 36000000},
+    {id: "S", min_rank: 19, soul_value: 800, soul_threshold: 36500000},
 ];
 
 //the three sub-tiers of a class (docs/bestiary.md): a rank is 3 × the class index + 1 + the sub-tier

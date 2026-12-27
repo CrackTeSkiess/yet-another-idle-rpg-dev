@@ -66,7 +66,7 @@ docs/               design notes (materials.md: materials by monster class and t
                     gameplay improvements; magic.md: the plan of magic, in phases M1 to M8, and what each did (M1 to M6);
                     bestiary.md: the plan of the bestiary: sub-tiers, families, traits, spawn tables, knowledge, 45 new creatures, phases B1 to B7;
                     world.md: the plan of a far larger world: regions and the atlas, exploration, ways of travel, the Undercroft,
-                    other cradles, 14 new regions, phases W1 to W14, and what W1 to W5 did)
+                    other cradles, 14 new regions, phases W1 to W14, and what W1 to W6 did)
 build.js            esbuild bundling + version string rewrite in index.html
 locales/english.js  all translatable text (dialogues, UI, skills, locations, achievements...)
 resources/          fonts, images, HackTimer (keeps timers running in background tabs)
@@ -95,7 +95,9 @@ src/
                     loop_challenges, memories, omens, world_events, gems, contracts,
                     market_demand, property_upgrades, garden, spells, regions, exploration (discoveries),
                     passages (ships, caravans, wagons on timetables), waystones, dungeon (the Undercroft's strata, relics),
-                    regions/ (one module per region of the new world: kingsway.js, brinemouth.js; index.js lists them),
+                    origins (where a fresh life can begin),
+                    regions/ (one module per region of the new world: kingsway.js, brinemouth.js, gullhaven.js, saltmarsh.js,
+                    stillpeak.js; index.js lists them),
                     bestiary/ (their creatures, one file per region)
   models/           classes: Location types, Person/Hero/NPC, Interactable, Skill, Combat,
                     GameAction/DialogueAction, Achievement, StatHaver, TradeItem, Story
@@ -364,7 +366,7 @@ src/
   re-run the model after adding monsters too (the S threshold went from 15M to 18M when the Hollow of ages added three S monsters, and
   B, A and S went to 320k, 2.5M and 23.5M with the sub-tiers, which raised the souls of most monsters, then to 450k, 3.5M and 26M with
   B5's twelve B and A creatures, and S to 34.5M with B6's eight S creatures, then A and S to 3.9M and 36M with the Undercroft's ten
-  denizens).
+  denizens, and S to 36.5M with W6's nineteen F, E and C creatures).
   **Families** (`enemy_families` in `enemies.js`: beast, bird, reptile, insect, aquatic, fabled, dragon, human, eldritch, construct,
   spirit, undead): `Enemy.family`, required on bestiary enemies (the verifier checks it), shown in the bestiary tooltip. The bestiary
   list is grouped by class: `refresh_bestiary_layout()` sorts the entries by rank and rebuilds the `.bestiary_class_header`s
@@ -598,8 +600,9 @@ src/
   lives of a region with `first_visit_souls` gives `config.region_first_visit_soul_multiplier` × the soul value of its highest creature
   (`register_region_visit()`). The journal's "Atlas" tab is `update_displayed_atlas()`; fast travel is grouped by region. A connection
   takes `travel_cost` (a toll paid on departure along the fastest path, `Pathfinder.get_travel_cost()`, waived by `travel_cost_waived`
-  conditions) and `start_conditions` + `conditions_text` (a closed way is out of the pathfinding, `is_connection_open()`, and greyed;
-  paths are found again before each departure, and on gear changes and level-ups, `refresh_conditional_ways()`). An inn is a
+  conditions), `start_conditions` + `conditions_text` (a closed way is out of the pathfinding, `is_connection_open()`, and greyed;
+  paths are found again before each departure, and on gear changes and level-ups, `refresh_conditional_ways()`) and `alternative_conditions`
+  (a list, with `start_conditions` only: the way is also open when any of them holds, W6: the climb to Stillpeak). An inn is a
   `LocationHousing({rent: {price, nights}})`: `rent_bed()`, `inn_state.rented` saved as `rented_beds` (reset by a regression),
   `tick_rented_beds()` ends rents. **Skips** for a later life: with a guild's `exam_memory`, the condition `guild_reinstatement: {guild:
   rank}` (the highest rank of a past life, above the current one) shows the receptionist's and the magus's "reinstate" lines, whose
@@ -663,7 +666,20 @@ src/
   Reputation isn't saved: give a new region's reputation on first clears (replayed on load), textlines, contracts or event outcomes, not on a
   zone's later clears nor on location actions. A `Region` takes `charted_achievement`. Content: the Kingsway (E–D: the toll bridge, the
   Crossroads inn, the highwayman captain, "Raiders on the road") and Brinemouth (D–C: the harbour, the Harbour loft with its "Dockside forge",
-  the tide altar, Old Brinejaw, "The regatta", the river packet and the Kingsway coach, sea goods dear inland).
+  the tide altar, Old Brinejaw, "The regatta", the river packet and the Kingsway coach, sea goods dear inland), and W6's Gullhaven (F–E, an
+  origin: the net-mender, the Net loft, four zones, the smack from the Harbour), the Saltmarsh coast (C: the Saltpans, salt raking, four zones,
+  the Old Shellback) and Stillpeak (F–E, an origin above the Mountain path: the abbot's teachings and early awakening, four zones).
+  The `dialogues` hook also gets `config`.
+- **Origins** (`src/data/origins.js`, "Done (W6)" in `docs/world.md`): an `Origin` (`id`, `name`, `description`, `location`, `memory`, `rewards`,
+  `wake_text`); the Village (`village_origin_id`) needs no memory, and a region module adds one with its `origin` part. Once its memory
+  is remembered (`is_origin_available()`), the limbo's "Where you wake up" lists it next to the anchors; `choose_wake_origin(id)` (main.js)
+  calls `choose_origin()`, which keeps it in `regression_state.origin` (kept; null is the Village), and makes the awakening the destination
+  (`change_wake_destination(null)`, a reload) when an anchor was. `leave_limbo()` calls `wake_at_origin()` when there's no anchor: it sets
+  `origin_state.current`, gives the origin's `rewards` (its way to the Village) and moves the hero there with its wake text. Where the life
+  began is saved as `origin` (only when it isn't the Village; `load()` ignores an unknown id) and written in the history entry (`origin`, the
+  past lives: "Began …"). The condition `regression: {origin: {yes, not}}` reads it (the Village by default): the elder's "stranger" line
+  replaces his introduction for a hero born elsewhere, the net-mender's and the abbot's first lines differ for one born there. The verifier
+  checks the origins and the key.
 - **Tides** (`src/tides.js`): `get_tide(time)` (`{state: "low" | "high", next_change}`) follows a fixed table, `config.tide_cycle_minutes`
   (745) a cycle, its first `config.tide_low_share` low water, the same in every loop. `get_context()` sets `context.tide`; the condition
   `tide: "low"` (the verifier checks the value) closes a way at high tide (with a `conditions_text`), or a challenge through its own
@@ -719,6 +735,10 @@ src/
   tooltips, skill bars...) exists yet: look it up lazily when an event fires. An exception thrown
   there skips every listener registered after it (tooltips, trade, storage, message filters, stance
   list). This happened before with `.item_tooltip`, and it is fixed now.
+- **Textline rewards dropped `skills`**: a `Textline` keeps its rewards in a `Rewards` (`src/rewards.js`), which copies only the keys it
+  lists, so `skills: [id]` was lost. It's listed now (W6: the abbot's teachings unlock Meditation), and the verifier checks the ids. A key
+  that `process_rewards()` handles must be added there too to work in a textline. `process_rewards()` gives `skill_xp` before it unlocks
+  `skills`, and a locked skill (Meditation starts locked) gains no xp, so don't give xp in the reward that unlocks it.
 - Reward fields that take a list (`achievements`, `textlines`, `recipes`...) need an array, even for a
   single entry. A string is iterated character by character, and `process_rewards` throws. This happened
   with the temple priest's `"fate"` textline, and it is fixed now.

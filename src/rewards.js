@@ -160,6 +160,10 @@ class Rewards {
         this.spells = data.spells;
         //[String], spell keys (see data/spells.js) the hero learns; kept by regressions
 
+        this.skills = data.skills;
+        //[String], skill keys (see data/skills.js) to unlock, such as Meditation, which starts locked; process_rewards gives a reward's
+        //skill_xp before it unlocks its skills, so don't give xp to a skill in the reward that unlocks it
+
         this.locks = data.locks;
         /*
         {

@@ -7,7 +7,10 @@
 
 import kingsway from "./kingsway.js";
 import brinemouth from "./brinemouth.js";
+import gullhaven from "./gullhaven.js";
+import saltmarsh from "./saltmarsh.js";
+import stillpeak from "./stillpeak.js";
 
-const bestiary_modules = [kingsway, brinemouth];
+const bestiary_modules = [kingsway, brinemouth, gullhaven, saltmarsh, stillpeak];
 
 export { bestiary_modules };

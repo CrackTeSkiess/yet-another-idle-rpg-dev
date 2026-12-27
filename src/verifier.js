@@ -50,6 +50,7 @@ import { waystones } from "./data/waystones.js";
 import { strata, dungeon_floor_count, floors_per_stratum, dungeon_relics, dungeon_record_achievements } from "./data/dungeon.js";
 import { get_floor_rank, get_floor_pool } from "./dungeon.js";
 import { tide_states } from "./tides.js";
+import { origins } from "./data/origins.js";
 
 const trc = 1000000; //time rounding precision
 
@@ -108,8 +109,8 @@ function verify_time_conditions(conditions) {
         if(condition.regression) {
             const rule = condition.regression;
             Object.keys(rule).forEach(key => {
-                if(!["loops", "last_end", "soul_class", "has_anchor", "memories"].includes(key)) {
-                    issues.push(`unknown regression condition "${key}" (should be one of: loops, last_end, soul_class, has_anchor, memories)`);
+                if(!["loops", "last_end", "soul_class", "has_anchor", "memories", "origin"].includes(key)) {
+                    issues.push(`unknown regression condition "${key}" (should be one of: loops, last_end, soul_class, has_anchor, memories, origin)`);
                 }
             });
             Object.keys(rule.memories || {}).forEach(key => {
@@ -139,6 +140,16 @@ function verify_time_conditions(conditions) {
                     }
                 });
             });
+            if(rule.origin !== undefined) {
+                Object.keys(rule.origin).filter(key => !["yes", "not"].includes(key)).forEach(key => {
+                    issues.push(`invalid regression origin "${key}" (should be yes or not)`);
+                });
+                ["yes", "not"].filter(key => rule.origin[key] !== undefined).forEach(key => {
+                    [rule.origin[key]].flat().filter(value => !origins[value]).forEach(value => {
+                        issues.push(`non-existent origin "${value}" in regression origin ${key} (should be one of: ${Object.keys(origins).join(", ")})`);
+                    });
+                });
+            }
         }
         if(condition.weather) {
             const weather = condition.weather;
@@ -445,8 +456,13 @@ function Verify_Game_Objects() {
                 }
                 //ways with conditions or a toll (docs/world.md, W1)
                 const way = `Location "${key}": the way to "${connection.location.id}"`;
+                if(connection.alternative_conditions && (!connection.start_conditions || !Array.isArray(connection.alternative_conditions))) {
+                    console.error(`${way} has alternative_conditions, which need to be an array and to go with start_conditions`);
+                    has_issue = true;
+                }
                 if(connection.start_conditions) {
-                    const issues = verify_time_conditions([connection.start_conditions]);
+                    const issues = [connection.start_conditions, ...(Array.isArray(connection.alternative_conditions) ? connection.alternative_conditions : [])]
+                                    .flatMap(conditions => verify_time_conditions([conditions]));
                     issues.forEach(issue => console.error(`${way} has ${issue}`));
                     if(issues.length) {
                         has_issue = true;
@@ -2669,6 +2685,36 @@ function Verify_Game_Objects() {
         console.error(`config.imprint_cost_per_value should be at least 0 and config.imprint_min_cost at least 1`);
         results[1]++;
     }
+    //other cradles (docs/world.md, W6, data/origins.js): where a life that starts on the first day can begin
+    Object.keys(origins).forEach(origin_id => {
+        const origin = origins[origin_id];
+        const issues = [];
+        if(origin.id !== origin_id) {
+            issues.push(`an id "${origin.id}" that isn't its key`);
+        }
+        if(!locations[origin.location] || locations[origin.location].tags?.combat_zone) {
+            issues.push(`a location "${origin.location}" that doesn't exist or isn't a safe place`);
+        }
+        if(origin.memory && !memories[origin.memory]) {
+            issues.push(`a non-existent memory "${origin.memory}"`);
+        }
+        if(origin_id !== "Village" && !origin.memory) {
+            issues.push("no memory: an origin other than the village has to be remembered from a past life");
+        }
+        ["name", "description", "wake_text"].filter(key => !translations[language]?.[origin[key]]).forEach(key => {
+            issues.push(`no translation for its ${key} "${origin[key]}"`);
+        });
+        issues.forEach(issue => console.error(`Origin "${origin_id}" has ${issue}`));
+        if(!verify_rewards(origin.rewards, "origin", origin_id)) {
+            issues.push("invalid rewards");
+        }
+        results[0]++;
+        results[1] += issues.length > 0;
+    });
+    if(!origins["Village"]) {
+        console.error(`The origin "Village" is missing: a fresh game begins there`);
+        results[1]++;
+    }
     if(!(config.nemesis_damage_bonus >= 0 && config.nemesis_soul_multiplier >= 0)) {
         console.error(`config.nemesis_damage_bonus and config.nemesis_soul_multiplier should be at least 0`);
         results[1]++;
@@ -3122,6 +3168,19 @@ function verify_rewards(rewards, source_type, source_key, subsource_key) {
                         is_correct = false;
                     }
                 });
+            } else if(reward_type === "skills") {
+                //skills to unlock (W6: the abbot's teachings unlock Meditation)
+                if(!Array.isArray(rewards_to_process[i][reward_type])) {
+                    console.error(create_reward_error_message(source_type, source_key, subsource_key) + "'skills' should be an array of skill ids");
+                    is_correct = false;
+                } else {
+                    rewards_to_process[i][reward_type].forEach(skill_id => {
+                        if(!skills[skill_id]) {
+                            console.error(create_reward_error_message(source_type, source_key, subsource_key) + `wrong skill id for 'skills', no such skill as '${skill_id}'`);
+                            is_correct = false;
+                        }
+                    });
+                }
             } else if(reward_type === "locations") {
                 for(let j = 0; j < rewards_to_process[i][reward_type].length; j++) {
                     if(!locations[rewards_to_process[i][reward_type][j].location]) {

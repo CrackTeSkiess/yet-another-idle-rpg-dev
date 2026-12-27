@@ -15,6 +15,9 @@ const dialogues = {
             + "It would seem you were on your way to a nearby town when someone attacked you and hit you really hard in the head.",
     "elder who": "Who are you?",
     "elder who answ": "I'm the unofficial leader of this village. If you have any questions, come to me.",
+    "elder stranger": "Hello. I'm not from around here.",
+    "elder stranger answ": "So I see. Not many travellers come this way, and fewer still with that look about them, as if they didn't quite know where they were going. "
+            + "*[He glances at the hourglass at your belt]* If you mean to stay a while, there's work: the fields are full of wolf rats. Kill a few, and you'll be stronger for it, and the village will owe you.",
     "elder deja vu": "I know. You found me in the forest, and you want me to clear the fields of wolf rats before I go anywhere.",
     "elder deja vu answ": "...I haven't said a word of that yet. You have the look of someone who has already lived through this day. "
             + "Well, if you already know, there's no point in me repeating myself. The fields are yours, and there's a spare weapon for you if you want one.",
@@ -1855,11 +1858,138 @@ const brinemouth = {
     "achievement freedom of brinemouth title": "Freeman of Brinemouth",
 }
 
+//Gullhaven (docs/world.md, W6, data/regions/gullhaven.js): a fishing hamlet, and another cradle
+const gullhaven = {
+    "region gullhaven name": "Gullhaven",
+    "region gullhaven desc": "A fishing hamlet at the end of the coast, a day past the salt pans: a dozen huts on a grey beach, crabs, gulls, a seal skerry, and wreckers in a cellar under the cliff. Some lives begin here.",
+
+    "origin gullhaven name": "on the beach of Gullhaven",
+    "origin gullhaven desc": "The very first day begins on the shingle of a fishing hamlet at the end of the coast, far from the village, where a net-mender finds you",
+    "origin gullhaven wake": "You wake up on cold wet shingle, with the sea in your ears and the hourglass in your fist. A woman with a net over her shoulder is looking down at you",
+
+    "memory gullhaven name": "Gullhaven",
+    "memory gullhaven desc": "You remember a hamlet of tarred huts at the end of the coast, and the net-mender who lives there. If you wake up on the very first day again, it could be on its beach.",
+
+    "achievement child of the tide name": "Child of the tide",
+    "achievement child of the tide desc": "Began a life on the beach of Gullhaven",
+    "achievement child of the tide title": "Child of the Tide",
+
+    "net-mender description": "An old woman with hands as brown and knotted as her nets, who sits on an upturned boat and never stops knotting, even while she talks.",
+    "net-mender washed up": "Where am I?",
+    "net-mender washed up answ": "Gullhaven, love, at the end of the world. *[She doesn't stop knotting]* I found you at dawn on the shingle, half drowned, holding that little hourglass so tight I couldn't open your hand. No boat, no wreck, nothing. The sea brings things in, now and then. *[She looks at you, then at the hourglass]* I dreamt of you, you know. Here: a gutting knife, and the loft over my hut is yours. The crabs on the beach could use thinning, when you're on your feet.",
+    "net-mender hello": "Good day. Is this Gullhaven?",
+    "net-mender hello answ": "What's left of it. *[She looks you up and down without stopping her knotting]* Strangers don't come down the coast much. You've got a look about you, like someone the sea brought in. If you ever find yourself lost, love, it might bring you here again. *[She laughs]* Don't mind me. I'm old.",
+    "net-mender hamlet": "What is there around Gullhaven?",
+    "net-mender hamlet answ": "Sea in front, dunes behind, and the coast going north a day to the salt pans, then another to Brinemouth's lighthouse. The smack goes up to Brinemouth twice a week, if you've coin for it. The village you talk of in your sleep? Never heard of it. Inland, past Brinemouth and the Kingsway, I suppose. A long way.",
+    "net-mender loft": "Could I sleep somewhere?",
+    "net-mender loft answ": "The loft over my hut, for twenty copper, and you'll eat what I eat. It smells of tar. You'll get used to it.",
+    "net-mender crabs": "Can I help with anything?",
+    "net-mender crabs answ": "The crabs on the beach have got bold this year: they cut my nets on the shingle and pinch the children. And the fleas, ugh. Go and thin them out, and I'll find you something for your trouble.",
+    "net-mender crabs done": "The beach is clear of crabs.",
+    "net-mender crabs done answ": "*[She looks down the beach and nods]* So it is. Here: my old pole, and something to eat. You'll catch more with the pole than with your knife. North of the huts are the gull rocks, if you want more of the same, only with wings.",
+
+    "old lookout description": "A one-legged old sailor in a sealskin coat, who spends his days on a bench at the top of the cliff with a spyglass and a pipe.",
+    "old lookout hello": "What are you watching for?",
+    "old lookout hello answ": "Ships in trouble. The coast eats them, and when it does, the hamlet rows out. *[He taps his wooden leg]* Can't climb down to the boats any more, so I watch. You've got two good legs: take a turn on the cliff, and the hamlet will pay you a few coppers for it.",
+    "old lookout lights": "Do ships often wreck here?",
+    "old lookout lights answ": "Too often, and not by accident. *[He lowers his voice]* Wreckers. They light false fires on stormy nights, and when a ship comes onto the rocks, they strip it before we can row out. They hide what they take in the old smokehouse cellar under the cliff, and they keep a lookout on the stairs. I'm too old. You're not.",
+    "old lookout lights done": "The wreckers' cellar is empty.",
+    "old lookout lights done answ": "*[He puts down his spyglass]* Is it now. Then the false lights won't burn this winter, and some sailor will see his children again. Here: the hamlet put this aside for whoever did it. And take my old boarding spear. I won't be boarding anything again.",
+
+    "gullhaven fishwife description": "A broad, red-cheeked woman with a basket of fish on her hip and a laugh you can hear from the boats.",
+    "gullhaven fishwife hello": "What do you sell?",
+    "gullhaven fishwife hello answ": "Fish, love, what else? And bread when the smack brings it, and a few tools for those who'd rather catch their own. Prices are fair. Fairer than in Brinemouth, anyway.",
+    "gullhaven fishwife seals": "Is the fishing good?",
+    "gullhaven fishwife seals answ": "It would be, but for the bull seal on the skerry. Ugly old brute: he chases the fish out of the bay and charges our boats. At low tide you can walk to the skerry over the sandbar. If someone taught him some manners, I'd pay for it.",
+    "gullhaven fishwife seals done": "The bull seal won't bother your boats any more.",
+    "gullhaven fishwife seals done answ": "*[She laughs and slaps your back]* The fish are back in the bay already! Here, as promised, and some powder for your bruises. That brute must have given you plenty.",
+}
+
+//the Saltmarsh coast (docs/world.md, W6, data/regions/saltmarsh.js)
+const saltmarsh = {
+    "region saltmarsh name": "The Saltmarsh coast",
+    "region saltmarsh desc": "A day of coast between Brinemouth's lighthouse and Gullhaven: salt pans behind a sea wall, cliffs of gulls and skuas, rock pools that the low tide uncovers, a cove of wrecks and the kelp beyond it.",
+
+    "memory charted saltmarsh name": "The Saltmarsh coast charted",
+    "memory charted saltmarsh desc": "You know every secret of the coast, from the salt pans to the kelp. When you come back, you'll find them at once.",
+    "memory old shellback name": "The Old Shellback",
+    "memory old shellback desc": "You beat the old crab of the kelp shallows. You remember where it sleeps, and the salt warden will believe you in any life.",
+
+    "achievement salt in the blood name": "Salt in the blood",
+    "achievement salt in the blood desc": "Charted every secret of the Saltmarsh coast",
+    "achievement salt in the blood title": "Salt-blooded",
+    "achievement shellbreaker name": "Shellbreaker",
+    "achievement shellbreaker desc": "Beat the Old Shellback, the guardian of the Saltmarsh coast",
+    "achievement shellbreaker title": "Shellbreaker",
+
+    "salt warden description": "A thin, sunburnt man with a rake over his shoulder and salt in the creases of his face, who counts every sack that leaves the pans.",
+    "salt warden hello": "What is this place?",
+    "salt warden hello answ": "The Saltpans. Sea water in, sun and wind, and salt out. Brinemouth eats it, the town pays double for it, and the duty pays my wages. *[He hands you a rake]* If you want to work, rake a pan. You keep what you rake, and you pay the duty when you sell it. Everyone does. Nearly everyone.",
+    "salt warden coast": "Where does the coast go?",
+    "salt warden coast answ": "North, a day to the lighthouse of Brinemouth. South, a day to Gullhaven, a hamlet of fishermen at the end of everything. In between: the gull cliffs, the rock pools when the tide's out, and the wreck cove. Stay out of the cove.",
+    "salt warden wreckers": "Why stay out of the wreck cove?",
+    "salt warden wreckers answ": "Wreckers. They hang red lamps on the dunes on stormy nights, the ships think it's a harbour, and the rocks do the rest. Then they strip the wrecks, and the morays eat what's left. *[He spits]* The guild pays for every one of them taken off the coast. The cove's south, past the dunes.",
+    "salt warden shellback": "Something is stirring in the kelp shallows.",
+    "salt warden shellback answ": "*[He drops his rake]* Then the Old Shellback is awake. A crab as big as a boat, older than the pans. My grandfather saw it once, and never went into the water again. It sleeps under the kelp at the edge of the shallows, and when its larder is empty, it comes up to fill it.",
+    "salt warden shellback remember": "I know where the Old Shellback sleeps.",
+    "salt warden shellback remember answ": "*[He listens to you describe the barnacled shell, the legs like masts, the seal bones in the weed]* My grandfather told it just like that. Nobody else alive has seen it. If you mean to wake it, it's at the edge of the shallows, under the thickest kelp.",
+
+    "bestiary old shellback memory note": "You remember its shell: the joints behind its legs are where it can be hurt",
+}
+
+//Stillpeak cloister (docs/world.md, W6, data/regions/stillpeak.js): a monastery above the Mountain path, and another cradle
+const stillpeak = {
+    "region stillpeak name": "Stillpeak",
+    "region stillpeak desc": "A cloister of grey stone high above the Mountain path, above the clouds, where monks sit in the snow. Hares and goats on the slopes, wolves on the pass, and an ice cellar under it all. Some lives begin here.",
+
+    "origin stillpeak name": "at the gate of Stillpeak",
+    "origin stillpeak desc": "The very first day begins in the snow at the gate of a cloister high on the mountain, above the Mountain path, where the monks find you",
+    "origin stillpeak wake": "You wake up in deep snow at the foot of a stone gate, numb with cold, the hourglass in your fist. A bell is ringing somewhere above you",
+
+    "memory stillpeak name": "Stillpeak",
+    "memory stillpeak desc": "You remember a cloister above the clouds, its abbot, and the way up from the Mountain path. If you wake up on the very first day again, it could be at its gate.",
+
+    "achievement snowborn name": "Snowborn",
+    "achievement snowborn desc": "Began a life in the snow at the gate of Stillpeak",
+    "achievement snowborn title": "Snowborn",
+
+    "abbot description": "A small, very old man in a grey robe, barefoot in the snow, whose eyes are calm in a way that makes you want to sit down.",
+    "abbot snow": "Where am I?",
+    "abbot snow answ": "At Stillpeak, child, and alive, which you nearly weren't. *[He wraps his own cloak around your shoulders]* The old bell rang by itself at dawn, and when brother cellarer opened the gate, there you were, holding that hourglass so tight your hand had frozen around it. *[He looks at it for a long moment]* The sand in it runs strangely. Rest in the guest cell for as long as you need. Take the spear by the gate: the wolves on the pass don't respect robes. And when you're ready, the hall of silence is open to you.",
+    "abbot hello": "Greetings. What is this place?",
+    "abbot hello answ": "Stillpeak, pilgrim. A cloister above the clouds, where we sit and listen. *[He smiles]* You climbed far to get here, or you remember the way better than you know. There's a cot in the guest cell for anyone who climbs this high. Stay as long as you need.",
+    "abbot teachings": "What do you teach here?",
+    "abbot teachings answ": "Stillness. *[He gestures at the monks sitting in the snow of the courtyard]* To sit in the hall of silence until your mind is a still pond, and to sit in the snow until the cold no longer owns you. It sounds simple. It takes a life. Some say several.",
+    "abbot wolves": "Is the road down safe?",
+    "abbot wolves answ": "Not this year. A pack follows the pilgrims over the pass, and they've grown bold enough to take the stragglers. The brothers are men of peace. You, I think, are not, or not yet. The pass is below the cloister, where the road crosses the saddle.",
+    "abbot vigil": "The monks in the snow don't seem cold. How?",
+    "abbot vigil answ": "*[His eyes sharpen]* Ah. You felt it. Those who sit the whole night through, in the courtyard, without moving, sometimes feel what moves under the cold. Mana, the mages of the town call it. Few have a mind quiet enough. If you keep the vigil and feel it, come to me: for an offering to the cloister, I can open what you felt.",
+    "abbot awaken": "I kept the vigil. I felt it.",
+    "abbot awaken answ": "*[He lays his hand on your forehead, and the warmth from the vigil rushes up to meet it]* There. It was always there; now it's awake. We don't teach fire here: only to mend, to ward, to keep warm, and to make light. The mages of the town would teach you more, and they'll know you for what you are.",
+    "abbot mana": "I can feel mana. Can you teach me to control it?",
+    "abbot mana answ": "Breathe out slowly, and let it go out with your breath, no faster. *[He makes you do it a hundred times]* Most waste half of what they draw. Now you'll waste less.",
+    "abbot mind": "There was something in the ice cellar.",
+    "abbot mind answ": "Brother Anselm. He went down to fetch the winter's meat, forty years ago, and the cold took him. Since then, it whispers to whoever goes down there. *[He closes his eyes]* You heard it, and you came back up. Sit with me: I'll teach you to close your mind to such voices, the way the brothers do.",
+
+    "cellarer description": "A round, cheerful monk with frost in his beard and a ring of keys at his belt, who smells of bread and smoke.",
+    "cellarer hello": "Do you need help with anything, brother?",
+    "cellarer hello answ": "Always, always! The terraces need hands from spring to autumn, and I pay in coppers and soup. And if you need bread or a blanket, I can spare a little, for a fair price. *[He jingles his keys]*",
+    "cellarer cellar": "The wolves on the pass are thinned out.",
+    "cellarer cellar answ": "Bless you! Now I can bring the winter's grain up from the village. *[His smile fades]* But I'd need the ice cellar to put it in, and nobody goes down there any more. Beetles have got into the stores, and there's something in the bottom room. Would you? Here's the key.",
+}
+
+//other cradles (docs/world.md, W6, data/origins.js): the village, where a fresh game begins; the other origins are in their regions' sections
+const origin_texts = {
+    "origin village name": "in the village",
+    "origin village desc": "Everything starts over from the very first day, in the village where you first woke up",
+    "origin village wake": "You wake up in the village, with a lingering feeling that you have lived through this before",
+}
+
 const english = {...dialogues, ...racial, ...ui, ...stats, ...skills, ...bio, ...misc_texts, ...locations, ...location_types, ...achievements,
-                 ...kingsway, ...brinemouth};
+                 ...kingsway, ...brinemouth, ...gullhaven, ...saltmarsh, ...stillpeak, ...origin_texts};
 //separation exists purely for easier management
 
-const translations_for_verifier = { dialogues, racial, ui, stats, skills, bio, misc_texts, locations, location_types, achievements, kingsway, brinemouth };
+const translations_for_verifier = { dialogues, racial, ui, stats, skills, bio, misc_texts, locations, location_types, achievements, kingsway, brinemouth, gullhaven, saltmarsh, stillpeak, origin_texts };
 //kept separately so that it's also possible to check for accidental overwrites
 
 export default english;

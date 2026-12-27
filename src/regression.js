@@ -5,6 +5,7 @@ import { soul_upgrades } from "./data/soul_upgrades.js";
 import { monster_classes, get_soul_class, get_soul_value, get_soul_pressure_gap } from "./data/monster_classes.js";
 import { loop_challenges } from "./data/loop_challenges.js";
 import { omens } from "./data/omens.js";
+import { origins, village_origin_id } from "./data/origins.js";
 
 /*
     regression: the cracked hourglass the hero wakes up with can send them back to that awakening
@@ -94,6 +95,15 @@ const regression_state = {
     charted: {},
     //the Undercroft (docs/world.md, W4, dungeon.js): the deepest floor cleared in any life; going past it pays souls
     dungeon_record: 0,
+    //other cradles (docs/world.md, W6, data/origins.js): where a life that starts on the very first day begins, chosen in the limbo
+    //among the origins the hero remembers (null: the village); kept, so the next awakening begins there too
+    origin: null,
+};
+
+//where the current life began (data/origins.js; null: the village); it belongs to the world of this life, so it's saved with it
+//(as "origin", an anchor keeps its own) and a fresh life starts without one, until leave_limbo() sets the origin it wakes up at
+const origin_state = {
+    current: null,
 };
 
 //wounds belong to the current loop: saved on their own and reset by a regression
@@ -358,6 +368,9 @@ function close_loop({cause = "hourglass", character_level = 0, playtime = 0, kil
         challenges: [...(regression_state.active_challenges || [])],
         soul_class: get_hero_soul_class().id,
     };
+    if(origin_state.current) {
+        entry.origin = origin_state.current; //other cradles (docs/world.md, W6): a life that didn't begin in the village
+    }
     if(life_omens.length) {
         entry.omens = life_omens.filter(omen => omen.done).length;
         entry.omen_total = life_omens.length;
@@ -755,8 +768,51 @@ function load_regression_state(saved) {
          loop_history: [], loop_end_counts: {hourglass: 0, death: 0}, best_loop: null, loop_start: null, loop_wounds: 0, memories: {},
          lingering_souls: null, faded_souls: null, omens: null, event_outcomes: {}, changed_fates: 0, limbo_imprints: [],
          nemesis: null, vengeances: 0, resonance: null, resonated_callings: {}, highest_guild_ranks: {},
-         visited_regions: {}, region_rumours: {}, charted: {}, dungeon_record: 0}, 
+         visited_regions: {}, region_rumours: {}, charted: {}, dungeon_record: 0, origin: null}, 
         saved || {});
+}
+
+/**
+ * @param {Origin} origin data/origins.js
+ * @returns {Boolean} true if the hero can choose to begin a life there: the village, or an origin whose memory they have
+ */
+function is_origin_available(origin) {
+    return !!origin && (!origin.memory || !!regression_state.memories?.[origin.memory]);
+}
+
+/**
+ * @returns {Array<Origin>} the origins the hero can choose in the limbo, the village first
+ */
+function get_available_origins() {
+    return Object.values(origins).filter(origin => is_origin_available(origin));
+}
+
+/**
+ * @returns {Origin} where a life that starts on the very first day begins: the chosen origin, if the hero can still choose it,
+ *                   else the village
+ */
+function get_wake_origin() {
+    const chosen = origins[regression_state.origin];
+    return is_origin_available(chosen) ? chosen : origins[village_origin_id];
+}
+
+/**
+ * @param {String} origin_id 
+ * @returns {Boolean} true if it was chosen (it's an origin the hero remembers)
+ */
+function choose_origin(origin_id) {
+    if(!is_origin_available(origins[origin_id])) {
+        return false;
+    }
+    regression_state.origin = origin_id === village_origin_id ? null : origin_id;
+    return true;
+}
+
+/**
+ * @returns {String} the id of the origin of the current life
+ */
+function get_life_origin_id() {
+    return origin_state.current || village_origin_id;
 }
 
 /**
@@ -1257,4 +1313,5 @@ export {
     learn_world_event_outcome, get_nemesis_damage_multiplier, avenge_nemesis,
     get_calling, get_resonance_bonus, get_resonance_cost, get_resonance_obstacle, resonate_with_life,
     get_imprint_slots, get_imprint_cost, get_saved_item_key, does_save_hold_item,
+    origin_state, is_origin_available, get_available_origins, get_wake_origin, choose_origin, get_life_origin_id,
 };

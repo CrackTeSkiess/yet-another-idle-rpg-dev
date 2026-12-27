@@ -17,7 +17,8 @@ const global_travel_skills = ["Wanderlust"];
 /**
  * a connection of connected_locations (docs/world.md, W1) can have start_conditions (conditions.js, with a conditions_text shown
  * when they fail: the way is drawn greyed and pathfinding leaves it out) and a travel_cost (money taken on departure, a toll),
- * which travel_cost_waived (conditions) can waive
+ * which travel_cost_waived (conditions) can waive; alternative_conditions (an array of conditions, W6) are other ways to open it,
+ * any one of which is enough
  * @param {Object} connection 
  * @param {Object} [context] get_context()
  * @returns {Boolean} true if the way can be taken
@@ -26,7 +27,8 @@ function is_connection_open(connection, context = get_context()) {
     if(!connection.start_conditions) {
         return true;
     }
-    return !!process_conditions([connection.start_conditions], context);
+    return !!process_conditions([connection.start_conditions], context)
+        || (connection.alternative_conditions || []).some(conditions => !!process_conditions([conditions], context));
 }
 
 /**

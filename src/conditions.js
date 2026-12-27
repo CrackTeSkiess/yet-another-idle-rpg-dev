@@ -155,6 +155,10 @@
                 any: [String], //remembers at least one of them
                 none: [String], //remembers none of them
             },
+            origin: { //where the current life began (data/origins.js, docs/world.md, W6): "Village" or another origin's id; each a String or an array of Strings
+                yes: String|[String],
+                not: String|[String],
+            },
         }
 
         world_events: { //events of the world at fixed dates (see data/world_events.js); each a String or an array of event ids, all have to match
@@ -606,6 +610,9 @@ const is_regression_condition_met = (rule, state) => {
         }
     }
     if("has_anchor" in rule && !!rule.has_anchor !== !!state.has_anchor) {
+        return false;
+    }
+    if(rule.origin && !is_value_allowed(state.origin || "Village", rule.origin)) {
         return false;
     }
     if(rule.memories) {

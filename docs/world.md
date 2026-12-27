@@ -915,3 +915,90 @@ or two regions, with their creatures, items, events, a guardian and a balance pa
   at 140 it counted as resistant (at least twice the C median of defense, 40) but brought the wand's and the staff's ratio against the
   resistant above 0.6. The class medians of defense don't move (D 40, C 40), and the soul model still gives A at 480 h and S at 3180 h,
   so the thresholds stay.
+
+## Done (W6)
+
+- **Origins** (`src/data/origins.js`): an `Origin` is `{id, name, description, location, memory, rewards, wake_text}`. The Village is the
+  first, with no memory; a region module adds one with an `origin` export (data/regions/index.js).
+  - An origin is open once the hero remembers its memory (`is_origin_available()`, regression.js): "Gullhaven" from the net-mender's first
+    words, "Stillpeak" from the abbot's, in any life.
+  - **In the limbo**, the "Where you wake up" section lists a row per open origin ("Your first awakening, on the beach of Gullhaven"), next to
+    the anchors. It shows once there are anchors or more than one origin. `choose_wake_origin(id)` keeps the choice in
+    `regression_state.origin` (kept by regressions; null is the Village), so it stays from one limbo to the next.
+    - With the awakening as the destination, the choice needs no reload.
+    - With an anchor as the destination, choosing an origin makes the awakening the destination again, through
+      `change_wake_destination(null)` (a reload), and the choice is undone if that can't be done.
+  - **Waking up:** on the very first day (no anchor), `leave_limbo()` calls `wake_at_origin()`. It sets `origin_state.current`, gives the
+    origin's `rewards` (the way back to the Village) and moves the hero to its place, with its wake text.
+  - **The save:** where the life began is saved with the world as `origin` (only when it isn't the Village; an unknown id loads as the
+    Village), and written in the history entry (`origin`). The past lives say "Began on the beach of Gullhaven".
+  - **The condition** `regression: {origin: {yes, not}}` (`get_context().regression.origin`, the Village by default) lets people react to
+    where the hero was born.
+  - **Deviation:** the plan rebuilt the save at the origin (`build_regressed_save()`, `origin_unlocks`). Applying the origin on waking up
+    gives the same result without a reload, and it only applies to a regression to the very first day.
+- **The story:** the hourglass's introduction is told by the first person the hero meets.
+  - The net-mender's "washed up" and the abbot's "snow" are for the one born there (a first weapon, a bed, the achievements "Child of the
+    tide" and "Snowborn"). Their "hello" lines are for a visitor.
+  - The village elder's "stranger" is for a hero born elsewhere, whom the villagers never found in the forest. It skips his introduction,
+    opens the infested field and his other lines, moves the quest on and gives "Elder's request". "hello" and "deja vu" are for those born
+    in the village.
+- **Ways:** a connection takes `alternative_conditions`, a list of conditions any one of which also opens it (`is_connection_open()`,
+  pathfinding.js; the verifier checks them). The climb from the Mountain path to Stillpeak needs Climbing 10, or the memory "Stillpeak";
+  the way down is free.
+  - **The way back:** the Gullhaven origin opens the Forest road, and the Stillpeak origin the Mountain path and the Nearby cave, which a hero
+    born in the village gets from the elder and the cave. From the coast, the road to the village crosses the toll bridge, which a new life
+    pays once it has 50 copper (the watch, fishing, pelts).
+- **Gullhaven** (F–E, `src/data/regions/gullhaven.js`): a fishing hamlet, a day past the Saltpans.
+  - **People:** the net-mender (the loft, 20 copper for a visitor; the crabs), the old lookout (the watch on the cliff, 4 copper every 2 hours;
+    the wreckers) and the fishwife (a trader; the seals).
+  - **Places:** the Net loft (a bed, cooking 1). Fishing and swimming at the hub.
+  - **Zones:** the Crab beach (F), the Gull rocks (F+ and E−, two clears of the beach), the Wreckers' cellar (E, the lookout's "lights") and
+    the Seal skerry (E+, over the sandbar at low tide only). The first clears of the beach, the cellar and the skerry open the thanks of
+    the net-mender, the lookout and the fishwife.
+  - **Ways:** the Gullhaven smack from the Harbour (Monday and Thursday at 5, 10 h, 40 copper) and back (Tuesday and Friday); the coast to
+    the Saltpans (20 h).
+  - **Exploration:** two secrets (the figurehead in the dunes, a chest in the wrack). Fish sell for less there.
+- **The Saltmarsh coast** (C, `src/data/regions/saltmarsh.js`): the Saltpans, a day south of Lighthouse point.
+  - **The salt warden** opens salt raking (Digging 15: sea salt, a sea good) and the Wreck cove. Driftwood and seaweed (at low tide, a
+    resource condition) are gathered at the hub.
+  - **Zones:** the Rock pools (at low tide: tidepool octopus, spinecrab), the Gull cliffs (great skua, storm gull), the Wreck cove (wreckers,
+    cove morays) and the Kelp shallows (C+, three clears of the cove: kelp strangler, spinecrab).
+  - **The Old Shellback** (C+, guardian, a shell): five clears of the kelp open its fight. It gives its carapace (an artifact: +10% health
+    and defense), "Shellbreaker", the memory "The Old Shellback" (the warden's "shellback remember" opens the fight at once in a later life)
+    and the guardian's souls.
+  - **Exploration:** four secrets (the wreckers' lamps, a smugglers' cache, a wreck at Swimming 20, and a deep pearl bed at Swimming 35).
+    Charting them gives "Charted saltmarsh" and "Salt in the blood".
+  - **Contracts** on the board of the guild's Brinemouth branch: wreckers, skuas, ink sacs, a survey of the coast, and a bounty on kelp
+    stranglers.
+  - **Deviation:** the plan's "Tide pools" are the Rock pools, and Gullhaven's "Smugglers' cellar" is the Wreckers' cellar: Brinemouth
+    already has both names (a secret, the Smugglers' caves).
+- **Stillpeak cloister** (F–E, `src/data/regions/stillpeak.js`), above the Mountain path (16 h, Climbing shortens it).
+  - **The abbot:**
+    - "teachings" opens meditating and enduring and unlocks Meditation;
+    - "wolves" opens the Wolf pass;
+    - "mind" (after the ice cellar) gives Strength of mind;
+    - "mana" gives Mana control to an awakened hero, however they were awakened.
+  - **The early awakening:** the abbot's "vigil" opens the location action "keep the vigil" (Meditation
+    `config.cloister_vigil_meditation_level`, 10, a 600-minute night in the snow). It unlocks "awaken", which costs
+    `config.cloister_awakening_fee` (3 silver) and gives the awakening with Mend, Ward, Warmth and Light, but not Spark: the cloister teaches
+    no fire. It's harder than the magus's test (Meditation 5) and cheaper (5 silver), and it doesn't join the Mages' guild.
+  - **The cellarer:** a trader, the terraces (fieldwork, 3 copper every 2 hours, by day, spring to autumn) and the key to the Ice cellar (after the pass).
+  - **Places:** the Guest cell (a bed). **Zones:** the Hare fields (F), the Goat trails (F+, two clears of the fields), the Wolf pass (E) and
+    the Ice cellar (frost beetles, E−, and the rime spirit, E+, a caster).
+  - **Exploration:** two secrets (the bell without a clapper, the hermit's cave at Climbing 15). The cellarer's market trickles into the
+    village's.
+  - **Deviation:** the plan's road down to the Mountain camp is the pilgrims' road to the Mountain path, which leads there.
+- **Rewards:** a textline's rewards keep `skills` now (skills to unlock, `Rewards`, rewards.js), and the verifier checks their ids.
+  `process_rewards()` gives a reward's `skill_xp` before it unlocks its `skills`, so a skill that starts locked (Meditation) gets no xp from
+  the reward that unlocks it.
+- **Creatures** (nineteen, inside their stat bands, `src/data/bestiary/gullhaven.js`, `saltmarsh.js`, `stillpeak.js`):
+  - Gullhaven: Sand flea swarm (F−), Sand crab (F, shell), Rock gull (F+, flying), Cliff fox (E−, ambush), Wrecker lookout (E, pack), Bull
+    seal (E+, enrages).
+  - The coast: Great skua (C−, flying), Tidepool octopus (C−, ambush), Cove moray (C, ambush), Wrecker (C, pack), Spinecrab (C, shell), Kelp
+    strangler (C+, drains), and the Old Shellback (C+, guardian).
+  - Stillpeak: Snow hare (F−), Rock marmot (F, pack), Wild goat (F+, enrages), Frost beetle (E−, shell), Pass wolf (E, pack), Rime spirit
+    (E+, unnatural, a caster).
+- **Balance:** the combat model holds 106/106 goals, with and without the weaknesses. The two new goals are the wand's and the staff's ratio
+  against the resistant in class E, which the rime spirit makes count: at a magic resistance of 50 the staff's ratio was 0.599, against a
+  ceiling of 0.6, so the spirit has 60 (0.43 and 0.49). The class medians of defense and health don't move (F 4/70, E 23/430, C 40/2000).
+  More kinds sped the S soul up to 3120 h: its threshold went from 36M to 36.5M, which gives 3180 h again (A stays at 480 h).

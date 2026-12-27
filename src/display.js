@@ -66,8 +66,10 @@ import { regression_state, get_upgrade_cost, get_upgrade_level, wound_state, get
          get_hero_soul_class, get_upgrade_max_level, get_upgrade_unlock_class, get_max_wounds,
          get_active_challenges, get_challenge_soul_multiplier, get_challenge_mastery_count, get_mastery_soul_multiplier, get_enemy_soul_pressure,
          get_current_omens, get_omen_soul_multiplier, get_omen_reroll_cost, get_anchor_slots, get_all_anchors, get_anchor_to_replace,
-         get_imprint_slots, get_soul_gain_multiplier, get_resonance_bonus, get_resonance_cost, get_resonance_obstacle } from "./regression.js";
+         get_imprint_slots, get_soul_gain_multiplier, get_resonance_bonus, get_resonance_cost, get_resonance_obstacle,
+         get_available_origins, get_wake_origin } from "./regression.js";
 import { loop_challenges } from "./data/loop_challenges.js";
+import { origins } from "./data/origins.js";
 import { memories } from "./data/memories.js";
 import { world_events, get_world_minutes, format_world_date } from "./data/world_events.js";
 import { omens } from "./data/omens.js";
@@ -7970,12 +7972,25 @@ function create_limbo_destinations() {
     title.textContent = `Where you wake up (anchors: ${get_all_anchors().length}/${get_anchor_slots()})`;
     const intro = document.createElement("div");
     intro.id = "limbo_destination_intro";
-    intro.textContent = "The hourglass holds every moment you anchored. You may wake up at another of them, or on your very first day: "
-                        + "the sand turns once more, and everything you did here stays done."
-                        + (can_change ? "" : " (The sand has settled: in this limbo, you can't change where you wake up.)");
+    const available_origins = get_available_origins();
+    const has_anchors = get_all_anchors().length > 0;
+    const intro_parts = [];
+    if(has_anchors) {
+        intro_parts.push("The hourglass holds every moment you anchored. You may wake up at another of them, or on your very first day: "
+                        + "the sand turns once more, and everything you did here stays done.");
+    }
+    if(available_origins.length > 1) {
+        intro_parts.push(has_anchors ? "Your very first day can also begin elsewhere, in a place you remember from a past life."
+                                     : "Your very first day can begin elsewhere, in a place you remember from a past life.");
+    }
+    if(has_anchors && !can_change) {
+        intro_parts.push("(The sand has settled: in this limbo, you can't change where you wake up.)");
+    }
+    intro.textContent = intro_parts.join(" ");
     container.append(title, intro);
 
-    const add_row = ({text, details, is_current, spare_index}) => {
+    //waking up on the first day needs no new regression while that's already the destination, only the choice of where it begins
+    const add_row = ({text, details, is_current, spare_index, origin_id}) => {
         const row = document.createElement("div");
         row.classList.add("limbo_destination");
         row.classList.toggle("limbo_destination_current", is_current);
@@ -7994,8 +8009,10 @@ function create_limbo_destinations() {
             const wake_button = document.createElement("span");
             wake_button.classList.add("limbo_upgrade_buy", "limbo_destination_wake");
             wake_button.textContent = "Wake up here";
-            if(can_change) {
-                wake_button.addEventListener("click", () => window.change_wake_destination(spare_index));
+            if(origin_id && !regression_state.anchor) {
+                wake_button.addEventListener("click", () => window.choose_wake_origin(origin_id));
+            } else if(can_change) {
+                wake_button.addEventListener("click", () => origin_id ? window.choose_wake_origin(origin_id) : window.change_wake_destination(spare_index));
             } else {
                 wake_button.classList.add("limbo_button_disabled");
             }
@@ -8014,8 +8031,12 @@ function create_limbo_destinations() {
     };
 
     const describe = (anchor) => `${anchor.game_time}, character level ${anchor.character_level}, anchored in life ${(anchor.loop || 0) + 1}`;
-    add_row({text: "Your first awakening, in the village", details: "Everything starts over from the very first day",
-             is_current: !regression_state.anchor, spare_index: null});
+    //other cradles (docs/world.md, W6, data/origins.js)
+    const wake_origin = get_wake_origin();
+    available_origins.forEach(origin => {
+        add_row({text: `Your first awakening, ${translate(origin.name)}`, details: translate(origin.description),
+                 is_current: !regression_state.anchor && origin.id === wake_origin.id, spare_index: null, origin_id: origin.id});
+    });
     if(regression_state.anchor) {
         add_row({text: `Anchor: ${locations[regression_state.anchor.location_id]?.name || regression_state.anchor.location_id}`,
                  details: describe(regression_state.anchor), is_current: true, spare_index: null});
@@ -8308,6 +8329,7 @@ function create_limbo_history() {
                         + (entry.avenged ? ` (avenged in life ${entry.avenged})` : (regression_state.nemesis?.life === entry.life ? " (not avenged yet)" : ""));
         }
         details.textContent = `Soul class ${entry.soul_class} | ${entry.wounds} wound${entry.wounds === 1 ? "" : "s"}`
+                            + (entry.origin && origins[entry.origin] ? ` | Began ${translate(origins[entry.origin].name)}` : "")
                             + (entry.calling ? ` | Calling: ${entry.calling} (+${entry.skill_levels[entry.calling]} levels)` : "")
                             + (entry.resonance ? ` | Resonated with life ${entry.resonance.life} (${entry.resonance.category})` : "")
                             + (entry.challenges.length ? ` | Challenges: ${entry.challenges.map(id => translate(loop_challenges[id]?.name || id)).join(", ")}` : "")
@@ -8701,7 +8723,7 @@ function update_limbo_screen() {
                                 : "Wake up";
     wake_button.addEventListener("click", () => window.leave_limbo());
 
-    const destinations = get_all_anchors().length > 0 ? [create_limbo_destinations()] : [];
+    const destinations = get_all_anchors().length > 0 || get_available_origins().length > 1 ? [create_limbo_destinations()] : [];
     const chronicle = create_limbo_chronicle();
     panel.append(title, intro, status, create_limbo_history(), create_limbo_memories(), upgrade_list, attribute_list, create_limbo_omens(), challenge_list, 
                  create_limbo_imprints(), create_limbo_resonance(), ...(chronicle ? [chronicle] : []), ...destinations, wake_button);

@@ -135,7 +135,9 @@ import { regression_state, get_souls_for_kill, add_loop_souls, buy_upgrade, get_
          get_hero_soul_class, get_earned_regression_achievements, remember, recover_lingering_souls,
          get_current_omens, get_omen_soul_multiplier, draw_omens, reroll_omen, start_omens, advance_omens,
          learn_world_event_outcome, get_imprint_slots, get_imprint_cost, get_saved_item_key, avenge_nemesis,
-         get_resonance_cost, get_resonance_bonus, get_resonance_obstacle, resonate_with_life, register_dungeon_record } from "./regression.js";
+         get_resonance_cost, get_resonance_bonus, get_resonance_obstacle, resonate_with_life, register_dungeon_record,
+         origin_state, get_wake_origin, choose_origin, get_life_origin_id, is_origin_available } from "./regression.js";
+import { origins, village_origin_id } from "./data/origins.js";
 import { loop_challenges } from "./data/loop_challenges.js";
 import { memories } from "./data/memories.js";
 import { guilds, get_guild_xp_for_rank, get_guild_rank_name } from "./data/guilds.js";
@@ -2889,6 +2891,7 @@ function get_context() {
             soul_classes: monster_classes.map(monster_class => monster_class.id),
             has_anchor: !!regression_state.anchor,
             memories: Object.keys(regression_state.memories || {}),
+            origin: get_life_origin_id(), //other cradles (docs/world.md, W6)
         },
     };
     //guild_id: rank of the exam the hero can take now (see get_guild_exam_rank), for the condition guild_exam
@@ -5912,33 +5915,34 @@ function open_limbo() {
  */
 function get_anchor_description(anchor) {
     return anchor ? `your anchor in ${get_location_name(anchor.location_id)} (${anchor.game_time}, character level ${anchor.character_level})` 
-                  : "your very first awakening, in the village";
+                  : `your very first awakening, ${translate(get_wake_origin().name)}`;
 }
 
 /**
  * in the limbo: makes the regression again, to wake up at another anchor or at the awakening;
  * what was done in the limbo (upgrades, challenges, omens...) is kept
  * @param {Number|null} spare_index position in spare_anchors, or null for the awakening
+ * @returns {Boolean} true if the regression is made again (the page reloads)
  */
 function change_wake_destination(spare_index) {
     if(!regression_state.is_in_limbo) {
-        return;
+        return false;
     }
     const source = read_regression_source();
     if(!source) {
         log_message("The sand has settled: you can't choose another place to wake up in this limbo");
-        return;
+        return false;
     }
     const target = spare_index === null ? null : regression_state.spare_anchors[spare_index];
     if(spare_index !== null && !target) {
-        return;
+        return false;
     }
     if(!window.confirm(`Wake up at ${get_anchor_description(target)} instead?\n\n`
                       +"The hourglass turns once more. Your skills, knowledge and souls stay the same, and so does what you did in this limbo.")) {
-        return;
+        return false;
     }
     if(!choose_destination(spare_index)) {
-        return;
+        return false;
     }
     //material things kept by soul upgrades still depend on the upgrades bound before this regression, not on those bound in the limbo
     source.regression_material_upgrades ??= source.regression.upgrades;
@@ -5948,9 +5952,45 @@ function change_wake_destination(spare_index) {
     } catch(error) {
         console.error("The regression could not be made again", error);
         choose_destination(null); //nothing changed in the save, so neither should the state
-        return;
+        return false;
     }
     window.location.reload();
+    return true;
+}
+
+/**
+ * in the limbo: where a life that starts on the very first day begins (other cradles, docs/world.md, W6, data/origins.js);
+ * if the hero would wake up at an anchor, the regression is made again to the awakening (change_wake_destination)
+ * @param {String} origin_id 
+ */
+function choose_wake_origin(origin_id) {
+    if(!regression_state.is_in_limbo || !is_origin_available(origins[origin_id])) {
+        return;
+    }
+    const previous = regression_state.origin;
+    choose_origin(origin_id);
+    if(regression_state.anchor) {
+        if(!change_wake_destination(null)) {
+            regression_state.origin = previous;
+        }
+        return;
+    }
+    update_limbo_screen();
+}
+
+/**
+ * on waking up on the very first day (leave_limbo): the life begins at the chosen origin (docs/world.md, W6), whose rewards
+ * open the way and whose location the hero wakes up in
+ * @returns {Origin} the origin
+ */
+function wake_at_origin() {
+    const origin = get_wake_origin();
+    origin_state.current = origin.id === village_origin_id ? null : origin.id;
+    if(origin.id !== village_origin_id) {
+        process_rewards({rewards: origin.rewards, source_type: "origin", source_name: origin.id, inform_overall: false});
+        change_location({location_id: origin.location, skip_travel_time: true});
+    }
+    return origin;
 }
 
 /**
@@ -6214,7 +6254,7 @@ function leave_limbo() {
     if(regression_state.last_destination) {
         log_message(`You wake up in ${get_location_name(regression_state.last_destination)}, at your anchor, with the feeling that you have lived through this before`, "activity_unlocked");
     } else {
-        log_message("You wake up in the village, with a lingering feeling that you have lived through this before", "activity_unlocked");
+        log_message(translate(wake_at_origin().wake_text), "activity_unlocked");
     }
     const challenges = get_active_challenges();
     if(challenges.length) {
@@ -6441,6 +6481,9 @@ function create_save() {
         save_data.exploration = exploration_state;
         save_data.waystones = waystone_state;
         save_data.dungeon = dungeon_state;
+        if(origin_state.current) {
+            save_data.origin = origin_state.current; //where this life began (docs/world.md, W6), when not in the village
+        }
         save_data.magic = get_magic_save_data();
         save_data.picked_textlines = Object.keys(picked_textlines);
         save_data.world_events = {
@@ -6836,6 +6879,8 @@ function load(save_data) {
         load_exploration_state(save_data.exploration); //older saves: nothing explored yet
         load_waystone_state(save_data.waystones); //older saves: no stone attuned (docs/world.md, W3)
         load_dungeon_state(save_data.dungeon); //older saves: the descent never started (docs/world.md, W4)
+        //where this life began (docs/world.md, W6); older saves, and lives begun in the village, have none
+        origin_state.current = origins[save_data.origin] ? save_data.origin : null;
         //the awakening and spells (missing in older saves: not awakened); the stat bonuses come with the stat update below
         load_magic_state(save_data.magic);
         //tiers reached before: their unlocks are given again, without their messages and items (same as item count rewards)
@@ -9388,6 +9433,7 @@ window.turn_hourglass = turn_hourglass;
 window.buy_soul_upgrade = buy_soul_upgrade;
 window.leave_limbo = leave_limbo;
 window.change_wake_destination = change_wake_destination;
+window.choose_wake_origin = choose_wake_origin;
 window.release_limbo_anchor = release_limbo_anchor;
 window.imprint_item = imprint_item;
 window.resonate_with_past_life = resonate_with_past_life;

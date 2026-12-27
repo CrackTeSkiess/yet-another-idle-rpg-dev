@@ -20,17 +20,39 @@ const dialogues = {};
             "hello": new Textline({
                 name: "elder hello",
                 text: "elder hello answ",
+                display_conditions: {
+                    regression: {origin: {yes: "Village"}},
+                },
                 rewards: {
                     textlines: [{dialogue: "village elder", lines: ["what happened", "where am i", "dont remember", "about", "hourglass"]}],
                 },
                 locks_lines: ["hello"],
+            }),
+            "stranger": new Textline({
+                //a hero whose life began elsewhere (data/origins.js, docs/world.md W6): the villagers never found them in the forest
+                name: "elder stranger",
+                text: "elder stranger answ",
+                display_conditions: {
+                    regression: {origin: {not: "Village"}},
+                },
+                rewards: {
+                    textlines: [{dialogue: "village elder", lines: ["about", "hourglass", "rats", "equipment"]}],
+                    locations: [{location: "Infested field"}],
+                    activities: [{location:"Village", activity:"weightlifting"}, {location:"Village",activity:"running"}],
+                    quest_progress: [
+                        {quest_id: "Lost memory", task_index: 0},
+                        {quest_id: "Lost memory", task_index: 1},
+                    ],
+                    memories: ["Elder's request"],
+                },
+                locks_lines: ["hello", "what happened", "where am i", "dont remember", "ask to leave 1", "need to", "deja vu", "stranger"],
             }),
             "deja vu": new Textline({
                 //for a hero who remembers the elder's request from a past loop: skips the introduction
                 name: "elder deja vu",
                 text: "elder deja vu answ",
                 display_conditions: {
-                    regression: {memories: {all: ["Elder's request"]}},
+                    regression: {memories: {all: ["Elder's request"]}, origin: {yes: "Village"}},
                 },
                 rewards: {
                     textlines: [{dialogue: "village elder", lines: ["about", "hourglass", "rats", "ask to leave 2", "starting gear"]}],
@@ -41,7 +63,7 @@ const dialogues = {};
                         {quest_id: "Lost memory", task_index: 1},
                     ]
                 },
-                locks_lines: ["hello", "what happened", "where am i", "dont remember", "ask to leave 1", "need to", "deja vu"],
+                locks_lines: ["hello", "what happened", "where am i", "dont remember", "ask to leave 1", "need to", "deja vu", "stranger"],
             }),
             "hourglass": new Textline({
                 name: "elder hourglass",
@@ -125,7 +147,7 @@ const dialogues = {};
                     ],
                     memories: ["Elder's request"],
                 },
-                locks_lines: ["need to", "deja vu"],
+                locks_lines: ["need to", "deja vu", "stranger"],
             }),
             "starting gear": new Textline({
                 name: "elder starting gear",
@@ -3381,7 +3403,7 @@ const dialogues = {};
 })();
 
 //the dialogues of the regions added from W5 on (data/regions/index.js)
-region_modules.forEach(module => module.dialogues?.({dialogues, DialogueComponent, Textline, DialogueAction}));
+region_modules.forEach(module => module.dialogues?.({dialogues, DialogueComponent, Textline, DialogueAction, config}));
 
 //setup ids in case they might be needed for something
 Object.keys(dialogues).forEach(dialogue_key => {
