@@ -789,6 +789,103 @@ function check_tide_turn() {
     }
 }
 
+let last_gate_hour = null; //the in-game hour at the last tick, to see the places and ways that open with the time (W9) change
+let time_gates = null; //those places and ways, found once (get_time_gates())
+const time_condition_keys = ["hours", "season", "day_of_week", "moon_phase"];
+
+/**
+ * @param {Object|Array} conditions 
+ * @returns {Boolean} some of them read the time (the hour, the season, the day of the week, the moon)
+ */
+function has_time_condition(conditions) {
+    return [conditions].flat().filter(Boolean).some(condition => time_condition_keys.some(key => condition[key] !== undefined));
+}
+
+/**
+ * @returns {Object} {locations: [location], connections: [{from, connection}]}: the places whose own start_conditions read the time (W9: the
+ *          Aurora fields, only at night) and the ways whose conditions do (the frozen lake, only in winter)
+ */
+function get_time_gates() {
+    if(time_gates) {
+        return time_gates;
+    }
+    time_gates = {locations: [], connections: []};
+    Object.values(locations).forEach(location => {
+        if(has_time_condition(location.getAvailabilityComponent?.()?.start_conditions)) {
+            time_gates.locations.push(location);
+        }
+        (location.connected_locations || []).forEach(connection => {
+            if(has_time_condition(connection.start_conditions) || has_time_condition(connection.alternative_conditions)) {
+                time_gates.connections.push({from: location, connection});
+            }
+        });
+    });
+    return time_gates;
+}
+
+/**
+ * places and ways that open and close with the time (W9): on each new hour, if one of them changed, finds the paths again, sends the
+ * hero out of a zone that has just closed (to its parent location), and redraws the location if one of them is next to it and nothing is
+ * shown on top of it
+ */
+function check_time_gates() {
+    const hour = current_game_time.hour;
+    if(hour === last_gate_hour) {
+        return;
+    }
+    const was_known = last_gate_hour !== null;
+    last_gate_hour = hour;
+    const gates = get_time_gates();
+    if(!was_known || (!gates.locations.length && !gates.connections.length) || !current_location) {
+        return;
+    }
+    const context = get_context();
+    const key = gates.locations.map(location => location.canBeStarted(context) ? 1 : 0).join("")
+              + "|" + gates.connections.map(({connection}) => is_connection_open(connection, context) ? 1 : 0).join("");
+    if(key === check_time_gates.last_key) {
+        return;
+    }
+    const was_first_key = check_time_gates.last_key === undefined;
+    check_time_gates.last_key = key;
+    if(was_first_key) {
+        return;
+    }
+    if(pathfinder) {
+        update_pathing();
+    }
+    if(current_location.tags.combat_zone && current_location.parent_location && gates.locations.includes(current_location) && !current_location.canBeStarted(context)) {
+        log_message(current_location.close_text || `${current_location.name} closes around you, and you make your way back`, "location_unlocked");
+        change_location({location_id: current_location.parent_location.id});
+        return;
+    }
+    const is_next_to = gates.locations.some(location => current_location.connected_locations?.some(connection => connection.location === location))
+                    || gates.connections.some(({from}) => from === current_location);
+    if(is_next_to && current_location.tags.safe_zone && content_stack.length === 0 && !is_in_trade() && !is_sleeping && !is_reading && !current_dialogue_source?.id && !current_game_action) {
+        reload_normal_location();
+    }
+}
+
+let stat_gate_state = null; //{location_id, key}: the ways out of the hero's location that need stats (W9), open (1) or not, at the last tick
+
+/**
+ * ways that need stats (W9: the north road, cold tolerance) open and close with what the hero wears and the effects on them (a hot meal
+ * wears off): each tick, where the hero stands, sees if one of them changed, and if so finds the paths again and redraws
+ */
+function check_stat_gates() {
+    const gated = current_location?.tags.safe_zone ? (current_location.connected_locations || []).filter(connection =>
+        [connection.start_conditions, ...(connection.alternative_conditions || [])].some(conditions => conditions?.stats)) : [];
+    if(!gated.length) {
+        stat_gate_state = null;
+        return;
+    }
+    const context = get_context();
+    const key = gated.map(connection => is_connection_open(connection, context) ? 1 : 0).join("");
+    if(stat_gate_state?.location_id === current_location.id && stat_gate_state.key !== key) {
+        refresh_conditional_ways();
+    }
+    stat_gate_state = {location_id: current_location.id, key};
+}
+
 /**
  * the ways out of the hero's location that have conditions may have opened or closed (a skill level, a piece of gear): finds the paths
  * again and redraws the location if nothing is shown on top of it
@@ -8980,6 +9077,8 @@ function update() {
         update_timer();
         check_world_events();
         check_tide_turn();
+        check_time_gates();
+        check_stat_gates();
 
         check_item_count_rewards();
         check_reputation_tiers();

@@ -66,7 +66,7 @@ docs/               design notes (materials.md: materials by monster class and t
                     gameplay improvements; magic.md: the plan of magic, in phases M1 to M8, and what each did (M1 to M6);
                     bestiary.md: the plan of the bestiary: sub-tiers, families, traits, spawn tables, knowledge, 45 new creatures, phases B1 to B7;
                     world.md: the plan of a far larger world: regions and the atlas, exploration, ways of travel, the Undercroft,
-                    other cradles, 14 new regions, phases W1 to W14, and what W1 to W8 did)
+                    other cradles, 14 new regions, phases W1 to W14, and what W1 to W9 did)
 build.js            esbuild bundling + version string rewrite in index.html
 locales/english.js  all translatable text (dialogues, UI, skills, locations, achievements...)
 resources/          fonts, images, HackTimer (keeps timers running in background tabs)
@@ -97,7 +97,7 @@ src/
                     passages (ships, caravans, wagons on timetables), waystones, dungeon (the Undercroft's strata, relics),
                     origins (where a fresh life can begin),
                     regions/ (one module per region of the new world: kingsway.js, brinemouth.js, gullhaven.js, saltmarsh.js,
-                    stillpeak.js, duneveil.js, scattered_isles.js; index.js lists them),
+                    stillpeak.js, duneveil.js, scattered_isles.js, frostmarch.js; index.js lists them),
                     bestiary/ (their creatures, one file per region)
   models/           classes: Location types, Person/Hero/NPC, Interactable, Skill, Combat,
                     GameAction/DialogueAction, Achievement, StatHaver, TradeItem, Story
@@ -134,8 +134,8 @@ src/
   `data-translation` attribute are filled by `translateUI`. A `mofu#<key>` entry overrides
   `<key>` when "mofu mofu mode" is on. New text keys must be added to the locale file, and the
   verifier reports missing ones.
-- **Time conditions**: besides `season`, conditions support `moon_phase` and `day_of_week` (`{yes, not}`,
-  each a string or an array of strings) and `hours` (`{from, to}`, wraps past midnight). Gathering
+- **Time conditions**: `season`, `moon_phase` and `day_of_week` take `{yes, not}`, each a string or an array of strings
+  (a list of seasons since W9), and `hours` (`{from, to}`, wraps past midnight). Gathering
   resources can carry `conditions` plus a `conditions_text` that is shown in the tooltip.
   `weather: {raining, rained_recently, temperature: {min, max}, sandstorm}` reads `get_context().weather` (`is_raining()`,
   `has_rained_recently()`: today or yesterday, the temperature shown where the hero is, and `is_sandstorm()`); a context without it meets no
@@ -367,7 +367,8 @@ src/
   B, A and S went to 320k, 2.5M and 23.5M with the sub-tiers, which raised the souls of most monsters, then to 450k, 3.5M and 26M with
   B5's twelve B and A creatures, and S to 34.5M with B6's eight S creatures, then A and S to 3.9M and 36M with the Undercroft's ten
   denizens, and S to 36.5M with W6's nineteen F, E and C creatures, then B, A and S to 520k, 4.4M and 38M with W7's thirteen C and B
-  creatures, then A and S to 5M and 40.5M with W8's fourteen B and A creatures).
+  creatures, then A and S to 5M and 40.5M with W8's fourteen B and A creatures, then B, A and S to 540k, 5.8M and 43.5M with W9's fourteen B and A
+  creatures).
   **Families** (`enemy_families` in `enemies.js`: beast, bird, reptile, insect, aquatic, fabled, dragon, human, eldritch, construct,
   spirit, undead): `Enemy.family`, required on bestiary enemies (the verifier checks it), shown in the bestiary tooltip. The bestiary
   list is grouped by class: `refresh_bestiary_layout()` sorts the entries by rank and rebuilds the `.bestiary_class_header`s
@@ -664,6 +665,9 @@ src/
   `bestiary_modules`, whose `enemies()` runs in enemies.js) and calls its hook before its ids are set, with the registry and the classes it
   needs, so a new region needs no edit of the core: add its module to `index.js`, its texts in a section of `locales/english.js` (spread into
   `english` and `translations_for_verifier`). The `locations` hook runs after the first world's places, so it can push connections onto them.
+  The registry files call the hooks through `run_region_hooks({hook, registry, parts, modules, entries})` (`regions/index.js`), which notes any
+  key a hook gives another object (`region_overwrites`, reported by the verifier): a new id must never take one of the first world's or another
+  region's (W9's longhouse once replaced the Swampland tribe's, whose quest would then have unlocked the northern property). Check new ids.
   Reputation isn't saved: give a new region's reputation on first clears (replayed on load), textlines, contracts or event outcomes, not on a
   zone's later clears nor on location actions. A `Region` takes `charted_achievement`. Content: the Kingsway (E–D: the toll bridge, the
   Crossroads inn, the highwayman captain, "Raiders on the road") and Brinemouth (D–C: the harbour, the Harbour loft with its "Dockside forge",
@@ -674,10 +678,13 @@ src/
   six zones with the three-part Buried city, the Sun-eaten king, "The great caravan" and "The autumn rains"), and W8's Scattered isles (B–A,
   by ship from the Harbour: Shellharbour, the tide-speaker, the pearl trader, the Stilt house and its Pearl-shell workshop, island boats and
   the reef path at low tide, Stormwatch cove's endless storm, six zones with the three-part Sunken temple under water, the Maw, "The turtle
-  hatching" and "The pearl moon").
+  hatching" and "The pearl moon"), and W9's Frostmarch (B–A, two days north of the Mountain camp once the High pass shows the cairns, for a hero
+  with cold tolerance 10 or Cold resistance 15: Rimehold, the march-warden, the furrier and the smith, the Hearth hall, the Rimehold longhouse and its
+  Rime forge, rime-iron and frostfur, the Frostfur coat, the dog sledge, the frozen lake to the Hermit's isle in winter only, six zones with the
+  Aurora fields at night and the herds by season on the Tundra, the Frostback, "The thaw" and "The long night").
   The `dialogues` hook also gets `config`, the bestiary's `enemies()` gets `add_active_effect`, `recipes({recipes, ItemRecipe})` runs in
   crafting_recipes.js before `register_recipes()`, so a region's recipes are registered and their unlocks saved, `spells({spells, Spell,
-  cast_conditions})` runs in data/spells.js before the ids are set, and the `items` hook gets `Amulet`.
+  cast_conditions})` runs in data/spells.js before the ids are set, and the `items` hook gets `Amulet` and `Cape`.
 - **Origins** (`src/data/origins.js`, "Done (W6)" in `docs/world.md`): an `Origin` (`id`, `name`, `description`, `location`, `memory`, `rewards`,
   `wake_text`); the Village (`village_origin_id`) needs no memory, and a region module adds one with its `origin` part. Once its memory
   is remembered (`is_origin_available()`), the limbo's "Where you wake up" lists it next to the anchors; `choose_wake_origin(id)` (main.js)
@@ -708,6 +715,15 @@ src/
   `always_rains` makes it rain there all year (Stormwatch cove). **Under water** ("Done (W8)"): the location type `submerged` (skill Breathing)
   drowns the hero, a `health_loss_percent` below 0 being a loss each minute (like `health_loss_flat`), unless the stat `water_breathing`
   (`Person.getWaterBreathing()`: the "Deepbreath" and "Tidebreath" effects) is above 0, which makes the type inactive.
+  **Frozen ground** ("Done (W9)"): the location type `frozen` (skill Cold resistance) weighs on stamina, dexterity, agility and attack speed only
+  while `is_frozen_now()`: the smoothed temperature at most `get_freezing_threshold()` (`config.frozen_temperature` minus the hero's cold
+  tolerance: the Frostfur coat, the spiced mead, the Rime-iron torc, Cold resistance).
+- **Time and stat gates** (main.js, "Done (W9)" in `docs/world.md`): `check_time_gates()` (every tick, acting on each new in-game hour) watches the
+  places whose start conditions read the time (`hours`, `season`, `day_of_week`, `moon_phase`) and the ways whose conditions do
+  (`get_time_gates()`, found once): when one opens or closes, it finds the paths again, sends a hero out of a zone that has just closed (to its
+  parent location) and redraws the place next to it if nothing is on top (the Aurora fields, only at night; the frozen lake, only in winter).
+  `check_stat_gates()` (every tick) does the same for the ways out of the hero's place that need `stats` (the north road's cold tolerance), so
+  gear and effects open or close them at once. A zone closed by a world event already sends the hero back (`check_world_events()`).
 - **Inline HTML handlers**: `index.html` and the generated HTML call functions through `window.*`
   assignments at the bottom of `main.js`. A function used from markup must be exported there.
 - **Save / load** (`create_save` / `load` in `main.js`): JSON in localStorage. The keys are

@@ -51,6 +51,7 @@ import { strata, dungeon_floor_count, floors_per_stratum, dungeon_relics, dungeo
 import { get_floor_rank, get_floor_pool } from "./dungeon.js";
 import { tide_states } from "./tides.js";
 import { origins } from "./data/origins.js";
+import { region_overwrites } from "./data/regions/index.js";
 
 const trc = 1000000; //time rounding precision
 
@@ -89,10 +90,12 @@ function verify_time_conditions(conditions) {
             });
         });
         if(condition.season) {
-            //one season, not a list (process_conditions() compares it with getSeason())
+            //a season or a list of them (W9)
             ["yes", "not"].forEach(rule => {
-                if(condition.season[rule] !== undefined && !seasons.includes(condition.season[rule])) {
-                    issues.push(`invalid season ${rule} "${condition.season[rule]}" (should be one of: ${seasons.join(", ")})`);
+                if(condition.season[rule] !== undefined) {
+                    [condition.season[rule]].flat().filter(value => !seasons.includes(value)).forEach(value => {
+                        issues.push(`invalid season ${rule} "${value}" (should be one of: ${seasons.join(", ")})`);
+                    });
                 }
             });
         }
@@ -1015,6 +1018,12 @@ function Verify_Game_Objects() {
         results[0]++;
         results[1]+=has_issue;
     }
+    //a region's hook that gave an id already taken another object (data/regions/index.js, run_region_hooks()): what was there is lost
+    region_overwrites.forEach(overwrite => {
+        console.error(`${overwrite}, which was already there: give it another id`);
+        region_results[1]++;
+        results[1]++;
+    });
     if(!Number.isFinite(config.region_first_visit_soul_multiplier) || config.region_first_visit_soul_multiplier < 0) {
         console.error(`config.region_first_visit_soul_multiplier should be a number of at least 0`);
         region_results[1]++;

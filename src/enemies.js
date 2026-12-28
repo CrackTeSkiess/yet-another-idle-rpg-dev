@@ -1,6 +1,7 @@
 "use strict";
 
 import { bestiary_modules } from "./data/bestiary/index.js";
+import { run_region_hooks } from "./data/regions/index.js";
 
 import LevelableComponent from "./components/levelable_component.js";
 import { config } from "./config.js";
@@ -2561,7 +2562,7 @@ const enemy_abilites = {
 })();
 
 //the creatures of the regions added from W5 on (data/bestiary/index.js)
-bestiary_modules.forEach(module => module.enemies?.({enemy_templates, Enemy, enemy_sizes, add_active_effect}));
+run_region_hooks({hook: "enemies", registry: enemy_templates, parts: {enemy_templates, Enemy, enemy_sizes, add_active_effect}, modules: bestiary_modules});
 
 Object.keys(enemy_templates).forEach(enemy_key => {
     enemy_templates[enemy_key].id = enemy_key;

@@ -1142,3 +1142,81 @@ or two regions, with their creatures, items, events, a guardian and a balance pa
   classes up (A 420 h, S 2940 h): their thresholds went to 5M and 40.5M, which gives B 180 h, A 480 h and S 3240 h again.
 - **Deviations:** the plan's "Thunderhead isle" is a place (Stormwatch cove) with one zone, Thunderhead heights. The kelp-and-pearl draught
   takes seaweed, a seed pearl and a glass phial. The turtle hatching is an event of its own, in July.
+
+## Done (W9)
+
+- **Frozen ground** (location type `frozen`, two stages, skill Cold resistance; data/locations.js): ice underfoot and numb hands, a weight on
+  stamina, dexterity, agility and attack speed (stage 2 also takes 10 health a minute). Like scorching, it only weighs while the cold reaches
+  the hero: `is_frozen_now()` (weather.js) holds when the smoothed temperature is at most `get_freezing_threshold()`
+  (`config.frozen_temperature`, 0, minus the hero's cold tolerance). Warm clothes, the spiced mead, the torc or Cold resistance put it off, and
+  the display greys it out and says why. The temperature tooltip says where a frozen place starts to weigh.
+- **Seasons and hours on ways and places:**
+  - the `season` condition takes a list (`{yes: ["Spring", "Summer"]}`), like the moon phase and the day of the week;
+  - `check_time_gates()` (main.js) looks, on each new in-game hour, at the places whose start conditions read the time and the ways whose
+    conditions do (found once, `get_time_gates()`). When one opens or closes, it finds the paths again, sends a hero out of a zone that has just
+    closed (to its parent location), and redraws the place next to it when nothing is shown on top of it;
+  - `check_stat_gates()` (main.js) looks, each tick, at the ways out of the hero's place that need stats (the north road's cold tolerance),
+    so putting a coat on or taking it off, or a hot meal wearing off, opens or closes them at once.
+- **Items hook:** a region module's `items` hook also gets `Cape`.
+- **No id taken twice:** the registry files call the hooks through `run_region_hooks()` (`data/regions/index.js`), which notes every key that
+  a hook gives another object (`region_overwrites`); the verifier reports them. The first draft of Frostmarch named its property "Longhouse"
+  and its trophy "Wyrm scale", both already taken (the Swampland tribe's longhouse, whose quest would have unlocked the northern property, and
+  the elder wyrm's scale): they are the "Rimehold longhouse" and the "Ice wyrm scale".
+- **Frostmarch** (B–A, `src/data/regions/frostmarch.js`): cold all year (−10°C), bitter in winter.
+  - **The way:** three clears of the High pass show the cairns of the north road (Rimehold becomes known, and a rumour of the region). The
+    road from the Mountain camp takes two days, and only a hero dressed for the snow (cold tolerance `config.north_road_cold_tolerance`, 10:
+    a fur cape with wool, or the Frostfur coat) or used to it (Cold resistance `config.north_road_cold_resistance`, 15) takes it. The way back
+    down is always open. In a later life, the memory "The north road" (the march-warden's "cairns") lets the hero look for the cairns from the
+    Mountain camp, without the High pass.
+  - **Rimehold** (the hub):
+    - the march-warden ("march", "cairns", "barrow" after the Tundra, "frostback" after the barrow, "frostback remember" in a later life);
+    - the furrier (a trader; "coat" teaches the processed frostfur, Butchering 28–38; commissions of frostfur from Butchering 15, elk antlers
+      from 20 and worked fur from 28);
+    - the smith (a trader; "rime" teaches the rime-iron ingot, Smelting 36–46, and "torc", once the march knows the hero, the Rime-iron torc,
+      Crafting 36–46);
+    - the guild's bounties (kill, delivery, survey and bounty contracts, ranks B and A);
+    - the Hearth hall (an inn, 1 silver 20 copper for three nights, 20°C whatever the weather) and its keeper (a trader: spiced mead, stew,
+      ice char);
+    - the Rimehold longhouse (a property, 85 silver: a bed, crafting, forging and smelting 2, cooking 1, the Hearth and Feather bed upgrades). Its
+      "Rime forge" (70 silver, 30 stone bricks and 10 rime-iron ingots) makes it a tier 6 forge and furnace.
+  - **The Glacier foot** (two hours north): the rime-iron vein (Mining 30–45, more during the thaw) and the blue seam (Mining 40–55, found by
+    exploring).
+  - **The Icewater shore** (an hour and a half west): the ice-fisher, ice fishing (ice char, pike). In winter, the lake freezes hard enough to
+    walk to the Hermit's isle (four hours); the way back is always open. The hermit teaches the cold ("cold": Cold resistance), and tells of
+    the grotto under his isle.
+  - **The Cairn camp** (three hours out on the tundra): the tundra hunter (a trader: frostfur, antlers, ivory), a bedroll and a fire. The dog
+    sledge runs there from Rimehold at 8 and 16 (2 silver, an hour and a half) and back at 11 and 19.
+  - **Zones:** the Glacier tongue (B, frozen 1 and rough: snow lynxes, rime beetles, icicle bats), the Ice caves (B+, frozen 2 and dark, after
+    2 clears of the tongue: ice trolls; closed while the thaw floods them), the Tundra (A, frozen 1 and open 2: tundra wolves, snow bears, frost
+    giants, rime elk in spring and summer, tusked mammoths in autumn and winter), the Aurora fields (A, from 19:00 to 6:00 only: aurora wisps
+    and drakes), the Barrow of the old kings (A, frozen, dark and narrow, after 3 clears of the Tundra: barrow guards and wights) and the
+    Frozen grotto (A, frozen 2 and dark 2, under the Hermit's isle, found by exploring: the ice wyrm).
+  - **The Frostback** (A+, guardian, shell, enrages): three clears of the barrow wake it, under the glacier, for adventurers of rank A. It
+    gives the Heart of the Frostback (an artifact: +10% defense, +8% health, cold tolerance 8), "Frostbreaker", the memory "The Frostback"
+    (the warden's "frostback remember" opens the barrow and the fight in a later life) and the guardian's souls.
+  - **Events:** "The thaw" (15/05/999 06:00, five days at the Glacier foot: the Ice caves flood, more ore; witnessing it gives rime-iron ore)
+    and "The long night" (15/11/999 12:00, three days in Rimehold: aurora wisps on the Tundra and the Glacier tongue, more drakes in the
+    fields; witnessing it gives aurora motes).
+  - **Exploration:** nine secrets (the warden's roll, a frozen cellar, the hunter in the ice, the blue seam at Mining 30, the singing ice, the
+    grotto under the isle, the first cairn, the mammoth graveyard in autumn and winter, and the deep hermit's hoard at Climbing 35). Charting
+    them gives "Charted frostmarch" and "Marcher".
+  - **Reputation** (the lore, first clears, contracts): three spiced meads at 100, the Rimehold longhouse 10%, 15% and 20% cheaper at 300, 600 and
+    1000, a Brilliant ruby at 600, and "Shield of the march" at 1000. Furs and ivory (`march goods`) are cheap in the march and dear in the
+    Town, Brinemouth and Duneveil; wood and food are dear in the march.
+  - **Things:** frostfur and its processed form (eight make the Frostfur coat on the cape recipe: defense 9, cold tolerance 14), rime-iron ore
+    and ingots, ice char, the spiced mead (cold tolerance 8 for three hours), the Rime-iron torc (an amulet: cold tolerance 6, +6% health),
+    and trophies (rime fangs, elk antlers, mammoth ivory, aurora motes, barrow silver, ice wyrm scales). The ice wyrm's bite can give
+    "Frostbite" (25 health a minute, −10% agility).
+- **Creatures** (fifteen, inside their stat bands, `src/data/bestiary/frostmarch.js`): Snow lynx (B−, ambush), Rime beetle (B−, shell), Tundra
+  wolf (B, pack), Icicle bat (B, flying), Ice troll (B+, regenerates), Rime elk (A−, pack), Tusked mammoth (A−, enrages), Aurora wisp (A−,
+  flying, unnatural, a caster), Barrow guard (A−, rises again), Snow bear (A, ambush), Aurora drake (A, flying, a caster), Barrow wight (A,
+  drains, a caster), Frost giant (A+, enrages), Ice wyrm (A+, venomous), and the Frostback (A+, guardian). Most of them resist frost; the
+  trolls, giants, wyrms and wisps fear fire.
+- **Balance:** the combat model holds 106/106 goals, with and without weaknesses. The class medians of health move a little (B 6800 to
+  6600, A 16750 to 16675), and those of defense barely (B 410 to 420, A 620); Storm brand is still learned at the A frontier. The rime beetle's
+  defense is 130 (195 against blows, through its shell) and the magic resistance of the lynx, the beetle, the bat and the troll are low
+  (40 to 140): higher, a wand fell below 0.9 of a sword against class B without the weaknesses. The new kinds sped the soul classes up: B, A
+  and S went to 540k, 5.8M and 43.5M, which gives B 180 h, A 480 h and S 3240 h again.
+- **Deviations:** the thaw is at midsummer, not in spring: the calendar's spring is its months 1 to 3, after winter, further than most loops
+  go. The long night is in the middle of the calendar's winter (15/11), about 90 hours into a loop, so the frozen lake and the long night
+  reward long loops and winter anchors, as planned.

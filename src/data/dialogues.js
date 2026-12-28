@@ -5,7 +5,7 @@ import DialogueAction from "../models/dialogue_action.js";
 import {DialogueComponent, Textline} from "../components/dialogue_component.js";
 import { Rewards } from "../rewards.js";
 import { config } from "../config.js";
-import { region_modules } from "./regions/index.js";
+import { run_region_hooks } from "./regions/index.js";
 
 const dialogues = {};
 
@@ -3403,7 +3403,7 @@ const dialogues = {};
 })();
 
 //the dialogues of the regions added from W5 on (data/regions/index.js)
-region_modules.forEach(module => module.dialogues?.({dialogues, DialogueComponent, Textline, DialogueAction, config}));
+run_region_hooks({hook: "dialogues", registry: dialogues, parts: {dialogues, DialogueComponent, Textline, DialogueAction, config}});
 
 //setup ids in case they might be needed for something
 Object.keys(dialogues).forEach(dialogue_key => {

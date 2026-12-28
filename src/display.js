@@ -53,7 +53,7 @@ import { effect_templates } from "./active_effects.js";
 import { player_storage } from "./data/storage.js";
 import { quests } from "./quests.js";
 import { get_current_light_level, get_current_light_level_for_roofed_location, get_current_temperature_smoothed, is_raining, is_rain_day,
-         is_sandstorm, get_next_sandstorm, get_scorching_threshold, is_scorching_now, get_climate } from "./weather.js";
+         is_sandstorm, get_next_sandstorm, get_scorching_threshold, is_scorching_now, get_freezing_threshold, get_climate } from "./weather.js";
 import { PointyStarParticle, RainParticle, SnowParticle } from "./particles.js";
 import { get_game_version } from "./game_version.js";
 import { playable_races } from "./races.js";
@@ -3997,7 +3997,8 @@ function create_location_types_display(current_location){
     for(let i = 0; i < current_location.types?.length; i++) {
         const type_div = document.createElement("div");
 
-        //a type that weighs only at times (W7: scorching, while it's hot; W8: submerged, without water breathing) is greyed out when it doesn't
+        //a type that weighs only at times (W7: scorching, while it's hot; W8: submerged, without water breathing; W9: frozen, while the cold
+        //reaches the hero) is greyed out when it doesn't
         const is_active = is_location_type_active(current_location.types[i].type);
         insert_HTML(type_div, current_location.types[i].type + (current_location.types[i].stage>1?` ${"I".repeat(current_location.types[i].stage)}`:""));
         type_div.classList.add("location_type_div");
@@ -4011,6 +4012,7 @@ function create_location_types_display(current_location){
             const why = {
                 scorching: `: it's cooler than ${Math.round(10*get_scorching_threshold())/10}°C`,
                 submerged: ": you can breathe under water",
+                frozen: `: you're warm enough (it weighs at or below ${Math.round(10*get_freezing_threshold())/10}°C)`,
             }[current_location.types[i].type] || "";
             type_tooltip_html_content += `<br><i>It doesn't weigh on you now${why}</i>`;
         }
@@ -5572,12 +5574,16 @@ function create_temperature_tooltip() {
             html_content += `Sandstorm: ${when}<br><br>`;
         }
     }
-    if(climate || current_location.types?.some(type => type.type === "scorching")) {
+    const to_scale = value => Math.round(10*(game_options.use_uncivilised_temperature_scale ? celsius_to_fahrenheit(value) : value))/10;
+    //a warm climate (W7) or a scorching place shows where the heat starts to weigh; a cold one (W9) or a frozen place, where the ice does
+    if(current_location.types?.some(type => type.type === "scorching") || (climate && (climate.temperature || 0) >= 0)) {
         const threshold = get_scorching_threshold();
         const heat_tolerance = character.getHeatTolerance();
-        const to_scale = value => Math.round(10*(game_options.use_uncivilised_temperature_scale ? celsius_to_fahrenheit(value) : value))/10;
         html_content += `Scorching above: <strong>${to_scale(threshold)}</strong> (<strong>${to_scale(config.scorching_temperature)}</strong> base plus <strong>${Math.round(10*heat_tolerance)/10}°C</strong> heat protection)<br>`;
         html_content += create_stat_breakdown("heat_tolerance") + "<br>";
+    }
+    if(current_location.types?.some(type => type.type === "frozen") || (climate?.temperature || 0) < 0) {
+        html_content += `Frozen at or below: <strong>${to_scale(get_freezing_threshold())}</strong> (<strong>${to_scale(config.frozen_temperature)}</strong> base minus <strong>${Math.round(10*cold_tolerance)/10}°C</strong> cold protection)<br><br>`;
     }
     if(!game_options.use_uncivilised_temperature_scale) {
         html_content += `Lowest tolerable temperature: <strong>${Math.round(10*(lowest_tolerable_temperature - cold_tolerance))/10}</strong>`;
@@ -6931,10 +6937,10 @@ function describe_spawn_conditions(spawn) {
         }
     }
     if(conditions.season?.yes) {
-        parts.push(`in ${conditions.season.yes.toLowerCase()}`);
+        parts.push(`in ${list(conditions.season.yes)}`);
     }
     if(conditions.season?.not) {
-        parts.push(`except in ${conditions.season.not.toLowerCase()}`);
+        parts.push(`except in ${list(conditions.season.not)}`);
     }
     if(conditions.day_of_week?.yes) {
         parts.push(`on ${[conditions.day_of_week.yes].flat().join(" or ")}`);

@@ -1,6 +1,6 @@
 "use strict";
 
-import { region_modules } from "./regions/index.js";
+import { run_region_hooks } from "./regions/index.js";
 
 /*
     world events: things that happen at a fixed date, in every loop, because each loop replays the same days (see regression.js);
@@ -334,7 +334,7 @@ world_events["Ruined mill"] = new WorldEvent({
 });
 
 //the events of the regions added from W5 on (data/regions/index.js)
-region_modules.forEach(module => module.world_events?.({world_events, WorldEvent}));
+run_region_hooks({hook: "world_events", registry: world_events, parts: {world_events, WorldEvent}});
 
 Object.keys(world_events).forEach(event_id => {
     world_events[event_id].id = event_id;

@@ -1,7 +1,7 @@
 "use strict";
 
 import { TraderComponent } from "../components/trader_component.js";
-import { region_modules } from "./regions/index.js";
+import { run_region_hooks } from "./regions/index.js";
 
 const traders = {};
 
@@ -99,6 +99,6 @@ const traders = {};
 })();
 
 //the traders of the regions added from W5 on (data/regions/index.js)
-region_modules.forEach(module => module.traders?.({traders, TraderComponent}));
+run_region_hooks({hook: "traders", registry: traders, parts: {traders, TraderComponent}});
 
 export { traders };
