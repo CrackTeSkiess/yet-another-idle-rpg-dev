@@ -12,7 +12,8 @@ import { availability_havers } from "../data/component_references.js";
 import { get_soul_pressure_multipliers } from "../data/monster_classes.js";
 import { get_enemy_soul_pressure } from "../regression.js";
 import { Rewards } from "../rewards.js";
-import { is_hero_in_rain } from "../weather.js";
+import { is_hero_in_rain, is_hero_in_sandstorm } from "../weather.js";
+import { config } from "../config.js";
 import { process_conditions } from "../conditions.js";
 import { is_bed_rented } from "../inns.js";
 import { strata } from "../data/dungeon.js";
@@ -147,6 +148,7 @@ class BaseLocation {
         entrance_rewards = {}, //rewards gained on entering it
         start_conditions = {}, //conditions to enter it and see it among the connected locations, e.g. a world event (see conditions.js)
         region = null, //id of its region of the atlas (data/regions.js); a combat zone or a challenge without one is in its parent location's
+        climate = null, //a climate of its own (weather.js, W8: Thunderhead isle's storm), else its region's; its zones share it
     }) {
 
 
@@ -171,6 +173,7 @@ class BaseLocation {
         this.temperature_modifier = temperature_modifier; //flat modifier to temperature, applied AFTER range modifier
         this.is_under_roof = is_under_roof; //only for weather display
         this.region = region;
+        this.climate = climate;
     }
 
     getAvailabilityComponent() {
@@ -186,7 +189,7 @@ class BaseLocation {
         for(let i = 0; i < this.types.length; i++) {
             const type = location_types[this.types[i].type].stages[this.types[i].stage];
 
-            if(!type.related_skill || !type.effects) { 
+            if(!type.related_skill || !type.effects || !is_location_type_active(this.types[i].type)) { 
                 continue; 
             }
 
@@ -239,6 +242,7 @@ class SafeLocation extends BaseLocation {
                 entrance_rewards, //rewards gained on entering it, because why not
                 start_conditions = {}, //e.g. closed while a world event lasts (the Slums during the "Quarantine"); a hero inside can still leave
                 region = null, //id of its region of the atlas (data/regions.js), required
+                climate = null, //a climate of its own (weather.js, W8), which its zones share
             }) {
         // always a safe zone
 
@@ -246,7 +250,7 @@ class SafeLocation extends BaseLocation {
             name, id, description, getDescription,
             types, light_level, tags, 
             is_temperature_static, static_temperature, reverse_day_night_temperatures, temperature_range_modifier, temperature_modifier, is_under_roof,
-            entrance_rewards, is_unlocked, start_conditions, region
+            entrance_rewards, is_unlocked, start_conditions, region, climate
         });
 
         this.background_noises = background_noises;
@@ -387,7 +391,7 @@ class CombatZone extends BaseLocation {
 
         //skills and their xp gain on every tick, based on location types;
         this.gained_skills = this.types
-            ?.map(type => {return {skill: skills[location_types[type.type].stages[type.stage || 1].related_skill], xp: type.xp_gain}})
+            ?.map(type => {return {skill: skills[location_types[type.type].stages[type.stage || 1].related_skill], xp: type.xp_gain, type: type.type}})
             .filter(skill => skill.skill);
        
         const temp_types = this.types.map(type => type.type);
@@ -574,7 +578,7 @@ class DungeonZone extends CombatZone {
     set types(value) {
     }
     get gained_skills() {
-        return this.types.map(type => ({skill: skills[location_types[type.type].stages[type.stage || 1].related_skill], xp: type.xp_gain}))
+        return this.types.map(type => ({skill: skills[location_types[type.type].stages[type.stage || 1].related_skill], xp: type.xp_gain, type: type.type}))
                          .filter(skill => skill.skill);
     }
     set gained_skills(value) {
@@ -723,9 +727,10 @@ class LocationActivity {
             skill_modifier = (skill_level_sum/(activities[this.activity_name].base_skills_names?.length || 1));
         }
         //Patience (a habit skill) shortens all gathering, by up to 10% at max level
-        //rain slows some gathering outside (woodcutting and mining, rain_time_multiplier in activities.js)
+        //rain slows some gathering outside (woodcutting and mining, rain_time_multiplier in activities.js), a sandstorm all of it (W7)
         const rain_multiplier = is_hero_in_rain() ? (activities[this.activity_name]?.rain_time_multiplier || 1) : 1;
-        gathering_time_needed = Math.floor(slerp(this.gained_resources.time_period, skill_modifier) * character.getTotalSkillCoefficient({skill_id: "Patience", scaling_type: "multiplicative"}) * rain_multiplier);
+        const sandstorm_multiplier = is_hero_in_sandstorm() ? config.sandstorm_gathering_multiplier : 1;
+        gathering_time_needed = Math.floor(slerp(this.gained_resources.time_period, skill_modifier) * character.getTotalSkillCoefficient({skill_id: "Patience", scaling_type: "multiplicative"}) * rain_multiplier * sandstorm_multiplier);
 
         for (let resource of this.gained_resources.resources) {
             const chance = slerp(resource.chance, skill_modifier);
@@ -773,9 +778,12 @@ class LocationGatheringActivity extends LocationActivity{
 }
 
 class LocationType{
-    constructor({name, related_skill, scaling_lvl, stages = {}}) {
+    constructor({name, related_skill, scaling_lvl, stages = {}, is_active}) {
         this.name = name;
         this.scaling_lvl = scaling_lvl;
+        //a type that only weighs on the hero at times (W7: "scorching", only while it's hot): a function, read where the hero is; while it
+        //returns false, the type gives neither its effects nor its skill's xp
+        this.is_active = is_active;
 
         if(related_skill) {
             if(!skills[related_skill]) {
@@ -817,6 +825,24 @@ function pick_weighted(entries) {
     return entries[entries.length - 1];
 }
 
+/**
+ * @param {String} type id of a location type
+ * @returns {Boolean} whether it weighs on the hero now (always, unless the type has is_active)
+ */
+function is_location_type_active(type) {
+    return !location_types[type]?.is_active || !!location_types[type].is_active();
+}
+
+/**
+ * @param {Object} location 
+ * @returns {String} the types of the place that weigh only at times (those with is_active), each with whether it weighs now: the key
+ *          changes when one of them flips (update() in main.js redraws the stats then)
+ */
+function get_active_types_key(location) {
+    return (location?.types || []).filter(type => location_types[type.type]?.is_active)
+                                   .map(type => `${type.type}:${is_location_type_active(type.type)}`).join();
+}
+
 function get_location_type_penalty(type, stage, stat, category) {
     
     const skill = skills[location_types[type].stages[stage].related_skill];
@@ -843,5 +869,5 @@ availability_havers.push(BaseLocation, LocationHousing, LocationCrafting, Locati
 export {
     LocationHousing, LocationCrafting, LocationProperty, LocationGatheringActivity, LocationType, LocationActivity,
     SafeLocation, CombatZone, ChallengeZone, DungeonZone,
-    get_location_type_penalty
+    get_location_type_penalty, is_location_type_active, get_active_types_key
 };

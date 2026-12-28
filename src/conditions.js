@@ -87,8 +87,9 @@
         }
 
         weather: { //see weather.js; get_context() gives context.weather
-            raining: Boolean, //it rains (true) or doesn't (false) now; the rain cycle is the same everywhere
+            raining: Boolean, //it rains (true) or doesn't (false) now; the rain cycle is the same everywhere, but a dry climate has none (W7)
             rained_recently: Boolean, //it rains now or rained the day before (true), or neither (false)
+            sandstorm: Boolean, //a sandstorm blows where the hero is (true) or not (false), from the climate of its region (W7)
             temperature: { //the temperature where the hero is, in °C, as shown (min and max included)
                 min: Number,
                 max: Number,
@@ -402,11 +403,14 @@ const process_conditions = (conditions, context) => {
     //checks the weather (a context without it meets no weather condition)
     if(conditions[0].weather) {
         const weather = context.weather;
-        const {raining, rained_recently, temperature} = conditions[0].weather;
+        const {raining, rained_recently, sandstorm, temperature} = conditions[0].weather;
         if(!weather) {
             met = 0;
         } else {
             if(typeof raining === "boolean" && weather.raining !== raining) {
+                met = 0;
+            }
+            if(typeof sandstorm === "boolean" && !!weather.sandstorm !== sandstorm) {
                 met = 0;
             }
             if(typeof rained_recently === "boolean" && weather.rained_recently !== rained_recently) {

@@ -1225,6 +1225,8 @@ const locations = {
     "craft loft": "Work at the bench of your loft",
     "craft overgrown": "Work at the ancient anvils and benches",
     "craft timeless": "Work at the timeless forge",
+    "craft courtyard": "Work in the shade of your courtyard",
+    "craft stilt house": "Work at the bench over the lagoon",
 }
 
 const location_types = {
@@ -1268,6 +1270,10 @@ const location_types = {
     "miasma desc 1": "While not harmful, the stench of this area makes you instinctively hold your breath",
     "miasma desc 2": "Noxious fumes are hurting your lungs and irritating your body",
     "miasma desc 3": "Highly poisonous gas fills the area",
+    "scorching desc 1": "The sun beats down on the sand and the air shimmers. Every step costs twice the sweat (only while it's hot)",
+    "scorching desc 2": "A furnace of a place, where the sand burns through boots and the air hurts to breathe (only while it's hot)",
+    "submerged desc 1": "Under the water, every breath you hold runs out. You drown a little more each minute (unless you can breathe under water)",
+    "submerged desc 2": "Deep under the sea, in the dark and the cold, where the water presses on your chest. You drown fast (unless you can breathe under water)",
 }
 
 const achievements = {
@@ -1985,11 +1991,203 @@ const origin_texts = {
     "origin village wake": "You wake up in the village, with a lingering feeling that you have lived through this before",
 }
 
+//Duneveil (docs/world.md, W7, data/regions/duneveil.js): a desert two days south of the Town farms
+const duneveil = {
+    "region duneveil name": "Duneveil",
+    "region duneveil desc": "A desert two days south of the Town farms: red dunes and black rocks, the oasis of Mirage well, flats of white sand fused into glass, and beyond them the Sandsea, where a city lies buried. Burning days, cold nights, no rain, and sandstorms.",
+
+    "memory charted duneveil name": "Duneveil charted",
+    "memory charted duneveil desc": "You know every secret of the desert, from the old cistern to the vault of the sun. When you come back, you'll find them at once.",
+    "memory desert road name": "The desert road",
+    "memory desert road desc": "You remember the well-keeper's map: the wells, the landmarks, the road over the sand. In any life, you can cross to Mirage well without a guide.",
+    "memory sun-eaten king name": "The Sun-eaten king",
+    "memory sun-eaten king desc": "You beat the last king of the Buried city. You remember the way down to his throne, and the well-keeper will believe you in any life.",
+    "memory great caravan name": "The great caravan",
+    "memory great caravan desc": "Every summer, a great caravan from beyond the sands stops at Mirage well for three days, with goods you can find nowhere else.",
+    "memory autumn rains name": "The autumn rains",
+    "memory autumn rains desc": "In autumn, the rains come to the desert for a week, and the oasis gardens bloom with rainbloom, which grows nowhere else.",
+
+    "achievement sand-walker name": "Sand-walker",
+    "achievement sand-walker desc": "Charted every secret of Duneveil",
+    "achievement sand-walker title": "Sand-walker",
+    "achievement sunbreaker name": "Sunbreaker",
+    "achievement sunbreaker desc": "Beat the Sun-eaten king, the guardian of Duneveil",
+    "achievement sunbreaker title": "Sunbreaker",
+    "achievement friend of the wells name": "Friend of the wells",
+    "achievement friend of the wells desc": "Reached 1000 reputation in Duneveil",
+    "achievement friend of the wells title": "Friend of the wells",
+
+    "desert guide description": "A woman wrapped in indigo from head to foot, sitting in the shade of a cart with a camel that chews and stares. Her eyes are creased from looking at the sun.",
+    "desert guide hello": "Are you waiting for someone?",
+    "desert guide hello answ": "For a caravan that's three days late. *[She shrugs]* The sand doesn't care about calendars. I guide people to Mirage well, two days south, across Duneveil. Those who go alone walk in circles until the water runs out, and the jackals do the rest.",
+    "desert guide desert": "Could you take me to Mirage well?",
+    "desert guide desert answ": "I could. Four silver, and you walk when I say walk and rest when I say rest, even if you think you're not tired. We cross at night and in the morning, and we lie in the shade at noon. Pay me once, and I'll take you across whenever you want to go.",
+    "desert guide heat": "Is the heat really that bad?",
+    "desert guide heat answ": "By day, the sand burns through your boots, and the air burns your lungs. Out on the dunes, it saps your strength and makes your arms heavy. Those who've lived with it long enough learn to bear it, but that takes years, or a lot of walking in the sun. Water helps. A hat helps. And at night you'll freeze, so bring a coat.",
+    "desert guide remember": "I know the wells already.",
+    "desert guide remember answ": "*[She looks at you for a long moment]* You do, don't you? The well with the broken pulley, the two rocks like camels' humps, the dead palm. Then you don't need me. Go with the wind at your back.",
+    "desert guide hire": "Pay the guide (4 silver)",
+    "desert guide hire answ": "*[She counts the coins, then ties them into her sleeve]* Good. The road is yours. Walk at night, drink before you're thirsty, and don't follow the lights you see over the dunes.",
+
+    "well-keeper description": "An old woman with a face like a dried fig and a ring of bronze keys at her belt, who sits by the well and knows how much water every family drew today.",
+    "well-keeper hello": "Who are you?",
+    "well-keeper hello answ": "I keep the well. Everyone in Mirage well drinks because I let them, and they all know it. *[She laughs]* You crossed the sand. That's a good start. Most strangers come in on a camel, half dead, and leave the same way.",
+    "well-keeper wells": "How does anyone find their way over the sand?",
+    "well-keeper wells answ": "By the wells. *[She unrolls a map of goatskin, drawn in brown ink]* This one, half a day from the farms, with the broken pulley. This one, by the two rocks. This one, by the dead palm. Remember them, and you'll never need a guide. Most people forget. You look like someone who doesn't.",
+    "well-keeper city": "What lies under the sand out on the flats?",
+    "well-keeper city answ": "A city. Older than the oasis, older than the town. Its king was so afraid of dying that he swallowed the sun, and the city never saw another evening, until the sand came over it. Out past the flats, in the Sandsea, the worms sometimes dig down to its towers. Nobody who goes in to look for the gold comes back richer.",
+    "well-keeper king": "The palace under the sand is empty of guards.",
+    "well-keeper king answ": "*[Her keys stop jingling]* Then he's awake. The king who ate the sun. Our grandmothers left salt for him so that he'd sleep. If his sentinels have fallen, he'll stand up from his throne. His fire burns those who touch it, and he drinks the warmth of the living. Go carefully, or don't go.",
+    "well-keeper king remember": "I know the way to the throne of the Sun-eaten king.",
+    "well-keeper king remember answ": "*[She listens to you describe the painted halls, the golden sentinels, the throne at the bottom]* You've been down there. I don't know how, but you have. Then take the old road: past the obelisk, follow its shadow at noon, and the sand will open for you.",
+
+    "water-seller description": "A boy with a goatskin over each shoulder and a brass cup on a chain, who sings the price of water as he walks.",
+    "water-seller hello": "How much for water?",
+    "water-seller hello answ": "Two coppers a cup in town, a skin for three! Out on the dunes, a skin is worth your life, and I'll sell it to you for the same price. *[He grins]* Drink it before you're thirsty, and the sun bites less.",
+    "water-seller storms": "What happens in a sandstorm?",
+    "water-seller storms answ": "The sky goes yellow, then red, then you can't see your hand. Two days out of every nine, near enough, from late morning to evening. The salt cutters stop working, the caravans wait, and out on the Sandsea the dust devils dance and the worms come up. Stay inside, if you're clever.",
+    "water-seller draughts": "Is there anything stronger than water against the heat?",
+    "water-seller draughts answ": "Sage. *[He holds up a bundle of grey leaves]* Brewed strong with a drop of honey, it keeps your blood cool all day. I'll tell you how my mother made it, if you buy the sage from me.",
+
+    "glassblower description": "A broad man with singed eyebrows and arms covered in little burn scars, who turns a glowing bulb of glass on the end of a pipe.",
+    "glassblower hello": "Where does your glass come from?",
+    "glassblower hello answ": "The Glass flats, half a day out. White sand, the best for glass in the whole world. *[He puffs the bulb into a bottle]* And sometimes, where the lightning struck, you find sunglass: glass that the sky made, yellow and warm. Worth more than anything I can blow.",
+    "glassblower sunglass": "What can be made from sunglass?",
+    "glassblower sunglass answ": "Lenses. Ground right, a lens of sunglass gathers the light into a point that lights a pipe or burns through leather. The scholars in the town pay a fortune for them. *[He shows you how to grind one]* Three shards for a lens, and patience. A lot of patience.",
+
+    "caravanserai keeper description": "A tall man in a white robe with a curved knife at his belt, who counts the camels in his courtyard twice a day.",
+    "caravanserai keeper hello": "Do you have a room?",
+    "caravanserai keeper hello answ": "Eighty coppers for three nights, and the walls are thick enough that you won't hear the camels. Much. *[He hands you a key]* The caravans come and go at dawn, so don't be surprised by the noise.",
+    "caravanserai keeper caravan": "When do the caravans come?",
+    "caravanserai keeper caravan answ": "The spice caravan leaves for the town every Sunday before dawn, and starts back from the town every Wednesday. But in summer, the great caravan comes from beyond the sands: a hundred camels, silks, gems, things you've never seen. Three days, then it's gone for a year.",
+    "caravanserai keeper rains": "Does it ever rain here?",
+    "caravanserai keeper rains answ": "Once a year, in autumn, for a week. The whole town goes out to stand in it. And the morning after the first rain, the gardens are white with rainbloom, a flower you won't find anywhere else in the world. It's gone in a week.",
+
+    "duneveil guild clerk description": "A guild clerk in a white turban, with ink-stained fingers and a ledger weighed down with a stone against the wind.",
+    "duneveil guild clerk hello": "The guild has a branch here?",
+    "duneveil guild clerk hello answ": "In the old watchtower, yes. The caravans pay well to have the roads cleared of raiders and the worse things in the sand. The board's on the wall, and contracts here count with the guild like anywhere else.",
+
+    "board guild duneveil": "The guild's board in Mirage well",
+    "board glassblower": "The glassblower's orders",
+
+    "world event great caravan name": "The great caravan",
+    "world event great caravan desc": "Once a year, a great caravan from beyond the sands stops at Mirage well for three days, with rare goods.",
+    "world event great caravan notice": "A line of camels winds over the dunes towards Mirage well: the great caravan has come!",
+    "world event great caravan witness": "The square of Mirage well is full of camels, tents and merchants shouting in languages you don't know.",
+    "world event autumn rains name": "The autumn rains",
+    "world event autumn rains desc": "For a week every autumn, rain falls on the desert, and the oasis gardens of Mirage well bloom.",
+    "world event autumn rains notice": "Grey clouds pile up over Duneveil: the autumn rains have come to the desert!",
+    "world event autumn rains witness": "The whole of Mirage well stands in the rain, laughing, and the gardens are turning white with flowers.",
+
+    "bestiary sun-eaten king memory note": "You remember his fight: the sun in his chest dims for a moment after each blow he lands, and his guard drops with it",
+}
+
+const scattered_isles = {
+    "region scattered isles name": "The Scattered isles",
+    "region scattered isles desc": "Islands far out at sea, two and a half days by ship from Brinemouth: Turtleback isle and its pearl lagoon, Thunderhead isle under its endless storm, the wreckers' atoll, and, deep under the whirlpool, a temple the sea took. Warm and mild, but much of it is under water.",
+
+    "memory charted isles name": "The isles charted",
+    "memory charted isles desc": "You know every secret of the isles, from the turtle stone to the wreckers' hoard. When you come back, you'll find them at once.",
+    "memory maw name": "The Maw",
+    "memory maw desc": "You beat the beast at the bottom of the whirlpool. You remember the way down through the drowned temple, and the tide-speaker will believe you in any life.",
+    "memory turtle hatching name": "The turtle hatching",
+    "memory turtle hatching desc": "Every summer, the turtles hatch on the beaches of Turtleback isle for two nights, and the monitors come down to the shallows to feed on them.",
+    "memory pearl moon name": "The pearl moon",
+    "memory pearl moon desc": "Under the full moon at the end of summer, for three nights, the beds of the Pearl lagoon give black pearls, which are found at no other time.",
+
+    "achievement islander name": "Islander",
+    "achievement islander desc": "Charted every secret of the Scattered isles",
+    "achievement islander title": "Islander",
+    "achievement mawbreaker name": "Mawbreaker",
+    "achievement mawbreaker desc": "Beat the Maw, the guardian of the Scattered isles",
+    "achievement mawbreaker title": "Mawbreaker",
+    "achievement pearl of the isles name": "Pearl of the isles",
+    "achievement pearl of the isles desc": "Reached 1000 reputation in the Scattered isles",
+    "achievement pearl of the isles title": "Pearl of the isles",
+
+    "spell tidebreath name": "Tidebreath",
+    "spell tidebreath desc": "The sea fills your lungs and breathes for you: under water, you don't drown. Keep it up to stay down as long as you like.",
+
+    "isles harbourmaster description": "A short, wide woman with a captain's coat over a fisherwoman's smock, a slate of timetables under one arm and a whistle on a cord.",
+    "isles harbourmaster hello": "Is this your harbour?",
+    "isles harbourmaster hello answ": "Every boat that comes in or goes out, I know about it, and most of them I've scolded. *[She looks you up and down]* Off the isles ship, are you? Welcome to Shellharbour. Mind the nets, mind the divers, and don't swim past the reef unless you want to meet what lives there.",
+    "isles harbourmaster isles": "What's out there, beyond Turtleback?",
+    "isles harbourmaster isles answ": "Thunderhead, to the north, under a storm that hasn't stopped since my grandmother's grandmother. The wreckers' atoll to the west, where they light false beacons on bad nights. And the whirlpool, out past the lagoon, that never closes. There was a temple under it, they say, before the sea came up. Nobody who dived for it came back up.",
+    "isles harbourmaster boats": "How do I get to the other isles?",
+    "isles harbourmaster boats answ": "*[She taps her slate]* The Thunderhead boat leaves at seven and at three, and comes back at eleven and seven, if the boatman's brave that day. The atoll boat leaves at eight and comes back at five. The isles ship sails for Brinemouth on Mondays and Thursdays, and the fishing fleet on Sundays before dawn: it takes anyone who'll haul nets for nothing, but it fishes all the way. And at low tide, you can walk the reef to the atoll, if you're quick about it.",
+
+    "pearl trader description": "A thin old man with a jeweller's lens screwed into one eye and trays of pearls on a table in the shade, sorted by size down to the grain.",
+    "pearl trader hello": "Are these all from the isles?",
+    "pearl trader hello answ": "Every one. *[He rolls a pearl across his palm]* Seed pearls from the lagoon, a few sea pearls from the deep beds, coral from the reef. On the mainland, they're worth twice what I ask. That's why I ask it here.",
+    "pearl trader pearls": "Where do the best pearls come from?",
+    "pearl trader pearls answ": "From the beds of the Pearl lagoon, and from the clamjaws on the Coral shelf, if you can get one open without losing a hand. The divers bring up more under a full moon: the oysters open to look at it, they say. And once a year, at the end of summer, the full moon makes black pearls. Three nights, then nothing for a year.",
+    "pearl trader jewels": "Do you make jewels too?",
+    "pearl trader jewels answ": "Small ones. *[He shows you a fish carved from red coral, on a silver chain]* A coral charm: three branches of coral and a little silver. The sailors swear it keeps them from drowning. It doesn't, but it keeps them alive in other ways. Here, I'll show you how to carve it.",
+    "pearl trader pendant": "Could you teach me to set a sea pearl?",
+    "pearl trader pendant answ": "*[He looks at you for a long time through his lens]* The isles know you now, so I'll tell you. A sea pearl, two ingots of gold, and a steady hand. A pendant like that turns curses aside and keeps the mind clear. Don't sell it on the mainland for less than it's worth.",
+
+    "isles fishwife description": "A loud woman with salt-white hair and forearms like a sailor's, gutting snapper with a knife she never seems to look at.",
+    "isles fishwife hello": "What's good today?",
+    "isles fishwife hello answ": "Snapper, fresh off the reef! Eel, if you're brave. Kelp by the armful. *[She slaps a fish down]* And if you're going diving, I've a few of the tide-speaker's green draughts. Ugly stuff. Saves your life.",
+    "isles fishwife kelp": "What's the kelp for?",
+    "isles fishwife kelp answ": "Soup, bread, cloth, rope, and the tide-speaker's draught, the one that lets you breathe under water. She uses it with a ground pearl. Don't ask me why a pearl. Ask her. She'll tell you it's the moon in it.",
+
+    "tide-speaker description": "A tall woman in a robe the green of deep water, barefoot, with shells woven into her braids and eyes that seem to look at something far below you.",
+    "tide-speaker hello": "Who are you?",
+    "tide-speaker hello answ": "I speak for the tide. *[She smiles]* That's what the islanders say. I listen to the sea, and I tell them when it's angry. It's angry more often than it used to be. Something under the whirlpool is waking.",
+    "tide-speaker breath": "How do the divers stay down so long?",
+    "tide-speaker breath answ": "They hold their breath and pray. The ones who dive deep drink my draught: kelp, a seed pearl ground fine, and a little of the sea. *[She shows you how]* For three hours, the water fills your lungs like air. Don't let it run out down there. The sea is not kind to those who forget it.",
+    "tide-speaker drowned": "What was the temple under the whirlpool?",
+    "tide-speaker drowned answ": "A temple of the drowned god, from when the isles were mountains and the sea was far away. Its priests fed a beast to keep the god happy, and the beast grew, and grew, until it swallowed the sea and the temple with it. They're still down there, singing. I hear them on calm nights.",
+    "tide-speaker tidebreath": "I've felt magic in your voice. Can you teach me to breathe the sea?",
+    "tide-speaker tidebreath answ": "*[She takes your hands and holds them under the water of a tide pool]* You ward yourself against fire and cold. Ward yourself against the air, then: let the sea in, and ask it to breathe for you. *[The water in your palms turns cold, then warm]* There. Tidebreath. It lasts as long as your mana holds.",
+    "tide-speaker temple": "There are steps going down below the Coral shelf.",
+    "tide-speaker temple answ": "*[She closes her eyes]* The temple steps. Then the sea has opened the way. Go down if you must, but go down breathing, and go down armed. Its acolytes don't know they're dead, and its golems were made to crush anyone who comes in without the god's blessing.",
+    "tide-speaker maw": "The sanctum under the whirlpool is empty of priestesses.",
+    "tide-speaker maw answ": "Then nobody is feeding it. *[The shells in her braids rattle]* The Maw, the god's beast. It'll come up through the whirlpool to find its own food, and it's always hungry. Its wounds close as fast as the water. If you mean to fight it, you'll need to hit it harder than the sea can heal it.",
+    "tide-speaker maw remember": "I know the way down to the Maw.",
+    "tide-speaker maw remember answ": "*[She listens to you describe the green steps, the singing nave, the roaring sanctum]* You've been down there, and come back. I don't know how. The sea doesn't give back what it takes, as a rule. Then go: the way is open to you, the steps, the nave, the sanctum, and the whirlpool.",
+
+    "driftwood innkeeper description": "A one-legged man with a wooden leg carved like a mermaid's tail, who pours rum with a heavy hand and tells stories with a heavier one.",
+    "driftwood innkeeper hello": "Do you have a room?",
+    "driftwood innkeeper hello answ": "A silver and a half for three nights, and the hammocks are dry. Mostly. *[He hands you a key on a cork]* The whole inn's made of wrecks, you know. Every board has a story. Some of them knock at night.",
+    "driftwood innkeeper hatching": "Anything worth seeing on the isles?",
+    "driftwood innkeeper hatching answ": "In the middle of summer, for two nights, the turtles hatch on the beaches. Thousands of them, little as your thumb, running for the sea under the moon. The whole town goes down to watch, and the children chase the gulls away. The monitors come too, mind. Bring a spear.",
+    "driftwood innkeeper moon": "What about the full moon? The divers talk of it.",
+    "driftwood innkeeper moon answ": "The pearl moon! At the end of summer, the last full moon before autumn. Three nights when the lagoon gives black pearls, and every diver on the isles goes down. The ones who come up with one drink here for a year. The ones who don't, drink here anyway.",
+
+    "isles guild clerk description": "A sunburnt guild clerk in a straw hat, with a ledger wrapped in oilcloth against the spray.",
+    "isles guild clerk hello": "The guild has a branch here too?",
+    "isles guild clerk hello answ": "On the quay, yes, in the old salt store. The fishers pay to have the shallows cleared, the pearl trader pays for coral, and there are people who'd pay a lot to see the wreckers gone. The board's by the door, and contracts here count with the guild like anywhere else.",
+
+    "castaway description": "A man burnt dark by years of sun, in the rags of a ship's officer's coat, with a beard down to his belt and a careful look at the sea.",
+    "castaway hello": "Do you live here?",
+    "castaway hello answ": "Eleven years, by the notches on my door. *[He gestures at the upturned hull]* My ship came onto this reef one stormy night, following a light that shouldn't have been there. I swam. The others didn't. I stayed, to see who lit the light.",
+    "castaway wreckers": "Who lit it?",
+    "castaway wreckers answ": "The wreckers, on the far side of the atoll. Corsairs, and a sea-witch who sells them their storms. They light false beacons on bad nights, and the ships come onto the reef, and they finish what the reef starts. *[His jaw tightens]* If you're going over there, I'll pray for you. And for them, a little.",
+    "castaway reef": "How did you get here from Shellharbour?",
+    "castaway reef answ": "At low tide, the reef comes out of the water, all the way from Turtleback to here. Four hours of walking on coral, with the sea on both sides. Don't get caught halfway when the tide turns. Or learn to swim like a fish, and then it doesn't matter.",
+
+    "board guild scattered isles": "The guild's board on the quay of Shellharbour",
+    "board pearl trader": "The pearl trader's orders",
+
+    "world event turtle hatching name": "The turtle hatching",
+    "world event turtle hatching desc": "For two nights in the middle of summer, the turtles hatch on the beaches of Turtleback isle, and the monitors come down for them.",
+    "world event turtle hatching notice": "On the beaches of Turtleback isle, the sand is moving: the turtles are hatching!",
+    "world event turtle hatching witness": "The whole of Shellharbour is on the beach with lanterns, and thousands of little turtles run for the sea. The children give everyone a seed pearl for luck.",
+    "world event pearl moon name": "The pearl moon",
+    "world event pearl moon desc": "For three nights under the last full moon of summer, the beds of the Pearl lagoon give black pearls.",
+    "world event pearl moon notice": "The moon rises full and huge over the isles, and the divers run to the Pearl lagoon: the pearl moon has come!",
+    "world event pearl moon witness": "The lagoon is silver under the moon, full of divers, and every few minutes, someone comes up shouting with a black pearl in their fist.",
+
+    "bestiary maw memory note": "You remember its fight: each time the whirlpool turns, it opens its mouth to swallow the sea, and its throat is soft for a moment",
+}
+
 const english = {...dialogues, ...racial, ...ui, ...stats, ...skills, ...bio, ...misc_texts, ...locations, ...location_types, ...achievements,
-                 ...kingsway, ...brinemouth, ...gullhaven, ...saltmarsh, ...stillpeak, ...origin_texts};
+                 ...kingsway, ...brinemouth, ...gullhaven, ...saltmarsh, ...stillpeak, ...duneveil, ...scattered_isles, ...origin_texts};
 //separation exists purely for easier management
 
-const translations_for_verifier = { dialogues, racial, ui, stats, skills, bio, misc_texts, locations, location_types, achievements, kingsway, brinemouth, gullhaven, saltmarsh, stillpeak, origin_texts };
+const translations_for_verifier = { dialogues, racial, ui, stats, skills, bio, misc_texts, locations, location_types, achievements, kingsway, brinemouth, gullhaven, saltmarsh, stillpeak, duneveil, scattered_isles, origin_texts };
 //kept separately so that it's also possible to check for accidental overwrites
 
 export default english;

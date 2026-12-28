@@ -17,6 +17,7 @@ import { regions, get_location_region_id } from "./regions.js";
 import { exploration_sites } from "./exploration.js";
 import { region_modules } from "./regions/index.js";
 import { get_tide_description } from "../tides.js";
+import { is_scorching_now } from "../weather.js";
 const locations = {}; //contains all the created locations
 const location_types = {};
 
@@ -362,6 +363,66 @@ const favourite_locations = {};
                     intuition: {multiplier: 0.5},
                     stamina_efficiency: { multiplier: 0.25 },
                     health_loss_flat: {flat: -150},
+                }
+            }
+        }
+    });
+    //the desert (docs/world.md, W7): only while the place is hot enough (weather.js, is_scorching_now(): config.scorching_temperature
+    //plus the hero's heat tolerance), so by day; Heat resistance lightens it, as Breathing does thin air, and trains only then
+    location_types["scorching"] = new LocationType({
+        name: "scorching",
+        is_active: () => is_scorching_now(),
+        stages: {
+            1: {
+                description: "scorching desc 1",
+                related_skill: "Heat resistance",
+                scaling_lvl: 20,
+                effects: {
+                    stamina_efficiency: {multiplier: 0.6},
+                    strength: {multiplier: 0.8},
+                    agility: {multiplier: 0.8},
+                    attack_speed: {multiplier: 0.85},
+                }
+            },
+            2: {
+                description: "scorching desc 2",
+                related_skill: "Heat resistance",
+                scaling_lvl: 30,
+                effects: {
+                    stamina_efficiency: {multiplier: 0.35},
+                    strength: {multiplier: 0.6},
+                    agility: {multiplier: 0.6},
+                    attack_speed: {multiplier: 0.7},
+                    health_loss_flat: {flat: -10},
+                }
+            }
+        }
+    });
+    //under water (docs/world.md, W8): only while the hero can't breathe there (the stat water_breathing: the Tidebreath draught or spell);
+    //then it drowns them, a share of their health every minute, which Breathing lightens (and trains only then); swimming is the
+    //"aquatic" type's, which submerged places have too
+    location_types["submerged"] = new LocationType({
+        name: "submerged",
+        is_active: () => !(character.getWaterBreathing() > 0),
+        stages: {
+            1: {
+                description: "submerged desc 1",
+                related_skill: "Breathing",
+                scaling_lvl: 30,
+                effects: {
+                    health_loss_percent: {flat: -4},
+                    stamina_efficiency: {multiplier: 0.5},
+                    attack_speed: {multiplier: 0.8},
+                }
+            },
+            2: {
+                description: "submerged desc 2",
+                related_skill: "Breathing",
+                scaling_lvl: 40,
+                effects: {
+                    health_loss_percent: {flat: -8},
+                    stamina_efficiency: {multiplier: 0.35},
+                    attack_speed: {multiplier: 0.65},
                 }
             }
         }
