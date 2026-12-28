@@ -147,6 +147,7 @@ import { contract_state, load_contract_state, get_contract_slots, refresh_boards
 import { omens } from "./data/omens.js";
 import { world_events, get_world_minutes, format_world_date } from "./data/world_events.js";
 import { get_tide } from "./tides.js";
+import { get_stir } from "./stir.js";
 import { quests, questManager, active_quests } from "./quests.js";
 import { is_location_type_active, get_active_types_key } from "./models/location.js";
 import { get_current_temperature_smoothed, is_raining, has_rained_recently, is_hero_in_rain, is_sandstorm, is_hero_in_sandstorm } from "./weather.js";
@@ -168,7 +169,7 @@ import { property_upgrades } from "./data/property_upgrades.js";
 import { garden_state, is_garden_available, get_plant_obstacle, plant_crop, tick_garden, harvest_plot, dig_up_plot, load_garden_state } from "./garden.js";
 import { get_crop_by_seed } from "./data/garden.js";
 import { inn_state, is_bed_rented, extend_rent, take_expired_rents, load_inn_state } from "./inns.js";
-import { regions, get_location_region_id } from "./data/regions.js";
+import { regions, get_location_region_id, is_night_at, is_timeless_place } from "./data/regions.js";
 import { exploration_sites, discoveries } from "./data/exploration.js";
 import { exploration_state, get_next_discovery, get_site_progress, mark_discovery_found, add_exploration_effort, is_discovery_found,
          is_discovery_charted, chart_discovery, get_region_discoveries, load_exploration_state } from "./exploration.js";
@@ -790,15 +791,18 @@ function check_tide_turn() {
 }
 
 let last_gate_hour = null; //the in-game hour at the last tick, to see the places and ways that open with the time (W9) change
+let last_gate_stir = null; //the Stir at the last tick (W11, stir.js), for the same
 let time_gates = null; //those places and ways, found once (get_time_gates())
 const time_condition_keys = ["hours", "season", "day_of_week", "moon_phase"];
+const gate_condition_keys = [...time_condition_keys, "stir"]; //what the time gates watch: the time above, and the Stir below (W11)
 
 /**
  * @param {Object|Array} conditions 
+ * @param {Array} [keys] the condition keys to look for (time_condition_keys, the time above, by default)
  * @returns {Boolean} some of them read the time (the hour, the season, the day of the week, the moon)
  */
-function has_time_condition(conditions) {
-    return [conditions].flat().filter(Boolean).some(condition => time_condition_keys.some(key => condition[key] !== undefined));
+function has_time_condition(conditions, keys = time_condition_keys) {
+    return [conditions].flat().filter(Boolean).some(condition => keys.some(key => condition[key] !== undefined));
 }
 
 /**
@@ -811,11 +815,11 @@ function get_time_gates() {
     }
     time_gates = {locations: [], connections: []};
     Object.values(locations).forEach(location => {
-        if(has_time_condition(location.getAvailabilityComponent?.()?.start_conditions)) {
+        if(has_time_condition(location.getAvailabilityComponent?.()?.start_conditions, gate_condition_keys)) {
             time_gates.locations.push(location);
         }
         (location.connected_locations || []).forEach(connection => {
-            if(has_time_condition(connection.start_conditions) || has_time_condition(connection.alternative_conditions)) {
+            if(has_time_condition(connection.start_conditions, gate_condition_keys) || has_time_condition(connection.alternative_conditions, gate_condition_keys)) {
                 time_gates.connections.push({from: location, connection});
             }
         });
@@ -824,17 +828,19 @@ function get_time_gates() {
 }
 
 /**
- * places and ways that open and close with the time (W9): on each new hour, if one of them changed, finds the paths again, sends the
- * hero out of a zone that has just closed (to its parent location), and redraws the location if one of them is next to it and nothing is
- * shown on top of it
+ * places and ways that open and close with the time (W9) or the Stir (W11): on each new hour and each turn of the Stir, if one of them
+ * changed, finds the paths again, sends the hero out of a zone that has just closed (to its parent location), and redraws the location
+ * if one of them is next to it and nothing is shown on top of it
  */
 function check_time_gates() {
     const hour = current_game_time.hour;
-    if(hour === last_gate_hour) {
+    const stir = get_stir(current_game_time).state;
+    if(hour === last_gate_hour && stir === last_gate_stir) {
         return;
     }
     const was_known = last_gate_hour !== null;
     last_gate_hour = hour;
+    last_gate_stir = stir;
     const gates = get_time_gates();
     if(!was_known || (!gates.locations.length && !gates.connections.length) || !current_location) {
         return;
@@ -1276,7 +1282,7 @@ function get_exploration_rate() {
     const skill = character.getTotalSkillCoefficient({skill_id: "Exploration", scaling_type: "multiplicative"}) || 1;
     const wanderlust = 1 / (character.getTotalSkillCoefficient({skill_id: "Wanderlust", scaling_type: "multiplicative"}) || 1);
     let dark = 1;
-    if(current_location && (current_location.light_level === "dark" || (current_location.light_level === "normal" && is_night()))) {
+    if(current_location && (current_location.light_level === "dark" || (current_location.light_level === "normal" && is_night_at(current_location)))) {
         //Night vision lightens the dark, up to no penalty at its max level
         const night_vision = skills["Night vision"];
         const share = night_vision ? Math.min(1, character.getTotalSkillLevel("Night vision") / night_vision.max_level) : 0;
@@ -1593,6 +1599,12 @@ function start_game_action(action_key, event) {
         finish_game_action({action_key, conditions_status: -1, dialogue_source: current_dialogue_source});
         return;
     }
+    const price_obstacle = get_price_obstacle(game_action.price);
+    if(price_obstacle) {
+        //an action with a price (W11) can't be tried without it
+        finish_game_action({action_key, conditions_status: -1, dialogue_source: current_dialogue_source, message: price_obstacle});
+        return;
+    }
     
     if(!game_action.check_conditions_on_finish) {
         conditions_status = game_action.getConditionsStatus(get_context());
@@ -1657,7 +1669,7 @@ function rearm_game_action_interval() {
  * @param {Number} conditions_status
  * @param {String} dialogue_key optional, only passed if action is from dialogue instead of from location
  */
-function finish_game_action({action_key, conditions_status, dialogue_source}){
+function finish_game_action({action_key, conditions_status, dialogue_source, message}){
     end_activity_animation(true);
 
     let action;
@@ -1681,13 +1693,21 @@ function finish_game_action({action_key, conditions_status, dialogue_source}){
     
     let result_message = 'If you see this, Miktaew screwed something up. Whoops!';
 
+    const price_obstacle = conditions_status > 0 ? get_price_obstacle(action.price) : null;
     if(conditions_status == -1) {
         //not meeting requirements to begin
-        result_message = action.failure_texts.unable_to_begin[Math.floor(action.failure_texts.unable_to_begin.length * Math.random())];
+        result_message = message || action.failure_texts.unable_to_begin[Math.floor(action.failure_texts.unable_to_begin.length * Math.random())];
+    } else if(price_obstacle) {
+        //the price (W11) can no longer be paid at the end of the attempt: nothing happens
+        result_message = price_obstacle;
     } else if(conditions_status == 0) {
         //lost by failing to meet conditions, nothing to check, deal with it
         result_message = action.failure_texts.conditional_loss[Math.floor(action.failure_texts.conditional_loss.length * Math.random())];
     } else {
+        if(action.price) {
+            //each attempt takes the price (W11: the second gate drinks the whole bar of mana, opened or not)
+            pay_price(action.price);
+        }
         const action_result = get_game_action_result({action, conditions_status});
         let is_won = false;
         if(action_result > Math.random()) {
@@ -2973,7 +2993,7 @@ function start_textline(textline_key){
 }
 
 /**
- * @param {Object} price a bargain's price (Textline.price, docs/world.md W10): {health_share, mana, souls_share}
+ * @param {Object} price a bargain's price (Textline.price, docs/world.md W10; GameAction.price, W11): {health_share, mana, mana_share, souls_share}
  * @returns {String|null} why the hero can't pay it now, or null
  */
 function get_price_obstacle(price) {
@@ -2986,6 +3006,9 @@ function get_price_obstacle(price) {
     if(price.mana && (!is_awakened() || !(full_stats.mana >= price.mana))) {
         return "You haven't the mana to pay that price";
     }
+    if(price.mana_share && (!is_awakened() || !(full_stats.mana >= price.mana_share * full_stats.max_mana - 0.5))) {
+        return "You haven't the mana to pay that price";
+    }
     if(price.souls_share && !(regression_state.loop_souls >= 1)) {
         return "You have gathered no souls in this life to pay that price with";
     }
@@ -2993,16 +3016,17 @@ function get_price_obstacle(price) {
 }
 
 /**
- * takes a bargain's price: a share of the max health (never the last of it), mana, a share of this life's souls (take_loop_souls())
- * @param {Object} price {health_share, mana, souls_share}
+ * takes a bargain's price: a share of the max health (never the last of it), mana, a share of the max mana, a share of this life's
+ * souls (take_loop_souls())
+ * @param {Object} price {health_share, mana, mana_share, souls_share}
  */
 function pay_price(price) {
     if(price.health_share) {
         full_stats.health = Math.max(1, full_stats.health - price.health_share * full_stats.max_health);
         update_displayed_health();
     }
-    if(price.mana) {
-        full_stats.mana = Math.max(0, full_stats.mana - price.mana);
+    if(price.mana || price.mana_share) {
+        full_stats.mana = Math.max(0, full_stats.mana - (price.mana || 0) - (price.mana_share || 0) * full_stats.max_mana);
         update_displayed_mana();
     }
     if(price.souls_share) {
@@ -3060,9 +3084,12 @@ function get_context() {
         temperature: current_temperature,
     };
     //for the condition magic (magic.js)
-    context.magic = {awakened: is_awakened(), known_spells: [...magic_state.known_spells]};
+    context.magic = {awakened: is_awakened(), known_spells: [...magic_state.known_spells],
+                     full_mana: (full_stats.max_mana || 0) > 0 && full_stats.mana >= full_stats.max_mana - 0.5};
     //for the condition tide (docs/world.md, W5; tides.js)
     context.tide = get_tide(current_game_time).state;
+    //for the condition stir (docs/world.md, W11; stir.js)
+    context.stir = get_stir(current_game_time).state;
     //group tags of the active effects, for the condition effect_groups (e.g. no offering while a blessing is active)
     context.active_effect_groups = [...new Set(Object.keys(active_effects).flatMap(effect_key => Object.keys(effect_templates[effect_key]?.group_tags || {})))];
     context.world_events = {
@@ -9526,7 +9553,7 @@ function update() {
         
         tick_autosaves();
 
-        if(!is_sleeping && current_location && current_location.light_level === "normal" && is_night()) {
+        if(!is_sleeping && current_location && current_location.light_level === "normal" && is_night_at(current_location)) {
             add_xp_to_skill({skill: skills["Night vision"], xp_to_add: 1});
         }
 

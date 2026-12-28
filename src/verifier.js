@@ -7,7 +7,7 @@ import { enemy_traits } from "./enemy_traits.js";
 import { damage_kinds, weakness_levels, family_weaknesses, has_own_weaknesses } from "./enemy_weaknesses.js";
 import { item_templates, book_stats, book_effect_kinds, Weapon } from "./items.js";
 import { locations, get_region_locations, location_types } from "./data/locations.js";
-import { regions, get_location_region_id } from "./data/regions.js";
+import { regions, get_location_region_id, is_timeless_place } from "./data/regions.js";
 import { skills, skill_categories, weapon_type_to_skill, skill_stat_multipliers } from "./data/skills.js";
 import { quests } from "./quests.js";
 import { market_region_mapping } from "./market_saturation.js";
@@ -50,6 +50,7 @@ import { waystones } from "./data/waystones.js";
 import { strata, dungeon_floor_count, floors_per_stratum, dungeon_relics, dungeon_record_achievements } from "./data/dungeon.js";
 import { get_floor_rank, get_floor_pool } from "./dungeon.js";
 import { tide_states } from "./tides.js";
+import { stir_states } from "./stir.js";
 import { origins } from "./data/origins.js";
 import { region_overwrites } from "./data/regions/index.js";
 
@@ -57,7 +58,7 @@ const trc = 1000000; //time rounding precision
 
 const valid_moon_phases = ["Full", "Waning", "New", "Waxing"];
 //conditions a spawn of a combat zone can have (docs/bestiary.md, B2): the time, the weather and the state of the world
-const spawn_condition_keys = ["hours", "season", "moon_phase", "day_of_week", "weather", "world_events", "regression", "flags"];
+const spawn_condition_keys = ["hours", "season", "moon_phase", "day_of_week", "weather", "world_events", "regression", "flags", "stir"];
 const valid_days_of_week = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 /**
@@ -103,6 +104,11 @@ function verify_time_conditions(conditions) {
             //docs/world.md, W5 (tides.js)
             issues.push(`invalid tide "${condition.tide}" (should be one of: ${tide_states.join(", ")})`);
         }
+        if(condition.stir !== undefined && !stir_states.includes(condition.stir)) {
+            //docs/world.md, W11 (stir.js)
+            issues.push(`invalid stir "${condition.stir}" (should be one of: ${stir_states.join(", ")})`);
+        }
+
         if(condition.hours) {
             const {from, to} = condition.hours;
             if(!(from >= 0 && from < 24 && to >= 0 && to <= 24)) {
@@ -203,13 +209,13 @@ function verify_time_conditions(conditions) {
         });
         if(condition.magic) {
             Object.keys(condition.magic).forEach(key => {
-                if(!["awakened", "knows_spells", "lacks_spells"].includes(key)) {
-                    issues.push(`unknown magic condition "${key}" (should be awakened, knows_spells or lacks_spells)`);
+                if(!["awakened", "knows_spells", "lacks_spells", "full_mana"].includes(key)) {
+                    issues.push(`unknown magic condition "${key}" (should be awakened, knows_spells, lacks_spells or full_mana)`);
                 }
             });
-            if("awakened" in condition.magic && typeof condition.magic.awakened !== "boolean") {
-                issues.push(`magic awakened should be true or false, not "${condition.magic.awakened}"`);
-            }
+            ["awakened", "full_mana"].filter(key => key in condition.magic && typeof condition.magic[key] !== "boolean").forEach(key => {
+                issues.push(`magic ${key} should be true or false, not "${condition.magic[key]}"`);
+            });
             ["knows_spells", "lacks_spells"].filter(key => key in condition.magic).forEach(key => {
                 if(!Array.isArray(condition.magic[key])) {
                     issues.push(`magic ${key} should be an array of spell ids`);
@@ -694,6 +700,23 @@ function Verify_Game_Objects() {
                 console.error(`Location "${key}" starts its groups over when left, but its clear takes a single group, so it makes no difference`);
                 has_issue = true;
             }
+        }
+
+        //actions with a price (W11: the second gate)
+        Object.entries(location.actions || {}).forEach(([action_key, action]) => {
+            if(action.price) {
+                get_price_issues(action.price).forEach(issue => {
+                    console.error(`Action "${action_key}" in location "${key}" has ${issue}`);
+                    has_issue = true;
+                });
+            }
+        });
+        //no day or night in a timeless region (W11, the Underdeep): nothing of its places may read the hour, the season, the day or the moon
+        if(is_timeless_place(location)) {
+            get_timeless_issues(location).forEach(issue => {
+                console.error(`Location "${key}" is in a timeless region, but ${issue}`);
+                has_issue = true;
+            });
         }
 
         location_results[0]++;
@@ -1450,27 +1473,20 @@ function Verify_Game_Objects() {
                 }
             }
             if(textline.price) {
-                //a bargain (W10): a share of the health (below 1, the hero keeps at least 1), mana, a share of this life's souls
-                const price_keys = ["health_share", "mana", "souls_share"];
-                const price = textline.price;
-                if(typeof price !== "object" || Object.keys(price).length === 0) {
+                get_price_issues(textline.price).forEach(issue => {
                     has_issue = true;
-                    console.error(`Textline "${textline_key}" in "${key}" has a price that isn't an object with one of ${price_keys.join(", ")}`);
-                } else {
-                    for(const [price_key, amount] of Object.entries(price)) {
-                        if(!price_keys.includes(price_key)) {
-                            has_issue = true;
-                            console.error(`Textline "${textline_key}" in "${key}" has an unknown price key "${price_key}"`);
-                        } else if(typeof amount !== "number" || !(amount > 0) || (price_key !== "mana" && amount >= 1)) {
-                            has_issue = true;
-                            console.error(`Textline "${textline_key}" in "${key}" has a price "${price_key}" of ${amount}: mana must be above 0, shares between 0 and 1 (excluded)`);
-                        }
-                    }
-                }
+                    console.error(`Textline "${textline_key}" in "${key}" has ${issue}`);
+                });
             }
         }
 
         for(const [action_key, action] of Object.entries(value.actions)) {
+            if(action.price) {
+                get_price_issues(action.price).forEach(issue => {
+                    has_issue = true;
+                    console.error(`Action "${action_key}" in "${key}" has ${issue}`);
+                });
+            }
             if(!translations[language][action.starting_text]) {
                 has_issue = true;
                 console.error(`Action "${action_key}" in "${key}" has no translation provided for starting text for your chosen language "${language}"`);
@@ -3210,6 +3226,67 @@ function Verify_Game_Objects() {
 
     console.log(result_message);
     return results[1] == 0;
+}
+
+const timeless_forbidden_keys = ["hours", "season", "day_of_week", "moon_phase"];
+
+/**
+ * @param {Object} location a place of a timeless region (W11)
+ * @returns {Array} what of it reads the time above: its availability, its ways, its spawns, its actions, its activities and their resources,
+ *          and its discoveries (as texts)
+ */
+function get_timeless_issues(location) {
+    const issues = [];
+    const check = (conditions, what) => {
+        [conditions].flat(2).filter(Boolean).forEach(condition => {
+            timeless_forbidden_keys.filter(key => condition[key] !== undefined).forEach(key => issues.push(`${what} reads "${key}"`));
+        });
+    };
+    const availability = location.getAvailabilityComponent?.();
+    check(availability?.start_conditions, "its start conditions");
+    check(availability?.display_conditions, "its display conditions");
+    (location.connected_locations || []).forEach(connection => {
+        const what = `its way to "${connection.location?.id}"`;
+        check(connection.start_conditions, what);
+        check(connection.alternative_conditions, what);
+        check(connection.travel_cost_waived, what);
+    });
+    (location.enemy_spawns || []).forEach(spawn => check(spawn.conditions, `its spawn of "${spawn.enemy}"`));
+    (location.enemy_groups_list || []).forEach((group, index) => check(group.conditions, `its group ${index}`));
+    Object.entries(location.actions || {}).forEach(([action_key, action]) => {
+        const action_availability = action.getAvailabilityComponent?.();
+        check([action_availability?.start_conditions, action_availability?.display_conditions, action_availability?.success_conditions], `its action "${action_key}"`);
+    });
+    Object.entries(location.activities || {}).forEach(([activity_key, activity]) => {
+        if(activity.infinite === false) {
+            issues.push(`its activity "${activity_key}" keeps hours or seasons`);
+        }
+        check(activity.getAvailabilityComponent?.()?.display_conditions, `its activity "${activity_key}"`);
+        (activity.gained_resources?.resources || []).forEach(resource => check(resource.conditions, `the "${resource.name}" of its activity "${activity_key}"`));
+    });
+    (exploration_sites[location.id]?.discoveries || []).forEach(discovery => check(discovery.conditions, `its discovery "${discovery.id}"`));
+    return issues;
+}
+
+/**
+ * @param {Object} price a bargain's (Textline.price, W10) or an action's (GameAction.price, W11)
+ * @returns {Array} what's wrong with it, as "a price ..." texts: a share of the health or of this life's souls between 0 and 1 (excluded:
+ *          the hero keeps at least 1 health), mana above 0, a share of the mana above 0 and at most 1 (the whole bar)
+ */
+function get_price_issues(price) {
+    const price_keys = ["health_share", "mana", "mana_share", "souls_share"];
+    if(typeof price !== "object" || Object.keys(price).length === 0) {
+        return [`a price that isn't an object with one of ${price_keys.join(", ")}`];
+    }
+    const issues = [];
+    for(const [price_key, amount] of Object.entries(price)) {
+        if(!price_keys.includes(price_key)) {
+            issues.push(`an unknown price key "${price_key}"`);
+        } else if(typeof amount !== "number" || !(amount > 0) || (["health_share", "souls_share"].includes(price_key) && amount >= 1) || (price_key === "mana_share" && amount > 1)) {
+            issues.push(`a price "${price_key}" of ${amount}: mana must be above 0, the shares of health and souls between 0 and 1 (excluded), the share of mana above 0 and at most 1`);
+        }
+    }
+    return issues;
 }
 
 function verify_rewards(rewards, source_type, source_key, subsource_key) {

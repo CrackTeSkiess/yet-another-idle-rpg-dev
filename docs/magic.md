@@ -762,6 +762,15 @@ the Mysterious depths. The gate's test, the Mind ward and the rewards below stay
 4. **Rewards:** the guardian's trophy and achievement, a grimoire, and a memory that lets a later life open the gate without the
    test.
 
+**Done (M8, in W11 of `docs/world.md`).** The gate is the location action "open the second gate": an awakened hero with a full bar (the
+condition `magic: {full_mana: true}`), Spellcasting 15 and Strength of mind 10 for a quarter of a chance, sure fifteen levels above both, and
+every pour takes the whole bar (an action's `price`, `{mana_share: 1}`). Below it, the Underdeep: the Fungal forest (B), the Underground sea and
+the Crystal galleries (A), the Eldritch fault (S−, eldritch 3) and the Abyssal stair (S), and the Thing below (S+). The "Mind ward" (Warding,
+taught by Glimmerhold's mind-keeper at Warding 15, 25 mana, half an hour) lends 10 levels of Strength of mind, which lightens the eldritch places
+and the unnatural creatures' weight on intuition alike (both read the total level); the Lucid draught lends 5. The third eldritch stage is scaled
+to 50 levels, so the skill alone never lifts it. The rewards: the Eye of the Thing below, the Grimoire of the deep, "Bane of the deep" and the
+memory "The Thing below" (the gate opens to a hand, "lay your hand on the second gate").
+
 ## Later
 
 - ~~**Enchanting**~~, ~~**magic in gathering and crafting**~~ and ~~**the Mysterious gate as a magic dungeon**~~: planned above, M6

@@ -186,7 +186,7 @@ const condition_keys = [
     "money", "stats", "skills", "hero_level", "items_by_id", "items_by_tag", "items_by_material_type", "tools_by_slot",
     "location_clears", "quests_completed", "quests_not_completed", "season", "moon_phase", "day_of_week", "hours", "weather",
     "flags", "relative_height", "universal_height", "race", "not_race", "race_type", "effect_groups", "reputation",
-    "guild_ranks", "guild_exam", "guild_reinstatement", "regression", "world_events", "magic", "tide",
+    "guild_ranks", "guild_exam", "guild_reinstatement", "regression", "world_events", "magic", "tide", "stir",
 ];
 
 /**
@@ -394,6 +394,13 @@ const process_conditions = (conditions, context) => {
         }
     }
 
+    //checks the Stir in the Underdeep (docs/world.md, W11; stir.js): "stirring" or "still"; a context without it meets no stir condition
+    if(conditions[0].stir) {
+        if(context.stir !== conditions[0].stir) {
+            met = 0;
+        }
+    }
+
     //checks the weather (a context without it meets no weather condition)
     if(conditions[0].weather) {
         const weather = context.weather;
@@ -552,7 +559,7 @@ const process_conditions = (conditions, context) => {
     }
 
     if(conditions[0].magic) {
-        //context.magic: {awakened, known_spells} (magic.js); a context without it is not awakened
+        //context.magic: {awakened, known_spells, full_mana} (magic.js); a context without it is not awakened
         const magic = context.magic || {awakened: false, known_spells: []};
         if(typeof conditions[0].magic.awakened === "boolean" && magic.awakened !== conditions[0].magic.awakened) {
             met = 0;
@@ -561,6 +568,10 @@ const process_conditions = (conditions, context) => {
             met = 0;
         }
         if((conditions[0].magic.lacks_spells || []).some(spell_id => magic.known_spells.includes(spell_id))) {
+            met = 0;
+        }
+        //a full bar of mana (W11: the second gate of the Mysterious depths); only an awakened hero has one
+        if(typeof conditions[0].magic.full_mana === "boolean" && (magic.awakened && !!magic.full_mana) !== conditions[0].magic.full_mana) {
             met = 0;
         }
     }

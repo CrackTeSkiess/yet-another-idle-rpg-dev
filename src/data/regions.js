@@ -1,6 +1,7 @@
 "use strict";
 
 import { region_modules } from "./regions/index.js";
+import { is_night } from "../game_time.js";
 
 /*
     regions of the atlas (docs/world.md, W1): every place of the world belongs to one
@@ -25,6 +26,9 @@ import { region_modules } from "./regions/index.js";
             days and nights)
         dry: no rain, except while one of rain_events (world event ids) is under way, by its dates (the desert's autumn rains)
         sandstorms: {cycle, days, hours: {from, to}}: storms on the days whose day_count modulo cycle is in days, between those hours
+    timeless (W11): no day or night there (the Underdeep, under the earth): its places are never in the night's dark (is_night_at()), the
+        clock shows the deep's own rhythm instead of the time of day (the Stir, stir.js), and no condition of its places, ways, zones,
+        actions, activities or discoveries may read the hour, the season, the day of the week or the moon (the verifier checks it)
 
     the atlas (journal) lists the regions the hero is in, has visited in any life (regression_state.visited_regions), has heard of
     (rewards.rumours, regression_state.region_rumours) or has a place unlocked in
@@ -32,9 +36,10 @@ import { region_modules } from "./regions/index.js";
 
 class Region {
     constructor({id, name, description, classes, hub, first_visit_souls = false, achievements = [], charted_memory = null, charted_achievement = null,
-                 climate = null}) {
+                 climate = null, timeless = false}) {
         this.id = id;
         this.climate = climate;
+        this.timeless = timeless; //no day or night there (W11)
         //the achievement given with the charted memory (docs/world.md, W5)
         this.charted_achievement = charted_achievement;
         //exploration (docs/world.md, W2): the memory given once every discovery of the region is charted; with it, arriving at one of its
@@ -159,4 +164,21 @@ function get_location_region_id(location) {
     return undefined;
 }
 
-export { Region, regions, get_location_region_id };
+/**
+ * @param {Object} location
+ * @returns {Boolean} it's in a region without day or night (W11: the Underdeep)
+ */
+function is_timeless_place(location) {
+    return !!regions[get_location_region_id(location)]?.timeless;
+}
+
+/**
+ * @param {Object} location
+ * @param {Object} [time] current_game_time by default
+ * @returns {Boolean} it's night there: night above (is_night()), and not in a timeless region, where no night falls
+ */
+function is_night_at(location, time) {
+    return !is_timeless_place(location) && is_night(time);
+}
+
+export { Region, regions, get_location_region_id, is_timeless_place, is_night_at };

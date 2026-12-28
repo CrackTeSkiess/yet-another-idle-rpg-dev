@@ -31,7 +31,8 @@ import { activities } from "./activities.js";
 import { format_time, current_game_time, seasons, night_time } from "./game_time.js";
 import { book_stats, item_templates, Weapon, Armor, Shield, rarity_multipliers, getItemRarity, getItemFromKey, item_log, get_book_effect, is_book_read } from "./items.js";
 import { favourite_locations, location_types, locations, get_properties_for_sale, get_property_price, get_region_locations } from "./data/locations.js";
-import { regions, get_location_region_id } from "./data/regions.js";
+import { regions, get_location_region_id, is_timeless_place } from "./data/regions.js";
+import { get_stir_description } from "./stir.js";
 import { get_reputation_tier } from "./data/reputation_tiers.js";
 import { get_location_type_penalty, is_location_type_active } from "./models/location.js";
 import { is_connection_open, get_connection_toll, is_passage_open } from "./pathfinding.js";
@@ -3574,7 +3575,8 @@ function create_location_choices({location, category, is_combat = false}) {
 
             location_action_div.appendChild(create_location_action_tooltip(location.actions[key]));
     
-            insert_HTML(location_action_div, `<i class="material-icons location_choice_icon">check_box_outline_blank</i> ` + location.actions[key].starting_text);
+            insert_HTML(location_action_div, `<i class="material-icons location_choice_icon">check_box_outline_blank</i> ` + location.actions[key].starting_text
+                                             + get_textline_price_html(location.actions[key].price));
             choice_list.push(location_action_div);
         });
     } else if (category === "fast_travel") {
@@ -3994,8 +3996,8 @@ function update_location_kill_count(location) {
 }
 
 /**
- * @param {Object} [price] a bargain's price (Textline.price, docs/world.md W10): {health_share, mana, souls_share}
- * @returns {String} what it costs, after the textline's name ("" for a textline without one)
+ * @param {Object} [price] a bargain's price (Textline.price, docs/world.md W10; GameAction.price, W11): {health_share, mana, mana_share, souls_share}
+ * @returns {String} what it costs, after the textline's name or the action's text ("" for one without a price)
  */
 function get_textline_price_html(price) {
     if(!price) {
@@ -4007,6 +4009,9 @@ function get_textline_price_html(price) {
     }
     if(price.mana) {
         parts.push(`${price.mana} mana`);
+    }
+    if(price.mana_share) {
+        parts.push(price.mana_share >= 1 ? "all your mana" : `${Math.round(100*price.mana_share)}% of your mana`);
     }
     if(price.souls_share) {
         parts.push(`${Math.round(100*price.souls_share)}% of this life's souls`);
@@ -5513,7 +5518,8 @@ function update_displayed_effect_durations() {
 }
 
 function update_displayed_time() {
-    let time_of_the_day = current_game_time.getTimeOfDaySimple();
+    //no day or night under the earth (W11): the deep's own rhythm, the Stir, in place of the time of day
+    let time_of_the_day = is_timeless_place(current_location) ? get_stir_description(current_game_time) : current_game_time.getTimeOfDaySimple();
 
     //color coding like it used to be done with icon?
 
@@ -5819,7 +5825,7 @@ function update_displayed_dialogue({npc_id, interactable_id, textlines, origin})
         Object.keys(dialogue.actions).forEach(key => { //add buttons for actions
             if(dialogue.actions[key].canBeDisplayed(get_context())) { 
                 const dialogue_action_div = document.createElement("div");
-                insert_HTML(dialogue_action_div, `${translate(dialogue.actions[key].starting_text)}`);
+                insert_HTML(dialogue_action_div, `${translate(dialogue.actions[key].starting_text)}` + get_textline_price_html(dialogue.actions[key].price));
                 dialogue_action_div.classList.add("dialogue_textline");
                 dialogue_action_div.setAttribute("data-location_action", key);
                 dialogue_action_div.setAttribute("onclick", `start_game_action(this.getAttribute('data-location_action'), event)`);
@@ -6987,6 +6993,11 @@ function describe_spawn_conditions(spawn) {
         if(typeof conditions.weather.temperature?.max === "number") {
             parts.push(`below ${conditions.weather.temperature.max}°C`);
         }
+    }
+    if(conditions.stir === "stirring") {
+        parts.push("when the deep stirs");
+    } else if(conditions.stir === "still") {
+        parts.push("when the deep is still");
     }
     if(conditions.world_events?.active) {
         parts.push(`during the ${[conditions.world_events.active].flat().map(event_id => translate(world_events[event_id]?.name || event_id).toLowerCase()).join(" or ")}`);

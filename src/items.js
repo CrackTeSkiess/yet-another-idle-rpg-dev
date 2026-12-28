@@ -5546,7 +5546,7 @@ function setup_ids() {
 
 
 //the items of the regions added from W5 on (data/regions/index.js)
-run_region_hooks({hook: "items", registry: item_templates, parts: {item_templates, OtherItem, Material, UsableItem, Artifact, Amulet, Cape}});
+run_region_hooks({hook: "items", registry: item_templates, parts: {item_templates, OtherItem, Material, UsableItem, Artifact, Amulet, Cape, Book, BookData, book_stats}});
 
 add_gear_components();
 crafting_component_manager.fill_components();

@@ -17,6 +17,7 @@ import { regions, get_location_region_id } from "./regions.js";
 import { exploration_sites } from "./exploration.js";
 import { run_region_hooks } from "./regions/index.js";
 import { get_tide_description } from "../tides.js";
+import { get_stir_description } from "../stir.js";
 import { is_scorching_now, is_frozen_now } from "../weather.js";
 const locations = {}; //contains all the created locations
 const location_types = {};
@@ -193,6 +194,21 @@ const favourite_locations = {};
                     intuition: {multiplier: 0.2},
                     stamina_efficiency: {multiplier: 0.5},
                     health_loss_flat: {flat: -50},
+                }
+            },
+            3: {
+                //W11, the Underdeep's Eldritch fault and Abyssal stair: past what a mind can learn to bear (Strength of mind stops at 40),
+                //so only the levels a Mind ward lends on top of it (bonus_skill_levels) lift it all
+                description: "eldritch desc 3",
+                related_skill: "Strength of mind",
+                scaling_lvl: 50,
+                effects: {
+                    agility: {multiplier: 0.2},
+                    dexterity: {multiplier: 0.2},
+                    intuition: {multiplier: 0.1},
+                    stamina_efficiency: {multiplier: 0.4},
+                    attack_speed: {multiplier: 0.7},
+                    health_loss_flat: {flat: -150},
                 }
             }
         }
@@ -5715,7 +5731,8 @@ You almost muster the courage to venture in, but hesitate at the last moment`],
 //the places of the regions added from W5 on (data/regions/index.js), which connect to the places above
 run_region_hooks({hook: "locations", registry: locations, parts: {locations, SafeLocation, CombatZone, ChallengeZone, LocationHousing, LocationProperty,
                                                                   LocationCrafting, LocationActivity, LocationGatheringActivity, GameAction, config,
-                                                                  get_tide_text: () => get_tide_description(current_game_time)}});
+                                                                  get_tide_text: () => get_tide_description(current_game_time),
+                                                                  get_stir_text: () => get_stir_description(current_game_time)}});
 
 //milestones (docs/world.md, W3): places halfway along a long road, where a trip can be broken up for the night; a milestone has
 //milestone_of, the places the road leads to, and opens with the first of them (open_milestones() in main.js)

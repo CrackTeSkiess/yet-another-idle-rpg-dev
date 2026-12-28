@@ -1308,3 +1308,60 @@ or two regions, with their creatures, items, events, a guardian and a balance pa
   and S 3240 h again.
 - **Deviations:** the rot bloom is in August, before most loops reach the fen: it matters in long loops and to anchors set in summer. The
   court's revel and scorn last sixty days, the rest of almost any loop.
+
+## Done (W11)
+
+- **The second gate** (`GameAction.price`, models/game_action.js; main.js): a location or dialogue action takes a `price` like a textline's
+  (`health_share`, `mana`, `souls_share`), and `mana_share` (0 to 1: 1 is the whole bar). `start_game_action()` refuses one the hero can't pay
+  with the obstacle as its result; `finish_game_action()` takes it on every attempt whose conditions are met, won or lost (not on a
+  conditional loss, before anything is poured), and refuses it again if it can't be paid at the end. The buttons show it
+  (`get_textline_price_html()`). The condition `magic: {full_mana: true}` holds for an awakened hero whose bar is full (`context.magic.full_mana`).
+  The Mysterious depths' gate ("open the second gate", an hour): an awakened hero with a full bar, Spellcasting
+  `config.underdeep_gate_spellcasting` (15) and Strength of mind `config.underdeep_gate_strength_of_mind` (10), a quarter of a chance there and a
+  sure thing fifteen levels above both; every pour takes all the mana. Behind it, a day down a stair, Glimmerhold. With the memory "The Thing
+  below", "lay your hand on the second gate" opens it without a test or a price. The verifier checks the prices of textlines and actions.
+- **Timeless places** (`Region.timeless`, data/regions.js): `is_timeless_place(location)` and `is_night_at(location, time)` (no night there), used for
+  the hero's light, the exploration rate and Night vision's xp; the clock shows the Stir instead of the time of day (`update_displayed_time()`). The
+  verifier refuses conditions on the hour, the season, the day of the week and the moon in a timeless place (availabilities, ways, spawns,
+  actions, activities, resources, discoveries).
+- **The Stir** (`src/stir.js`): a table of its own, `config.stir_cycle_minutes` (1200) a cycle, its first `config.stir_share` (0.2) "stirring",
+  counted from the first minute of the calendar, so the same in every loop and four hours earlier each day. `get_context().stir`, the condition
+  `stir: "stirring" | "still"` (also on spawns, described "when the deep stirs"), `get_stir_description()`. `check_time_gates()` watches it as well
+  as the hour, so ways and zones that read it open and close at once (the ferry, the Thing below).
+- **The third stage of the eldritch type**: Strength of mind, scaling level 50, so the skill alone (40 levels) never lifts it: agility and
+  dexterity ×0.2, intuition ×0.1, stamina ×0.4, attack speed ×0.7, 150 health a minute at the base. The Mind ward (+10 levels) and the Lucid
+  draught (+5, of the same group, so not both) lend the rest (`bonus_skill_levels`).
+- **The Underdeep** (B–S, `src/data/regions/underdeep.js`, creatures in `src/data/bestiary/underdeep.js`), timeless, under roof everywhere:
+  - **Glimmerhold**, the lantern-keepers' town: the lantern-warden (the town, the Stir, the fault, the Thing below; "deep remember" in a later
+    life opens the whole way down, locked in the life the hero found it alone), the deep trader (his stall shuts in the long dark), the crystal
+    cutter (Cut deepcrystal, the Deepcrystal pendant at Crafting 36, his wheel, a tier 6 station, lent at reputation 300 with the reward
+    `crafting`), the mind-keeper (Strength of mind, the Lucid draught, and the Mind ward for an awakened hero with Warding 15). The Lamplit rest
+    is an inn. Two clears of the Fungal forest open the glowcap beds (herbalism).
+  - **Zones**: the Fungal forest (B: glowcap crawlers, spore shamblers, cave stalkers, more of them while the deep stirs), the Underground sea
+    (A−/A: cave eels, glasshell crabs, lantern anglers, more of them while it stirs), the Crystal galleries (A: prism stalkers, crystal golems;
+    narrow, eldritch 1), the Eldritch fault (S−: many-eyed crawlers, whisperers in the rock; eldritch 3, dark 2) and the Abyssal stair in three
+    flights (S: abyssal sentinels, the hollow choir, the abyssal maw; the lowest starts over when left). Each opens the next after three clears
+    (two for the upper and middle flights).
+  - **The ferry** to the Glass shore (a safe place on the far side of the sea, the ferryman, deepcrystal mining and the singing vein, which only
+    gives singing crystal while the deep stirs): a fare (`config.underdeep_ferry_fare`), and the way is closed while the deep stirs. The shore is
+    the parent of the zones from the fault on.
+  - **The Thing below** (S+, the guardian, after three clears of the lowest flight): for adventurers of rank A, and only while the deep stirs;
+    when the Stir ends, it sinks back and the hero climbs back to the shore. Its eye (an artifact), the "Grimoire of the deep" (a book: Strength
+    of mind and Warding xp, magic resistance), "Bane of the deep" and the memory "The Thing below".
+  - **The dimming** (03/10, two days, Glimmerhold): five cut deepcrystals relight the great lantern ("relit": reputation and draughts), or "dark"
+    and **the long dark** (05/10, three days): the deep trader shuts his stall, and the stalkers come out of the fungal forest in numbers.
+  - Reputation "Underdeep" (the wheel at 300, "Lantern-friend" at 1000), market rules ("deep goods" cheap below, dear in the Town), eight secrets
+    (two deep), the cutter's commissions and the guild's board (ranks B to S, bounties on the anglers and the maw), the achievements
+    "Deepwalker" (charted), "Bane of the deep" and "Lantern-friend".
+- **Creatures** (14): Glowcap crawler (B−, pack), Spore shambler (B, regenerates, spore cough), Cave stalker (B+, ambush), Cave eel (A−), Glasshell
+  crab (A−, shell), Lantern angler (A, ambush, a caster, a resistant one), Prism stalker (A, illusory), Crystal golem (A+, shell), Many-eyed crawler
+  (S−, unnatural, ambush), Whisperer in the rock (S−, unnatural, a caster, whispers), Abyssal sentinel (S, enrages), Hollow choir (S, unnatural,
+  drains, a caster), Abyssal maw (S+, unnatural, regenerates) and the Thing below (S+, the guardian, unnatural, enrages, a caster). The names
+  "Sporeling" and "Blind eel" were the Undercroft's: the shambler and the cave eel took others.
+- **Balance:** the combat model holds 106/106 goals, with and without weaknesses. The angler's magic resistance (2400) makes it the class A's
+  third resistant creature (a staff against them: 0.57 of a sword; without it, 0.6, the top of the goal, because the new creatures raised the A
+  median of defense to 640). A crystal golem made resistant raised that ratio instead: its shell weakens the sword's blows. The B creatures' magic
+  resistance is low (60 to 110): higher, a wand fell below 0.9 of a sword against class B without the weaknesses. Six more S creatures to farm
+  sped the S soul up (2580 h): A and S went to 7.2M and 52.5M, which gives B 180 h, A 480 h and S 3240 h again.
+- **Deviations:** M8's test ("a full bar of mana held for a while") is a full bar poured in an hour, with the skills as its success conditions;
+  the dimming is in October, which only long loops or anchors reach.

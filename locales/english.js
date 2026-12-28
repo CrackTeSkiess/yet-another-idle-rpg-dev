@@ -1251,6 +1251,7 @@ const location_types = {
 
     "eldritch desc 1": "This place brings a strong sense of unease",
     "eldritch desc 2": "This place goes against the laws of the world",
+    "eldritch desc 3": "Your mind was not made to hold this place, and it knows",
 
     "rough desc 1": "The loose sand and jagged rocks make it harder to fight effectively",
     "rough desc 2": "A boggy marshland is a terrible location to fight for your life in",
@@ -2459,11 +2460,111 @@ const mirefen = {
     "bestiary mire-mother memory note": "You remember her fight: when she draws back to bite, the pale skin under her ring of teeth is soft",
 };
 
+const underdeep = {
+    "region underdeep name": "The Underdeep",
+    "region underdeep desc": "A whole world under the Mysterious depths, past a gate that only opens to mana: Glimmerhold, the lantern-keepers' town on the shore of a black sea, the glowing fungal forest, the crystal galleries, and the crack in the world where a stair goes down to something asleep. There's no day or night down there; only the Stir.",
+
+    "memory charted underdeep name": "The Underdeep charted",
+    "memory charted underdeep desc": "You know every secret of the Underdeep, from the first lantern to the shore past the last light. When you come back, you'll find them at once.",
+    "memory thing below name": "The Thing below",
+    "memory thing below desc": "You went down the whole stair and fought what sleeps at the bottom of the world. In any life, the second gate opens to your hand, and the lantern-warden will believe you about the way down.",
+    "memory dimming name": "The dimming",
+    "memory dimming desc": "Early in October, for two days, the great lantern of Glimmerhold falters, and the lantern-keepers run out of crystals to feed it. Five cut deepcrystals would see it through.",
+    "memory long dark name": "The long dark",
+    "memory long dark desc": "When nobody relit the great lantern, Glimmerhold went dark for three days: the deep trader shut his stall, and the stalkers came up out of the fungal forest.",
+
+    "achievement deepwalker name": "Deepwalker",
+    "achievement deepwalker desc": "Charted every secret of the Underdeep",
+    "achievement deepwalker title": "Deepwalker",
+    "achievement bane of the deep name": "Bane of the deep",
+    "achievement bane of the deep desc": "Beat the Thing below, the guardian of the Underdeep",
+    "achievement bane of the deep title": "Bane of the deep",
+    "achievement lantern-friend name": "Lantern-friend",
+    "achievement lantern-friend desc": "Reached 1000 reputation in the Underdeep",
+    "achievement lantern-friend title": "Lantern-friend",
+
+    "craft crystal cutter": "Work at the crystal cutter's wheel",
+    "sleep text lamplit rest": "Sleep in your room at the Lamplit rest, under a shaded lamp",
+
+    "spell mind ward name": "Mind ward",
+    "spell mind ward desc": "Wraps your thoughts in a calm the deep slides off: for half an hour, your Strength of mind is 10 levels higher, against the eldritch places and the unnatural creatures alike.",
+
+    "lantern-warden description": "A tall, grey woman in a long coat with a hundred pockets, a ring of crystal keys on her belt, and eyes that have never seen the sun and are none the worse for it.",
+    "lantern-warden hello": "Who are you?",
+    "lantern-warden hello answ": "*[She holds a lamp up to your face]* The warden of the lanterns, which makes me the warden of Glimmerhold, since without them there's nothing here but the dark. You came down the stair. Nobody has come down the stair in my life. Sit down before you fall down.",
+    "lantern-warden glimmerhold": "What is this place?",
+    "lantern-warden glimmerhold answ": "Glimmerhold. Our grandmothers' grandmothers came down the stair, running from something up there. The stories don't agree on what. They found the sea, and the crystals, and they cut them and lit them, and we've kept them lit ever since. *[She points up, at the tower]* The great lantern is the first thing we light and the last thing we'd let go out.",
+    "lantern-warden stir": "Why does the ground shake sometimes?",
+    "lantern-warden stir answ": "That's the Stir. *[She smiles]* No sun down here, so no days. We have the Stir instead: every twenty hours, for four, the deep moves. The crystals sing, the sea heaves, and the stalkers come out to hunt. The ferryman won't cross while it lasts. You'll learn to feel it coming. We all do.",
+    "lantern-warden depths": "There's a crack past the galleries.",
+    "lantern-warden depths answ": "The fault. *[She stops smiling]* There's a stair in it, older than us and older than whoever built the gate you came through. It goes down to whatever makes the deep stir. The air in the fault is wrong: it gets into your head. Don't go down without a ward on your mind. The mind-keeper can help.",
+    "lantern-warden dimming": "The great lantern is going dark!",
+    "lantern-warden dimming answ": "*[She's on the tower stair with an empty basket]* It drank all the crystals we had, and it's still hungry. It does this, every few lifetimes. If it goes out, the town goes dark, and the things in the fungal forest know it. Five cut deepcrystals would see it through. Bring them to the lantern, if you have them.",
+    "lantern-warden thing": "The stair ends in the dark. Something breathes there.",
+    "lantern-warden thing answ": "*[She sits down, slowly]* Then you've seen more than anyone since the builders. That's the Thing below. When it dreams, the deep stirs. When the deep stirs, it comes up to the last landing, to look at the light. If you mean to fight it, go when it stirs. And may the lanterns see you home.",
+    "lantern-warden deep remember": "I know the stair, and what's at the bottom of it.",
+    "lantern-warden deep remember answ": "*[She listens to you: the sea, the shore, the galleries, the fault, the sentinels and the choir and the mouth, and the thing in the dark]* Nobody knows that. Nobody could. *[She takes a crystal key off her ring and gives it to you]* The ferryman will take you. Go when it stirs.",
+
+    "deep trader description": "A round, cheerful man with a stall of crystals and mushrooms by the sea steps, who has never been up the stair and asks everyone who has about the sun.",
+    "deep trader hello": "What do you sell?",
+    "deep trader hello answ": "Glowcaps, crystals, phials, the mind-keeper's draughts, and whatever the ferryman brings back from the other shore. *[He leans over the stall]* And what do you have from up there? Anything that grew in the sun? Anything at all?",
+    "deep trader sun": "What do you want to know about the sun?",
+    "deep trader sun answ": "Everything! *[He listens, wide-eyed, while you describe it]* And it's up there every day? And then it goes, and comes back? *[He shakes his head]* I'll never get used to the idea. Bring me apples, if you come again. I've heard about apples.",
+
+    "crystal cutter description": "A thin old man with a loupe screwed into one eye and fingers covered in tiny white scars, who talks to the crystals on his wheel more than to people.",
+    "crystal cutter hello": "You cut the crystals here?",
+    "crystal cutter hello answ": "Every one in Glimmerhold, for fifty years, and my master before me. *[He holds one up to his loupe]* A crystal keeps its light inside. Cut it right, and the light comes out. Cut it wrong, and you've got a pretty stone.",
+    "crystal cutter crystals": "Teach me to cut them.",
+    "crystal cutter crystals answ": "*[He puts a raw deepcrystal in your hand]* Three of those, ground down to one that's right. Follow the light inside, not the outside; the outside lies. Here. *[He shows you, slowly]* You'll ruin a hundred. Everyone does.",
+    "crystal cutter singing": "Some of the crystals hum.",
+    "crystal cutter singing answ": "Singing crystal. *[His eye lights up behind the loupe]* It grows when the deep stirs, and only then, in the veins on the Glass shore. It remembers the Stir, and it hums the note. The best I ever cut was a singing crystal. Bring me some, and I'll pay you better than the trader.",
+    "crystal cutter pendant": "What else can a crystal be made into?",
+    "crystal cutter pendant answ": "*[He takes a pendant out of a drawer and lays it on your palm]* Two cut deepcrystals around a singing one, set in silver. Spells break on it, and the mind stays clear. My master made it. You've got the hands to make one now. Don't sell it to the trader.",
+    "crystal cutter wheel": "Could I work at your wheel?",
+    "crystal cutter wheel answ": "*[He looks at you for a long time through the loupe]* The deep hasn't killed you yet, so it's decided to keep you. Fine. Use the wheel. Keep it wet, keep your fingers back, and don't cut anything that hums at you unless you mean it.",
+
+    "mind-keeper description": "A small, calm woman with closed eyes, who sits by a brazier of blue glowcaps and seems to know who you are before you speak.",
+    "mind-keeper hello": "What do you do here?",
+    "mind-keeper hello answ": "I keep minds. *[She doesn't open her eyes]* The deep gets into heads, traveller. Down in the fault, on the stair, there are places that aren't meant to be, and a mind that looks at them too long forgets how to be a mind. I teach people to look away. Or to look, and stay whole.",
+    "mind-keeper minds": "How do I keep my mind whole?",
+    "mind-keeper minds answ": "*[She takes your hands]* Breathe. Feel the floor under you. Name five things you can see. When the walls bend, they don't; your mind does. Know which is which. *[You sit with her for an hour, and come away steadier]*",
+    "mind-keeper draught": "Is there a draught for it?",
+    "mind-keeper draught answ": "For those with no mana to spare, yes. *[She hands you a phial of blue]* Three glowcaps, steeped cold, never boiled. It won't make you strong against the deep, but it'll stand you a little straighter for an hour.",
+    "mind-keeper ward": "Could I ward my own mind?",
+    "mind-keeper ward answ": "*[She opens her eyes, which are white]* You have mana, and you know how to ward a body. A mind is the same, only quieter. *[She lays two fingers on your forehead, and you feel the shape of it]* Hold that, and the deep will slide off you for half an hour. Hold it again on the stair. You'll need to.",
+
+    "deep ferryman description": "A silent, bony man in a long coat of white eel skin, standing in a boat sewn of the same, with a pole as long as a mast.",
+    "deep ferryman hello": "You row across the sea?",
+    "deep ferryman hello answ": "*[He nods]* Shore to town, town to shore. Not when it stirs. *[He holds out a hand for the fare, then points at the black water]* When it stirs, the sea comes up to look at the light. You don't want to be on it then.",
+    "deep ferryman sea": "What's out there, past the lanterns?",
+    "deep ferryman sea answ": "*[He's quiet for a long time]* Water. Then more water. My father rowed out once, to see. He came back. He wouldn't say what he saw, but he never rowed past the last lantern again, and neither will I.",
+    "deep ferryman fault": "Where does the crack in the rock go?",
+    "deep ferryman fault answ": "Down. *[He spits into the sea]* There's a stair in it. The old boats on the shore, the ones with the bones in them: those were ferrymen who took people to the stair. They're waiting for their passengers to come back up.",
+
+    "board crystal cutter": "The crystal cutter's commissions, scratched on a slate by his wheel",
+    "board guild underdeep": "The deep's bounties, posted at the foot of the great lantern",
+
+    "world event dimming name": "The dimming",
+    "world event dimming desc": "For two days in early October, the great lantern of Glimmerhold falters. Five cut deepcrystals would relight it; if nobody brings them, the long dark follows.",
+    "world event dimming notice": "The great lantern over Glimmerhold is flickering, and the light of the town has gone dim and grey. The dimming has come!",
+    "world event dimming witness": "The lantern-keepers are out on every ledge with baskets, gathering what crystals they can. One of them presses a handful of glowcaps into your hand, for the dark.",
+    "world event dimming outcome relit": "The great lantern was relit",
+    "world event dimming outcome relit text": "The great lantern blazed up again over Glimmerhold, fed with the crystals you brought, and the lantern-keepers will remember who brought them.",
+    "world event dimming outcome dark": "The great lantern went dark",
+    "world event dimming outcome dark text": "Nobody fed the great lantern, and it went out. Glimmerhold lies in the dark, and things are coming up out of the fungal forest.",
+    "world event long dark name": "The long dark",
+    "world event long dark desc": "For three days after the great lantern went out, Glimmerhold lies in the dark: the deep trader shuts his stall, and the stalkers come out of the fungal forest in numbers.",
+    "world event long dark notice": "The great lantern is out, and Glimmerhold is dark but for a few lamps in the windows. The long dark has come!",
+    "world event long dark witness": "On the steps below the dead lantern, the lantern-keepers are skinning a stalker that came up out of the forest in the night. They give you the pelts.",
+
+    "bestiary thing below memory note": "You remember its fight: when it rears up to dream at you, the eyes on its underside are shut, and blind",
+};
+
 const english = {...dialogues, ...racial, ...ui, ...stats, ...skills, ...bio, ...misc_texts, ...locations, ...location_types, ...achievements,
-                 ...kingsway, ...brinemouth, ...gullhaven, ...saltmarsh, ...stillpeak, ...duneveil, ...scattered_isles, ...frostmarch, ...gloamwood, ...mirefen, ...origin_texts};
+                 ...kingsway, ...brinemouth, ...gullhaven, ...saltmarsh, ...stillpeak, ...duneveil, ...scattered_isles, ...frostmarch, ...gloamwood, ...mirefen, ...underdeep, ...origin_texts};
 //separation exists purely for easier management
 
-const translations_for_verifier = { dialogues, racial, ui, stats, skills, bio, misc_texts, locations, location_types, achievements, kingsway, brinemouth, gullhaven, saltmarsh, stillpeak, duneveil, scattered_isles, frostmarch, gloamwood, mirefen, origin_texts };
+const translations_for_verifier = { dialogues, racial, ui, stats, skills, bio, misc_texts, locations, location_types, achievements, kingsway, brinemouth, gullhaven, saltmarsh, stillpeak, duneveil, scattered_isles, frostmarch, gloamwood, mirefen, underdeep, origin_texts };
 //kept separately so that it's also possible to check for accidental overwrites
 
 export default english;
