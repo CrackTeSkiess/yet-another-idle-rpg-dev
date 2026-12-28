@@ -1274,6 +1274,8 @@ const location_types = {
     "scorching desc 2": "A furnace of a place, where the sand burns through boots and the air hurts to breathe (only while it's hot)",
     "submerged desc 1": "Under the water, every breath you hold runs out. You drown a little more each minute (unless you can breathe under water)",
     "submerged desc 2": "Deep under the sea, in the dark and the cold, where the water presses on your chest. You drown fast (unless you can breathe under water)",
+    "frozen desc 1": "Ice underfoot and a wind that cuts through cloth. Your hands go numb and your feet slip (only while the cold reaches you)",
+    "frozen desc 2": "A cold that kills, where your breath freezes in your beard and your fingers stop answering. It eats at you every minute (only while the cold reaches you)",
 }
 
 const achievements = {
@@ -2183,11 +2185,115 @@ const scattered_isles = {
     "bestiary maw memory note": "You remember its fight: each time the whirlpool turns, it opens its mouth to swallow the sea, and its throat is soft for a moment",
 }
 
+const frostmarch = {
+    "region frostmarch name": "Frostmarch",
+    "region frostmarch desc": "The snowfields and glaciers north of the mountains, two days over the High pass: Rimehold behind its black wall, the glacier and the caves under it, the tundra where the herds pass, the fields under the northern lights, and the barrows of the old kings. Cold all year, and bitter in winter.",
+
+    "memory charted frostmarch name": "The march charted",
+    "memory charted frostmarch desc": "You know every secret of Frostmarch, from the warden's roll to the hermit's hoard. When you come back, you'll find them at once.",
+    "memory north road name": "The north road",
+    "memory north road desc": "Above the High pass, cairns of black stone mark a road going north over the snowfields to Rimehold. You'd find the first one in any life.",
+    "memory frostback name": "The Frostback",
+    "memory frostback desc": "You beat the beast under the glacier. You remember the barrow and the black ice, and the march-warden will believe you in any life.",
+    "memory thaw name": "The thaw",
+    "memory thaw desc": "At midsummer, for five days, the glacier melts: the meltwater floods the Ice caves and washes rime-iron out of the rock at its foot.",
+    "memory long night name": "The long night",
+    "memory long night desc": "At midwinter, for three days, the sun doesn't rise over the march: the northern lights come down, and their creatures roam the tundra and the glacier.",
+
+    "achievement marcher name": "Marcher",
+    "achievement marcher desc": "Charted every secret of Frostmarch",
+    "achievement marcher title": "Marcher",
+    "achievement frostbreaker name": "Frostbreaker",
+    "achievement frostbreaker desc": "Beat the Frostback, the guardian of Frostmarch",
+    "achievement frostbreaker title": "Frostbreaker",
+    "achievement shield of the march name": "Shield of the march",
+    "achievement shield of the march desc": "Reached 1000 reputation in Frostmarch",
+    "achievement shield of the march title": "Shield of the march",
+
+    "craft longhouse": "Work at the bench and forge of your longhouse",
+
+    "march-warden description": "A tall woman in a coat of white fur over a shirt of rime-iron scales, with a long axe on her back and frost in her grey braids. She looks at the north as if it owed her something.",
+    "march-warden hello": "Are you in charge here?",
+    "march-warden hello answ": "Of the wall, the road, and everything north of them that wants to eat us. *[She looks at your clothes, then at your boots]* You came over the pass on foot. Good. Most who try it are found in spring, sitting by a cairn, smiling. Welcome to Rimehold.",
+    "march-warden march": "What is the march?",
+    "march-warden march answ": "The last land before the ice. Rimehold, a few camps on the tundra, the miners at the glacier, the fishers on the lake. And north of us, the glacier, the barrows of the old kings, and the lights. *[She taps her axe]* Somebody has to stand between the south and all that. We do.",
+    "march-warden cairns": "Who built the cairns on the road?",
+    "march-warden cairns answ": "The first people of the march, going south. Black stones with a white one on top, one every mile from the High pass to our gate. *[She smiles for the first time]* Remember them: above the pass, look for the first cairn, and you'll never lose the road, whatever the snow does.",
+    "march-warden barrow": "The hunters showed me a barrow on the tundra.",
+    "march-warden barrow answ": "The Barrow of the old kings. *[Her face closes]* They ruled the march when it was green, before the ice. Their guards still stand at their doors, and the kings themselves sit on their thrones and drink the warmth of anyone who comes close. Go armed, and come out before you feel too cold to care.",
+    "march-warden frostback": "The barrow's guards are fallen. The glacier groans.",
+    "march-warden frostback answ": "*[She is silent for a long time]* Then it's waking. The Frostback, the beast under the glacier. The old kings kept it asleep, the songs say, with their guards and their silver. Now nobody does. If it comes out, the march is gone. Go down to the black ice under the glacier and finish it, if you can. If you can't, run, and warn us.",
+    "march-warden frostback remember": "I know the way down to the Frostback.",
+    "march-warden frostback remember answ": "*[She listens to you describe the barrow's halls, the black ice, the back like a glacier's flank]* You've been there. I don't know when, and I don't think I want to. *[She hands you the barrow's key]* Go. The march will remember you, this time too.",
+
+    "furrier description": "A broad man in a coat that he must have made himself, white and grey and silver, with needles stuck in his collar and a scraping knife in his hand.",
+    "furrier hello": "Are all these furs from the march?",
+    "furrier hello answ": "Every one. *[He runs his hand down a white pelt]* Frostfur: lynx, wolf, bear, from the beasts of the north. The cold makes their coats so thick the snow can't get in. In the south they'd pay a fortune for it. Here, it's what keeps us alive.",
+    "furrier furs": "Where does the best frostfur come from?",
+    "furrier furs answ": "The bears of the tundra, if you can find one before it finds you. The wolves give a good pelt too, and the lynxes on the glacier. The mammoths, in autumn, have the longest fur of all, but you'd need a ladder. *[He laughs]* Bring me pelts, and I'll pay you well for them.",
+    "furrier coat": "Could you teach me to work frostfur?",
+    "furrier coat answ": "*[He hands you his scraping knife]* Six pelts, scraped thin, oiled with fish oil and worked soft between your hands for a day. That's one piece of worked fur. Eight of those make a coat, the kind we wear in the long night. Inside it, the cold is a rumour.",
+
+    "rime smith description": "A short, scarred woman with arms like a bear's and a leather apron singed black, who handles cold rime-iron bare-handed as if it were bread.",
+    "rime smith hello": "What metal is that? It rings like a bell.",
+    "rime smith hello answ": "Rime-iron. *[She strikes an ingot with her hammer, and it sings]* It comes out of the rock beside the glacier, pale blue, and it remembers the ice: it never rusts, never quite warms, and holds an edge through a winter of use. The miners bring me the ore, and I make it worth something.",
+    "rime smith rime": "How do you smelt it?",
+    "rime smith rime answ": "Hotter than iron, and longer. Five lumps of ore to an ingot, and a good coal fire, and patience. *[She shows you how to stack the furnace]* If it comes out cracked, the fire wasn't hot enough. If it comes out blue and ringing, you've done it.",
+    "rime smith torc": "What do the warriors wear around their necks?",
+    "rime smith torc answ": "*[She looks at you a long while]* The march knows you now, so I'll tell you. A torc of rime-iron: two ingots twisted together, with gold at the ends. It holds the cold away from your heart, and keeps the heart steady. Every shield of the march wears one.",
+
+    "hearth-keeper description": "A round, red-cheeked woman with a ladle in one hand and a jug of mead in the other, who never seems to stop moving between the long fire and the benches.",
+    "hearth-keeper hello": "Do you have a bed for the night?",
+    "hearth-keeper hello answ": "A silver and a fifth for three nights, in the lofts above the fire, where the heat rises. *[She pours you a cup of something steaming]* And drink this. Spiced mead, hot. You'll want a flask of it in your coat when you go out, the cold out there doesn't forgive.",
+    "hearth-keeper thaw": "Does the snow ever melt here?",
+    "hearth-keeper thaw answ": "Once a year, at midsummer, for five days. The glacier weeps, the streams run high, and the Ice caves under it fill with water, so the trolls come out. *[She sighs]* The miners love it: the meltwater washes the rime-iron out of the rock. Nobody else does.",
+    "hearth-keeper night": "What's the long night?",
+    "hearth-keeper night answ": "At midwinter, the sun doesn't come up for three days. The lights come down out of the sky instead, and the things that live in them walk on the tundra and the glacier, not just on the fields. *[She makes a sign]* We stay in here, by the fire, and sing loud.",
+
+    "ice-fisher description": "A thin old man wrapped in so many furs that only his nose and a pipe show, sitting on a stool by a hole in the ice with a line in his mittens.",
+    "ice-fisher hello": "Biting today?",
+    "ice-fisher hello answ": "Always, under the ice. *[He pulls up a red-bellied fish]* Char. Fat with the cold, best fish there is. Sit, if you've a line. The lake's big enough for two, and the fish don't mind company.",
+    "ice-fisher lake": "How deep is the lake?",
+    "ice-fisher lake answ": "Nobody knows. My father dropped a line with a stone on it, all the line he had, and never touched the bottom. *[He puffs his pipe]* And some nights, you hear it hum. Like something big, breathing, far down.",
+    "ice-fisher hermit": "Who lives on the isle out there?",
+    "ice-fisher hermit answ": "The hermit. Been there longer than I've been alive. In winter, when the lake freezes hard, you can walk out to him: four hours on the ice. The rest of the year, only his boat goes there, and he comes for nobody. *[He shrugs]* He's harmless. What's under his isle, I couldn't say.",
+
+    "tundra hunter description": "A young woman in a hood of wolf's fur, with a bow taller than she is and a face burnt brown by the snow's glare.",
+    "tundra hunter hello": "What do you hunt out here?",
+    "tundra hunter hello answ": "Whatever the herds bring. *[She points north, at the flat white world]* Elk in spring and summer, when they come up for the lichen. Mammoths in autumn and winter, when they come down from the ice. And the wolves and the bears, who follow both, and sometimes follow us.",
+    "tundra hunter herds": "Do the herds always come?",
+    "tundra hunter herds answ": "Always, the same days every year, as far back as the songs go. The elk leave before the first snow, and the mammoths come in behind them. A hunter who knows the seasons eats. *[She grins]* A hunter who doesn't gets eaten.",
+    "tundra hunter lights": "What are the lights in the north at night?",
+    "tundra hunter lights answ": "The fields under the aurora. At night, the lights come down so low you could touch them, and things made of light walk on the snow there. Wisps, and drakes that hunt them. *[She shivers]* By day the fields are only snow. Go at night, if you go.",
+
+    "hermit of the lake description": "A very old man with a white beard down to his knees, in a robe of patched furs, who walks barefoot on the snow of his isle as if it were summer grass.",
+    "hermit of the lake hello": "Don't your feet freeze?",
+    "hermit of the lake hello answ": "*[He laughs, and his breath doesn't steam]* They did, sixty years ago. Then I stopped arguing with the cold, and it stopped arguing with me. Come in, come in. You walked over the ice to get here, so you have something to learn.",
+    "hermit of the lake cold": "How did you stop feeling the cold?",
+    "hermit of the lake cold answ": "You don't stop feeling it. You stop being afraid of it. *[He makes you sit on the snow with him, barefoot, until your feet burn and then go quiet]* Breathe slowly. Let it in. The cold is only the world, touching you. *[After a long while, you feel a little warmer]*",
+    "hermit of the lake grotto": "What hums under your isle?",
+    "hermit of the lake grotto answ": "*[He looks at the floor of his hut]* Something that froze in the lake when the ice came, a thousand years ago, and has been asleep since. It's been waking, these last winters. I keep the trapdoor shut. *[He looks at your weapons]* You could open it. I wouldn't.",
+
+    "board guild frostmarch": "The march-warden's bounties, on the gate of Rimehold",
+    "board rimehold furrier": "The furrier's orders",
+
+    "world event thaw name": "The thaw",
+    "world event thaw desc": "For five days at midsummer, the glacier melts: the Ice caves flood, and the meltwater washes rime-iron out of the rock at the Glacier foot.",
+    "world event thaw notice": "The glacier is weeping: streams of meltwater pour down its face, and the Ice caves are filling with water. The thaw has come!",
+    "world event thaw witness": "The miners of the march are all at the foot of the glacier, picking blue ore out of the washed rock, laughing in the meltwater. One of them presses a few lumps into your hands.",
+    "world event long night name": "The long night",
+    "world event long night desc": "For three days at midwinter, the sun doesn't rise over the march, and the creatures of the northern lights roam the tundra and the glacier.",
+    "world event long night notice": "The sun doesn't rise. Over the march, the northern lights come down, green and violet, and the long night has begun!",
+    "world event long night witness": "The whole of Rimehold is in the Hearth hall, singing loud around the long fire, while outside the lights walk in the streets. When they pass the windows, a few motes of light drift in and stay.",
+
+    "bestiary frostback memory note": "You remember its fight: when it rears to breathe its blizzard, the ice of its back cracks open over its heart",
+};
+
 const english = {...dialogues, ...racial, ...ui, ...stats, ...skills, ...bio, ...misc_texts, ...locations, ...location_types, ...achievements,
-                 ...kingsway, ...brinemouth, ...gullhaven, ...saltmarsh, ...stillpeak, ...duneveil, ...scattered_isles, ...origin_texts};
+                 ...kingsway, ...brinemouth, ...gullhaven, ...saltmarsh, ...stillpeak, ...duneveil, ...scattered_isles, ...frostmarch, ...origin_texts};
 //separation exists purely for easier management
 
-const translations_for_verifier = { dialogues, racial, ui, stats, skills, bio, misc_texts, locations, location_types, achievements, kingsway, brinemouth, gullhaven, saltmarsh, stillpeak, duneveil, scattered_isles, origin_texts };
+const translations_for_verifier = { dialogues, racial, ui, stats, skills, bio, misc_texts, locations, location_types, achievements, kingsway, brinemouth, gullhaven, saltmarsh, stillpeak, duneveil, scattered_isles, frostmarch, origin_texts };
 //kept separately so that it's also possible to check for accidental overwrites
 
 export default english;

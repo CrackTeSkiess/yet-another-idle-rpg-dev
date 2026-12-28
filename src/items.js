@@ -5546,7 +5546,7 @@ function setup_ids() {
 
 
 //the items of the regions added from W5 on (data/regions/index.js)
-region_modules.forEach(module => module.items?.({item_templates, OtherItem, Material, UsableItem, Artifact, Amulet}));
+region_modules.forEach(module => module.items?.({item_templates, OtherItem, Material, UsableItem, Artifact, Amulet, Cape}));
 
 add_gear_components();
 crafting_component_manager.fill_components();

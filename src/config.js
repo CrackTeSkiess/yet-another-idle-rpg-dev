@@ -148,6 +148,12 @@ const config = {
     exploration_sandstorm_multiplier: 0.5,
     desert_guide_fee: 4000, //4 silver: the desert guide at the Town farms takes a hero to Mirage well (data/regions/duneveil.js)
     desert_road_heat_resistance: 15, //a hero this used to the heat takes the desert road without a guide
+    //the cold of the north (docs/world.md, W9, weather.js): a "frozen" place weighs on the hero while the cold that reaches them, its
+    //temperature + their cold tolerance (warm clothes, a fur, Cold resistance), is at most frozen_temperature; the north road over the
+    //High pass takes a hero dressed for the snow (cold tolerance north_road_cold_tolerance) or used to it (Cold resistance)
+    frozen_temperature: 0,
+    north_road_cold_tolerance: 10,
+    north_road_cold_resistance: 15,
     //the Undercroft (docs/world.md, W4, data/dungeon.js)
     dungeon_floor_fights: 15, //fights that clear a floor (a guardian's floor: the guardian alone)
     dungeon_group_size: [1, 3], //enemies in a fight, from the floor's pool

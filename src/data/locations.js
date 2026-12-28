@@ -17,7 +17,7 @@ import { regions, get_location_region_id } from "./regions.js";
 import { exploration_sites } from "./exploration.js";
 import { region_modules } from "./regions/index.js";
 import { get_tide_description } from "../tides.js";
-import { is_scorching_now } from "../weather.js";
+import { is_scorching_now, is_frozen_now } from "../weather.js";
 const locations = {}; //contains all the created locations
 const location_types = {};
 
@@ -392,6 +392,38 @@ const favourite_locations = {};
                     stamina_efficiency: {multiplier: 0.35},
                     strength: {multiplier: 0.6},
                     agility: {multiplier: 0.6},
+                    attack_speed: {multiplier: 0.7},
+                    health_loss_flat: {flat: -10},
+                }
+            }
+        }
+    });
+    //the north (docs/world.md, W9): ice underfoot and numb hands, only while the cold reaches the hero (weather.js, is_frozen_now(): the
+    //temperature + the hero's cold tolerance is at most config.frozen_temperature), so a hero warm enough walks it as a road; Cold resistance
+    //lightens it, and trains only then (the cold status, data/character.js, is apart: it comes from the temperature anywhere)
+    location_types["frozen"] = new LocationType({
+        name: "frozen",
+        is_active: () => is_frozen_now(),
+        stages: {
+            1: {
+                description: "frozen desc 1",
+                related_skill: "Cold resistance",
+                scaling_lvl: 25,
+                effects: {
+                    stamina_efficiency: {multiplier: 0.7},
+                    dexterity: {multiplier: 0.8},
+                    agility: {multiplier: 0.8},
+                    attack_speed: {multiplier: 0.85},
+                }
+            },
+            2: {
+                description: "frozen desc 2",
+                related_skill: "Cold resistance",
+                scaling_lvl: 35,
+                effects: {
+                    stamina_efficiency: {multiplier: 0.5},
+                    dexterity: {multiplier: 0.65},
+                    agility: {multiplier: 0.65},
                     attack_speed: {multiplier: 0.7},
                     health_loss_flat: {flat: -10},
                 }

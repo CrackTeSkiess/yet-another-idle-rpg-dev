@@ -89,10 +89,12 @@ function verify_time_conditions(conditions) {
             });
         });
         if(condition.season) {
-            //one season, not a list (process_conditions() compares it with getSeason())
+            //a season or a list of them (W9)
             ["yes", "not"].forEach(rule => {
-                if(condition.season[rule] !== undefined && !seasons.includes(condition.season[rule])) {
-                    issues.push(`invalid season ${rule} "${condition.season[rule]}" (should be one of: ${seasons.join(", ")})`);
+                if(condition.season[rule] !== undefined) {
+                    [condition.season[rule]].flat().filter(value => !seasons.includes(value)).forEach(value => {
+                        issues.push(`invalid season ${rule} "${value}" (should be one of: ${seasons.join(", ")})`);
+                    });
                 }
             });
         }

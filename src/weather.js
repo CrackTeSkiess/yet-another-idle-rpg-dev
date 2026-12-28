@@ -355,6 +355,25 @@ function is_scorching_now() {
 }
 
 /**
+ * @returns {Number} the temperature at or below which a frozen place weighs on the hero (W9): config.frozen_temperature, lowered by the
+ *          hero's cold tolerance (warm clothes, a fur coat, Cold resistance, a hot meal)
+ */
+function get_freezing_threshold() {
+    return config.frozen_temperature - (character?.getColdTolerance?.() || 0);
+}
+
+/**
+ * @returns {Boolean} the hero is in a frozen place (location type "frozen") while the cold reaches them: a hero warm enough for the
+ *          weather walks on the ice as on the road (models/location.js, LocationType's is_active)
+ */
+function is_frozen_now() {
+    if(!current_location?.types?.some(type => type.type === "frozen")) {
+        return false;
+    }
+    return get_current_temperature_smoothed() <= get_freezing_threshold();
+}
+
+/**
  * @returns {Boolean} it rains and the hero isn't under a roof (gathering outside is slower, see rain_time_multiplier in activities.js)
  */
 function is_hero_in_rain() {
@@ -420,5 +439,5 @@ function get_current_light_level_for_roofed_location() {
 export {
     get_current_temperature_smoothed, is_raining, get_current_light_level, get_current_light_level_for_roofed_location,
     is_rain_day, has_rained_recently, is_hero_in_rain,
-    get_climate, is_sandstorm, is_sandstorm_day, is_hero_in_sandstorm, get_next_sandstorm, get_scorching_threshold, is_scorching_now,
+    get_climate, is_sandstorm, is_sandstorm_day, is_hero_in_sandstorm, get_next_sandstorm, get_scorching_threshold, is_scorching_now, get_freezing_threshold, is_frozen_now,
 };

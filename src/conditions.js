@@ -358,16 +358,10 @@ const process_conditions = (conditions, context) => {
         }
     }
 
-    //checks season
+    //checks season: {yes, not}, each a season or a list of them (W9: the herds of the Tundra come in two seasons)
     if(conditions[0].season) {
-        if(conditions[0].season.yes) {
-            if(context.current_game_time.getSeason() !== conditions[0].season.yes) {
-                met = 0;
-            }
-        } else if(conditions[0].season.not) {
-            if(context.current_game_time.getSeason() === conditions[0].season.not) {
-                met = 0;
-            }
+        if(!is_value_allowed(context.current_game_time.getSeason(), conditions[0].season)) {
+            met = 0;
         }
     }
 

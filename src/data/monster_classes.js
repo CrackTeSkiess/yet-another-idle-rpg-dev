@@ -26,7 +26,8 @@ import { config } from "../config.js";
     to 3.9M and 36M (480 and 3180 h again, rather than 420 and 3000 h); the F, E and C creatures of Gullhaven, the Saltmarsh coast and
     Stillpeak (W6) took S to 36.5M (3180 h again, rather than 3120 h); the C and B creatures of Duneveil (W7) took B, A and S to 520k,
     4.4M and 38M (180, 480 and 3240 h, rather than 120, 420 and 3060 h); the B and A creatures of the Scattered isles (W8) took A and S to
-    5M and 40.5M (480 and 3240 h again, rather than 420 and 2940 h)
+    5M and 40.5M (480 and 3240 h again, rather than 420 and 2940 h); the B and A creatures of Frostmarch (W9) took B, A and S to 540k,
+    5.8M and 43.5M (180, 480 and 3240 h again, rather than 120, 420 and 2880 h)
 */
 
 const monster_classes = [
@@ -34,9 +35,9 @@ const monster_classes = [
     {id: "E", min_rank: 4,  soul_value: 6,   soul_threshold: 200},
     {id: "D", min_rank: 7,  soul_value: 20,  soul_threshold: 2500},
     {id: "C", min_rank: 10, soul_value: 50,  soul_threshold: 25000},
-    {id: "B", min_rank: 13, soul_value: 120, soul_threshold: 520000},
-    {id: "A", min_rank: 16, soul_value: 300, soul_threshold: 5000000},
-    {id: "S", min_rank: 19, soul_value: 800, soul_threshold: 40500000},
+    {id: "B", min_rank: 13, soul_value: 120, soul_threshold: 540000},
+    {id: "A", min_rank: 16, soul_value: 300, soul_threshold: 5800000},
+    {id: "S", min_rank: 19, soul_value: 800, soul_threshold: 43500000},
 ];
 
 //the three sub-tiers of a class (docs/bestiary.md): a rank is 3 × the class index + 1 + the sub-tier
