@@ -140,6 +140,54 @@ spells["Light"] = new Spell({
     xp: 2,
 });
 
+//magic at work (M7, docs/magic.md): utility spells whose effects help gathering, crafting and the garden (src/work.js); kept up like the
+//others, for costs that the mana regenerated outside combat pays for (one an hour each is less than the flat regeneration of an hour)
+spells["Deep sight"] = new Spell({
+    //Elementalism 6
+    name: "spell deep sight name",
+    description: "spell deep sight desc",
+    school: "Elementalism",
+    utility: true,
+    mana_cost: 8,
+    effect: {id: "Deep sight", duration: 60},
+    xp: 3,
+});
+
+spells["Forge heart"] = new Spell({
+    //Elementalism 30, or the "Grimoire of the hearth" (Mages' library, Journeyman)
+    name: "spell forge heart name",
+    description: "spell forge heart desc",
+    school: "Elementalism",
+    utility: true,
+    mana_cost: 12,
+    effect: {id: "Forge heart", duration: 60},
+    xp: 4,
+});
+
+spells["Verdant touch"] = new Spell({
+    //Mending 6
+    name: "spell verdant touch name",
+    description: "spell verdant touch desc",
+    school: "Mending",
+    utility: true,
+    mana_cost: 10,
+    effect: {id: "Verdant touch", duration: 60},
+    xp: 3,
+});
+
+spells["Quickened hands"] = new Spell({
+    //Chronomancy 10
+    name: "spell quickened hands name",
+    description: "spell quickened hands desc",
+    school: "Chronomancy",
+    utility: true,
+    mana_cost: 15,
+    required: {regression: {loops: {at_least: 1}}},
+    required_text: "spell chronomancy required",
+    effect: {id: "Quickened hands", duration: 60},
+    xp: 4,
+});
+
 spells["Clarity"] = new Spell({
     name: "spell clarity name",
     description: "spell clarity desc",

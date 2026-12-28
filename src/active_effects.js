@@ -12,8 +12,10 @@ class ActiveEffect {
      * @param {String} [effect_data.id]
      * @param {Number} effect_data.duration
      * @param {Object} effect_data.effects {stats}
+     * @param {Object} [effect_data.work] magic at work (M7, src/work.js): {gathering: {activity_id | "all": time multiplier}, in_the_dark,
+     * station_tiers: {category: bonus}, garden_growth}
      */
-    constructor({name, id, description = null, duration, effects, tags, potency, group_tags, affected_by_travel = true, base_xp_value = 1}) {
+    constructor({name, id, description = null, duration, effects, tags, potency, group_tags, affected_by_travel = true, base_xp_value = 1, work = null}) {
         this.name = name;
         this.id = id;
         this.description = description;
@@ -31,6 +33,7 @@ class ActiveEffect {
         this.group_tags = group_tags || {}; //used for grouping and prioritizing highest in group; instead of simple 'true', values are Numbers with higher = more important
         this.tags["effect"] = true;
         this.potency = potency || 0;
+        this.work = work;
         //todo: implement buff/debuff removal; use potency to check if effect A should remove effect B (the stronger survives)
         //or make it work with group_tags instead?
     }
@@ -882,7 +885,42 @@ effect_templates["Spark of Inspiration"] = new ActiveEffect({
                 "Night vision": 3,
             }
         },
+        //magic at work (M7, src/work.js): gathering in the dark is a little faster
+        work: {gathering: {all: 0.85}, in_the_dark: true},
         group_tags: {magic_light: 1},
+        tags: {"buff": true, "spell": true},
+    });
+    //magic at work (M7, docs/magic.md, src/work.js): the effects of the utility spells of data/spells.js
+    effect_templates["Deep sight"] = new ActiveEffect({
+        name: "Deep sight",
+        description: "The rock shows you its seams, faintly glowing where the ore runs",
+        effects: {},
+        work: {gathering: {mining: 0.8, digging: 0.8}, in_the_dark: true},
+        group_tags: {deep_sight: 1},
+        tags: {"buff": true, "spell": true},
+    });
+    effect_templates["Forge heart"] = new ActiveEffect({
+        name: "Forge heart",
+        description: "A coal of your own fire, banked in the heart of whatever forge you work at",
+        effects: {},
+        work: {station_tiers: {forging: 1, smelting: 1}},
+        group_tags: {forge_heart: 1},
+        tags: {"buff": true, "spell": true},
+    });
+    effect_templates["Verdant touch"] = new ActiveEffect({
+        name: "Verdant touch",
+        description: "Green things lean towards your hands",
+        effects: {},
+        work: {gathering: {herbalism: 0.85}, garden_growth: 1.3},
+        group_tags: {verdant_touch: 1},
+        tags: {"buff": true, "spell": true},
+    });
+    effect_templates["Quickened hands"] = new ActiveEffect({
+        name: "Quickened hands",
+        description: "Your hands work in a moment a little longer than everyone else's",
+        effects: {},
+        work: {gathering: {all: 0.85}},
+        group_tags: {quickened_hands: 1},
         tags: {"buff": true, "spell": true},
     });
     effect_templates["Clarity"] = new ActiveEffect({

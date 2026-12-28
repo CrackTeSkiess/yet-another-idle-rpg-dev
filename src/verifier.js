@@ -29,6 +29,7 @@ import { loop_challenges, challenge_rules } from "./data/loop_challenges.js";
 import { availabilities } from "./data/component_references.js";
 import { condition_keys } from "./conditions.js";
 import { config } from "./config.js";
+import { work_keys } from "./work.js";
 import { regression_achievement_checks } from "./regression.js";
 import { memories } from "./data/memories.js";
 import { omens, omen_events } from "./data/omens.js";
@@ -1732,11 +1733,56 @@ function Verify_Game_Objects() {
                 }
             });
         });
+        //magic at work (M7, src/work.js): gathering by activity (or "all") as time multipliers, station tiers by crafting category, garden growth
+        if(effect.work) {
+            const crafting_categories = ["crafting", "forging", "smelting", "cooking", "alchemy", "butchering", "woodworking"];
+            Object.keys(effect.work).forEach(key => {
+                if(!work_keys.includes(key)) {
+                    has_issue = true;
+                    console.error(`Effect "${effect_id}" has an unknown work key "${key}" (${work_keys.join(", ")})`);
+                }
+            });
+            Object.keys(effect.work.gathering || {}).forEach(activity_id => {
+                const value = effect.work.gathering[activity_id];
+                if(activity_id !== "all" && activities[activity_id]?.type !== "GATHERING") {
+                    has_issue = true;
+                    console.error(`Effect "${effect_id}" speeds up "${activity_id}", which isn't a gathering activity`);
+                }
+                if(!(typeof value === "number" && value > 0 && value < 1)) {
+                    has_issue = true;
+                    console.error(`Effect "${effect_id}" has a gathering time multiplier "${value}" for "${activity_id}" (should be between 0 and 1)`);
+                }
+            });
+            if("in_the_dark" in effect.work && (typeof effect.work.in_the_dark !== "boolean" || !effect.work.gathering)) {
+                has_issue = true;
+                console.error(`Effect "${effect_id}" has work.in_the_dark, which should be a boolean next to a gathering part`);
+            }
+            Object.keys(effect.work.station_tiers || {}).forEach(category => {
+                const bonus = effect.work.station_tiers[category];
+                if(!crafting_categories.includes(category)) {
+                    has_issue = true;
+                    console.error(`Effect "${effect_id}" raises the tier of "${category}" stations, which isn't a crafting category`);
+                }
+                if(!Number.isInteger(bonus) || bonus < 1) {
+                    has_issue = true;
+                    console.error(`Effect "${effect_id}" has a station tier bonus "${bonus}" for "${category}" (should be a whole number from 1)`);
+                }
+            });
+            if("garden_growth" in effect.work && !(typeof effect.work.garden_growth === "number" && effect.work.garden_growth > 1)) {
+                has_issue = true;
+                console.error(`Effect "${effect_id}" has a garden growth multiplier "${effect.work.garden_growth}" (should be above 1)`);
+            }
+        }
         effect_results[0]++;
         effect_results[1] += has_issue;
         results[0]++;
         results[1] += has_issue;
     });
+    if(!(Number.isInteger(config.max_station_tier) && config.max_station_tier >= 1)) {
+        effect_results[1]++;
+        results[1]++;
+        console.error(`config.max_station_tier should be a whole number from 1 (it is ${config.max_station_tier})`);
+    }
     end_time = performance.now();
     if(effect_results[1] > 0) {
         console.log(`Finished verifying active effects in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound issue in ${effect_results[1]} out of ${effect_results[0]}`);
@@ -3112,6 +3158,15 @@ function Verify_Game_Objects() {
         }
         if(spell.effect && (!effect_templates[spell.effect.id] || !(spell.effect.duration > 0))) {
             magic_issue(`Spell "${spell_id}" gives a non-existent effect "${spell.effect.id}" or for no time (${spell.effect.duration})`);
+        }
+        //magic at work (M7): a work spell is kept up while the hero works, so the flat regeneration outside combat must pay for it
+        if(spell.effect && effect_templates[spell.effect.id]?.work) {
+            if(!spell.utility) {
+                magic_issue(`Spell "${spell_id}" helps work (its effect has a work part) but isn't a utility spell`);
+            } else if(spell.mana_cost > config.awakened_mana_regen * spell.effect.duration) {
+                magic_issue(`Spell "${spell_id}" costs ${spell.mana_cost} mana, more than the flat regeneration of its ${spell.effect.duration} minutes`
+                            +` (${config.awakened_mana_regen * spell.effect.duration}): keeping it up would need meditating`);
+            }
         }
         if(spell.cast_condition === cast_conditions.effect_inactive && !spell.effect) {
             magic_issue(`Spell "${spell_id}" waits for its effect to end, but has none`);

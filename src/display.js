@@ -88,6 +88,7 @@ import { get_market_demand, get_market_rush, is_item_in_market_rush, get_next_ma
 import { magic_state, is_awakened, knows_spell, get_spell_slots, get_spell_power, get_spell_mana_cost, get_school_place_bonus, get_spell_effect_duration, get_mana_regen_multiplier,
     get_meditation_mana_regen, get_focus_power, get_school_multiplier, get_spell_damage, get_active_spell_modifiers, are_spell_requirements_met, get_spell_combat_effect_actions,
     get_brand_damage, get_brand_mana_cost } from "./magic.js";
+import { get_effective_station_tier, get_station_tier_bonus, get_gathering_work_effects } from "./work.js";
 import { spells } from "./data/spells.js";
 let activity_anim; //for the activity and gameAction animation interval
 
@@ -1096,9 +1097,46 @@ function create_effect_tooltip({effect_name, duration, add_bonus=false}) {
         }
     }
 
+    //magic at work (M7, src/work.js)
+    if(effect.work) {
+        const work_lines = describe_effect_work(effect.work);
+        if(work_lines.length) {
+            tooltip_html_content += (tooltip_html_content ? "<br>" : "") + work_lines.join("<br>");
+        }
+    }
+
     insert_HTML(tooltip, tooltip_html_content);
     tooltip.appendChild(effects_div);
     return tooltip;
+}
+
+/**
+ * @param {Object} work an effect's `work` part (M7, src/work.js)
+ * @returns {Array} lines that describe it, e.g. "Mining time: x0.8 (in the dark)"
+ */
+function describe_effect_work(work) {
+    const lines = [];
+    const dark = work.in_the_dark ? " (in the dark)" : "";
+    Object.keys(work.gathering || {}).forEach(activity_id => {
+        const name = activity_id === "all" ? "Gathering" : capitalize_first_letter(activities[activity_id]?.name || activity_id);
+        lines.push(`${name} time: x${Math.round(100*work.gathering[activity_id])/100}${dark}`);
+    });
+    Object.keys(work.station_tiers || {}).forEach(category => {
+        lines.push(`${capitalize_first_letter(translate("ui " + category))} stations: ${translate("word tier")} +${work.station_tiers[category]}`);
+    });
+    if(work.garden_growth) {
+        lines.push(`Garden growth: x${Math.round(100*work.garden_growth)/100}`);
+    }
+    return lines;
+}
+
+/**
+ * @param {String} activity_id
+ * @returns {String} " (quickened by Light, Deep sight)" when effects speed up that gathering now, else ""
+ */
+function get_gathering_work_text(activity_id) {
+    const names = get_gathering_work_effects(activity_id).map(effect_id => effect_templates[effect_id]?.name || effect_id);
+    return names.length ? ` (quickened by ${names.join(", ")})` : "";
 }
 
 function end_activity_animation(remove) {
@@ -4211,7 +4249,10 @@ function create_crafting_station_tooltip(location_crafting) {
     const tooltip = document.createElement("div");
     let html_content = "";
     Object.keys(location_crafting.tiers).forEach(crafting_category => {
-        html_content += capitalize_first_letter(translate("ui " + crafting_category)) + " " + translate("word tier") + ": " + location_crafting.tiers[crafting_category] +"<br>";
+        //magic at work (M7, src/work.js): Forge heart raises the tier while it lasts
+        const bonus = location_crafting.tiers[crafting_category] > 0 ? get_station_tier_bonus(crafting_category) : 0;
+        html_content += capitalize_first_letter(translate("ui " + crafting_category)) + " " + translate("word tier") + ": " + location_crafting.tiers[crafting_category]
+                        + (bonus ? ` (+${bonus} from your magic, up to ${config.max_station_tier})` : "") + "<br>";
     });
     tooltip.classList.add("crafting_station_tooltip");
     insert_HTML(tooltip, html_content);
@@ -4598,7 +4639,7 @@ function update_recipe_tooltip({category, subcategory, recipe_id, components}) {
 
 function create_recipe_tooltip_content({category, subcategory, recipe_id, material, components}) {
     const recipe = recipes[category][subcategory][recipe_id];
-    const station_tier = current_location?.crafting?.tiers[category] || 1;
+    const station_tier = get_effective_station_tier(current_location, category) || 1;
     let tooltip = "";
 
     if(subcategory === "items") {   //TODO base on result present? class?
@@ -4914,7 +4955,7 @@ function create_gathering_tooltip(location_activity) {
         tooltip_content += `<span class="activity_efficiency_info">Efficiency scaling:<br>"${skill_names}" skill lvl ${location_activity.gained_resources.skill_required[0]} to ${location_activity.gained_resources.skill_required[1]}</span><br><br>`;
     }
 
-    tooltip_content += `Every ${format_working_time(gathering_time_needed)}${is_slowed_by_rain ? " (slowed by the rain)" : ""}, chance to find:`;
+    tooltip_content += `Every ${format_working_time(gathering_time_needed)}${is_slowed_by_rain ? " (slowed by the rain)" : ""}${get_gathering_work_text(location_activity.activity_name)}, chance to find:`;
     for(let i = 0; i < gained_resources.length; i++) {
         const count = gained_resources[i].count;
         tooltip_content += `<br>x${count[0]===count[1]?count[0]:`${count[0]}-${count[1]}`} "${obscure_name(gained_resources[i].name)}" at ${Math.round(100*gained_resources[i].chance)}%`;
@@ -4959,7 +5000,7 @@ function update_gathering_tooltip(activity) {
     if(activity.gained_resources.skill_required) {
         tooltip_content = `<span class="activity_efficiency_info">Efficiency scaling:<br>"${skill_names}" skill lvl ${activity.gained_resources.skill_required[0]} to ${activity.gained_resources.skill_required[1]}</span><br><br>`;
     }
-    tooltip_content += `Every ${format_working_time(gathering_time_needed)}${is_slowed_by_rain ? " (slowed by the rain)" : ""}, chance to find:`;
+    tooltip_content += `Every ${format_working_time(gathering_time_needed)}${is_slowed_by_rain ? " (slowed by the rain)" : ""}${get_gathering_work_text(activity.activity_name)}, chance to find:`;
     for (let i = 0; i < gained_resources.length; i++) {
         tooltip_content += `<br>x${gained_resources[i].count[0] === gained_resources[i].count[1] ? gained_resources[i].count[0] : `${gained_resources[i].count[0]}-${gained_resources[i].count[1]}`} "${obscure_name(gained_resources[i].name)} " at ${Math.round(100*gained_resources[i].chance)}%`;
         if(gained_resources[i].conditions_text) {
@@ -5068,7 +5109,10 @@ function get_spell_effect_text(spell) {
         parts.push(spell.heals_wounds > 1 ? `closes ${spell.heals_wounds} wounds` : "closes a wound");
     }
     if(spell.effect) {
-        parts.push(`${spell.effect.id} for ${format_working_time(get_spell_effect_duration(spell))}`);
+        //magic at work (M7, src/work.js): what its effect does for gathering, crafting and the garden
+        const work = effect_templates[spell.effect.id]?.work;
+        const work_text = work ? ` (${describe_effect_work(work).join(", ").toLowerCase()})` : "";
+        parts.push(`${spell.effect.id} for ${format_working_time(get_spell_effect_duration(spell))}${work_text}`);
     }
     if(spell.brand) {
         //a weapon brand (M6, docs/magic.md): the hit it adds to each blow that lands, and what that blow takes

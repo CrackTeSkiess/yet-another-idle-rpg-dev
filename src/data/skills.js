@@ -1311,10 +1311,12 @@ One more spell slot at level ${config.spell_slots_spellcasting_level}`;
         },
         milestones: {
             3: {stats: {magic: {flat: 1}}},
+            6: {unlocks: {spells: ["Deep sight"]}}, //magic at work (M7, docs/magic.md)
             10: {stats: {magic: {flat: 1}}, unlocks: {spells: ["Frost lance"]}},
             14: {unlocks: {spells: ["Flame brand"]}}, //weapon brands (M6, docs/magic.md): from class C at the combat model's frontier
             20: {stats: {magic: {flat: 2}}, unlocks: {spells: ["Frost brand"]}},
             25: {unlocks: {spells: ["Storm brand"]}},
+            30: {unlocks: {spells: ["Forge heart"]}}, //M7; sooner with the "Grimoire of the hearth"
             35: {stats: {magic: {flat: 2}}},
             40: {unlocks: {spells: ["Starfall"]}}, //cast only with the memory "Falling star" (data/spells.js)
             50: {stats: {magic: {flat: 3}}},
@@ -1332,6 +1334,7 @@ One more spell slot at level ${config.spell_slots_spellcasting_level}`;
         },
         milestones: {
             3: {stats: {magic: {flat: 1}}},
+            6: {unlocks: {spells: ["Verdant touch"]}}, //magic at work (M7, docs/magic.md)
             10: {stats: {magic: {flat: 1}}, unlocks: {spells: ["Purge"]}},
             20: {stats: {magic: {flat: 2}}},
             35: {stats: {magic: {flat: 2}}},
@@ -1370,7 +1373,7 @@ One more spell slot at level ${config.spell_slots_spellcasting_level}`;
         },
         milestones: {
             3: {stats: {magic: {flat: 1}}},
-            10: {stats: {magic: {flat: 1}}},
+            10: {stats: {magic: {flat: 1}}, unlocks: {spells: ["Quickened hands"]}}, //magic at work (M7, docs/magic.md)
             15: {unlocks: {spells: ["Echo"]}},
             20: {stats: {magic: {flat: 2}}},
             30: {unlocks: {spells: ["Borrowed moment"]}},

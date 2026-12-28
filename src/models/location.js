@@ -13,6 +13,7 @@ import { get_soul_pressure_multipliers } from "../data/monster_classes.js";
 import { get_enemy_soul_pressure } from "../regression.js";
 import { Rewards } from "../rewards.js";
 import { is_hero_in_rain, is_hero_in_sandstorm } from "../weather.js";
+import { get_gathering_work_multiplier } from "../work.js";
 import { config } from "../config.js";
 import { process_conditions } from "../conditions.js";
 import { is_bed_rented } from "../inns.js";
@@ -774,7 +775,9 @@ class LocationActivity {
         //rain slows some gathering outside (woodcutting and mining, rain_time_multiplier in activities.js), a sandstorm all of it (W7)
         const rain_multiplier = is_hero_in_rain() ? (activities[this.activity_name]?.rain_time_multiplier || 1) : 1;
         const sandstorm_multiplier = is_hero_in_sandstorm() ? config.sandstorm_gathering_multiplier : 1;
-        gathering_time_needed = Math.floor(slerp(this.gained_resources.time_period, skill_modifier) * character.getTotalSkillCoefficient({skill_id: "Patience", scaling_type: "multiplicative"}) * rain_multiplier * sandstorm_multiplier);
+        //magic at work (M7, src/work.js): effects that speed up gathering (Light and Deep sight only in the dark)
+        const work_multiplier = get_gathering_work_multiplier(this.activity_name);
+        gathering_time_needed = Math.floor(slerp(this.gained_resources.time_period, skill_modifier) * character.getTotalSkillCoefficient({skill_id: "Patience", scaling_type: "multiplicative"}) * rain_multiplier * sandstorm_multiplier * work_multiplier);
 
         for (let resource of this.gained_resources.resources) {
             const chance = slerp(resource.chance, skill_modifier);
@@ -791,9 +794,9 @@ class LocationActivity {
                 clamp(Math.round(quality - 15), 10, quality_cap),
                 clamp(Math.round(quality + 10), 10, quality_cap),
             ];
-            return { gathering_time_needed, gained_resources, quality_range, is_slowed_by_rain: rain_multiplier > 1 }
+            return { gathering_time_needed, gained_resources, quality_range, is_slowed_by_rain: rain_multiplier > 1, work_multiplier }
         } else {
-            return { gathering_time_needed, gained_resources, is_slowed_by_rain: rain_multiplier > 1 };
+            return { gathering_time_needed, gained_resources, is_slowed_by_rain: rain_multiplier > 1, work_multiplier };
         }
     }
 }

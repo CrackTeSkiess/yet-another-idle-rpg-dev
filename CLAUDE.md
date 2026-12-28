@@ -63,7 +63,7 @@ help.html           in-game help page
 changelog.html      player-facing changelog (collapsible sections per version)
 docs/               design notes (materials.md: materials by monster class and their sources; crafting.md: their recipes and stations;
                     zones.md: the class C to S zones added for the last sources; gameplay.md: the plan of the next
-                    gameplay improvements; magic.md: the plan of magic, in phases M1 to M8, and what each did (M1 to M6, and M8 in W11);
+                    gameplay improvements; magic.md: the plan of magic, in phases M1 to M8, and what each did (M1 to M7, and M8 in W11);
                     bestiary.md: the plan of the bestiary: sub-tiers, families, traits, spawn tables, knowledge, 45 new creatures, phases B1 to B7;
                     world.md: the plan of a far larger world: regions and the atlas, exploration, ways of travel, the Undercroft,
                     other cradles, 14 new regions, phases W1 to W14, and what each did)
@@ -88,7 +88,7 @@ src/
                     enemy_weaknesses.js (weaknesses of families against weapon types and spell elements),
                     inns.js (rented beds), exploration.js (what was explored, charted discoveries),
                     waystones.js (the attuned waystones), dungeon.js (the descent of the Undercroft, floors' pools),
-                    tides.js (the tide table of the coast), stir.js (the Stir of the Underdeep)
+                    tides.js (the tide table of the coast), stir.js (the Stir of the Underdeep), work.js (effects that help work, M7)
   data/             content definitions and registries: locations, dialogues, skills, npcs,
                     traders, inventory_templates, interactables, achievements, guilds,
                     storage, character, component_references, soul_upgrades, monster_classes,
@@ -595,7 +595,13 @@ src/
   wand's or a staff's takes `get_brand_mana_cost()` and adds a magic hit of the spell's element (`use_brand_on_blow()` in main.js, called by
   `doCombatAction()`; the element's weakness instead of the weapon's, the blow's crit; fire sears, `Combat.searTarget()`). The combat model's
   "spellblade" build checks it (goals `spellblade` and `brand_bar_blows`, from the class where the brand's milestone is reached at the
-  frontier, `learned_at`). Plan of M7 (magic in gathering and crafting) and M8 (the magic dungeon) in `docs/magic.md`.
+  frontier, `learned_at`). M7, magic at work (`src/work.js`, "Done (M7)"): an `ActiveEffect` takes `work` (`gathering: {activity_id | "all": time
+  multiplier}`, read by `getActivityEfficiency()`; `in_the_dark`, those only count in a dark place, `is_hero_in_the_dark()`: the `dark` light level, or a
+  `normal` one at night; `station_tiers: {category: bonus}`, read through `get_effective_station_tier()` by `use_recipe()` and the recipe tooltips, up to
+  `config.max_station_tier`; `garden_growth`, in `get_growth_multiplier()`); main.js passes the active effects and the darkness with
+  `set_work_context_provider()`. Light, and the utility spells Deep sight (Elementalism 6), Forge heart (Elementalism 30 or the "Grimoire of the hearth"),
+  Verdant touch (Mending 6) and Quickened hands (Chronomancy 10) have such effects; the verifier checks the keys and that a work spell costs no more than
+  the flat regeneration of its effect's duration. M8 (the magic dungeon) is W11's Underdeep (`docs/world.md`).
   The verifier checks spells, rewards, conditions, guilds, the magic config, foci, wands and staffs, station locations, extra materials,
   enemies' `attack_damage_type`, spells' combat modifiers, brands and `skill_stat_multipliers`.
 - **Regions, ways and inns** (`src/data/regions.js`, `src/inns.js`, plan and "Done (W1)" in `docs/world.md`): a `Region` (`id`, `name`,

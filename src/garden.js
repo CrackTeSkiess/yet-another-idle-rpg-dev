@@ -19,6 +19,7 @@ import { current_game_time } from "./game_time.js";
 import { get_world_minutes } from "./data/world_events.js";
 import { config } from "./config.js";
 import { get_book_effect } from "./items.js";
+import { get_garden_work_multiplier } from "./work.js";
 
 const garden_state = {};
 
@@ -69,7 +70,8 @@ function get_herbalism_share() {
  */
 function get_growth_multiplier() {
     //the "Gardener's calendar" (book) adds to it
-    return (1 + config.garden_growth_skill_bonus * get_herbalism_share()) * get_book_effect("garden_growth_multiplier");
+    //magic at work (M7, src/work.js): Verdant touch
+    return (1 + config.garden_growth_skill_bonus * get_herbalism_share()) * get_book_effect("garden_growth_multiplier") * get_garden_work_multiplier();
 }
 
 /**

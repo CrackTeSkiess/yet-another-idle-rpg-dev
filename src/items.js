@@ -1747,6 +1747,19 @@ book_stats["Grimoire of storms"] = new BookData({
         spells: ["Chain lightning"],
     },
 });
+book_stats["Grimoire of the hearth"] = new BookData({
+    //Journeyman; magic at work (M7, docs/magic.md)
+    required_time: 720,
+    literacy_xp_rate: 5,
+    bonuses: {
+        xp_multipliers: {
+            Smelting: 1.1,
+        },
+    },
+    rewards: {
+        spells: ["Forge heart"],
+    },
+});
 book_stats["Grimoire of the aegis"] = new BookData({
     //Adept
     required_time: 960,
@@ -1947,6 +1960,12 @@ book_stats["Bestiary of the far wilds"] = new BookData({
         description: "Its pages smell of rain, and the diagrams of lightning seem to flicker when you look away",
         value: 8000,
         additional_description: "Teaches the spell Chain lightning, and Elementalism xp is 10% higher",
+    });
+    item_templates["Grimoire of the hearth"] = new Book({
+        name: "Grimoire of the hearth",
+        description: "Soot-stained, and warm to the touch even on a cold night; a smith-mage wrote it for smiths",
+        value: 8000,
+        additional_description: "Teaches the spell Forge heart, and Smelting xp is 10% higher",
     });
     item_templates["Grimoire of the aegis"] = new Book({
         name: "Grimoire of the aegis",
