@@ -66,7 +66,7 @@ docs/               design notes (materials.md: materials by monster class and t
                     gameplay improvements; magic.md: the plan of magic, in phases M1 to M8, and what each did (M1 to M6);
                     bestiary.md: the plan of the bestiary: sub-tiers, families, traits, spawn tables, knowledge, 45 new creatures, phases B1 to B7;
                     world.md: the plan of a far larger world: regions and the atlas, exploration, ways of travel, the Undercroft,
-                    other cradles, 14 new regions, phases W1 to W14, and what W1 to W9 did)
+                    other cradles, 14 new regions, phases W1 to W14, and what W1 to W10 did)
 build.js            esbuild bundling + version string rewrite in index.html
 locales/english.js  all translatable text (dialogues, UI, skills, locations, achievements...)
 resources/          fonts, images, HackTimer (keeps timers running in background tabs)
@@ -97,7 +97,8 @@ src/
                     passages (ships, caravans, wagons on timetables), waystones, dungeon (the Undercroft's strata, relics),
                     origins (where a fresh life can begin),
                     regions/ (one module per region of the new world: kingsway.js, brinemouth.js, gullhaven.js, saltmarsh.js,
-                    stillpeak.js, duneveil.js, scattered_isles.js, frostmarch.js; index.js lists them),
+                    stillpeak.js, duneveil.js, scattered_isles.js, frostmarch.js, gloamwood.js, mirefen.js;
+                    index.js lists them),
                     bestiary/ (their creatures, one file per region)
   models/           classes: Location types, Person/Hero/NPC, Interactable, Skill, Combat,
                     GameAction/DialogueAction, Achievement, StatHaver, TradeItem, Story
@@ -368,7 +369,7 @@ src/
   B5's twelve B and A creatures, and S to 34.5M with B6's eight S creatures, then A and S to 3.9M and 36M with the Undercroft's ten
   denizens, and S to 36.5M with W6's nineteen F, E and C creatures, then B, A and S to 520k, 4.4M and 38M with W7's thirteen C and B
   creatures, then A and S to 5M and 40.5M with W8's fourteen B and A creatures, then B, A and S to 540k, 5.8M and 43.5M with W9's fourteen B and A
-  creatures).
+  creatures, then to 580k, 6.6M and 46.5M with W10's seventeen B and A creatures).
   **Families** (`enemy_families` in `enemies.js`: beast, bird, reptile, insect, aquatic, fabled, dragon, human, eldritch, construct,
   spirit, undead): `Enemy.family`, required on bestiary enemies (the verifier checks it), shown in the bestiary tooltip. The bestiary
   list is grouped by class: `refresh_bestiary_layout()` sorts the entries by rank and rebuilds the `.bestiary_class_header`s
@@ -381,7 +382,8 @@ src/
   `set_new_combat()` passes `get_context()`. `get_farmable_enemy_ids()` leaves out what only comes out at times (the unicorn, full moon
   nights on the Gentle mountain slope): the combat model and the omens use it. **Traits** (`src/enemy_traits.js`, `Enemy.traits`): pack,
   flying, shell, regenerates, enrages, venomous (a name for its `on_hit`), drains, ambush, rises again, heads (one more blow per quarter of
-  health lost, `get_extra_heads()`), unnatural; `Combat` applies them
+  health lost, `get_extra_heads()`), unnatural, illusory (W10: a share of the hero's blows strike a reflection and do nothing, less with Strength of
+  mind, `get_illusion_miss_chance()`; spells and the blows of a wand or a staff never do); `Combat` applies them
   (`setAttackLoop()`, `doAttackLoop()`, `doCombatAction()`; unnatural through the hero's `enemy_traits` stat source,
   `updateUnnaturalPresence()`). `trait_conditions: {trait_id: conditions}` (spawn keys) makes a trait conditional: `get_next_enemies()`
   keeps it only when they hold with the context (the stag enrages in autumn). A shell gives ×1.5 defense against blows but not a hammer's nor magic, so the shelled creatures carry
@@ -399,8 +401,8 @@ src/
   healing for `enemy_traits.regenerates.fire_stop_actions` of its actions (`seared_actions`). Mastering one creature teaches its family's
   weaknesses (`get_weakness_knowledge()`): the others of the family show them, unless they differ. The combat model counts them for the sword
   and the spells, and its goal `weakness_spread` keeps each kind's mean over a class between 0.85 and 1.2: re-run it after changing the table,
-  a family or an element. The combat model counts shell, regeneration and rising
-  again (`get_blow_defense()`, `get_effective_health()`). **Stat bands** (B3): `monster_stat_bands` in `monster_classes.js` gives each rank
+  a family or an element. The combat model counts shell, regeneration, rising
+  again (`get_blow_defense()`, `get_effective_health()`) and illusions (for the sword's blows, with the build's share of Strength of mind). **Stat bands** (B3): `monster_stat_bands` in `monster_classes.js` gives each rank
   a health, attack and defense range (`docs/bestiary.md`); `get_stat_band_issues()` checks a creature, and `bestiary_report()` (dev console,
   `build_bestiary_report()`) lists the creatures of each sub-tier, which can be farmed and which are outside their band. Keep new creatures
   inside their band, then re-run `magic_balance_report()`: the class medians of defense and health move with each creature (B3's E
@@ -681,7 +683,13 @@ src/
   hatching" and "The pearl moon"), and W9's Frostmarch (B–A, two days north of the Mountain camp once the High pass shows the cairns, for a hero
   with cold tolerance 10 or Cold resistance 15: Rimehold, the march-warden, the furrier and the smith, the Hearth hall, the Rimehold longhouse and its
   Rime forge, rime-iron and frostfur, the Frostfur coat, the dog sledge, the frozen lake to the Hermit's isle in winter only, six zones with the
-  Aurora fields at night and the herds by season on the Tundra, the Frostback, "The thaw" and "The long night").
+  Aurora fields at night and the herds by season on the Tundra, the Frostback, "The thaw" and "The long night"), and W10's Gloamwood (B–A, a day
+  from the Motherwood once the Primeval forest shows the wisps, at night only, for a hero with Strength of mind 10 or fey sight: the Thorn court,
+  the herald, the Briar queen's bargains, the seer (the Clear sight spell) and the moonbark carver, the Moonbark grove, five zones with the Mirror
+  pools' illusory creatures and the Moonlit glade closed at the new moon, the Lantern widow, "The wild hunt" and its consequences "The court's
+  revel" or "The court's scorn") and Mirefen (A, a day by punt from the Swampland tribe once the Sunken grove shows it, for Swamp reputation 1000
+  or Poison resistance 25: the bog witch, her cauldron lent at reputation 300 (the reward `crafting: [location_id]`), the Peat banks, the Leech
+  fields, the Wisp marsh at night and the three-part drowned keep, the Mire-mother, "The rot bloom", which closes the Sunken grove).
   The `dialogues` hook also gets `config`, the bestiary's `enemies()` gets `add_active_effect`, `recipes({recipes, ItemRecipe})` runs in
   crafting_recipes.js before `register_recipes()`, so a region's recipes are registered and their unlocks saved, `spells({spells, Spell,
   cast_conditions})` runs in data/spells.js before the ids are set, and the `items` hook gets `Amulet` and `Cape`.
@@ -718,10 +726,16 @@ src/
   **Frozen ground** ("Done (W9)"): the location type `frozen` (skill Cold resistance) weighs on stamina, dexterity, agility and attack speed only
   while `is_frozen_now()`: the smoothed temperature at most `get_freezing_threshold()` (`config.frozen_temperature` minus the hero's cold
   tolerance: the Frostfur coat, the spiced mead, the Rime-iron torc, Cold resistance).
+  **Glamours** ("Done (W10)"): the location type `bewildering` (skill Strength of mind) weighs on aim, guard and intuition unless the stat
+  `fey_sight` (`Person.getFeySight()`: the "Fey sight" effect, the Widow's lantern) is above 0, which makes the type inactive.
+- **Bargains** (main.js, "Done (W10)" in `docs/world.md`): a `Textline` takes `price: {health_share, mana, souls_share}` (a share of the max
+  health, never the last of it; mana, awakened heroes only; a share of this life's souls, `take_loop_souls()`), shown next to the line
+  (`get_textline_price_html()`). `start_textline()` takes it before the rewards, or refuses with a message and gives nothing when
+  `get_price_obstacle()` finds it can't be paid. The verifier checks the keys and values.
 - **Time and stat gates** (main.js, "Done (W9)" in `docs/world.md`): `check_time_gates()` (every tick, acting on each new in-game hour) watches the
   places whose start conditions read the time (`hours`, `season`, `day_of_week`, `moon_phase`) and the ways whose conditions do
   (`get_time_gates()`, found once): when one opens or closes, it finds the paths again, sends a hero out of a zone that has just closed (to its
-  parent location) and redraws the place next to it if nothing is on top (the Aurora fields, only at night; the frozen lake, only in winter).
+  parent location) and redraws the place next to it if nothing is on top (the Aurora fields, only at night; the frozen lake, only in winter; the Moonlit glade, closed at the new moon).
   `check_stat_gates()` (every tick) does the same for the ways out of the hero's place that need `stats` (the north road's cold tolerance), so
   gear and effects open or close them at once. A zone closed by a world event already sends the hero back (`check_world_events()`).
 - **Inline HTML handlers**: `index.html` and the generated HTML call functions through `window.*`

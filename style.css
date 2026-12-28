@@ -837,6 +837,11 @@ input[type=checkbox], input[type=radio] {
 	.dialogue_textline:active{
 		color: var(--onclick_button_color);
 	}
+	/* a fey bargain's price (W10) */
+	.textline_price {
+		color: #d39bd8;
+		font-style: italic;
+	}
 
 	#dialogue_answer_div {
 		border-bottom: 1px solid white;

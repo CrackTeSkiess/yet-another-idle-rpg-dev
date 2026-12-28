@@ -41,6 +41,8 @@
         it, no rain, sandstorms; a place can have a climate of its own (W8: always_rains, Thunderhead isle's storm), which its zones share
     W9: a place's or a way's conditions can read the time (hours, season: a season or a list of them), and are looked at again every
         in-game hour (check_time_gates() in main.js); a way's stats conditions (cold tolerance) are looked at every tick
+    W10: a textline can take a price ({health_share, mana, souls_share}: a bargain, paid when it's picked, refused if the hero can't pay);
+        a place's or a way's conditions can read the moon (moon_phase), looked at every in-game hour like the time
 */
 
 import kingsway from "./kingsway.js";
@@ -51,9 +53,11 @@ import stillpeak from "./stillpeak.js";
 import duneveil from "./duneveil.js";
 import scattered_isles from "./scattered_isles.js";
 import frostmarch from "./frostmarch.js";
+import gloamwood from "./gloamwood.js";
+import mirefen from "./mirefen.js";
 
 //in this order: a module's locations can connect to those of the modules before it
-const region_modules = [kingsway, brinemouth, gullhaven, saltmarsh, stillpeak, duneveil, scattered_isles, frostmarch];
+const region_modules = [kingsway, brinemouth, gullhaven, saltmarsh, stillpeak, duneveil, scattered_isles, frostmarch, gloamwood, mirefen];
 
 //what a hook put in place of something already in its registry (W9: Frostmarch's longhouse replaced the Swampland tribe's, and its
 //wyrm scale the elder wyrm's): the verifier reports them, as a new id should never take an old one

@@ -1,6 +1,6 @@
 "use strict";
 
-import { enemy_traits } from "./enemy_traits.js";
+import { enemy_traits, get_illusion_miss_chance } from "./enemy_traits.js";
 
 /*
     rough model of combat for the balance of magic (M5, docs/magic.md): the damage per minute of reference builds against the real
@@ -26,7 +26,8 @@ import { enemy_traits } from "./enemy_traits.js";
     - mana regenerates per minute, so per action it's the regeneration divided by the attacks per minute
     - traits of the enemies (enemy_traits.js, docs/bestiary.md B2): a shell multiplies the defense against sword blows (not magic);
       regeneration adds its healing over a fight at the frontier (assumptions.enemy_actions_per_hero_action of its actions for each
-      hit of the hero), and rising again adds its share of health; the other traits are left out
+      hit of the hero), and rising again adds its share of health; an illusory one (W10) takes a share of the sword's blows (and their
+      brand) on its reflections, lessened by Strength of mind, as trained as the other skills at the frontier; the other traits are left out
     - weaknesses (enemy_weaknesses.js, docs/bestiary.md B7): the sword's blows and the spells' elements get the multipliers of the
       enemy's weaknesses (assumptions.weaknesses); the blows of a wand or a staff and spells without an element have no kind. The goal
       weakness_spread keeps each kind of damage's mean multiplier over a class's enemies in a range, so that no weapon or element is
@@ -292,7 +293,7 @@ function get_build({data, assumptions, kind, tier_index, share}) {
     const affinity = weapon_kind !== "sword" && assumptions.focus_affinity ? 1 + data.focus_affinity_bonus : 1;
     const spell_power = caster ? magic / 10 * focus_power * get_skill_coefficient(data.skills[assumptions.school], levels[assumptions.school]) * affinity : 0;
     const healing_power = caster ? magic / 10 * focus_power * get_skill_coefficient(data.skills[assumptions.healing_school], healing_level) : 0;
-    return {kind, levels, strength, magic, max_mana, max_health, mana_efficiency, speed, regen_per_minute, regen_per_action: regen_per_minute / speed,
+    return {kind, levels, share, strength, magic, max_mana, max_health, mana_efficiency, speed, regen_per_minute, regen_per_action: regen_per_minute / speed,
             blow_power, blow_protection: weapon_kind === "sword" ? "defense" : "magic_resistance", spell_power, healing_power};
 }
 
@@ -321,6 +322,10 @@ function get_damage_per_minute({data, assumptions, build, casting, enemy}) {
         const spell = build.brand.spell;
         const multiplier = get_weakness_multiplier(data, assumptions, enemy, spell.element);
         blow += assumptions.blow_hit_chance * build.brand.share * get_expected_hit(build.spell_power * spell.brand.power * multiplier, get_enemy_magic_resistance(data, enemy), crit);
+    }
+    //an illusory enemy (W10): a sword's blows that strike a reflection do nothing, and carry no brand; a wand's or a staff's are magic
+    if(build.blow_protection === "defense") {
+        blow *= 1 - get_illusion_miss_chance({target: enemy, is_magic: false, skill_share: build.share});
     }
     if(!casting) {
         return build.speed * blow;

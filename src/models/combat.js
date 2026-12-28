@@ -12,7 +12,7 @@ import { do_onhit_animation, do_onstart_animation, do_effect_animation, fill_fig
 import { get_nemesis_damage_multiplier } from "../regression.js";
 import { pick_combat_spell, get_spell_damage, tick_spell_cooldowns, get_spell_combat_effect_actions } from "../magic.js";
 import { enemy_traits, has_trait, get_pack_multiplier, is_enraged, get_extra_heads, get_shell_defense_bonus, get_flying_evasion_multiplier, heal_enemy,
-         get_unnatural_intuition_multiplier } from "../enemy_traits.js";
+         get_unnatural_intuition_multiplier, get_illusion_miss_chance } from "../enemy_traits.js";
 import { get_knowledge_damage_multiplier, get_knowledge_damage_taken_multiplier } from "../bestiary_knowledge.js";
 import { get_weakness_multiplier } from "../enemy_weaknesses.js";
 
@@ -550,6 +550,19 @@ class Combat {
 
         damages_dealt = damages_dealt.sort((a,b)=>b-a);
 
+
+        //an illusory creature (W10): a blow of the hero may strike one of its reflections; spells and magic blows find the true one
+        if(fighter.tags.main_character && !target.tags.main_character) {
+            const related_skill = enemy_traits.illusory.related_skill;
+            const miss_chance = get_illusion_miss_chance({target, is_magic: !!spell || is_magic_blow,
+                                                          skill_share: character.getTotalSkillLevel(related_skill) / skills[related_skill].max_level});
+            if(miss_chance > 0 && Math.random() < miss_chance) {
+                log_message(`You struck one of ${target.name}'s reflections`, "hero_missed");
+                const reflection_index = (is_attacker ? this.defenders : this.attackers).findIndex(x => x === target);
+                do_effect_animation({fighter_index: reflection_index, is_attacker: !is_attacker, message: "Reflection!"});
+                return;
+            }
+        }
 
         if(spell) {
             //spells can't be evaded or blocked

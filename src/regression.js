@@ -578,6 +578,20 @@ const regression_achievement_checks = {
 };
 
 /**
+ * a share of this life's souls, given away (a bargain with the fey, docs/world.md W10): they're no longer stored when the loop ends
+ * @param {Number} share of the loop's souls
+ * @returns {Number} the souls taken (at least 1 while the loop has some)
+ */
+function take_loop_souls(share) {
+    if(!(regression_state.loop_souls >= 1) || !(share > 0)) {
+        return 0;
+    }
+    const taken = Math.min(regression_state.loop_souls, Math.max(1, Math.floor(share * regression_state.loop_souls)));
+    regression_state.loop_souls -= taken;
+    return taken;
+}
+
+/**
  * takes back the souls left at the last death, if the hero is where they linger; they go to the current loop's souls
  * @param {String} location_id where the hero is
  * @returns {Number} souls taken back (0 if none)
@@ -1308,7 +1322,7 @@ export {
     get_anchor_cost, set_anchor, release_anchor, get_anchor_slots, get_all_anchors, get_anchor_to_replace, release_spare_anchor, choose_destination,
     get_active_challenges, has_challenge_rule, get_forbidden_slots, get_challenge_soul_multiplier, get_challenge_mastery_count,
     get_mastery_soul_multiplier, toggle_challenge, register_challenge_clear, get_enemy_soul_pressure,
-    regression_achievement_checks, get_earned_regression_achievements, remember, recover_lingering_souls,
+    regression_achievement_checks, get_earned_regression_achievements, remember, recover_lingering_souls, take_loop_souls,
     get_current_omens, get_omen_soul_multiplier, draw_omens, get_omen_reroll_cost, reroll_omen, start_omens, advance_omens,
     learn_world_event_outcome, get_nemesis_damage_multiplier, avenge_nemesis,
     get_calling, get_resonance_bonus, get_resonance_cost, get_resonance_obstacle, resonate_with_life,

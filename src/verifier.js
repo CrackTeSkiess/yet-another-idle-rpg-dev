@@ -1449,6 +1449,25 @@ function Verify_Game_Objects() {
                     has_issue = true;
                 }
             }
+            if(textline.price) {
+                //a bargain (W10): a share of the health (below 1, the hero keeps at least 1), mana, a share of this life's souls
+                const price_keys = ["health_share", "mana", "souls_share"];
+                const price = textline.price;
+                if(typeof price !== "object" || Object.keys(price).length === 0) {
+                    has_issue = true;
+                    console.error(`Textline "${textline_key}" in "${key}" has a price that isn't an object with one of ${price_keys.join(", ")}`);
+                } else {
+                    for(const [price_key, amount] of Object.entries(price)) {
+                        if(!price_keys.includes(price_key)) {
+                            has_issue = true;
+                            console.error(`Textline "${textline_key}" in "${key}" has an unknown price key "${price_key}"`);
+                        } else if(typeof amount !== "number" || !(amount > 0) || (price_key !== "mana" && amount >= 1)) {
+                            has_issue = true;
+                            console.error(`Textline "${textline_key}" in "${key}" has a price "${price_key}" of ${amount}: mana must be above 0, shares between 0 and 1 (excluded)`);
+                        }
+                    }
+                }
+            }
         }
 
         for(const [action_key, action] of Object.entries(value.actions)) {

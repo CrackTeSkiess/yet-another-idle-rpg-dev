@@ -132,7 +132,7 @@ import { regression_state, get_souls_for_kill, add_loop_souls, buy_upgrade, get_
          get_anchor_slots, get_all_anchors, get_anchor_to_replace, release_spare_anchor, choose_destination,
          record_character_level, record_guild_rank, register_zone_clear, register_region_visit, add_region_rumour, get_max_wounds,
          get_active_challenges, has_challenge_rule, get_forbidden_slots, get_challenge_soul_multiplier, toggle_challenge, register_challenge_clear,
-         get_hero_soul_class, get_earned_regression_achievements, remember, recover_lingering_souls,
+         get_hero_soul_class, get_earned_regression_achievements, remember, recover_lingering_souls, take_loop_souls,
          get_current_omens, get_omen_soul_multiplier, draw_omens, reroll_omen, start_omens, advance_omens,
          learn_world_event_outcome, get_imprint_slots, get_imprint_cost, get_saved_item_key, avenge_nemesis,
          get_resonance_cost, get_resonance_bonus, get_resonance_obstacle, resonate_with_life, register_dungeon_record,
@@ -2924,6 +2924,16 @@ function start_textline(textline_key){
         update_displayed_money();
     }
 
+    //a bargain's price (the fey, docs/world.md W10): health, mana or this life's souls, paid before the boon
+    if(textline.price) {
+        const obstacle = get_price_obstacle(textline.price);
+        if(obstacle) {
+            log_message(obstacle, "hero_missed");
+            return;
+        }
+        pay_price(textline.price);
+    }
+
     process_rewards({rewards: textline.rewards, source_type: "textline", inform_textline: false, source_name: current_dialogue_source.id});
     prepare_delayed_rewards({delayed_rewards: textline.delayed_rewards, source_type: "textline", inform_textline: false, source_name: current_dialogue_source.id});
 
@@ -2959,6 +2969,46 @@ function start_textline(textline_key){
         fill_action_box({content_type: "dialogue_branch", data: {...data, textlines: textline.branches_into}});
     } else {
         fill_action_box({content_type: "dialogue_answer", data});
+    }
+}
+
+/**
+ * @param {Object} price a bargain's price (Textline.price, docs/world.md W10): {health_share, mana, souls_share}
+ * @returns {String|null} why the hero can't pay it now, or null
+ */
+function get_price_obstacle(price) {
+    if(!price) {
+        return null;
+    }
+    if(price.health_share && !(full_stats.health > price.health_share * full_stats.max_health)) {
+        return "You haven't the health left to pay that price";
+    }
+    if(price.mana && (!is_awakened() || !(full_stats.mana >= price.mana))) {
+        return "You haven't the mana to pay that price";
+    }
+    if(price.souls_share && !(regression_state.loop_souls >= 1)) {
+        return "You have gathered no souls in this life to pay that price with";
+    }
+    return null;
+}
+
+/**
+ * takes a bargain's price: a share of the max health (never the last of it), mana, a share of this life's souls (take_loop_souls())
+ * @param {Object} price {health_share, mana, souls_share}
+ */
+function pay_price(price) {
+    if(price.health_share) {
+        full_stats.health = Math.max(1, full_stats.health - price.health_share * full_stats.max_health);
+        update_displayed_health();
+    }
+    if(price.mana) {
+        full_stats.mana = Math.max(0, full_stats.mana - price.mana);
+        update_displayed_mana();
+    }
+    if(price.souls_share) {
+        const taken = take_loop_souls(price.souls_share);
+        log_message(`You gave away ${format_number(taken)} souls of this life`, "hero_missed");
+        update_displayed_souls();
     }
 }
 
