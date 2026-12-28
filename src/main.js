@@ -169,11 +169,11 @@ import { property_upgrades } from "./data/property_upgrades.js";
 import { garden_state, is_garden_available, get_plant_obstacle, plant_crop, tick_garden, harvest_plot, dig_up_plot, load_garden_state } from "./garden.js";
 import { get_crop_by_seed } from "./data/garden.js";
 import { inn_state, is_bed_rented, extend_rent, take_expired_rents, load_inn_state } from "./inns.js";
-import { regions, get_location_region_id, is_night_at, is_timeless_place } from "./data/regions.js";
+import { regions, get_location_region_id, is_night_at, is_timeless_place, get_place_school_bonus } from "./data/regions.js";
 import { exploration_sites, discoveries } from "./data/exploration.js";
 import { exploration_state, get_next_discovery, get_site_progress, mark_discovery_found, add_exploration_effort, is_discovery_found,
          is_discovery_charted, chart_discovery, get_region_discoveries, load_exploration_state } from "./exploration.js";
-import { magic_state, set_magic_context_provider, is_awakened, get_mana_regeneration, get_spell_power, get_spell_effect_duration, get_spell_mana_cost,
+import { magic_state, set_magic_context_provider, set_school_place_bonus_provider, is_awakened, get_mana_regeneration, get_spell_power, get_spell_effect_duration, get_spell_mana_cost,
     get_spell_mana_spent, get_cast_obstacle, has_debuff, start_spell_cooldown, reset_spell_cooldowns, start_spell_recast, tick_spell_recasts, awaken,
     learn_spell, set_loadout_slot, toggle_keep_up, get_spells_to_keep_up, get_magic_save_data, load_magic_state,
     get_active_brand, get_brand_mana_cost, get_brand_damage } from "./magic.js";
@@ -1239,6 +1239,10 @@ function change_location({location_id, event, skip_travel_time = false, do_quest
     if(previous_location?.resets_progress_on_leave && previous_location.id !== location.id) {
         previous_location.enemy_groups_killed -= previous_location.enemy_groups_killed % previous_location.enemy_count;
     }
+    //broken time (docs/world.md, W14): the last fight won there is taken back, and comes again
+    if(previous_location?.replays_last_fight && previous_location.id !== location.id && previous_location.replay_last_fight()) {
+        log_message(`As you leave ${previous_location.name}, time unwinds behind you: the last fight you won there hasn't happened yet`, "message_travel");
+    }
 
     if(do_quest_events) {
         do_quest_event({
@@ -1270,6 +1274,13 @@ function change_location({location_id, event, skip_travel_time = false, do_quest
     }
     
     current_location = location;
+
+    //broken time (W14): a school's spells cost and do something else in a region with school_bonuses, so the "Magic" tab shows them anew
+    const bonus_region = place => regions[get_location_region_id(place)]?.school_bonuses;
+    if(previous_location && is_awakened() && (Object.keys(bonus_region(previous_location) || {}).length || Object.keys(bonus_region(location) || {}).length)
+       && get_location_region_id(previous_location) !== get_location_region_id(location)) {
+        update_displayed_spells();
+    }
 
     if(!pathfinder) {
         pathfinder = new Pathfinder();
@@ -3159,6 +3170,9 @@ function get_context() {
     return context;
 }
 
+//broken time (W14): the school bonuses of the region the hero is in (Chronomancy in the Unwound lands)
+set_school_place_bonus_provider(school => get_place_school_bonus(current_location, school));
+
 //magic.js checks spells' required conditions and damage modifiers (the weather) against it; null before the game is ready
 set_magic_context_provider(() => {
     try {
@@ -3452,6 +3466,9 @@ function finish_combat_round(was_special_combat) {
         return;
     }
     current_location.enemy_groups_killed += 1;
+    if(!was_special_combat) {
+        current_location.note_fight_won?.(); //broken time (W14)
+    }
     if(current_location.enemy_groups_killed > 0 && current_location.enemy_groups_killed % current_location.enemy_count == 0) {
         //a first clear sends the hero back to the parent location, so the zone is remembered first
         const cleared_zone = current_location;
@@ -6812,6 +6829,10 @@ function create_save() {
             if(locations[key].tags.combat_zone && locations[key].enemy_groups_killed) {
                 save_data["locations"][key]["enemy_groups_killed"] = locations[key].enemy_groups_killed;
             }
+            //broken time (W14): the fight to take back on leaving, and the one that comes again
+            if(locations[key].replays_last_fight && (locations[key].last_won_group || locations[key].replay_group)) {
+                save_data["locations"][key]["broken_time"] = {last_won: locations[key].last_won_group, replay: locations[key].replay_group};
+            }
 
             if(locations[key].actions) {
                 save_data["locations"][key]["actions"] = {};
@@ -8299,6 +8320,13 @@ function load(save_data) {
 
                 if("parent_location" in locations[key]) { // if combat zone
                     locations[key].enemy_groups_killed = save_data?.locations[key]?.enemy_groups_killed || 0;
+                    //broken time (W14); older saves have none
+                    if(locations[key].replays_last_fight) {
+                        const broken_time = save_data.locations[key].broken_time;
+                        const ids = list => Array.isArray(list) && list.every(id => enemy_templates[id]) ? list : null;
+                        locations[key].last_won_group = ids(broken_time?.last_won);
+                        locations[key].replay_group = ids(broken_time?.replay);
+                    }
 
                     if(is_a_older_than_b(save_data["game version"], "v0.4.6")) { //compatibility patch for pre-rep and/or pre-rewrite of rewards with required clear count
                         if(locations[key].rewards_with_clear_requirement) {

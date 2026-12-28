@@ -30,6 +30,10 @@ import { is_night } from "../game_time.js";
     timeless (W11): no day or night there (the Underdeep, under the earth): its places are never in the night's dark (is_night_at()), the
         clock shows the deep's own rhythm instead of the time of day (the Stir, stir.js), and no condition of its places, ways, zones,
         actions, activities or discoveries may read the hour, the season, the day of the week or the moon (the verifier checks it)
+    clock_text (W14): a translation key the clock shows in a timeless region in place of the Stir (the Unwound lands, where the hours
+        stopped)
+    school_bonuses (W14): {school: {mana_cost, power, duration}}, multipliers to the spells of a school cast in the region's places
+        (get_place_school_bonus(), read by magic.js): in the Unwound lands, Chronomancy is cheaper and stronger
 
     the atlas (journal) lists the regions the hero is in, has visited in any life (regression_state.visited_regions), has heard of
     (rewards.rumours, regression_state.region_rumours) or has a place unlocked in
@@ -37,10 +41,12 @@ import { is_night } from "../game_time.js";
 
 class Region {
     constructor({id, name, description, classes, hub, first_visit_souls = false, achievements = [], charted_memory = null, charted_achievement = null,
-                 climate = null, timeless = false}) {
+                 climate = null, timeless = false, clock_text = null, school_bonuses = {}}) {
         this.id = id;
         this.climate = climate;
         this.timeless = timeless; //no day or night there (W11)
+        this.clock_text = clock_text; //what the clock shows there, if it's timeless and not the Stir (W14)
+        this.school_bonuses = school_bonuses; //{school: {mana_cost, power, duration}} (W14)
         //the achievement given with the charted memory (docs/world.md, W5)
         this.charted_achievement = charted_achievement;
         //exploration (docs/world.md, W2): the memory given once every discovery of the region is charted; with it, arriving at one of its
@@ -182,4 +188,23 @@ function is_night_at(location, time) {
     return !is_timeless_place(location) && is_night(time);
 }
 
-export { Region, regions, get_location_region_id, is_timeless_place, is_night_at };
+/**
+ * @param {Object} location
+ * @returns {String|null} translation key of what the clock shows there in place of the Stir (W14), if its region is timeless and has one
+ */
+function get_place_clock_text(location) {
+    const region = regions[get_location_region_id(location)];
+    return region?.timeless && region.clock_text || null;
+}
+
+/**
+ * @param {Object} location
+ * @param {String} school skill id of a school of magic
+ * @returns {{mana_cost: Number, power: Number, duration: Number}} multipliers to that school's spells cast there (W14), 1 when none
+ */
+function get_place_school_bonus(location, school) {
+    const bonus = regions[get_location_region_id(location)]?.school_bonuses?.[school] || {};
+    return {mana_cost: bonus.mana_cost ?? 1, power: bonus.power ?? 1, duration: bonus.duration ?? 1};
+}
+
+export { Region, regions, get_location_region_id, is_timeless_place, is_night_at, get_place_clock_text, get_place_school_bonus };

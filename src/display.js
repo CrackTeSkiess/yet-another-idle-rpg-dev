@@ -31,7 +31,7 @@ import { activities } from "./activities.js";
 import { format_time, current_game_time, seasons, night_time } from "./game_time.js";
 import { book_stats, item_templates, Weapon, Armor, Shield, rarity_multipliers, getItemRarity, getItemFromKey, item_log, get_book_effect, is_book_read } from "./items.js";
 import { favourite_locations, location_types, locations, get_properties_for_sale, get_property_price, get_region_locations } from "./data/locations.js";
-import { regions, get_location_region_id, is_timeless_place } from "./data/regions.js";
+import { regions, get_location_region_id, is_timeless_place, get_place_clock_text } from "./data/regions.js";
 import { get_stir_description } from "./stir.js";
 import { get_reputation_tier } from "./data/reputation_tiers.js";
 import { get_location_type_penalty, is_location_type_active } from "./models/location.js";
@@ -85,7 +85,7 @@ import { property_upgrades } from "./data/property_upgrades.js";
 import { is_garden_available, get_garden_plots, get_plot_progress, get_plot_time_left, get_plant_obstacle } from "./garden.js";
 import { crops } from "./data/garden.js";
 import { get_market_demand, get_market_rush, is_item_in_market_rush, get_next_market_rushes } from "./data/market_demand.js";
-import { magic_state, is_awakened, knows_spell, get_spell_slots, get_spell_power, get_spell_mana_cost, get_spell_effect_duration, get_mana_regen_multiplier,
+import { magic_state, is_awakened, knows_spell, get_spell_slots, get_spell_power, get_spell_mana_cost, get_school_place_bonus, get_spell_effect_duration, get_mana_regen_multiplier,
     get_meditation_mana_regen, get_focus_power, get_school_multiplier, get_spell_damage, get_active_spell_modifiers, are_spell_requirements_met, get_spell_combat_effect_actions,
     get_brand_damage, get_brand_mana_cost } from "./magic.js";
 import { spells } from "./data/spells.js";
@@ -3981,6 +3981,10 @@ function update_displayed_combat_location(location, {keep_tab = false} = {}) {
     if(zone_creatures) {
         insert_HTML(location_tooltip, "<br><br>" + zone_creatures);
     }
+    //broken time (docs/world.md, W14)
+    if(current_location.replays_last_fight) {
+        insert_HTML(location_tooltip, "<br><br><i>Time is unwound here: if you leave before the clear, the last fight you won hasn't happened yet, and comes again</i>");
+    }
     location_tooltip.classList.add("location_tooltip");
     
     document.getElementById("location_description_div").innerText = current_location.getDescription();
@@ -5159,6 +5163,12 @@ function update_displayed_spells() {
     const schools = [...new Set(known.map(spell => spell.school))];
     schools.forEach(school => {
         html += `<div class="magic_section_header">${skills[school].names[0]} (×${Math.round(100*get_school_multiplier(school))/100})</div>`;
+        //broken time (W14): the school's spells cast here
+        const place_bonus = get_school_place_bonus(school);
+        if(place_bonus.mana_cost !== 1 || place_bonus.power !== 1 || place_bonus.duration !== 1) {
+            html += `<div class="magic_info">Here, time is unwound: ${school} spells cost ×${place_bonus.mana_cost} mana, with ×${place_bonus.power} power`
+                  + ` and effects that last ×${place_bonus.duration}</div>`;
+        }
         known.filter(spell => spell.school === school).forEach(spell => {
             const kinds = [spell.combat ? "combat" : null, spell.utility ? "utility" : null].filter(x => x).join(", ");
             const condition = typeof spell_cast_condition_texts[spell.cast_condition] === "function" ? spell_cast_condition_texts[spell.cast_condition]() : spell_cast_condition_texts[spell.cast_condition];
@@ -5529,8 +5539,11 @@ function update_displayed_effect_durations() {
 }
 
 function update_displayed_time() {
-    //no day or night under the earth (W11): the deep's own rhythm, the Stir, in place of the time of day
-    let time_of_the_day = is_timeless_place(current_location) ? get_stir_description(current_game_time) : current_game_time.getTimeOfDaySimple();
+    //no day or night under the earth (W11): the deep's own rhythm, the Stir, in place of the time of day; where the hours stopped (W14), its
+    //region's clock text
+    const clock_text = get_place_clock_text(current_location);
+    let time_of_the_day = clock_text ? translate(clock_text)
+                        : is_timeless_place(current_location) ? get_stir_description(current_game_time) : current_game_time.getTimeOfDaySimple();
 
     //color coding like it used to be done with icon?
 
@@ -8676,6 +8689,20 @@ function get_limbo_nemesis_text() {
     return ` Your nemesis, the ${nemesis.enemy} that killed you in life ${nemesis.life}, still waits for your vengeance (about ${souls} souls).`;
 }
 
+/**
+ * @returns {String} the limbo's introduction: its usual words, or those of the last remembered memory that has a limbo_intro (W14)
+ */
+function get_limbo_intro_text() {
+    const remembered = Object.entries(regression_state.memories || {})
+        .filter(([memory_id]) => memories[memory_id]?.limbo_intro)
+        .sort((a, b) => a[1] - b[1]);
+    if(remembered.length) {
+        return translate(memories[remembered[remembered.length - 1][0]].limbo_intro);
+    }
+    return "Between two heartbeats, in a place without time, the souls you gathered drift around the hourglass. "
+           +"Some of them could be bound to you for good, before the sand settles and you wake up again.";
+}
+
 function update_limbo_screen() {
     let limbo_screen = document.getElementById("limbo_screen");
     if(!limbo_screen) {
@@ -8697,8 +8724,7 @@ function update_limbo_screen() {
     const lingering = regression_state.lingering_souls;
     const faded = regression_state.faded_souls;
     intro.textContent = (regression_state.last_end === "death" ? "You died. Before your body even hit the ground, the hourglass caught your soul and turned on its own. " : "")
-                       +"Between two heartbeats, in a place without time, the souls you gathered drift around the hourglass. "
-                       +"Some of them could be bound to you for good, before the sand settles and you wake up again."
+                       +get_limbo_intro_text()
                        +(lingering ? ` ${format_number(lingering.amount)} souls slipped through the crack as you fell, and linger in ${locations[lingering.location_id]?.name || lingering.location_id}. `
                                      +"Reach that place in your next life to take them back, or they will fade." : "")
                        +(faded ? ` The ${format_number(faded.amount)} souls you left in ${locations[faded.location_id]?.name || faded.location_id} have faded.` : "")

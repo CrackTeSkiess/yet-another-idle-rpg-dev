@@ -735,6 +735,11 @@ function Verify_Game_Objects() {
                 console.error(`Location "${key}" starts its groups over when left, but its clear takes a single group, so it makes no difference`);
                 has_issue = true;
             }
+            //broken time (W14): the last fight won is taken back when the hero leaves
+            if(location.replays_last_fight && (!(location.enemy_count > 1) || location.is_challenge || location.resets_progress_on_leave || location.is_dungeon)) {
+                console.error(`Location "${key}" replays its last fight when left, which needs a zone of several fights that isn't a challenge, the Undercroft or one that starts over`);
+                has_issue = true;
+            }
         }
 
         //actions with a price (W11: the second gate)
@@ -1071,6 +1076,26 @@ function Verify_Game_Objects() {
                 has_issue = true;
             });
         }
+        //broken time (W14): the clock of a timeless region, and the bonuses of schools of magic in its places
+        if(region.clock_text && (!region.timeless || !translations[language]?.[region.clock_text])) {
+            console.error(`Region "${key}" has a clock_text "${region.clock_text}" that ${region.timeless ? "has no translation" : "only a timeless region shows"}`);
+            has_issue = true;
+        }
+        Object.entries(region.school_bonuses || {}).forEach(([school, bonus]) => {
+            if(!Object.values(spells).some(spell => spell.school === school)) {
+                console.error(`Region "${key}" has school_bonuses for "${school}", which is no school of spells`);
+                has_issue = true;
+            }
+            const {mana_cost, power, duration, ...rest} = bonus || {};
+            Object.keys(rest).forEach(bonus_key => {
+                console.error(`Region "${key}" has an unknown school bonus "${bonus_key}" for ${school} (mana_cost, power, duration)`);
+                has_issue = true;
+            });
+            Object.entries({mana_cost, power, duration}).filter(([, value]) => value !== undefined && !(typeof value === "number" && value > 0)).forEach(([name, value]) => {
+                console.error(`Region "${key}" has a ${school} ${name} multiplier "${value}" that isn't a number above 0`);
+                has_issue = true;
+            });
+        });
         region_results[0]++;
         region_results[1]+=has_issue;
         results[0]++;
@@ -2696,6 +2721,11 @@ function Verify_Game_Objects() {
                 results[1]++;
             }
         });
+        //the limbo's introduction it changes (W14)
+        if(memory.limbo_intro && !translations[language]?.[memory.limbo_intro]) {
+            console.error(`Memory "${memory_id}" has no translation provided for its limbo_intro ("${memory.limbo_intro}") for your chosen language "${language}"`);
+            results[1]++;
+        }
         results[0]++;
     });
     if(!(config.death_soul_loss >= 0 && config.death_soul_loss <= 1)) {

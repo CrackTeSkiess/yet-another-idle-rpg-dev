@@ -2763,12 +2763,123 @@ const skyreach = {
     "bestiary thunder roc memory note": "You've brought it down once, in another life. It strikes hardest just after a gale has passed, while its wings are still beating: stand firm then, and it tires",
 };
 
+const unwound_lands = {
+    "region unwound lands name": "The Unwound lands",
+    "region unwound lands desc": "Past the Hollow of ages, where the hours fray: a grey country stuck in one morning a thousand years long, around the ruined foundry where the hourglasses were cast, the cracked one at your belt among them. There's no day and no night there, and time runs backwards as often as forwards; the village of the Still hour lives the same hour again and again, and the Unwinder waits in the foundry's heart",
+
+    "clock unwound lands": "The hour before noon",
+    "limbo intro unwound": "Between two heartbeats, the sand in the cracked hourglass flows back, as it always has. You know why now: the crack runs back to the foundry, and to the thing that came out of it, and beating it didn't mend the glass. The hours of the world still leak through, and through you. The souls you gathered drift around the hourglass; some of them could be bound to you for good before you wake up again, and go on.",
+
+    "memory charted unwound lands name": "The Unwound lands charted",
+    "memory charted unwound lands desc": "You know every secret of the Unwound lands, from the last milestone on the frayed road to the founders' vault under the Still hour. When you come back, you'll find them again at once",
+    "memory still hour name": "The Still hour",
+    "memory still hour desc": "You walked into the village of the Still hour, whose people live the same hour again and again. They'll remember you in your next life, as they remember everything: it's the only thing in their hour that changes",
+    "memory unwinder name": "The Unwinder",
+    "memory unwinder desc": "In the cracked mould of the great hourglass, you beat the Unwinder, the thing that came out of the crack when the foundry broke. The crack is still there, and so is the loop: but you know why the sand flows back now. In any life, you can follow the frayed threads out of the Hollow of ages, and the old founder opens the foundry to you at once",
+    "memory hour strikes name": "The hour strikes",
+    "memory hour strikes desc": "On the 12th of November, the day the foundry broke, the great clock of the Still hour tries to strike noon, as it has once a year for a thousand years. Its glass is cracked: someone has to mend it with aeon glass beforehand, or it stays silent, and the hour is lost",
+    "memory lost hour name": "The lost hour",
+    "memory lost hour desc": "When the great clock stayed silent, the hour it should have struck was lost: for three days the dawn over the fields went out, and the hourglass-blower didn't know anyone",
+
+    "achievement timekeeper name": "Timekeeper",
+    "achievement timekeeper desc": "Charted every secret of the Unwound lands",
+    "achievement timekeeper title": "Timekeeper",
+    "achievement unwound name": "Unwound",
+    "achievement unwound desc": "Beat the Unwinder, the guardian of the Unwound lands, in the heart of the Hourglass foundry",
+    "achievement unwound title": "the Unwound",
+    "achievement hour-friend name": "Friend of the Still hour",
+    "achievement hour-friend desc": "Reached 1000 reputation in the Unwound lands",
+    "achievement hour-friend title": "Hour-friend",
+
+    "craft still hour glasshouse": "Work in the hourglass-blower's glasshouse",
+    "sleep text unchanging inn": "Sleep at the Unchanging inn, in the same room, through the same night, as you did the last time and the time before",
+
+    "spell rewind name": "Rewind",
+    "spell rewind desc": "The last moments of the fight undo themselves: your wounds close as if they hadn't been dealt yet. Time in the Unwound lands bends further: there, it costs less and does more",
+
+    "bell-keeper description": "A tiny old woman in a grey shawl, sitting under the bell of the great clock with a rope in her hands that she has never pulled, who looks at you as if she had seen you a hundred times",
+    "bell-keeper hello": "Hello. Who are you?",
+    "bell-keeper hello answ": "*[She smiles]* The bell-keeper. I keep the bell, and the bell keeps the hour, and the hour keeps us. You're new. *[She tilts her head]* No, you're not. You're new to us, but you're not new. There's sand on you that has run through the same glass more than once",
+    "bell-keeper again": "You remember me?",
+    "bell-keeper again answ": "*[She takes your hand in both of hers]* Of course. We all do. You walked in here once before, in another of your hours, and you were the only thing in ours that ever changed. We don't forget the things that change. Sit down. The baker will bring you the same loaf",
+    "bell-keeper hour": "What happened to the time here?",
+    "bell-keeper hour answ": "It stopped. Or it broke: the founders up at the foundry would have said broke. A thousand years ago, at the hour before noon, the great hourglass cracked, and the hour we were living leaked out of it and didn't go on. So we live it. The baker takes out his loaf, the child chases the dog, I sit under the bell. And then it's the hour before noon again",
+    "bell-keeper village": "Doesn't it drive you mad, living the same hour?",
+    "bell-keeper village answ": "*[She laughs, softly]* It did, for a century or two. Then you learn the hour. Every moment of it. You learn where the light falls and when the dog barks, and you find out there's more in one hour than anyone has time to see. *[She pats your hand]* You'll find that out too, I think, with your loops",
+    "bell-keeper mirror": "How do you know I live my life again?",
+    "bell-keeper mirror answ": "Because you look at things the way we do: the second time. You know where the blow is coming from before it comes, and you're a little sad about people you've only just met. *[She looks at the hourglass at your belt]* One of the foundry's. Cracked, like ours. You're a little village of the Still hour all by yourself, aren't you?",
+    "bell-keeper strike": "The clock is about to strike?",
+    "bell-keeper strike answ": "Today's the day the foundry broke. Every year, the great clock tries to strike noon, and every year its glass is cracked, and it can't. *[She holds up the rope]* If the clock-mender has mended it, I'll pull this, and we'll live an hour we've never lived. If not... *[She shrugs]* we lose it. The hour that should have come goes somewhere, and takes a little of us with it",
+
+    "clock-mender description": "A woman with a jeweller's glass screwed into one eye and grease to the elbows, who has been taking the great clock apart and putting it back together for a thousand years, always the same hour",
+    "clock-mender hello": "What are you working on?",
+    "clock-mender hello answ": "The great clock, what else? *[She points up at the tower without looking]* It's the best clock anyone ever built. Its works are fine, its springs are fine. Its glass is cracked: the founders made it out of aeon glass, and nobody's made aeon glass since the foundry broke",
+    "clock-mender clock": "Could the clock be mended?",
+    "clock-mender clock answ": "With five aeon glasses and a steady hand, yes. *[She takes out the jeweller's glass and looks at you properly]* You've got a steady hand. If you can find the glass, or make it, set it into the works for me. Then, on the day it tries to strike, it'll strike. I'd like to hear that, once",
+    "clock-mender glass": "How is aeon glass made?",
+    "clock-mender glass answ": "Aeon sand, melted hot with potash, and the sand from the Hour's edge is the only sand that'll do. You can melt metal, I can tell from your hands; you can melt this. *[She draws you the furnace on a scrap of paper]* Keep it in the fire until it stops falling upwards",
+
+    "old founder description": "A tall old woman in a leather apron burnt black, with an hourglass inside a circle tattooed on the back of each hand, who sits by the foundry gate and looks up at it as if she were waiting for it to open",
+    "old founder hello": "Who are you?",
+    "old founder hello answ": "The last of the founders, for what that's worth now. *[She nods at the gate]* That was the Hourglass foundry. We cast the hours there: the glasses the hours of the living run through, one for every life. I walked out of it the day it broke, and I've been sitting here ever since, at the hour before noon",
+    "old founder foundry": "What happened to the foundry?",
+    "old founder foundry answ": "We cast the great hourglass. The one that held the hours of everything, not of one life: of the world. It took us a hundred years. On the day we turned it over for the first time, it cracked from top to bottom, and the hours poured out. *[She looks at her hands]* What's still in there are the echoes of the founders who didn't walk out, the golems that carried our sand, and the hours that leaked. And at the bottom, in the mould, the thing that cracked it",
+    "old founder hourglass": "Do you know this hourglass?",
+    "old founder hourglass answ": "*[She takes it from you, gently, and turns it in the light]* One of ours. I'd know our glass anywhere. Small glasses went out into the world after the great one broke; this one has the crack in it, look, the same crack, running the same way. *[She gives it back]* That's why the sand in yours flows back. The great glass broke, and the small ones remember it",
+    "old founder why": "Something is moving in the mould on the casting floor.",
+    "old founder why answ": "*[She is silent for a long time]* The Unwinder. It came out of the crack when the great hourglass broke, and it's been unwinding the hours of the world ever since, slowly, through every cracked glass. Through yours. *[She looks at you]* Kill it, and maybe the hours stop leaking. Maybe not. I'd like to know, before the hour comes round again. Go down into the mould, if you've the rank and the stomach for it",
+    "old founder after": "The Unwinder is dead.",
+    "old founder after answ": "*[She looks at the gate, and then at the hourglass at your belt. The sand in it is still flowing back]* So it is. And the crack's still there. *[She laughs, a little]* Of course it is. Killing the thing that broke the glass doesn't mend the glass. But you know what it is now, and that's more than any of us knew. Go on living your hours, then. You're better at it than we were",
+    "old founder unwinder remember": "I've been down in the mould before.",
+    "old founder unwinder remember answ": "*[She looks at you, and then at your hourglass, and nods slowly]* Yes, you have. In another of your hours. You have the smell of the casting floor on you, that never comes off. *[She stands, and pushes the foundry gate open for you]* Go on in, then. You know the way, all the way down",
+
+    "hourglass-blower description": "A round, cheerful woman with burn scars on her forearms and a long iron pipe over her shoulder, whose glasshouse behind the inn is the only place in the Still hour with a fire that never goes out",
+    "hourglass-blower hello": "What do you make?",
+    "hourglass-blower hello answ": "Hourglasses! For the village, so that everyone knows how much of the hour is left. *[She laughs]* It's always the same amount, of course. But people like to watch the sand. And I trade with whoever walks in off the frayed road, which isn't many",
+    "hourglass-blower sand": "Where does the sand come from?",
+    "hourglass-blower sand answ": "The Hour's edge. The hours that leaked out of the foundry settle out there as sand, and if you dig it you'll see it falls upwards when you let it go. *[She shows you a jar of it, tumbling slowly to the lid]* Good for glass, if you're patient. I'll buy what you dig, and sell you what I don't need",
+    "hourglass-blower pendant": "Could you show me how to make one of your hourglasses?",
+    "hourglass-blower pendant answ": "A pocket one, for you? *[She looks at your cracked one, and clicks her tongue]* Yes. You need one that doesn't crack. Two aeon glasses, a golem's heart for the turning, a little gold for the frame. *[She shows you]* Stop the sand with a thought, like so. You'll feel quicker for it",
+    "hourglass-blower glasshouse": "Could I use your glasshouse?",
+    "hourglass-blower glasshouse answ": "*[She grins]* The whole village says you're one of us now, so my furnace says so too. Help yourself: just don't let the fire go out. It hasn't in a thousand years, and I'd hate it to start now",
+    "hourglass-blower furnace": "I know my way around a furnace. Could I use yours?",
+    "hourglass-blower furnace answ": "*[She watches you handle the pipe for a moment, then hands it over]* So you do. Go on, then, use the glasshouse whenever you like. It's nice to have someone else to talk to while the glass cools",
+
+    "time-scholar description": "A young-looking chronomancer in a robe embroidered with clock faces, all of them showing different hours, who came to the Still hour to study it two hundred years ago, and has been meaning to leave ever since",
+    "time-scholar hello": "What are you studying here?",
+    "time-scholar hello answ": "Broken time! The finest specimen in the world. *[She waves at everything]* Out there, time runs in one direction, more or less, and it's dreadfully hard to get a grip on it. In here, it's frayed: it runs back, and round, and stops. A chronomancer can do anything here. I came for a week",
+    "time-scholar broken time": "What do you mean, a chronomancer can do anything here?",
+    "time-scholar broken time answ": "Time is loose here, so it's easy to move. *[She snaps her fingers, and for a moment the dog across the square runs backwards]* See? Here, a spell of Chronomancy costs you half the mana, hits half again as hard, and lasts half again as long. Out there it's like pushing a cart uphill. Here, the cart wants to roll. That's why I've never managed to leave",
+    "time-scholar rewind": "Could you teach me something of what you've learned?",
+    "time-scholar rewind answ": "*[She looks at your hourglass, then at you]* You already know how to turn time back: you do it every life. Let me teach you to do it with a moment. When you're hurt, take back the last few heartbeats of the fight, and the wounds you took in them. *[She shows you]* It's called Rewind. It works anywhere, but it works best here",
+    "time-scholar tonic": "Do you make anything else?",
+    "time-scholar tonic answ": "Hourglass tonic, for the villagers who want their hour to last. Aeon sand, the dust of an hourmoth's wing, a phial. *[She writes it out for you]* It makes you a little quicker than the moment. You'll like it, I think: you're always in such a hurry, you loopers",
+
+    "board hourglass-blower": "The hourglass-blower's commissions",
+    "board guild unwound lands": "Adventurers' bounties at the Unchanging inn",
+
+    "world event hour strikes name": "The hour strikes",
+    "world event hour strikes desc": "Every year, on the day the foundry broke, the great clock of the Still hour tries to strike noon. If its glass has been mended, it strikes, and the village lives one new hour",
+    "world event hour strikes notice": "Over the Still hour, the hands of the great clock tremble, and the whole village stops to look up at it",
+    "world event hour strikes witness": "You stand in the square with the people of the Still hour and watch the great clock try to strike. The sand that falls from the tower is aeon sand, and they give you some",
+    "world event hour strikes outcome struck": "The hour struck",
+    "world event hour strikes outcome struck text": "The mended clock struck noon, and for one hour the people of the Still hour lived something new: the baker made a different loaf, the child caught the dog. They gave whoever mended the clock aeon glass and tonics, and they'll never forget it",
+    "world event hour strikes outcome silent": "The clock stayed silent",
+    "world event hour strikes outcome silent text": "Nobody mended the great clock's cracked glass, and it couldn't strike: the hour it should have struck is lost, and for three days the Still hour is greyer than ever",
+    "world event lost hour name": "The lost hour",
+    "world event lost hour desc": "The hour the great clock couldn't strike is lost, and it takes a little of the Still hour with it: for three days the dawn over the fields goes out, and the hourglass-blower doesn't know anyone",
+    "world event lost hour notice": "Over the Fields of the last dawn, the light that has been breaking for a thousand years goes out",
+    "world event lost hour witness": "You sit with the hourglass-blower, who doesn't know you, and help her sweep up the sand that fell out of every hourglass in the village when the hour was lost",
+
+    "bestiary unwinder memory note": "You've beaten it once, in another life. Each time it rises, it has unwound a little more of its own hours: the second time it stands, it's slower to strike, but wraiths come out of its crack. Kill them first",
+};
+
 const english = {...dialogues, ...racial, ...ui, ...stats, ...skills, ...bio, ...misc_texts, ...locations, ...location_types, ...achievements,
-                 ...kingsway, ...brinemouth, ...gullhaven, ...saltmarsh, ...stillpeak, ...duneveil, ...scattered_isles, ...frostmarch, ...gloamwood, ...mirefen, ...underdeep, ...cinder_reaches, ...skyreach,
+                 ...kingsway, ...brinemouth, ...gullhaven, ...saltmarsh, ...stillpeak, ...duneveil, ...scattered_isles, ...frostmarch, ...gloamwood, ...mirefen, ...underdeep, ...cinder_reaches, ...skyreach, ...unwound_lands,
                  ...origin_texts};
 //separation exists purely for easier management
 
-const translations_for_verifier = { dialogues, racial, ui, stats, skills, bio, misc_texts, locations, location_types, achievements, kingsway, brinemouth, gullhaven, saltmarsh, stillpeak, duneveil, scattered_isles, frostmarch, gloamwood, mirefen, underdeep, cinder_reaches, skyreach, origin_texts };
+const translations_for_verifier = { dialogues, racial, ui, stats, skills, bio, misc_texts, locations, location_types, achievements, kingsway, brinemouth, gullhaven, saltmarsh, stillpeak, duneveil, scattered_isles, frostmarch, gloamwood, mirefen, underdeep, cinder_reaches, skyreach, unwound_lands, origin_texts };
 //kept separately so that it's also possible to check for accidental overwrites
 
 export default english;

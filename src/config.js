@@ -182,6 +182,9 @@ const config = {
     gale_throw_interval: 60,
     gale_throw_health_share: 0.2,
     gale_throw_equilibrium_xp: 400,
+    //the Unwound lands (docs/world.md, W14, data/regions/unwound_lands.js): the frayed road out of the Hollow of ages is for a hero who
+    //unravelled the first weaver's web (the memory "The first weaver"), or whose soul has grown to this class
+    unwound_road_soul_class: "A",
     //the Undercroft (docs/world.md, W4, data/dungeon.js)
     dungeon_floor_fights: 15, //fights that clear a floor (a guardian's floor: the guardian alone)
     dungeon_group_size: [1, 3], //enemies in a fight, from the floor's pool

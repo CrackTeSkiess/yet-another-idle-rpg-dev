@@ -1468,3 +1468,57 @@ or two regions, with their creatures, items, events, a guardian and a balance pa
   takes Equilibrium; the creatures of the storm come out in gales rather than in storms (Skyreach's weather is the gale); the Sunspire's three parts
   are three zones, closed by a consequence of the tempest. The dev console's `add_skill_xp` now returns the skill's level (it read a field skills
   don't have).
+
+## Done (W14)
+
+- **Broken time** (data/regions.js, magic.js, display.js): a `Region` takes `clock_text` (a text key: the clock shows it instead of the time of day,
+  or the Stir of a timeless region; `get_place_clock_text(location)`) and `school_bonuses` (`{school: {mana_cost, power, duration}}`, multipliers;
+  `get_place_school_bonus(location, school)`, 1 by default). magic.js reads the hero's place through `set_school_place_bonus_provider()` (main.js)
+  and applies them in `get_spell_power()`, `get_spell_mana_cost()`, `get_brand_mana_cost()` and `get_spell_duration_multiplier()`. The Magic tab
+  says so above the school's spells, and is redrawn when the hero enters or leaves such a region. The verifier checks both keys.
+- **Zones that replay their last fight** (models/location.js, main.js): a `CombatZone` with `replays_last_fight` keeps the group it drew
+  (`last_drawn_group`) and, once won, the last one won (`last_won_group`, through `note_fight_won()`, called by `finish_combat_round()`). A hero who
+  leaves before the clear, on foot, by fast travel or knocked out, takes it back (`replay_last_fight()` in `change_location()`: one fight less, a
+  message in the log), and coming back draws that group first (`replay_group`). A clear isn't taken back. The two lists are saved as
+  `locations[id].broken_time` (`{last_won, replay}`, enemy ids; older saves have none, an unknown id empties them). The zone's tooltip says so.
+- **The limbo's ending** (data/memories.js, display.js): a `Memory` takes `limbo_intro` (a text key): once remembered, it replaces the limbo's
+  introduction (`get_limbo_intro_text()`). The verifier checks it.
+- **The Unwound lands** (S, `src/data/regions/unwound_lands.js`, creatures in `src/data/bestiary/unwound_lands.js`), timeless, with no seasons nor
+  rain, a grey morning at 2°C; the clock shows "The hour before noon"; Chronomancy costs half its mana there, with ×1.5 power and duration:
+  - **The way**: the Hour's edge, a day from the Hollow of ages, shown with the Still hour by the Silken galleries' third clear (and the rumour of
+    the Unwound lands). The frayed road needs the memory "The first weaver" or a soul of class `config.unwound_road_soul_class` (A). In a later
+    life, with the memory "The first weaver" or "The Unwinder", the hollow's "follow the frayed threads" finds both without the galleries. Aeon sand
+    is dug at the Hour's edge (Digging 35–48, a shovel).
+  - **The Still hour**, a day further, a village that lives the same hour: the bell-keeper (the hour and the village; the memory "The Still hour",
+    whose "again" line takes the place of the introduction in a later life; the loops she sees in a hero of three lives or more, Meditation xp; what
+    the great clock needs while the hour strikes), the clock-mender (the great clock, which opens "mend the great clock"; aeon glass at Smelting 40),
+    the old founder (the foundry; the cracked hourglass, Chronomancy xp; "why" after three clears of the casting floor, which shows the way into the
+    mould; "after" the Unwinder; "unwinder remember" in a later life opens the whole foundry and the mould at once, locked in the life the hero found
+    them alone), the hourglass-blower (a trader and commissions; the Pocket hourglass at Crafting 42; her glasshouse lent at reputation 300 or to a
+    smelter of Smelting 45) and the time-scholar (broken time, Chronomancy xp; the Rewind spell for an awakened hero with Chronomancy 35; the
+    Hourglass tonic at Alchemy 38). The unchanging inn (1000 a bed, three nights) and the glasshouse (smelting and crafting 7, alchemy 6, cooking 3).
+  - **Zones**: the Fields of the last dawn (S−/S: hourmoths, echo hounds, lingering knights, aeon tortoises; replays), the Broken orrery (S:
+    brass moons, orrery wardens, hourmoths), then the Hourglass foundry under a roof: the outer foundry (sandglass golems, wardens), the furnace
+    of hours (founder's echoes, golems; replays) and the casting floor (aeon wraiths, echoes; replays). Three clears open the orrery, three the
+    outer foundry, two each hall, three the founder's "why".
+  - **The Unwinder** (S+, the guardian), in the mould, for adventurers of rank A: alone, then with two aeon wraiths, and the fight starts over when
+    left. The Unwinder's mainspring (an artifact), the "Founder's daybook" (a book: Chronomancy, Spellcasting and Smelting xp), "Unwound" (a title)
+    and the memory "The Unwinder", whose `limbo_intro` makes the limbo say why the sand flows back. The game doesn't end: the loop goes on.
+  - **The hour strikes** (12/11, a day, the Still hour): mended with five aeon glasses (Crafting 40, three hours), the great clock strikes ("struck":
+    reputation, aeon glass, tonics); otherwise it stays silent, and **the lost hour** (13/11, three days) closes the Fields of the last dawn and
+    hides the hourglass-blower's trade.
+  - Reputation "Unwound lands" (tonics at 100, a message at 300, an aeonic amethyst at 600, "Hour-friend" at 1000), market rules ("aeon goods"
+    cheap in the Still hour, dear in the Town; food dear there), eight secrets (two deep, for Chronomancy 40 and 45), the hourglass-blower's
+    commissions and the guild's board (rank S: three hunts, a survey, a bounty on the aeon wraiths), the achievements "Timekeeper" (charted),
+    "Unwound" and "Hour-friend". Three recipes: aeon glass (smelting), the Pocket hourglass (an amulet: attack speed and magic) and the Hourglass
+    tonic (alchemy: "Unhurried", attack speed and agility).
+- **Creatures** (10): Hourmoth (S−, flying, drains), Echo hound (S−, pack, ambush), Lingering knight (S−, rises again), Aeon tortoise (S, shell,
+  regenerates), Brass moon (S, flying), Orrery warden (S, shell), Sandglass golem (S, rises again), Founder's echo (S+, illusory, magic blows), Aeon
+  wraith (S+, drains, unnatural, "Lost moments") and the Unwinder (S+, the guardian, rises again, enrages, unnatural, "Unwound hours"). The Rewind
+  spell (Chronomancy, a heal below 60% health, needs a regression) is cheap there and strong.
+- **Balance, the last pass:** the combat model holds 106/106 goals, with and without weaknesses; every new creature is inside its band (S: 38
+  creatures, 36 farmable). The ten new creatures sped the S souls up (S 2580 h at 63.5M): S went to 71M, which gives B 180 h, A 480 h and S 3240 h,
+  the first S kill at about 420 h, like every phase since W5.
+- **Deviations:** the foundry's three parts are three zones and the mould is a challenge, like the other guardians; the people of the Still hour
+  don't loop with the hero's own loops (they remember a hero through memories, as the first world does); Rewind heals and doesn't cleanse (a combat
+  cleanse needs a debuff to cast on).

@@ -27,6 +27,8 @@
 
     a spell's required conditions and its damage modifiers (the weather) are checked against get_context() (main.js), which main.js
     passes in with set_magic_context_provider(), as this file can't import main.js
+    broken time (W14): a region's school_bonuses (data/regions.js) multiply the mana cost, the power and the effects' length of a school's
+    spells cast in its places (get_school_place_bonus(), from set_school_place_bonus_provider(): main.js passes the hero's place)
 */
 
 import { config } from "./config.js";
@@ -47,12 +49,22 @@ const magic_state = {
 const spell_cooldowns = {};
 
 let get_magic_context = () => null;
+//school => {mana_cost, power, duration} multipliers where the hero is (W14: Chronomancy in the Unwound lands; main.js passes
+//get_place_school_bonus() for the hero's place)
+let get_school_place_bonus = () => ({mana_cost: 1, power: 1, duration: 1});
 
 /**
  * @param {Function} provider () => the context of conditions (get_context() in main.js)
  */
 function set_magic_context_provider(provider) {
     get_magic_context = provider;
+}
+
+/**
+ * @param {Function} provider (school) => {mana_cost, power, duration}: multipliers to the school's spells where the hero is (W14)
+ */
+function set_school_place_bonus_provider(provider) {
+    get_school_place_bonus = provider;
 }
 
 /**
@@ -191,7 +203,7 @@ function get_school_multiplier(school) {
  * @returns {Number} multiplier to the duration of the school's effects (×2 at max level)
  */
 function get_spell_duration_multiplier(school) {
-    return get_school_multiplier(school) ** (1/3);
+    return get_school_multiplier(school) ** (1/3) * get_school_place_bonus(school).duration;
 }
 
 /**
@@ -199,7 +211,8 @@ function get_spell_duration_multiplier(school) {
  * @returns {Number} the spell's power before its own power: (magic / 10) × focus × school × the focus's affinity
  */
 function get_spell_power(spell) {
-    return (character.getFullStats().magic / 10) * get_focus_power() * get_school_multiplier(spell.school) * get_focus_affinity_multiplier(spell.school);
+    return (character.getFullStats().magic / 10) * get_focus_power() * get_school_multiplier(spell.school) * get_focus_affinity_multiplier(spell.school)
+           * get_school_place_bonus(spell.school).power; //broken time (W14)
 }
 
 /**
@@ -242,7 +255,7 @@ function get_active_brand(active_effects = {}) {
  * @returns {Number} mana a branded blow takes, after mana efficiency
  */
 function get_brand_mana_cost(spell) {
-    return Math.round(10 * spell.brand.mana_per_hit / (character.getFullStats().mana_efficiency || 1)) / 10;
+    return Math.round(10 * spell.brand.mana_per_hit * get_school_place_bonus(spell.school).mana_cost / (character.getFullStats().mana_efficiency || 1)) / 10;
 }
 
 /**
@@ -286,7 +299,7 @@ function get_spell_combat_effect_actions(spell, effect) {
  * @returns {Number} mana the spell costs, after mana efficiency; for a spell that drains the mana, the least it needs
  */
 function get_spell_mana_cost(spell) {
-    return Math.round(10 * spell.mana_cost / (character.getFullStats().mana_efficiency || 1)) / 10;
+    return Math.round(10 * spell.mana_cost * get_school_place_bonus(spell.school).mana_cost / (character.getFullStats().mana_efficiency || 1)) / 10;
 }
 
 /**
@@ -559,7 +572,7 @@ function load_magic_state(data) {
     reset_spell_cooldowns();
 }
 
-export { magic_state, spell_cooldowns, mages_guild_id, set_magic_context_provider, is_awakened, knows_spell, get_magic_stat_bonus,
+export { magic_state, spell_cooldowns, mages_guild_id, set_magic_context_provider, set_school_place_bonus_provider, get_school_place_bonus, is_awakened, knows_spell, get_magic_stat_bonus,
     get_meditation_mana_regen, get_mana_regen_multiplier, get_mana_regeneration, get_focus_power, get_unfocused_spell_power, get_level_magic, get_school_multiplier,
     get_held_focus_weapon, get_focus_affinity_multiplier, get_active_brand, get_brand_mana_cost, get_brand_damage,
     get_spell_duration_multiplier, get_spell_power, get_active_spell_modifiers, get_spell_damage_multiplier, get_spell_damage,

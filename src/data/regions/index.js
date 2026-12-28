@@ -67,9 +67,10 @@ import mirefen from "./mirefen.js";
 import underdeep from "./underdeep.js";
 import cinder_reaches from "./cinder_reaches.js";
 import skyreach from "./skyreach.js";
+import unwound_lands from "./unwound_lands.js";
 
 //in this order: a module's locations can connect to those of the modules before it
-const region_modules = [kingsway, brinemouth, gullhaven, saltmarsh, stillpeak, duneveil, scattered_isles, frostmarch, gloamwood, mirefen, underdeep, cinder_reaches, skyreach];
+const region_modules = [kingsway, brinemouth, gullhaven, saltmarsh, stillpeak, duneveil, scattered_isles, frostmarch, gloamwood, mirefen, underdeep, cinder_reaches, skyreach, unwound_lands];
 
 //what a hook put in place of something already in its registry (W9: Frostmarch's longhouse replaced the Swampland tribe's, and its
 //wyrm scale the elder wyrm's): the verifier reports them, as a new id should never take an old one
