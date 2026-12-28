@@ -198,6 +198,27 @@ Bugs found while reading:
   the gate at night, the suspicious trader's stock, a calmer slums, the guild's best contracts (B), the swamp commissions (B),
   the chief's trial, the garden plot (E)).
 
+### Done (R1)
+
+The rewards left for later, with what the earlier phases already gave (the Village garden from 300 in phase E, the tanner's
+commissions in phase B; there is no tailor's board). Two premises of the plan don't exist in the game: the town gate never
+closes at night, and the gang never harasses the hero. Those two rewards were adapted, keeping their idea:
+
+| Region | Respected (300) | Honoured (600) | Hero (1000) |
+|---|---|---|---|
+| Village | the elder's "chronicle" line: the "Village chronicle" (Farming and Herbalism xp ×1.1) | the old craftsman's "notebook" line (once he has taught the hero): "Craftsman's notebook" (Crafting and Forging xp ×1.1); the guard's "trust" line (once met): free training, 2000 Combat xp, 1000 Evasion, 1000 Shield blocking | — |
+| Town | the town council's contracts of ranks E and D on the guild's board (instead of the gate at night) | its contracts of ranks C to A, the best-paid on the board | — |
+| Slums | the suspicious trader's hidden stock: Cloudy and Clear gems of the six types, a Waystone shard | once the gang hideout is cleared: calmer slums (description and noises: the thieves look the other way, instead of the gang leaving the hero alone), and the suspicious man's "stash" line (2S, a Polished ruby and a Polished sapphire) | — |
+| Swamp | — | — | the chief's "trial" line (after "In Times of Need") opens "The chief's trial", a `ChallengeZone` off the Swampland tribe: the "Tribe champion" (rank 17, like the guild's examiner for rank A, not in the bestiary), 10000 xp, the "Champion's torc" (max health and strength ×1.1, unique) and the achievement "Champion of the tribe" (title "the Champion", Poison resistance xp ×1.1); won once per life |
+
+- Each line is a textline with `display_conditions: {reputation}` that locks itself, so nothing new is saved: textlines' availabilities
+  already are. The tier messages say who wants a word with the hero.
+- A `ContractTemplate` takes `client`, a text key shown before its description ("Town council: kill 10 × Direwolf / Direwolf hunter",
+  `get_contract_description()`); the verifier checks its translation. The council's ten templates (`council …` in `data/contracts.js`)
+  have `conditions: {reputation: {Town: 300 | 600}}`, about 1.5 × the money and a bit more guild xp than the guild's own of the same rank,
+  and twice their reputation.
+- The hidden stock is a `TradeItemGroup` of `inventory_templates["Slums"]` with `start_conditions` (`item_conditions.slums_respected`).
+
 ## 3. The temple altar
 
 ### What exists

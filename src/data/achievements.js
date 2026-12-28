@@ -417,6 +417,17 @@ const achievements = {};
     });
 
     //zone guardians (class C to S, see their ChallengeZones in data/locations.js)
+    //docs/gameplay.md, 2 (Done, R1): the chief's trial
+    achievements["Champion of the tribe"] = new Achievement({
+        name: "achievement champion of the tribe name",
+        description: "achievement champion of the tribe desc",
+        title: "achievement champion of the tribe title",
+        bonuses: {
+            xp_multipliers: {
+                "Poison resistance": 1.1,
+            }
+        }
+    });
     achievements["Horned elder"] = new Achievement({
         name: "achievement horned elder name",
         description: "achievement horned elder desc",

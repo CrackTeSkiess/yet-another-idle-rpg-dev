@@ -29,11 +29,11 @@ const reputation_tiers = {
             rewards: {items: [{item: "Healing balm", count: 5}]},
         },
         {
-            message: "The villagers have started to count on you. The old craftsman sends you a few of his best balms, \"for the road\", and the elder lends you a plot of land in the village to grow what you like",
+            message: "The villagers have started to count on you. The old craftsman sends you a few of his best balms, \"for the road\", and the elder lends you a plot of land in the village to grow what you like. He also has a book he would like to show you",
             rewards: {items: [{item: "Thick healing balm", count: 3}]},
         },
         {
-            message: "Children in the village play at being you",
+            message: "Children in the village play at being you. The old craftsman and the guard would both like a word with you",
             rewards: {achievements: ["Pride of the village"]},
         },
         {
@@ -47,11 +47,11 @@ const reputation_tiers = {
             property_discount: 0.05,
         },
         {
-            message: "Your deeds are known in the town, and property sellers offer you better prices",
+            message: "Your deeds are known in the town, and property sellers offer you better prices. The town council has started to post work for you on the adventurers' guild board",
             property_discount: 0.1,
         },
         {
-            message: "The town council counts you among the people who matter",
+            message: "The town council counts you among the people who matter, and gives its best-paid work to you",
             property_discount: 0.15,
         },
         {
@@ -65,11 +65,11 @@ const reputation_tiers = {
             property_discount: 0.1,
         },
         {
-            message: "In the slums, you're one of their own now",
+            message: "In the slums, you're one of their own now. The suspicious man has started to show you what he keeps under the counter",
             property_discount: 0.2,
         },
         {
-            message: "The slums owe you more than they could ever pay back",
+            message: "The slums owe you more than they could ever pay back. Even the thieves look the other way now, and the suspicious man would like a word with you",
             property_discount: 0.25,
         },
         {
@@ -92,7 +92,7 @@ const reputation_tiers = {
             rewards: {locations: [{location: "Sunken grove"}]},
         },
         {
-            message: "The tribe would follow you into the deepest swamp",
+            message: "The tribe would follow you into the deepest swamp. The chief wants to see you: there is an old trial no outsider ever took",
         },
     ],
 };

@@ -2477,6 +2477,10 @@ function Verify_Game_Objects() {
             console.error(`${where} is on a non-existent board "${template.board}"`);
             has_issue = true;
         }
+        if(template.client && !translations[language][template.client]) {
+            console.error(`${where} has a client "${template.client}" without a translation`);
+            has_issue = true;
+        }
         if(!contract_kinds.includes(template.kind)) {
             console.error(`${where} has an unknown kind "${template.kind}" (should be one of ${contract_kinds.join(", ")})`);
             has_issue = true;

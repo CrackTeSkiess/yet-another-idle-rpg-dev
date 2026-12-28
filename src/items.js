@@ -1692,6 +1692,28 @@ book_stats["Gardener's calendar"] = new BookData({
     },
 });
 
+//docs/gameplay.md, 2 (Done, R1): given by the village elder (Village reputation 300) and the old craftsman (600)
+book_stats["Village chronicle"] = new BookData({
+    required_time: 600,
+    literacy_xp_rate: 3,
+    bonuses: {
+        xp_multipliers: {
+            Farming: 1.1,
+            Herbalism: 1.1,
+        },
+    },
+});
+book_stats["Craftsman's notebook"] = new BookData({
+    required_time: 600,
+    literacy_xp_rate: 3,
+    bonuses: {
+        xp_multipliers: {
+            Crafting: 1.1,
+            Forging: 1.1,
+        },
+    },
+});
+
 book_stats["Lives of the saints"] = new BookData({
     required_time: 300,
     literacy_xp_rate: 3,
@@ -1935,6 +1957,18 @@ book_stats["Bestiary of the far wilds"] = new BookData({
         description: "A calendar of sowing and harvest, with notes on the rarer flowers that only open under the full moon or never wither",
         value: 300,
         additional_description: "Crops grow 10% faster, and the village market sells moonpetal and everbloom seeds",
+    });
+    item_templates["Village chronicle"] = new Book({
+        name: "Village chronicle",
+        description: "A thick, worn book of births, harvests, floods and hard winters, kept by the village's elders for generations. The last pages are about you",
+        value: 600,
+        additional_description: "Farming and Herbalism xp are 10% higher",
+    });
+    item_templates["Craftsman's notebook"] = new Book({
+        name: "Craftsman's notebook",
+        description: "Grease-stained pages of measurements, mistakes and tricks, in a cramped hand, with some truly terrible drawings",
+        value: 800,
+        additional_description: "Crafting and Forging xp are 10% higher",
     });
     item_templates["Lives of the saints"] = new Book({
         name: "Lives of the saints",
@@ -4059,6 +4093,22 @@ function add_gear() {
                 },
                 dexterity: {
                     multiplier: 1.08,
+                },
+            }
+        });
+
+        //docs/gameplay.md, 2 (Done, R1): the prize of the chief's trial (Swamp reputation 1000)
+        item_templates["Champion's torc"] = new Artifact({
+            name: "Champion's torc",
+            description: "A torc of twisted bronze and alligator teeth, worn by the tribe's champions. The tribe gave it to you, an outsider, in front of everyone",
+            value: 3000,
+            tags: {unique: true, unsellable: true},
+            stats: {
+                max_health: {
+                    multiplier: 1.1,
+                },
+                strength: {
+                    multiplier: 1.1,
                 },
             }
         });

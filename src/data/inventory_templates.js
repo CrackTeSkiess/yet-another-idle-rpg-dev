@@ -28,6 +28,9 @@ const item_conditions = { //key: conditions, for easier assignment
     registered_adventurer: {
         flags: ["is_registered_adventurer"],
     },
+    slums_respected: { //docs/gameplay.md, 2 (Done, R1): the Slums reputation tier "Respected"
+        reputation: {Slums: 300},
+    },
     rank_1_adventurer: {
         guild_ranks: {
             "Adventurer": 1,
@@ -497,7 +500,26 @@ inventory_templates["Slums"] = [
             new TradeItem({item_name: "Iron chopping axe", count: [1], chance: 1}),
             new TradeItem({item_name: "Iron shovel", count: [1], chance: 1}),
         ]
-    })
+    }),
+    new TradeItemGroup({
+        //what he keeps under the counter, for someone the slums trust: stones that fell off a noble's carriage, and a waystone's chip
+        start_conditions: item_conditions.slums_respected,
+        items: [
+            new TradeItem({item_name: "Cloudy ruby", count: [1], chance: 0.4}),
+            new TradeItem({item_name: "Cloudy emerald", count: [1], chance: 0.4}),
+            new TradeItem({item_name: "Cloudy topaz", count: [1], chance: 0.4}),
+            new TradeItem({item_name: "Cloudy sapphire", count: [1], chance: 0.4}),
+            new TradeItem({item_name: "Cloudy diamond", count: [1], chance: 0.4}),
+            new TradeItem({item_name: "Cloudy amethyst", count: [1], chance: 0.4}),
+            new TradeItem({item_name: "Clear ruby", count: [1], chance: 0.25}),
+            new TradeItem({item_name: "Clear emerald", count: [1], chance: 0.25}),
+            new TradeItem({item_name: "Clear topaz", count: [1], chance: 0.25}),
+            new TradeItem({item_name: "Clear sapphire", count: [1], chance: 0.25}),
+            new TradeItem({item_name: "Clear diamond", count: [1], chance: 0.25}),
+            new TradeItem({item_name: "Clear amethyst", count: [1], chance: 0.25}),
+            new TradeItem({item_name: "Waystone shard", count: [1, 2], chance: 0.5}),
+        ]
+    }),
 ]
 
 inventory_templates["Swamp"] = 

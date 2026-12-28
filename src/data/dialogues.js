@@ -456,6 +456,18 @@ const dialogues = {};
                     regression: {memories: {all: ["The elder's first flock"]}},
                 },
             }),
+            "chronicle": new Textline({
+                //docs/gameplay.md, 2 (Done, R1): a reward of the Village reputation tier "Respected"
+                name: "elder chronicle",
+                text: "elder chronicle answ",
+                locks_lines: ["chronicle"],
+                display_conditions: {
+                    reputation: {Village: 300},
+                },
+                rewards: {
+                    items: ["Village chronicle"],
+                },
+            }),
             "well": new Textline({
                 //opened by exploring the village (the discovery "Marks on the old well", docs/world.md W2): what the marks mean
                 name: "elder well",
@@ -563,6 +575,19 @@ const dialogues = {};
                     flags: ["is_gathering_unlocked", "is_crafting_unlocked"],
                 },
                 locks_lines: ["hello", "learn", "leave", "lessons"],
+            }),
+            "notebook": new Textline({
+                //docs/gameplay.md, 2 (Done, R1): a reward of the Village reputation tier "Honoured", for a hero he has taught
+                name: "craftsman notebook",
+                text: "craftsman notebook answ",
+                locks_lines: ["notebook"],
+                display_conditions: {
+                    reputation: {Village: 600},
+                    flags: ["is_crafting_unlocked"],
+                },
+                rewards: {
+                    items: ["Craftsman's notebook"],
+                },
             }),
             "learn": new Textline({
                 name: "craftsman learn",
@@ -749,6 +774,23 @@ const dialogues = {};
                         Combat: 100,
                     }
                 }
+            }),
+            "trust": new Textline({
+                //docs/gameplay.md, 2 (Done, R1): a reward of the Village reputation tier "Honoured": she trains the hero herself, for free
+                name: "guard trust",
+                text: "guard trust answ",
+                locks_lines: ["trust"],
+                display_conditions: {
+                    reputation: {Village: 600},
+                    flags: ["is_guard_met"],
+                },
+                rewards: {
+                    skill_xp: {
+                        Combat: 2000,
+                        Evasion: 1000,
+                        "Shield blocking": 1000,
+                    },
+                },
             }),
             "teach more": new Textline({
                 name: "guard teach more",
@@ -1185,6 +1227,20 @@ const dialogues = {};
                         textlines: {"gate guard": ["enter"]}, //for saves from before
                     },
                 }
+            }),
+            "stash": new Textline({
+                //docs/gameplay.md, 2 (Done, R1): a reward of the Slums reputation tier "Honoured", once the gang is gone
+                name: "sus stash",
+                text: "sus stash answ",
+                locks_lines: ["stash"],
+                display_conditions: {
+                    reputation: {Slums: 600},
+                    location_clears: {"Gang hideout": {at_least: 1}},
+                },
+                rewards: {
+                    money: 20000,
+                    items: ["Polished ruby", "Polished sapphire"],
+                },
             }),
             "tricks": new Textline({ 
                 name: "sus tricks",
@@ -2074,6 +2130,19 @@ const dialogues = {};
                     },
                 },
                 locks_lines: ["swampchief accept"],
+            }),
+            "swampchief trial": new Textline({
+                //docs/gameplay.md, 2 (Done, R1): a reward of the Swamp reputation tier "Hero"
+                name: "swampchief trial",
+                text: "swampchief trial answ",
+                locks_lines: ["swampchief trial"],
+                display_conditions: {
+                    reputation: {Swamp: 1000},
+                    quests_completed: ["In Times of Need"],
+                },
+                rewards: {
+                    locations: [{location: "The chief's trial"}],
+                },
             }),
             "swampchief generic": new Textline({
                 name: "swampchief generic",

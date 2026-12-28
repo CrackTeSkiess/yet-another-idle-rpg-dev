@@ -123,6 +123,10 @@ const dialogues = {
     "elder well answ": "*[The old man smiles]* You have sharp eyes. Those marks are older than me, older than my grandfather. They say the village was built over "
                      +"a vault, back when this land belonged to someone else, and the well was its door. Nobody has gone down there in my lifetime, mind you: the water is cold and deep, "
                      +"and the stories say the cave in the hills is one end of the same old tunnels. Leave it be, if you value your life.",
+    "elder chronicle": "You said you had a book to show me?",
+    "elder chronicle answ": "Ah, yes. *[He takes a thick, worn book from the shelf, and blows the dust off it]* The village chronicle. Every elder before me wrote in it: "
+        +"the good harvests, the floods, the winters that took too many of us. I wrote a few pages about you, I hope you don't mind. "
+        +"Take it, read it. The old ones knew a lot about the land that we've since forgotten, and I'd rather it was read by someone who cares for this place.",
     "elder amulet remember": "Tell me about the first flock you tended. There was a ram, wasn't there?",
     "elder amulet remember answ": "*[The old man goes still]* ...Nobody alive should know about that ram. I was barely more than a boy. *[He looks at you for a long moment, "
                                  +"then takes an amulet of worn horn from around his neck]* I don't know how you know, and I don't think I want to. But it seems you were meant to have this. Keep it, and be strong.",
@@ -136,6 +140,9 @@ const dialogues = {
     "craftsman hello answ": "Ahh, good to see you, traveler. I just thought of a little something that could be of help for someone like you. See, young people these days "+
             "don't care about the good old art of crafting and prefer to buy everything from the store, but I have a feeling that you just might be different. "+
             "Would you like a quick lesson?",
+    "craftsman notebook": "Did you want to see me?",
+    "craftsman notebook answ": "Hmph. I did. *[He pushes a grease-stained notebook across the table]* Forty years of measurements, mistakes and tricks. "
+        +"My hands shake too much to use most of it now, and nobody else in this village ever had the patience. You did. Don't let it gather dust, and don't laugh at the drawings.",
     "craftsman lessons": "No need for the lesson, I already know the basics. Tools, materials and a lot of patience, right?",
     "craftsman lessons answ": "...Right you are. Did someone already tell you about my little lessons? Well, it saves an old man's breath. "
             +"You do sound like you've done this before. Here, take these, they'll be more useful in your hands than gathering dust in mine.",
@@ -213,6 +220,9 @@ const dialogues = {
     "guard try": "[Try to pat her head]",
     "guard try answ": '[Nuh uh. She pats your head instead~~~]',
     "guard try answ too short": "[You're too short to reach, though she seems to find your attempts cute. She pats your head instead~~~]",
+    "guard trust": "Someone said you were looking for me?",
+    "guard trust answ": "I did. You know, I told you I was a terrible teacher. I still am. But the whole village trusts you now, and so do I, so I'm going to teach you properly, "
+        +"the way I was taught. No charge, before you ask. *[She trains you until the sun goes down, and you can barely lift your arms by the end]* Not bad, cutie. Not bad at all.",
     "guard teach more": "Can you teach me something more?",
     "guard teach more answ": "I'm sorry, but no, that will have to be enough. Trust me, I'm generally a terrible teacher, I know that from experience. It will be better for you to not get any bad habits because of me.",
     
@@ -336,6 +346,9 @@ const dialogues = {
     "sus behave 2 answ": "Y-yes, I didn't do anything bad since the last time, boss!",
     "sus behave 3": "Are you behaving yourself?",
     "sus behave 3 answ": "Of course boss!",
+    "sus stash": "I heard you wanted a word with me?",
+    "sus stash answ": "Boss! Yeah. So, since you took care of those thugs, people around here have been leaving things with me. For you. A coin here, a shiny stone there. "
+        +"They didn't know how else to say thanks. *[He hands you a heavy pouch]* All of it's there, I swear. Well, nearly all of it.",
     "sus tricks": "You said something about defensive tricks? Show me",
     "sus tricks answ": "Sure, boss! So, it's really about focusing on your legs to either jump away faster or to better brace the shield, and... *[He continues explaining for a while]*",
     "sus headpat": "[Pat his head]",
@@ -567,6 +580,9 @@ const dialogues = {
     "swampchief accept answ": "Perhaps if we had allies such as you... I would be humbled if you would become one of our den kin -- that is, consider yourself among my charges. "
         +"I will send word that our artisans are to share their workhuts with you, if you wish to avail yourself to them. "
         +"You are welcome to rest in our longhouse. I would only ask that you be mindful of the young woman resting within.",
+    "swampchief trial": "Your hunters told me you wanted to see me.",
+    "swampchief trial answ": "I did, honored friend. There is an old trial among the tribe: one who would stand above all others faces our champion, in the ring of stones, with the whole tribe watching. "
+        +"No outsider has ever been offered it. *[He smiles]* No outsider has ever done what you have done, either. Win, and you will wear the champion's torc. Lose, and... well, try not to lose.",
 	"swampchief generic": "How are things among the tribe?",
     "swampchief generic answ": "Challenging, honored friend, in these harsh and dangerous times. But maybe we can make it through if we all band together.",
 	//
@@ -1374,6 +1390,9 @@ const achievements = {
     "achievement rank archmagus name": "Archmagus",
     "achievement rank archmagus desc": "Passed the last exam of the Mages' guild, against the construct its founders never dared to wake",
     "achievement rank archmagus title": "the Archmagus",
+    "achievement champion of the tribe name": "Champion of the tribe",
+    "achievement champion of the tribe desc": "Won the chief's trial and became the champion of the swampland tribe",
+    "achievement champion of the tribe title": "the Champion",
     "achievement horned elder name": "Horned elder",
     "achievement horned elder desc": "Defeated the horned elder of the alpine meadow, the guardian of class C",
     "achievement horned elder title": "the Swift",
@@ -1386,6 +1405,7 @@ const achievements = {
     "achievement first weaver name": "The first weaver",
     "achievement first weaver desc": "Defeated the first weaver in the depths of the Hollow of ages, the guardian of class S",
     "achievement first weaver title": "the Timeless",
+    "contract client town council": "Town council",
     "board guild": "The guild's contract board",
     "board mages": "The mages' notice board",
     "board old craftsman": "The old craftsman's commissions",
