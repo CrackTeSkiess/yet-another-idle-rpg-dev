@@ -140,6 +140,9 @@ const config = {
     //tides at Brinemouth (docs/world.md, W5, tides.js): a cycle of high and low water, of which low water is the first share
     tide_cycle_minutes: 745,
     tide_low_share: 0.35,
+    //the Stir in the Underdeep (docs/world.md, W11, stir.js): a cycle of the deep's own, of which the Stir is the first share
+    stir_cycle_minutes: 1200,
+    stir_share: 0.2,
     //heat and sandstorms (docs/world.md, W7, weather.js): a "scorching" place weighs on the hero while its temperature is at least
     //scorching_temperature + the hero's heat tolerance (Heat resistance lightens it, like Breathing thin air); a sandstorm, where the
     //hero is out in it, makes gathering take longer and exploring slower
@@ -160,6 +163,28 @@ const config = {
     gloamwood_strength_of_mind: 10,
     mirefen_swamp_reputation: 1000,
     mirefen_poison_resistance: 25,
+    //the Underdeep (docs/world.md, W11, data/regions/underdeep.js): the second gate of the Mysterious depths takes a full bar of mana from a
+    //hero with this Spellcasting and Strength of mind (sure with 15 levels more of each); the ferry across the underground sea takes a fare
+    underdeep_gate_spellcasting: 15,
+    underdeep_gate_strength_of_mind: 10,
+    underdeep_ferry_fare: 600,
+    //the Cinder reaches (docs/world.md, W12): the road from Starfall crater is two days of ash and heat, for a hero with this Heat resistance,
+    //or whose soul has grown to this class
+    cinder_road_heat_resistance: 20,
+    cinder_road_soul_class: "A",
+    //Skyreach (docs/world.md, W13, data/regions/skyreach.js): the Wind stair takes this Climbing (or this Equilibrium); a gale may throw a hero
+    //whose footing doesn't hold off a place with a gale_throw (check_gale_throw() in main.js): the first roll this long after they arrive or
+    //the gale rises, then one every interval, at the place's chance lowered by Equilibrium (none at its highest level); they lose this share
+    //of their health (never the last of it), and their balance learns from it
+    wind_stair_climbing: 40,
+    wind_stair_equilibrium: 40,
+    gale_throw_grace_minutes: 20,
+    gale_throw_interval: 60,
+    gale_throw_health_share: 0.2,
+    gale_throw_equilibrium_xp: 400,
+    //the Unwound lands (docs/world.md, W14, data/regions/unwound_lands.js): the frayed road out of the Hollow of ages is for a hero who
+    //unravelled the first weaver's web (the memory "The first weaver"), or whose soul has grown to this class
+    unwound_road_soul_class: "A",
     //the Undercroft (docs/world.md, W4, data/dungeon.js)
     dungeon_floor_fights: 15, //fights that clear a floor (a guardian's floor: the guardian alone)
     dungeon_group_size: [1, 3], //enemies in a fight, from the floor's pool

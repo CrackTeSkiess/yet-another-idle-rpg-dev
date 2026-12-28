@@ -19,15 +19,17 @@
     interactables: [{id, name, dialogue}] (data/interactables.js; dialogue is an id)
     memories({memories, Memory}) (data/memories.js)
     achievements({achievements, Achievement}) (data/achievements.js)
-    items({item_templates, OtherItem, Material, UsableItem, Artifact, Amulet, Cape}) (items.js), before the gear is built
+    items({item_templates, OtherItem, Material, UsableItem, Artifact, Amulet, Cape, Book, BookData, book_stats}) (items.js), before the gear is
+        built; a book (W11) is a Book item and its BookData in book_stats, under the same name
     effects({effect_templates, ActiveEffect}) (active_effects.js)
     dialogues({dialogues, DialogueComponent, Textline, DialogueAction, config}) (data/dialogues.js)
     inventory_templates({inventory_templates, TradeItem, TradeItemGroup}) (data/inventory_templates.js)
     traders({traders, TraderComponent}) (data/traders.js)
     npcs: [{id, name, dialogue, trader}] (data/npcs.js; dialogue and trader are ids)
     locations({locations, SafeLocation, CombatZone, ChallengeZone, LocationHousing, LocationProperty, LocationCrafting,
-        LocationActivity, LocationGatheringActivity, GameAction, config, get_tide_text}) (data/locations.js), after the places of the
-        first world, which it can connect to, and after the modules listed before it; get_tide_text() describes the tide now (tides.js);
+        LocationActivity, LocationGatheringActivity, GameAction, config, get_tide_text, get_stir_text}) (data/locations.js), after the places
+        of the first world, which it can connect to, and after the modules listed before it; get_tide_text() describes the tide now (tides.js),
+        get_stir_text() the Stir (stir.js, W11);
         a connection can take alternative_conditions (W6): other conditions, any of which opens it too
     world_events({world_events, WorldEvent}) (data/world_events.js)
     exploration({add_site}) (data/exploration.js)
@@ -38,11 +40,18 @@
         the others
     spells({spells, Spell, cast_conditions}) (data/spells.js, W8): spells taught in the region, before their ids are set
     region.climate (W7): the region's own weather (data/regions.js, weather.js): its temperature, how much the seasons and the hours move
-        it, no rain, sandstorms; a place can have a climate of its own (W8: always_rains, Thunderhead isle's storm), which its zones share
+        it, no rain, sandstorms; a place can have a climate of its own (W8: always_rains, Thunderhead isle's storm), which its zones share;
+        W12: ashfalls ({cycle, days, hours}, like sandstorms) and ash_events (world events, the eruptions: ash falls all day while they last)
     W9: a place's or a way's conditions can read the time (hours, season: a season or a list of them), and are looked at again every
         in-game hour (check_time_gates() in main.js); a way's stats conditions (cold tolerance) are looked at every tick
     W10: a textline can take a price ({health_share, mana, souls_share}: a bargain, paid when it's picked, refused if the hero can't pay);
         a place's or a way's conditions can read the moon (moon_phase), looked at every in-game hour like the time
+    W11: region.timeless: no day or night in its places, whose conditions can't read the time (the verifier checks it), but can read the
+        Stir (stir: "stirring" | "still", looked at as it turns); a GameAction can take a price too, with mana_share (a share of the max mana,
+        1: the whole bar), taken on each attempt whose conditions are met; the condition magic: {full_mana: true}
+    W13: region.climate.gales ({cycle, share}: a gale for the first share of every cycle of minutes) and gale_events (world events: the
+        tempest, a gale without a pause); a gale place (location type "gale") can take a gale_throw ({to: [safe places], chance, text}, set
+        on the place after it's built), the places a gale may throw the hero onto (check_gale_throw() in main.js)
 */
 
 import kingsway from "./kingsway.js";
@@ -55,9 +64,13 @@ import scattered_isles from "./scattered_isles.js";
 import frostmarch from "./frostmarch.js";
 import gloamwood from "./gloamwood.js";
 import mirefen from "./mirefen.js";
+import underdeep from "./underdeep.js";
+import cinder_reaches from "./cinder_reaches.js";
+import skyreach from "./skyreach.js";
+import unwound_lands from "./unwound_lands.js";
 
 //in this order: a module's locations can connect to those of the modules before it
-const region_modules = [kingsway, brinemouth, gullhaven, saltmarsh, stillpeak, duneveil, scattered_isles, frostmarch, gloamwood, mirefen];
+const region_modules = [kingsway, brinemouth, gullhaven, saltmarsh, stillpeak, duneveil, scattered_isles, frostmarch, gloamwood, mirefen, underdeep, cinder_reaches, skyreach, unwound_lands];
 
 //what a hook put in place of something already in its registry (W9: Frostmarch's longhouse replaced the Swampland tribe's, and its
 //wyrm scale the elder wyrm's): the verifier reports them, as a new id should never take an old one

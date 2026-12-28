@@ -81,7 +81,7 @@ function get_temperature_components(time) {
  * @description the climate of a place (docs/world.md, W7): its own (a location's climate, which its zones share, W8: Thunderhead isle's
  *              storm), else its region's (data/regions.js, Region's climate), else none (the first world's)
  * @param {Object} location 
- * @returns {Object|null} {temperature, season_scale, day_scale, dry, always_rains, rain_events, sandstorms}
+ * @returns {Object|null} {temperature, season_scale, day_scale, dry, always_rains, rain_events, sandstorms, ashfalls, ash_events, gales, gale_events}
  */
 function get_climate(location = current_location) {
     if(!location) {
@@ -336,6 +336,158 @@ function get_next_sandstorm() {
 }
 
 /**
+ * @description ashfall (docs/world.md, W12): a climate's ashfalls: {cycle, days, hours: {from, to}} fall on the days whose day_count modulo
+ *              cycle is in days, between those hours, the same in every loop, like sandstorms; and all day long while one of its ash_events
+ *              (world events: the eruptions) is under way (only the event's dates count, like rain_events)
+ * @param {Number} day_count
+ * @param {Object} climate
+ * @returns {Boolean} whether ash falls on that day in that climate, by its cycle
+ */
+function is_ash_day(day_count, climate = get_climate()) {
+    const ash = climate?.ashfalls;
+    if(!ash) {
+        return false;
+    }
+    return ash.days.includes(((day_count % ash.cycle) + ash.cycle) % ash.cycle);
+}
+
+/**
+ * @param {Object} climate
+ * @returns {Boolean} one of the climate's ash_events (an eruption) is under way
+ */
+function is_climate_ash_event(climate) {
+    const now = get_world_minutes(current_game_time);
+    return (climate?.ash_events || []).some(id => {
+        const event = world_events[id];
+        return event && now >= event.getStartMinutes() && now < event.getEndMinutes();
+    });
+}
+
+/**
+ * @param {Object} location
+ * @returns {Boolean} ash falls where the hero is (under a roof or not: the zones' spawns read it, weather.ashfall)
+ */
+function is_ashfall(location = current_location) {
+    const climate = get_climate(location);
+    if(!climate) {
+        return false;
+    }
+    if(is_climate_ash_event(climate)) {
+        return true;
+    }
+    if(!is_ash_day(current_game_time.day_count, climate)) {
+        return false;
+    }
+    const {from, to} = climate.ashfalls.hours;
+    return current_game_time.hour >= from && current_game_time.hour < to;
+}
+
+/**
+ * @returns {Boolean} the hero is in an ashfall place (location type "ashfall") while ash falls on it, and breathes it: an ash ward (the stat
+ *          ash_ward: a veil, a salve) keeps it out of their lungs and eyes (models/location.js, LocationType's is_active)
+ */
+function is_ashfall_now() {
+    if(!current_location?.types?.some(type => type.type === "ashfall")) {
+        return false;
+    }
+    return is_ashfall() && !(character?.getAshWard?.() > 0);
+}
+
+/**
+ * @returns {Object|null} the next ashfall of the climate's cycle where the hero is: {days, from, to} (days: 0 today), within two cycles; null
+ *          without any (the eruptions are world events, shown in the chronicle)
+ */
+function get_next_ashfall() {
+    const climate = get_climate();
+    const ash = climate?.ashfalls;
+    if(!ash) {
+        return null;
+    }
+    for(let days = 0; days < 2 * ash.cycle; days++) {
+        if(!is_ash_day(current_game_time.day_count + days, climate)) {
+            continue;
+        }
+        if(days === 0 && current_game_time.hour >= ash.hours.to) {
+            continue;
+        }
+        return {days, from: ash.hours.from, to: ash.hours.to};
+    }
+    return null;
+}
+
+/**
+ * @description gales (docs/world.md, W13): a climate's gales: {cycle, share} blow for the first share of each cycle of `cycle` minutes,
+ *              counted from the first minute of the calendar, the same in every loop (like the Stir); and without a pause while one of its
+ *              gale_events (world events: the tempest) is under way (only the event's dates count, like rain_events)
+ * @param {Object} climate
+ * @param {Number} [world_minute] minutes since the calendar's start (get_world_minutes())
+ * @returns {Boolean} whether a gale of the climate's table blows at that minute
+ */
+function is_gale_minute(climate, world_minute = get_world_minutes(current_game_time)) {
+    const gales = climate?.gales;
+    if(!gales) {
+        return false;
+    }
+    const minute = ((world_minute % gales.cycle) + gales.cycle) % gales.cycle;
+    return minute < gales.cycle * gales.share;
+}
+
+/**
+ * @param {Object} climate
+ * @returns {Boolean} one of the climate's gale_events (the tempest) is under way
+ */
+function is_climate_gale_event(climate) {
+    const now = get_world_minutes(current_game_time);
+    return (climate?.gale_events || []).some(id => {
+        const event = world_events[id];
+        return event && now >= event.getStartMinutes() && now < event.getEndMinutes();
+    });
+}
+
+/**
+ * @param {Object} location
+ * @returns {Boolean} a gale blows where the hero is (under a roof or not: the zones' spawns read it, weather.gale)
+ */
+function is_gale(location = current_location) {
+    const climate = get_climate(location);
+    if(!climate) {
+        return false;
+    }
+    return is_climate_gale_event(climate) || is_gale_minute(climate);
+}
+
+/**
+ * @returns {Boolean} the hero is in a gale place (location type "gale") while a gale blows on it, without a footing that holds against it
+ *          (the stat gale_footing: a stormfeather cloak, the Windstep spell, a grip-balm) (models/location.js, LocationType's is_active)
+ */
+function is_gale_now() {
+    if(!current_location?.types?.some(type => type.type === "gale")) {
+        return false;
+    }
+    return is_gale() && !(character?.getGaleFooting?.() > 0);
+}
+
+/**
+ * @returns {Object|null} where the hero is, the gale blowing now or the next one of the climate's table: {now, minutes, duration}
+ *          (now: it blows, and minutes is how long it still blows; otherwise minutes until it rises); null without a table (the tempest is
+ *          a world event, shown in the chronicle)
+ */
+function get_next_gale() {
+    const climate = get_climate();
+    const gales = climate?.gales;
+    if(!gales) {
+        return null;
+    }
+    const world_minute = get_world_minutes(current_game_time);
+    const minute = ((world_minute % gales.cycle) + gales.cycle) % gales.cycle;
+    const duration = gales.cycle * gales.share;
+    if(minute < duration) {
+        return {now: true, minutes: Math.ceil(duration - minute), duration};
+    }
+    return {now: false, minutes: Math.ceil(gales.cycle - minute), duration};
+}
+
+/**
  * @returns {Number} the temperature above which a scorching place weighs on the hero (W7): config.scorching_temperature, raised by
  *          the hero's heat tolerance (a sun hat, a veil, water)
  */
@@ -440,4 +592,6 @@ export {
     get_current_temperature_smoothed, is_raining, get_current_light_level, get_current_light_level_for_roofed_location,
     is_rain_day, has_rained_recently, is_hero_in_rain,
     get_climate, is_sandstorm, is_sandstorm_day, is_hero_in_sandstorm, get_next_sandstorm, get_scorching_threshold, is_scorching_now, get_freezing_threshold, is_frozen_now,
+    is_ash_day, is_climate_ash_event, is_ashfall, is_ashfall_now, get_next_ashfall,
+    is_gale_minute, is_climate_gale_event, is_gale, is_gale_now, get_next_gale,
 };

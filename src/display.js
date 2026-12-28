@@ -31,7 +31,8 @@ import { activities } from "./activities.js";
 import { format_time, current_game_time, seasons, night_time } from "./game_time.js";
 import { book_stats, item_templates, Weapon, Armor, Shield, rarity_multipliers, getItemRarity, getItemFromKey, item_log, get_book_effect, is_book_read } from "./items.js";
 import { favourite_locations, location_types, locations, get_properties_for_sale, get_property_price, get_region_locations } from "./data/locations.js";
-import { regions, get_location_region_id } from "./data/regions.js";
+import { regions, get_location_region_id, is_timeless_place, get_place_clock_text } from "./data/regions.js";
+import { get_stir_description } from "./stir.js";
 import { get_reputation_tier } from "./data/reputation_tiers.js";
 import { get_location_type_penalty, is_location_type_active } from "./models/location.js";
 import { is_connection_open, get_connection_toll, is_passage_open } from "./pathfinding.js";
@@ -53,7 +54,8 @@ import { effect_templates } from "./active_effects.js";
 import { player_storage } from "./data/storage.js";
 import { quests } from "./quests.js";
 import { get_current_light_level, get_current_light_level_for_roofed_location, get_current_temperature_smoothed, is_raining, is_rain_day,
-         is_sandstorm, get_next_sandstorm, get_scorching_threshold, is_scorching_now, get_freezing_threshold, get_climate } from "./weather.js";
+         is_sandstorm, get_next_sandstorm, get_scorching_threshold, is_scorching_now, get_freezing_threshold, get_climate,
+         is_ashfall, is_climate_ash_event, get_next_ashfall, is_gale, is_climate_gale_event, get_next_gale } from "./weather.js";
 import { PointyStarParticle, RainParticle, SnowParticle } from "./particles.js";
 import { get_game_version } from "./game_version.js";
 import { playable_races } from "./races.js";
@@ -83,7 +85,7 @@ import { property_upgrades } from "./data/property_upgrades.js";
 import { is_garden_available, get_garden_plots, get_plot_progress, get_plot_time_left, get_plant_obstacle } from "./garden.js";
 import { crops } from "./data/garden.js";
 import { get_market_demand, get_market_rush, is_item_in_market_rush, get_next_market_rushes } from "./data/market_demand.js";
-import { magic_state, is_awakened, knows_spell, get_spell_slots, get_spell_power, get_spell_mana_cost, get_spell_effect_duration, get_mana_regen_multiplier,
+import { magic_state, is_awakened, knows_spell, get_spell_slots, get_spell_power, get_spell_mana_cost, get_school_place_bonus, get_spell_effect_duration, get_mana_regen_multiplier,
     get_meditation_mana_regen, get_focus_power, get_school_multiplier, get_spell_damage, get_active_spell_modifiers, are_spell_requirements_met, get_spell_combat_effect_actions,
     get_brand_damage, get_brand_mana_cost } from "./magic.js";
 import { spells } from "./data/spells.js";
@@ -3574,7 +3576,8 @@ function create_location_choices({location, category, is_combat = false}) {
 
             location_action_div.appendChild(create_location_action_tooltip(location.actions[key]));
     
-            insert_HTML(location_action_div, `<i class="material-icons location_choice_icon">check_box_outline_blank</i> ` + location.actions[key].starting_text);
+            insert_HTML(location_action_div, `<i class="material-icons location_choice_icon">check_box_outline_blank</i> ` + location.actions[key].starting_text
+                                             + get_textline_price_html(location.actions[key].price));
             choice_list.push(location_action_div);
         });
     } else if (category === "fast_travel") {
@@ -3978,6 +3981,10 @@ function update_displayed_combat_location(location, {keep_tab = false} = {}) {
     if(zone_creatures) {
         insert_HTML(location_tooltip, "<br><br>" + zone_creatures);
     }
+    //broken time (docs/world.md, W14)
+    if(current_location.replays_last_fight) {
+        insert_HTML(location_tooltip, "<br><br><i>Time is unwound here: if you leave before the clear, the last fight you won hasn't happened yet, and comes again</i>");
+    }
     location_tooltip.classList.add("location_tooltip");
     
     document.getElementById("location_description_div").innerText = current_location.getDescription();
@@ -3994,8 +4001,8 @@ function update_location_kill_count(location) {
 }
 
 /**
- * @param {Object} [price] a bargain's price (Textline.price, docs/world.md W10): {health_share, mana, souls_share}
- * @returns {String} what it costs, after the textline's name ("" for a textline without one)
+ * @param {Object} [price] a bargain's price (Textline.price, docs/world.md W10; GameAction.price, W11): {health_share, mana, mana_share, souls_share}
+ * @returns {String} what it costs, after the textline's name or the action's text ("" for one without a price)
  */
 function get_textline_price_html(price) {
     if(!price) {
@@ -4008,6 +4015,9 @@ function get_textline_price_html(price) {
     if(price.mana) {
         parts.push(`${price.mana} mana`);
     }
+    if(price.mana_share) {
+        parts.push(price.mana_share >= 1 ? "all your mana" : `${Math.round(100*price.mana_share)}% of your mana`);
+    }
     if(price.souls_share) {
         parts.push(`${Math.round(100*price.souls_share)}% of this life's souls`);
     }
@@ -4019,7 +4029,8 @@ function create_location_types_display(current_location){
         const type_div = document.createElement("div");
 
         //a type that weighs only at times (W7: scorching, while it's hot; W8: submerged, without water breathing; W9: frozen, while the cold
-        //reaches the hero; W10: bewildering, without fey sight) is greyed out when it doesn't
+        //reaches the hero; W10: bewildering, without fey sight; W12: ashfall, while ash falls on a hero without an ash ward; W13: gale, while a gale
+        //blows on a hero whose footing doesn't hold) is greyed out when it doesn't
         const is_active = is_location_type_active(current_location.types[i].type);
         insert_HTML(type_div, current_location.types[i].type + (current_location.types[i].stage>1?` ${"I".repeat(current_location.types[i].stage)}`:""));
         type_div.classList.add("location_type_div");
@@ -4035,8 +4046,17 @@ function create_location_types_display(current_location){
                 submerged: ": you can breathe under water",
                 bewildering: ": you see through the glamours (fey sight)",
                 frozen: `: you're warm enough (it weighs at or below ${Math.round(10*get_freezing_threshold())/10}°C)`,
+                ashfall: is_ashfall() ? ": your ash ward keeps the ash out of your lungs and eyes" : ": no ash is falling now",
+                gale: is_gale() ? ": your footing holds against the gale" : ": no gale is blowing now",
             }[current_location.types[i].type] || "";
             type_tooltip_html_content += `<br><i>It doesn't weigh on you now${why}</i>`;
+        }
+        //a gale place that throws (W13, check_gale_throw() in main.js): the chance of each roll, lowered by Equilibrium
+        if(current_location.types[i].type === "gale" && current_location.gale_throw) {
+            const equilibrium = skills["Equilibrium"];
+            const share = equilibrium ? Math.min(1, equilibrium.getCurrentLvl() / equilibrium.max_level) : 0;
+            const chance = Math.round(1000 * current_location.gale_throw.chance * (1 - share)) / 10;
+            type_tooltip_html_content += `<br><i>While it weighs on you, a gale may throw you off this place: a ${chance}% chance each hour (less with Equilibrium)</i>`;
         }
         type_tooltip.classList.add("location_type_tooltip");
 
@@ -5143,6 +5163,12 @@ function update_displayed_spells() {
     const schools = [...new Set(known.map(spell => spell.school))];
     schools.forEach(school => {
         html += `<div class="magic_section_header">${skills[school].names[0]} (×${Math.round(100*get_school_multiplier(school))/100})</div>`;
+        //broken time (W14): the school's spells cast here
+        const place_bonus = get_school_place_bonus(school);
+        if(place_bonus.mana_cost !== 1 || place_bonus.power !== 1 || place_bonus.duration !== 1) {
+            html += `<div class="magic_info">Here, time is unwound: ${school} spells cost ×${place_bonus.mana_cost} mana, with ×${place_bonus.power} power`
+                  + ` and effects that last ×${place_bonus.duration}</div>`;
+        }
         known.filter(spell => spell.school === school).forEach(spell => {
             const kinds = [spell.combat ? "combat" : null, spell.utility ? "utility" : null].filter(x => x).join(", ");
             const condition = typeof spell_cast_condition_texts[spell.cast_condition] === "function" ? spell_cast_condition_texts[spell.cast_condition]() : spell_cast_condition_texts[spell.cast_condition];
@@ -5513,7 +5539,11 @@ function update_displayed_effect_durations() {
 }
 
 function update_displayed_time() {
-    let time_of_the_day = current_game_time.getTimeOfDaySimple();
+    //no day or night under the earth (W11): the deep's own rhythm, the Stir, in place of the time of day; where the hours stopped (W14), its
+    //region's clock text
+    const clock_text = get_place_clock_text(current_location);
+    let time_of_the_day = clock_text ? translate(clock_text)
+                        : is_timeless_place(current_location) ? get_stir_description(current_game_time) : current_game_time.getTimeOfDaySimple();
 
     //color coding like it used to be done with icon?
 
@@ -5547,7 +5577,13 @@ function update_displayed_temperature() {
     if(current_location.is_under_roof) {
         html_content = displayed_temperature + temperature_unit;
     } else {
-        if(is_sandstorm()) {
+        if(is_gale()) {
+            //a gale blowing (W13, the climate of the region, and its tempests)
+            html_content = `<span class="material-icons icon">storm</span><span class="${temperature_class}">` + displayed_temperature + temperature_unit+"</span>";
+        } else if(is_ashfall()) {
+            //ash falling (W12, the climate of the region, and its eruptions)
+            html_content = `<span class="material-icons icon">volcano</span><span class="${temperature_class}">` + displayed_temperature + temperature_unit+"</span>";
+        } else if(is_sandstorm()) {
             //a sandstorm (W7, the climate of the region)
             html_content = `<span class="material-icons icon">air</span><span class="${temperature_class}">` + displayed_temperature + temperature_unit+"</span>";
         } else if(is_raining()) {
@@ -5594,6 +5630,31 @@ function create_temperature_tooltip() {
             const when = storm.days === 0 ? (is_sandstorm() ? "<strong>blowing now</strong>, until " + storm.to + ":00" : `today, ${storm.from}:00 to ${storm.to}:00`)
                                            : `${storm.days === 1 ? "tomorrow" : `in ${storm.days} days`}, ${storm.from}:00 to ${storm.to}:00`;
             html_content += `Sandstorm: ${when}<br><br>`;
+        }
+    }
+    //ashfall (W12): the climate's ash days, and all day long during an eruption
+    if(climate?.ashfalls || climate?.ash_events) {
+        if(is_climate_ash_event(climate)) {
+            html_content += `Ashfall: <strong>falling all day</strong>, the mountain is erupting<br><br>`;
+        } else {
+            const ash = get_next_ashfall();
+            if(ash) {
+                const when = ash.days === 0 ? (is_ashfall() ? "<strong>falling now</strong>, until " + ash.to + ":00" : `today, ${ash.from}:00 to ${ash.to}:00`)
+                                             : `${ash.days === 1 ? "tomorrow" : `in ${ash.days} days`}, ${ash.from}:00 to ${ash.to}:00`;
+                html_content += `Ashfall: ${when}<br><br>`;
+            }
+        }
+    }
+    //gales (W13): the climate's table, and without a pause during a tempest
+    if(climate?.gales || climate?.gale_events) {
+        if(is_climate_gale_event(climate)) {
+            html_content += `Gale: <strong>blowing without a pause</strong>, a tempest is on the isles<br><br>`;
+        } else {
+            const gale = get_next_gale();
+            if(gale) {
+                const when = gale.now ? `<strong>blowing now</strong>, for ${format_reading_time(gale.minutes)} more` : `rises in ${format_reading_time(gale.minutes)}, for ${format_reading_time(gale.duration)}`;
+                html_content += `Gale: ${when}<br><br>`;
+            }
         }
     }
     const to_scale = value => Math.round(10*(game_options.use_uncivilised_temperature_scale ? celsius_to_fahrenheit(value) : value))/10;
@@ -5819,7 +5880,7 @@ function update_displayed_dialogue({npc_id, interactable_id, textlines, origin})
         Object.keys(dialogue.actions).forEach(key => { //add buttons for actions
             if(dialogue.actions[key].canBeDisplayed(get_context())) { 
                 const dialogue_action_div = document.createElement("div");
-                insert_HTML(dialogue_action_div, `${translate(dialogue.actions[key].starting_text)}`);
+                insert_HTML(dialogue_action_div, `${translate(dialogue.actions[key].starting_text)}` + get_textline_price_html(dialogue.actions[key].price));
                 dialogue_action_div.classList.add("dialogue_textline");
                 dialogue_action_div.setAttribute("data-location_action", key);
                 dialogue_action_div.setAttribute("onclick", `start_game_action(this.getAttribute('data-location_action'), event)`);
@@ -6976,6 +7037,16 @@ function describe_spawn_conditions(spawn) {
         if(conditions.weather.rained_recently === true) {
             parts.push("after rain");
         }
+        if(conditions.weather.ashfall === true) {
+            parts.push("in ashfall");
+        } else if(conditions.weather.ashfall === false) {
+            parts.push("when no ash falls");
+        }
+        if(conditions.weather.gale === true) {
+            parts.push("in gales");
+        } else if(conditions.weather.gale === false) {
+            parts.push("when the wind drops");
+        }
         if(conditions.weather.sandstorm === true) {
             parts.push("in sandstorms");
         } else if(conditions.weather.sandstorm === false) {
@@ -6987,6 +7058,11 @@ function describe_spawn_conditions(spawn) {
         if(typeof conditions.weather.temperature?.max === "number") {
             parts.push(`below ${conditions.weather.temperature.max}°C`);
         }
+    }
+    if(conditions.stir === "stirring") {
+        parts.push("when the deep stirs");
+    } else if(conditions.stir === "still") {
+        parts.push("when the deep is still");
     }
     if(conditions.world_events?.active) {
         parts.push(`during the ${[conditions.world_events.active].flat().map(event_id => translate(world_events[event_id]?.name || event_id).toLowerCase()).join(" or ")}`);
@@ -8613,6 +8689,20 @@ function get_limbo_nemesis_text() {
     return ` Your nemesis, the ${nemesis.enemy} that killed you in life ${nemesis.life}, still waits for your vengeance (about ${souls} souls).`;
 }
 
+/**
+ * @returns {String} the limbo's introduction: its usual words, or those of the last remembered memory that has a limbo_intro (W14)
+ */
+function get_limbo_intro_text() {
+    const remembered = Object.entries(regression_state.memories || {})
+        .filter(([memory_id]) => memories[memory_id]?.limbo_intro)
+        .sort((a, b) => a[1] - b[1]);
+    if(remembered.length) {
+        return translate(memories[remembered[remembered.length - 1][0]].limbo_intro);
+    }
+    return "Between two heartbeats, in a place without time, the souls you gathered drift around the hourglass. "
+           +"Some of them could be bound to you for good, before the sand settles and you wake up again.";
+}
+
 function update_limbo_screen() {
     let limbo_screen = document.getElementById("limbo_screen");
     if(!limbo_screen) {
@@ -8634,8 +8724,7 @@ function update_limbo_screen() {
     const lingering = regression_state.lingering_souls;
     const faded = regression_state.faded_souls;
     intro.textContent = (regression_state.last_end === "death" ? "You died. Before your body even hit the ground, the hourglass caught your soul and turned on its own. " : "")
-                       +"Between two heartbeats, in a place without time, the souls you gathered drift around the hourglass. "
-                       +"Some of them could be bound to you for good, before the sand settles and you wake up again."
+                       +get_limbo_intro_text()
                        +(lingering ? ` ${format_number(lingering.amount)} souls slipped through the crack as you fell, and linger in ${locations[lingering.location_id]?.name || lingering.location_id}. `
                                      +"Reach that place in your next life to take them back, or they will fade." : "")
                        +(faded ? ` The ${format_number(faded.amount)} souls you left in ${locations[faded.location_id]?.name || faded.location_id} have faded.` : "")

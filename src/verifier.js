@@ -7,7 +7,7 @@ import { enemy_traits } from "./enemy_traits.js";
 import { damage_kinds, weakness_levels, family_weaknesses, has_own_weaknesses } from "./enemy_weaknesses.js";
 import { item_templates, book_stats, book_effect_kinds, Weapon } from "./items.js";
 import { locations, get_region_locations, location_types } from "./data/locations.js";
-import { regions, get_location_region_id } from "./data/regions.js";
+import { regions, get_location_region_id, is_timeless_place } from "./data/regions.js";
 import { skills, skill_categories, weapon_type_to_skill, skill_stat_multipliers } from "./data/skills.js";
 import { quests } from "./quests.js";
 import { market_region_mapping } from "./market_saturation.js";
@@ -50,6 +50,7 @@ import { waystones } from "./data/waystones.js";
 import { strata, dungeon_floor_count, floors_per_stratum, dungeon_relics, dungeon_record_achievements } from "./data/dungeon.js";
 import { get_floor_rank, get_floor_pool } from "./dungeon.js";
 import { tide_states } from "./tides.js";
+import { stir_states } from "./stir.js";
 import { origins } from "./data/origins.js";
 import { region_overwrites } from "./data/regions/index.js";
 
@@ -57,7 +58,7 @@ const trc = 1000000; //time rounding precision
 
 const valid_moon_phases = ["Full", "Waning", "New", "Waxing"];
 //conditions a spawn of a combat zone can have (docs/bestiary.md, B2): the time, the weather and the state of the world
-const spawn_condition_keys = ["hours", "season", "moon_phase", "day_of_week", "weather", "world_events", "regression", "flags"];
+const spawn_condition_keys = ["hours", "season", "moon_phase", "day_of_week", "weather", "world_events", "regression", "flags", "stir"];
 const valid_days_of_week = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 /**
@@ -103,6 +104,11 @@ function verify_time_conditions(conditions) {
             //docs/world.md, W5 (tides.js)
             issues.push(`invalid tide "${condition.tide}" (should be one of: ${tide_states.join(", ")})`);
         }
+        if(condition.stir !== undefined && !stir_states.includes(condition.stir)) {
+            //docs/world.md, W11 (stir.js)
+            issues.push(`invalid stir "${condition.stir}" (should be one of: ${stir_states.join(", ")})`);
+        }
+
         if(condition.hours) {
             const {from, to} = condition.hours;
             if(!(from >= 0 && from < 24 && to >= 0 && to <= 24)) {
@@ -157,11 +163,11 @@ function verify_time_conditions(conditions) {
         if(condition.weather) {
             const weather = condition.weather;
             Object.keys(weather).forEach(key => {
-                if(!["raining", "rained_recently", "sandstorm", "temperature"].includes(key)) {
-                    issues.push(`unknown weather condition "${key}" (should be one of: raining, rained_recently, sandstorm, temperature)`);
+                if(!["raining", "rained_recently", "sandstorm", "ashfall", "gale", "temperature"].includes(key)) {
+                    issues.push(`unknown weather condition "${key}" (should be one of: raining, rained_recently, sandstorm, ashfall, gale, temperature)`);
                 }
             });
-            ["raining", "rained_recently", "sandstorm"].forEach(key => {
+            ["raining", "rained_recently", "sandstorm", "ashfall", "gale"].forEach(key => {
                 if(key in weather && typeof weather[key] !== "boolean") {
                     issues.push(`weather ${key} should be true or false, not "${weather[key]}"`);
                 }
@@ -203,13 +209,13 @@ function verify_time_conditions(conditions) {
         });
         if(condition.magic) {
             Object.keys(condition.magic).forEach(key => {
-                if(!["awakened", "knows_spells", "lacks_spells"].includes(key)) {
-                    issues.push(`unknown magic condition "${key}" (should be awakened, knows_spells or lacks_spells)`);
+                if(!["awakened", "knows_spells", "lacks_spells", "full_mana"].includes(key)) {
+                    issues.push(`unknown magic condition "${key}" (should be awakened, knows_spells, lacks_spells or full_mana)`);
                 }
             });
-            if("awakened" in condition.magic && typeof condition.magic.awakened !== "boolean") {
-                issues.push(`magic awakened should be true or false, not "${condition.magic.awakened}"`);
-            }
+            ["awakened", "full_mana"].filter(key => key in condition.magic && typeof condition.magic[key] !== "boolean").forEach(key => {
+                issues.push(`magic ${key} should be true or false, not "${condition.magic[key]}"`);
+            });
             ["knows_spells", "lacks_spells"].filter(key => key in condition.magic).forEach(key => {
                 if(!Array.isArray(condition.magic[key])) {
                     issues.push(`magic ${key} should be an array of spell ids`);
@@ -256,10 +262,20 @@ function verify_time_conditions(conditions) {
  */
 function get_climate_issues(climate) {
     const issues = [];
-    const {temperature, season_scale, day_scale, dry, always_rains, sandstorms, rain_events, ...rest} = climate;
+    const {temperature, season_scale, day_scale, dry, always_rains, sandstorms, rain_events, ashfalls, ash_events, gales, gale_events, ...rest} = climate;
     Object.keys(rest).forEach(climate_key => {
-        issues.push(`an unknown climate key "${climate_key}" (temperature, season_scale, day_scale, dry, always_rains, sandstorms, rain_events)`);
+        issues.push(`an unknown climate key "${climate_key}" (temperature, season_scale, day_scale, dry, always_rains, sandstorms, rain_events, ashfalls, ash_events, gales, gale_events)`);
     });
+    //ash_events (W12) and gale_events (W13): world events during which ash falls, or a gale blows, without a pause
+    [["ash_events", ash_events], ["gale_events", gale_events]].filter(([, list]) => list !== undefined).forEach(([name, list]) => {
+        if(!Array.isArray(list) || list.some(id => !world_events[id])) {
+            issues.push(`climate ${name} that aren't a list of world event ids: ${JSON.stringify(list)}`);
+        }
+    });
+    //gales (W13): {cycle, share}, a gale for the first share of each cycle (minutes)
+    if(gales !== undefined && !(Number.isInteger(gales?.cycle) && gales.cycle >= 60 && gales.share > 0 && gales.share < 1 && Object.keys(gales).length === 2)) {
+        issues.push(`climate gales that need {cycle (whole minutes, at least 60), share (above 0, below 1)}, got ${JSON.stringify(gales)}`);
+    }
     if(rain_events !== undefined && (!Array.isArray(rain_events) || rain_events.some(id => !world_events[id]) || !dry)) {
         issues.push(`climate rain_events that aren't a list of world event ids of a dry climate: ${JSON.stringify(rain_events)}`);
     }
@@ -273,14 +289,15 @@ function get_climate_issues(climate) {
     if(dry && always_rains) {
         issues.push(`a climate that is both dry and always rainy`);
     }
-    if(sandstorms) {
-        const {cycle, days, hours} = sandstorms;
+    //sandstorms (W7) and ashfalls (W12) are tables of the same shape
+    [["sandstorms", sandstorms], ["ashfalls", ashfalls]].filter(([, table]) => table).forEach(([name, table]) => {
+        const {cycle, days, hours} = table;
         if(!Number.isInteger(cycle) || cycle < 1 || !Array.isArray(days) || !days.length
            || days.some(day => !Number.isInteger(day) || day < 0 || day >= cycle)
            || !hours || !(hours.from >= 0 && hours.from < hours.to && hours.to <= 24)) {
-            issues.push(`climate sandstorms that need {cycle, days (0 to cycle - 1), hours: {from, to} with from below to, within 0 to 24}, got ${JSON.stringify(sandstorms)}`);
+            issues.push(`climate ${name} that need {cycle, days (0 to cycle - 1), hours: {from, to} with from below to, within 0 to 24}, got ${JSON.stringify(table)}`);
         }
-    }
+    });
     return issues;
 }
 
@@ -556,6 +573,30 @@ function Verify_Game_Objects() {
                     has_issue = true;
                 });
             }
+            //a gale that throws (W13, check_gale_throw() in main.js): {to: [ids of safe places], chance (above 0, at most 1), text}, on a gale place
+            if(location.gale_throw !== undefined) {
+                const {to, chance, text, ...rest} = location.gale_throw || {};
+                if(Object.keys(rest).length) {
+                    console.error(`Location "${key}" has unknown gale_throw keys: ${Object.keys(rest).join(", ")} (to, chance, text)`);
+                    has_issue = true;
+                }
+                if(!Array.isArray(to) || to.length === 0 || to.some(id => !locations[id] || !locations[id].tags?.safe_zone)) {
+                    console.error(`Location "${key}" has a gale_throw whose "to" isn't a list of ids of safe places: ${JSON.stringify(to)}`);
+                    has_issue = true;
+                }
+                if(!(typeof chance === "number" && chance > 0 && chance <= 1)) {
+                    console.error(`Location "${key}" has a gale_throw chance that isn't above 0 and at most 1: ${chance}`);
+                    has_issue = true;
+                }
+                if(text !== undefined && typeof text !== "string") {
+                    console.error(`Location "${key}" has a gale_throw text that isn't a string`);
+                    has_issue = true;
+                }
+                if(!location.types?.some(type => type.type === "gale")) {
+                    console.error(`Location "${key}" has a gale_throw but isn't a gale place (location type "gale"): nothing would throw the hero`);
+                    has_issue = true;
+                }
+            }
             if(location.housing && !translations[language]?.[location.housing.text_to_sleep]) {
                 console.error(`Location "${key}" has no translation provided for its sleeping text ("${location.housing.text_to_sleep}") for your chosen language "${language}"`);
                 has_issue = true;
@@ -694,6 +735,28 @@ function Verify_Game_Objects() {
                 console.error(`Location "${key}" starts its groups over when left, but its clear takes a single group, so it makes no difference`);
                 has_issue = true;
             }
+            //broken time (W14): the last fight won is taken back when the hero leaves
+            if(location.replays_last_fight && (!(location.enemy_count > 1) || location.is_challenge || location.resets_progress_on_leave || location.is_dungeon)) {
+                console.error(`Location "${key}" replays its last fight when left, which needs a zone of several fights that isn't a challenge, the Undercroft or one that starts over`);
+                has_issue = true;
+            }
+        }
+
+        //actions with a price (W11: the second gate)
+        Object.entries(location.actions || {}).forEach(([action_key, action]) => {
+            if(action.price) {
+                get_price_issues(action.price).forEach(issue => {
+                    console.error(`Action "${action_key}" in location "${key}" has ${issue}`);
+                    has_issue = true;
+                });
+            }
+        });
+        //no day or night in a timeless region (W11, the Underdeep): nothing of its places may read the hour, the season, the day or the moon
+        if(is_timeless_place(location)) {
+            get_timeless_issues(location).forEach(issue => {
+                console.error(`Location "${key}" is in a timeless region, but ${issue}`);
+                has_issue = true;
+            });
         }
 
         location_results[0]++;
@@ -1013,6 +1076,26 @@ function Verify_Game_Objects() {
                 has_issue = true;
             });
         }
+        //broken time (W14): the clock of a timeless region, and the bonuses of schools of magic in its places
+        if(region.clock_text && (!region.timeless || !translations[language]?.[region.clock_text])) {
+            console.error(`Region "${key}" has a clock_text "${region.clock_text}" that ${region.timeless ? "has no translation" : "only a timeless region shows"}`);
+            has_issue = true;
+        }
+        Object.entries(region.school_bonuses || {}).forEach(([school, bonus]) => {
+            if(!Object.values(spells).some(spell => spell.school === school)) {
+                console.error(`Region "${key}" has school_bonuses for "${school}", which is no school of spells`);
+                has_issue = true;
+            }
+            const {mana_cost, power, duration, ...rest} = bonus || {};
+            Object.keys(rest).forEach(bonus_key => {
+                console.error(`Region "${key}" has an unknown school bonus "${bonus_key}" for ${school} (mana_cost, power, duration)`);
+                has_issue = true;
+            });
+            Object.entries({mana_cost, power, duration}).filter(([, value]) => value !== undefined && !(typeof value === "number" && value > 0)).forEach(([name, value]) => {
+                console.error(`Region "${key}" has a ${school} ${name} multiplier "${value}" that isn't a number above 0`);
+                has_issue = true;
+            });
+        });
         region_results[0]++;
         region_results[1]+=has_issue;
         results[0]++;
@@ -1450,27 +1533,20 @@ function Verify_Game_Objects() {
                 }
             }
             if(textline.price) {
-                //a bargain (W10): a share of the health (below 1, the hero keeps at least 1), mana, a share of this life's souls
-                const price_keys = ["health_share", "mana", "souls_share"];
-                const price = textline.price;
-                if(typeof price !== "object" || Object.keys(price).length === 0) {
+                get_price_issues(textline.price).forEach(issue => {
                     has_issue = true;
-                    console.error(`Textline "${textline_key}" in "${key}" has a price that isn't an object with one of ${price_keys.join(", ")}`);
-                } else {
-                    for(const [price_key, amount] of Object.entries(price)) {
-                        if(!price_keys.includes(price_key)) {
-                            has_issue = true;
-                            console.error(`Textline "${textline_key}" in "${key}" has an unknown price key "${price_key}"`);
-                        } else if(typeof amount !== "number" || !(amount > 0) || (price_key !== "mana" && amount >= 1)) {
-                            has_issue = true;
-                            console.error(`Textline "${textline_key}" in "${key}" has a price "${price_key}" of ${amount}: mana must be above 0, shares between 0 and 1 (excluded)`);
-                        }
-                    }
-                }
+                    console.error(`Textline "${textline_key}" in "${key}" has ${issue}`);
+                });
             }
         }
 
         for(const [action_key, action] of Object.entries(value.actions)) {
+            if(action.price) {
+                get_price_issues(action.price).forEach(issue => {
+                    has_issue = true;
+                    console.error(`Action "${action_key}" in "${key}" has ${issue}`);
+                });
+            }
             if(!translations[language][action.starting_text]) {
                 has_issue = true;
                 console.error(`Action "${action_key}" in "${key}" has no translation provided for starting text for your chosen language "${language}"`);
@@ -2645,6 +2721,11 @@ function Verify_Game_Objects() {
                 results[1]++;
             }
         });
+        //the limbo's introduction it changes (W14)
+        if(memory.limbo_intro && !translations[language]?.[memory.limbo_intro]) {
+            console.error(`Memory "${memory_id}" has no translation provided for its limbo_intro ("${memory.limbo_intro}") for your chosen language "${language}"`);
+            results[1]++;
+        }
         results[0]++;
     });
     if(!(config.death_soul_loss >= 0 && config.death_soul_loss <= 1)) {
@@ -3210,6 +3291,67 @@ function Verify_Game_Objects() {
 
     console.log(result_message);
     return results[1] == 0;
+}
+
+const timeless_forbidden_keys = ["hours", "season", "day_of_week", "moon_phase"];
+
+/**
+ * @param {Object} location a place of a timeless region (W11)
+ * @returns {Array} what of it reads the time above: its availability, its ways, its spawns, its actions, its activities and their resources,
+ *          and its discoveries (as texts)
+ */
+function get_timeless_issues(location) {
+    const issues = [];
+    const check = (conditions, what) => {
+        [conditions].flat(2).filter(Boolean).forEach(condition => {
+            timeless_forbidden_keys.filter(key => condition[key] !== undefined).forEach(key => issues.push(`${what} reads "${key}"`));
+        });
+    };
+    const availability = location.getAvailabilityComponent?.();
+    check(availability?.start_conditions, "its start conditions");
+    check(availability?.display_conditions, "its display conditions");
+    (location.connected_locations || []).forEach(connection => {
+        const what = `its way to "${connection.location?.id}"`;
+        check(connection.start_conditions, what);
+        check(connection.alternative_conditions, what);
+        check(connection.travel_cost_waived, what);
+    });
+    (location.enemy_spawns || []).forEach(spawn => check(spawn.conditions, `its spawn of "${spawn.enemy}"`));
+    (location.enemy_groups_list || []).forEach((group, index) => check(group.conditions, `its group ${index}`));
+    Object.entries(location.actions || {}).forEach(([action_key, action]) => {
+        const action_availability = action.getAvailabilityComponent?.();
+        check([action_availability?.start_conditions, action_availability?.display_conditions, action_availability?.success_conditions], `its action "${action_key}"`);
+    });
+    Object.entries(location.activities || {}).forEach(([activity_key, activity]) => {
+        if(activity.infinite === false) {
+            issues.push(`its activity "${activity_key}" keeps hours or seasons`);
+        }
+        check(activity.getAvailabilityComponent?.()?.display_conditions, `its activity "${activity_key}"`);
+        (activity.gained_resources?.resources || []).forEach(resource => check(resource.conditions, `the "${resource.name}" of its activity "${activity_key}"`));
+    });
+    (exploration_sites[location.id]?.discoveries || []).forEach(discovery => check(discovery.conditions, `its discovery "${discovery.id}"`));
+    return issues;
+}
+
+/**
+ * @param {Object} price a bargain's (Textline.price, W10) or an action's (GameAction.price, W11)
+ * @returns {Array} what's wrong with it, as "a price ..." texts: a share of the health or of this life's souls between 0 and 1 (excluded:
+ *          the hero keeps at least 1 health), mana above 0, a share of the mana above 0 and at most 1 (the whole bar)
+ */
+function get_price_issues(price) {
+    const price_keys = ["health_share", "mana", "mana_share", "souls_share"];
+    if(typeof price !== "object" || Object.keys(price).length === 0) {
+        return [`a price that isn't an object with one of ${price_keys.join(", ")}`];
+    }
+    const issues = [];
+    for(const [price_key, amount] of Object.entries(price)) {
+        if(!price_keys.includes(price_key)) {
+            issues.push(`an unknown price key "${price_key}"`);
+        } else if(typeof amount !== "number" || !(amount > 0) || (["health_share", "souls_share"].includes(price_key) && amount >= 1) || (price_key === "mana_share" && amount > 1)) {
+            issues.push(`a price "${price_key}" of ${amount}: mana must be above 0, the shares of health and souls between 0 and 1 (excluded), the share of mana above 0 and at most 1`);
+        }
+    }
+    return issues;
 }
 
 function verify_rewards(rewards, source_type, source_key, subsource_key) {

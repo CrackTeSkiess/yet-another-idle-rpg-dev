@@ -10,13 +10,16 @@ import { run_region_hooks } from "./regions/index.js";
     the hero use, in a later loop, what they learned in an earlier one (e.g. skip a conversation they already had)
 
     the limbo lists the remembered ones; name and description are translation keys
+    limbo_intro (W14): a translation key; once the memory is remembered, the limbo's introduction says it in place of its usual words
+    (the last one remembered that has one; the Unwinder's: the hero knows now why the sand flows back)
 */
 
 class Memory {
-    constructor({id, name, description}) {
+    constructor({id, name, description, limbo_intro = null}) {
         this.id = id;
         this.name = name;
         this.description = description;
+        this.limbo_intro = limbo_intro;
     }
 }
 

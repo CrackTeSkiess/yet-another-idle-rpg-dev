@@ -1308,3 +1308,217 @@ or two regions, with their creatures, items, events, a guardian and a balance pa
   and S 3240 h again.
 - **Deviations:** the rot bloom is in August, before most loops reach the fen: it matters in long loops and to anchors set in summer. The
   court's revel and scorn last sixty days, the rest of almost any loop.
+
+## Done (W11)
+
+- **The second gate** (`GameAction.price`, models/game_action.js; main.js): a location or dialogue action takes a `price` like a textline's
+  (`health_share`, `mana`, `souls_share`), and `mana_share` (0 to 1: 1 is the whole bar). `start_game_action()` refuses one the hero can't pay
+  with the obstacle as its result; `finish_game_action()` takes it on every attempt whose conditions are met, won or lost (not on a
+  conditional loss, before anything is poured), and refuses it again if it can't be paid at the end. The buttons show it
+  (`get_textline_price_html()`). The condition `magic: {full_mana: true}` holds for an awakened hero whose bar is full (`context.magic.full_mana`).
+  The Mysterious depths' gate ("open the second gate", an hour): an awakened hero with a full bar, Spellcasting
+  `config.underdeep_gate_spellcasting` (15) and Strength of mind `config.underdeep_gate_strength_of_mind` (10), a quarter of a chance there and a
+  sure thing fifteen levels above both; every pour takes all the mana. Behind it, a day down a stair, Glimmerhold. With the memory "The Thing
+  below", "lay your hand on the second gate" opens it without a test or a price. The verifier checks the prices of textlines and actions.
+- **Timeless places** (`Region.timeless`, data/regions.js): `is_timeless_place(location)` and `is_night_at(location, time)` (no night there), used for
+  the hero's light, the exploration rate and Night vision's xp; the clock shows the Stir instead of the time of day (`update_displayed_time()`). The
+  verifier refuses conditions on the hour, the season, the day of the week and the moon in a timeless place (availabilities, ways, spawns,
+  actions, activities, resources, discoveries).
+- **The Stir** (`src/stir.js`): a table of its own, `config.stir_cycle_minutes` (1200) a cycle, its first `config.stir_share` (0.2) "stirring",
+  counted from the first minute of the calendar, so the same in every loop and four hours earlier each day. `get_context().stir`, the condition
+  `stir: "stirring" | "still"` (also on spawns, described "when the deep stirs"), `get_stir_description()`. `check_time_gates()` watches it as well
+  as the hour, so ways and zones that read it open and close at once (the ferry, the Thing below).
+- **The third stage of the eldritch type**: Strength of mind, scaling level 50, so the skill alone (40 levels) never lifts it: agility and
+  dexterity ×0.2, intuition ×0.1, stamina ×0.4, attack speed ×0.7, 150 health a minute at the base. The Mind ward (+10 levels) and the Lucid
+  draught (+5, of the same group, so not both) lend the rest (`bonus_skill_levels`).
+- **The Underdeep** (B–S, `src/data/regions/underdeep.js`, creatures in `src/data/bestiary/underdeep.js`), timeless, under roof everywhere:
+  - **Glimmerhold**, the lantern-keepers' town: the lantern-warden (the town, the Stir, the fault, the Thing below; "deep remember" in a later
+    life opens the whole way down, locked in the life the hero found it alone), the deep trader (his stall shuts in the long dark), the crystal
+    cutter (Cut deepcrystal, the Deepcrystal pendant at Crafting 36, his wheel, a tier 6 station, lent at reputation 300 with the reward
+    `crafting`), the mind-keeper (Strength of mind, the Lucid draught, and the Mind ward for an awakened hero with Warding 15). The Lamplit rest
+    is an inn. Two clears of the Fungal forest open the glowcap beds (herbalism).
+  - **Zones**: the Fungal forest (B: glowcap crawlers, spore shamblers, cave stalkers, more of them while the deep stirs), the Underground sea
+    (A−/A: cave eels, glasshell crabs, lantern anglers, more of them while it stirs), the Crystal galleries (A: prism stalkers, crystal golems;
+    narrow, eldritch 1), the Eldritch fault (S−: many-eyed crawlers, whisperers in the rock; eldritch 3, dark 2) and the Abyssal stair in three
+    flights (S: abyssal sentinels, the hollow choir, the abyssal maw; the lowest starts over when left). Each opens the next after three clears
+    (two for the upper and middle flights).
+  - **The ferry** to the Glass shore (a safe place on the far side of the sea, the ferryman, deepcrystal mining and the singing vein, which only
+    gives singing crystal while the deep stirs): a fare (`config.underdeep_ferry_fare`), and the way is closed while the deep stirs. The shore is
+    the parent of the zones from the fault on.
+  - **The Thing below** (S+, the guardian, after three clears of the lowest flight): for adventurers of rank A, and only while the deep stirs;
+    when the Stir ends, it sinks back and the hero climbs back to the shore. Its eye (an artifact), the "Grimoire of the deep" (a book: Strength
+    of mind and Warding xp, magic resistance), "Bane of the deep" and the memory "The Thing below".
+  - **The dimming** (03/10, two days, Glimmerhold): five cut deepcrystals relight the great lantern ("relit": reputation and draughts), or "dark"
+    and **the long dark** (05/10, three days): the deep trader shuts his stall, and the stalkers come out of the fungal forest in numbers.
+  - Reputation "Underdeep" (the wheel at 300, "Lantern-friend" at 1000), market rules ("deep goods" cheap below, dear in the Town), eight secrets
+    (two deep), the cutter's commissions and the guild's board (ranks B to S, bounties on the anglers and the maw), the achievements
+    "Deepwalker" (charted), "Bane of the deep" and "Lantern-friend".
+- **Creatures** (14): Glowcap crawler (B−, pack), Spore shambler (B, regenerates, spore cough), Cave stalker (B+, ambush), Cave eel (A−), Glasshell
+  crab (A−, shell), Lantern angler (A, ambush, a caster, a resistant one), Prism stalker (A, illusory), Crystal golem (A+, shell), Many-eyed crawler
+  (S−, unnatural, ambush), Whisperer in the rock (S−, unnatural, a caster, whispers), Abyssal sentinel (S, enrages), Hollow choir (S, unnatural,
+  drains, a caster), Abyssal maw (S+, unnatural, regenerates) and the Thing below (S+, the guardian, unnatural, enrages, a caster). The names
+  "Sporeling" and "Blind eel" were the Undercroft's: the shambler and the cave eel took others.
+- **Balance:** the combat model holds 106/106 goals, with and without weaknesses. The angler's magic resistance (2400) makes it the class A's
+  third resistant creature (a staff against them: 0.57 of a sword; without it, 0.6, the top of the goal, because the new creatures raised the A
+  median of defense to 640). A crystal golem made resistant raised that ratio instead: its shell weakens the sword's blows. The B creatures' magic
+  resistance is low (60 to 110): higher, a wand fell below 0.9 of a sword against class B without the weaknesses. Six more S creatures to farm
+  sped the S soul up (2580 h): A and S went to 7.2M and 52.5M, which gives B 180 h, A 480 h and S 3240 h again.
+- **Deviations:** M8's test ("a full bar of mana held for a while") is a full bar poured in an hour, with the skills as its success conditions;
+  the dimming is in October, which only long loops or anchors reach.
+
+## Done (W12)
+
+- **Ashfall** (weather.js): a `Region`'s climate takes `ashfalls` (`{cycle, days, hours: {from, to}}`, like sandstorms: ash falls on the days whose
+  day_count modulo the cycle is listed, between the hours) and `ash_events` (world events during which ash falls all day). `is_ashfall(location)`,
+  `is_climate_ash_event(climate)`, `get_next_ashfall()`; the condition `weather: {ashfall}` (also on spawns, described "in ashfall" or "when no ash
+  falls"); the weather icon and its tooltip show it. The verifier checks both climate keys.
+- **The location type "ashfall"** (skill Breathing, two stages scaled to 25 and 35 levels): stamina efficiency, intuition and attack points, and from
+  the second stage health a minute. It only weighs while ash falls (`is_ashfall_now()`), and not on a hero whose stat `ash_ward` is above 0
+  (`Person.getAshWard()`: the Ashcloth mantle, the Clearlung salve's "Clear lungs", the Slag crown). The type says which of the two keeps it off.
+- **The third stage of the scorching type** (Heat resistance, scaling level 50, so the skill's 40 levels never lift it): stamina efficiency ×0.2,
+  strength and agility ×0.45, attack speed ×0.6, 60 health a minute at the base. Only heat tolerance puts it off: the Lava tubes are 44°C
+  (`static_temperature`), 9 degrees above `config.scorching_temperature`, so Emberskin (+10) or the emberglass charm with the mantle (+10) does.
+- **The Cinder reaches** (A–S, `src/data/regions/cinder_reaches.js`, creatures in `src/data/bestiary/cinder_reaches.js`), hot and dry, ash two
+  days out of five from 9:00 to 17:00:
+  - **The way**: two days from Starfall crater, shown by the Crater floor's second clear (and the rumour of the reaches), for a hero with Heat
+    resistance `config.cinder_road_heat_resistance` (20) or a soul of class `config.cinder_road_soul_class` (A). In a later life, with the memory
+    "The Slag king", the crater's "follow the ash road" finds it without the Crater floor.
+  - **The Ember forge**, the smiths' enclave: the forgemaster (the enclave, the eruptions, emberglass at Smelting 35, the emberglass charm at
+    Crafting 38; the forge itself, the second tier 7 forge and smelting station, lent at reputation 300 or to a smith of Forging 45, with the
+    reward `crafting`; the Slag king after three clears of the rim; "slag remember" in a later life opens the way up at once, locked in the life
+    the hero found it alone), the obsidian trader, the ash-warden (Breathing, the Clearlung salve), the fire-speaker (Heat resistance, and
+    Emberskin for an awakened hero with Elementalism 25). The Smiths' bunkhouse is an inn.
+  - **The Cinder flats**, below the forge: fireroot (burnt during the eruptions), obsidian (two clears of the Obsidian fields) and the glass vent
+    (a discovery: obsidian and fire opals).
+  - **Zones**: the Ashfall plain (A−/A: ash hounds, cinder beetles, ashwings, twice as many while ash falls; ashfall 1, open), the Obsidian fields
+    (A/A+: obsidian adders and golems; ashfall 1), the Lava tubes (S−: magma worms, lava salamanders; scorching 3, dark, closed during the
+    eruptions) and the Caldera rim (S/S+: caldera drakes, cinder wraiths, more in the ash, molten colossi, and salamanders during the eruptions;
+    scorching 2, ashfall 2). Each opens the next after three clears.
+  - **The Slag king** (S+, the guardian, after three clears of the rim): for adventurers of rank A. The Slag crown (an artifact: heat tolerance,
+    ash ward, strength, health), the "Ledger of the Ember forge" (a book: Forging and Smelting xp, heat tolerance), "Slag-breaker" and the
+    memory "The Slag king".
+  - **The summer eruption** (18/07, three days, the Ember forge): ten obsidians and Mining 30 line the lava channel ("turned": reputation and
+    emberglass), or "burnt" and **the burnt flats** (21/07, five days: the Cinder flats are closed). **The autumn eruption** (02/09, two days)
+    only brings the ash and closes the tubes.
+  - Reputation "Cinder reaches" (salves at 100, the forge at 300, a radiant ruby at 600, "Forge-friend" at 1000), market rules ("cinder goods"
+    cheap at the forge, dear in the Town), eight secrets (two deep), the forgemaster's commissions and the guild's board (ranks A and S, a survey,
+    bounties on the golems and the colossi), the achievements "Ashwalker" (charted), "Slag-breaker" and "Forge-friend". Three recipes:
+    emberglass (smelting), the emberglass charm (crafting) and the Clearlung salve (alchemy).
+- **Creatures** (11): Ash hound (A−, pack), Cinder beetle (A−, shell), Ashwing (A, flying, choking ash), Obsidian adder (A, venomous), Obsidian
+  golem (A+, rises again), Magma worm (S−, regenerates), Lava salamander (S−, enrages, burns), Caldera drake (S, flying), Cinder wraith (S,
+  drains, a caster), Molten colossus (S+, enrages, burns) and the Slag king (S+, the guardian, shell, enrages, molten slag). What lives in the
+  fire resists it (the beetle, the worm, the salamander, the king), so the frost and the hammer are the reaches' weapons.
+- **Balance:** the combat model holds 106/106 goals, with and without weaknesses. A staff against class S came out at 1.11 of a sword (the
+  goal is 0.9 to 1.1): the constructs resist the sword, so the Slag king (1.89) and the colossus (1.36) pushed the mean up. They are neutral to
+  the sword now (their own weakness), the worm and the salamander have a magic resistance of 600, and the wraith is neutral to frost: 1.07. The
+  eleven new creatures sped the A and S souls up (A 420 h, S 2640 h): A and S went to 8M and 57.5M, which gives B 180 h, A 480 h and S 3240 h,
+  the first S kill at about 420 h.
+- **Deviations:** the herbs the eruptions burn are on the Cinder flats, a safe place below the plain (a combat zone has no gathering); the July
+  eruption has an outcome, the September one doesn't.
+
+## Done (W13)
+
+- **Gales** (weather.js): a `Region`'s climate takes `gales` (`{cycle, share}`: a gale for the first `share` of every `cycle` minutes, counted from
+  the calendar's start, the same in every loop; Skyreach's is 480 and 0.3, so from 0:00, 8:00 and 16:00, for 2 h 24 min) and `gale_events` (world
+  events during which the gale doesn't stop). `is_gale_minute(climate, minute)`, `is_climate_gale_event(climate)`, `is_gale(location)`,
+  `get_next_gale()`; the condition `weather: {gale}` (also on spawns, described "in gales" or "when the wind drops"); the weather icon and its
+  tooltip show the next gale. The verifier checks both climate keys.
+- **The location type "gale"** (skill Equilibrium, two stages scaled to 25 and 40 levels): stamina efficiency, agility, attack and evasion points,
+  and from the second stage attack speed. It only weighs while a gale blows (`is_gale_now()`), and not on a hero whose stat `gale_footing` is
+  above 0 (`Person.getGaleFooting()`: the Stormfeather cloak, the Gale-grip balm's "Gale grip", the Windstep spell, the Thunder plume). The type
+  says which of the two keeps it off.
+- **Thrown between isles** (main.js, `check_gale_throw()`, every tick): a place with `gale_throw` (`{to: [ids of safe places], chance, text}`, on a
+  gale place; the verifier checks it) may throw a hero the gale weighs on: a first roll `config.gale_throw_grace_minutes` (20) after they arrive or
+  the gale rises, then one every `config.gale_throw_interval` (60) minutes, at the place's chance × (1 − Equilibrium's level / its highest)
+  (`get_gale_throw_chance()`, none at level 50). A thrown hero loses `config.gale_throw_health_share` (a fifth) of their health, never the last of
+  it, gains `config.gale_throw_equilibrium_xp` Equilibrium xp and lands on one of the open places of `to`, out of the fight. The type's tooltip
+  gives the chance. No state is saved: the next roll starts over after a reload.
+- **Skyreach** (A–S, `src/data/regions/skyreach.js`, creatures in `src/data/bestiary/skyreach.js`), cold and thin (−6°C):
+  - **The way**: the Gryphon ledge, four hours above the Mountain camp, shown with the Windward abbey by the Eyrie's fifth clear (and the rumour
+    of Skyreach). From there, the gryphon flight (dawn, four hours, 8 gold, for adventurers of rank A, not in the tempest; back at 18:00, three
+    hours, 8 gold) or the Wind stair (half a day, for Climbing `config.wind_stair_climbing` or Equilibrium `config.wind_stair_equilibrium`, 40;
+    the way down is open to anyone, in eighteen hours). In a later life, with the memory "The Thunder roc", the camp's "find the gryphon riders"
+    finds the ledge without the Eyrie.
+  - **The Windward abbey**: the wind-prior (the abbey, the gales with Equilibrium xp, the isles; the tempest's eye while it blows; the Thunder roc
+    after three clears of the upper Sunspire; "roc remember" in a later life opens the way up at once, locked in the life the hero found it alone),
+    the storm-scribe (Elementalism, and Windstep for an awakened hero with Elementalism 30), the balance-keeper (the ropes, the "balancing"
+    activity; Breathing; the Gale-grip balm at Alchemy 32) and the featherwright (a trader and commissions; the stormfeather weave at Crafting 38).
+    Guest cells to rent, a workroom (crafting 6, alchemy 5, cooking 3), skymoss on its terraces.
+  - **The Stray isle**, a rope bridge from the abbey, where the gales throw a hero and leave stormfeathers.
+  - **Zones**: the Drifting isles (A−/A+: gale kites, more in gales, driftstone rams, cloud rays, windworn sentinels; gale 1, a throw at 0.3), the
+    Storm crown (S−/S: tempest shades, thunder eels, storm drakes, more shades and drakes in gales; gale 2, a throw at 0.4, always raining: its
+    own climate with `always_rains`), then the Sunspire: lower (wardens, eels), middle (dawn seraphs, wardens) and upper (gilded eagles, seraphs;
+    gale 2, starts over when left). Three clears open the crown, three the lower Sunspire, two each floor, three the guardian.
+  - **The Thunder roc** (S+, the guardian): for adventurers of rank A. The Thunder plume (an artifact: gale footing, agility, attack speed), the
+    "Codex of the winds" (a book: Equilibrium, Breathing and Elementalism xp), "Roc-slayer" and the memory "The Thunder roc".
+  - **The great tempest** (05/08, two days, the abbey): a gale without a pause, no flights, and the "Eye of the tempest", a zone over the abbey
+    while it lasts. Clearing it holds the sky-bridge ("held": reputation and stormfeather weave); otherwise "torn" and **the torn sky-bridge**
+    (07/08, four days: the three floors of the Sunspire and the roc are closed).
+  - Reputation "Skyreach" (balms at 100, stormfeathers at 300, a radiant topaz at 600, "Windward friend" at 1000), market rules ("sky goods"
+    cheap at the abbey, dear in the Town; food dear at the abbey), eight secrets (two deep), the featherwright's commissions and the guild's board
+    (ranks A and S, a survey, bounties on the sentinels and the eagles), the achievements "Cloudstrider" (charted), "Roc-slayer" and "Windward
+    friend". Three recipes: the stormfeather weave (crafting), the Stormfeather cloak (a Cape row of eight weaves) and the Gale-grip balm (alchemy).
+- **Creatures** (11): Gale kite (A−, flying, pack), Driftstone ram (A−, ambush), Cloud ray (A, flying, venomous: a numbing sting), Windworn sentinel
+  (A+, shell), Tempest shade (S−, unnatural), Thunder eel (S−, flying, thunderstruck), Storm drake (S, flying, thunderstruck), Sunspire warden (S,
+  rises again), Dawn seraph (S, illusory), Gilded eagle (S+, flying) and the Thunder roc (S+, the guardian, flying, enrages, the roc's thunder).
+  What lives in the storm doesn't fear the lightning: the shade and the eel are neutral to it, the roc resists it.
+- **Balance:** the combat model holds 106/106 goals, with and without weaknesses. The eleven new creatures sped the S souls up (S 2640 h at 57.5M):
+  S went to 63.5M, which gives B 180 h, A 480 h and S 3240 h, the first S kill at about 420 h.
+- **Deviations:** the flights leave from a ledge above the Eyrie rather than the Eyrie itself (a combat zone has no passages), and the stair also
+  takes Equilibrium; the creatures of the storm come out in gales rather than in storms (Skyreach's weather is the gale); the Sunspire's three parts
+  are three zones, closed by a consequence of the tempest. The dev console's `add_skill_xp` now returns the skill's level (it read a field skills
+  don't have).
+
+## Done (W14)
+
+- **Broken time** (data/regions.js, magic.js, display.js): a `Region` takes `clock_text` (a text key: the clock shows it instead of the time of day,
+  or the Stir of a timeless region; `get_place_clock_text(location)`) and `school_bonuses` (`{school: {mana_cost, power, duration}}`, multipliers;
+  `get_place_school_bonus(location, school)`, 1 by default). magic.js reads the hero's place through `set_school_place_bonus_provider()` (main.js)
+  and applies them in `get_spell_power()`, `get_spell_mana_cost()`, `get_brand_mana_cost()` and `get_spell_duration_multiplier()`. The Magic tab
+  says so above the school's spells, and is redrawn when the hero enters or leaves such a region. The verifier checks both keys.
+- **Zones that replay their last fight** (models/location.js, main.js): a `CombatZone` with `replays_last_fight` keeps the group it drew
+  (`last_drawn_group`) and, once won, the last one won (`last_won_group`, through `note_fight_won()`, called by `finish_combat_round()`). A hero who
+  leaves before the clear, on foot, by fast travel or knocked out, takes it back (`replay_last_fight()` in `change_location()`: one fight less, a
+  message in the log), and coming back draws that group first (`replay_group`). A clear isn't taken back. The two lists are saved as
+  `locations[id].broken_time` (`{last_won, replay}`, enemy ids; older saves have none, an unknown id empties them). The zone's tooltip says so.
+- **The limbo's ending** (data/memories.js, display.js): a `Memory` takes `limbo_intro` (a text key): once remembered, it replaces the limbo's
+  introduction (`get_limbo_intro_text()`). The verifier checks it.
+- **The Unwound lands** (S, `src/data/regions/unwound_lands.js`, creatures in `src/data/bestiary/unwound_lands.js`), timeless, with no seasons nor
+  rain, a grey morning at 2°C; the clock shows "The hour before noon"; Chronomancy costs half its mana there, with ×1.5 power and duration:
+  - **The way**: the Hour's edge, a day from the Hollow of ages, shown with the Still hour by the Silken galleries' third clear (and the rumour of
+    the Unwound lands). The frayed road needs the memory "The first weaver" or a soul of class `config.unwound_road_soul_class` (A). In a later
+    life, with the memory "The first weaver" or "The Unwinder", the hollow's "follow the frayed threads" finds both without the galleries. Aeon sand
+    is dug at the Hour's edge (Digging 35–48, a shovel).
+  - **The Still hour**, a day further, a village that lives the same hour: the bell-keeper (the hour and the village; the memory "The Still hour",
+    whose "again" line takes the place of the introduction in a later life; the loops she sees in a hero of three lives or more, Meditation xp; what
+    the great clock needs while the hour strikes), the clock-mender (the great clock, which opens "mend the great clock"; aeon glass at Smelting 40),
+    the old founder (the foundry; the cracked hourglass, Chronomancy xp; "why" after three clears of the casting floor, which shows the way into the
+    mould; "after" the Unwinder; "unwinder remember" in a later life opens the whole foundry and the mould at once, locked in the life the hero found
+    them alone), the hourglass-blower (a trader and commissions; the Pocket hourglass at Crafting 42; her glasshouse lent at reputation 300 or to a
+    smelter of Smelting 45) and the time-scholar (broken time, Chronomancy xp; the Rewind spell for an awakened hero with Chronomancy 35; the
+    Hourglass tonic at Alchemy 38). The unchanging inn (1000 a bed, three nights) and the glasshouse (smelting and crafting 7, alchemy 6, cooking 3).
+  - **Zones**: the Fields of the last dawn (S−/S: hourmoths, echo hounds, lingering knights, aeon tortoises; replays), the Broken orrery (S:
+    brass moons, orrery wardens, hourmoths), then the Hourglass foundry under a roof: the outer foundry (sandglass golems, wardens), the furnace
+    of hours (founder's echoes, golems; replays) and the casting floor (aeon wraiths, echoes; replays). Three clears open the orrery, three the
+    outer foundry, two each hall, three the founder's "why".
+  - **The Unwinder** (S+, the guardian), in the mould, for adventurers of rank A: alone, then with two aeon wraiths, and the fight starts over when
+    left. The Unwinder's mainspring (an artifact), the "Founder's daybook" (a book: Chronomancy, Spellcasting and Smelting xp), "Unwound" (a title)
+    and the memory "The Unwinder", whose `limbo_intro` makes the limbo say why the sand flows back. The game doesn't end: the loop goes on.
+  - **The hour strikes** (12/11, a day, the Still hour): mended with five aeon glasses (Crafting 40, three hours), the great clock strikes ("struck":
+    reputation, aeon glass, tonics); otherwise it stays silent, and **the lost hour** (13/11, three days) closes the Fields of the last dawn and
+    hides the hourglass-blower's trade.
+  - Reputation "Unwound lands" (tonics at 100, a message at 300, an aeonic amethyst at 600, "Hour-friend" at 1000), market rules ("aeon goods"
+    cheap in the Still hour, dear in the Town; food dear there), eight secrets (two deep, for Chronomancy 40 and 45), the hourglass-blower's
+    commissions and the guild's board (rank S: three hunts, a survey, a bounty on the aeon wraiths), the achievements "Timekeeper" (charted),
+    "Unwound" and "Hour-friend". Three recipes: aeon glass (smelting), the Pocket hourglass (an amulet: attack speed and magic) and the Hourglass
+    tonic (alchemy: "Unhurried", attack speed and agility).
+- **Creatures** (10): Hourmoth (S−, flying, drains), Echo hound (S−, pack, ambush), Lingering knight (S−, rises again), Aeon tortoise (S, shell,
+  regenerates), Brass moon (S, flying), Orrery warden (S, shell), Sandglass golem (S, rises again), Founder's echo (S+, illusory, magic blows), Aeon
+  wraith (S+, drains, unnatural, "Lost moments") and the Unwinder (S+, the guardian, rises again, enrages, unnatural, "Unwound hours"). The Rewind
+  spell (Chronomancy, a heal below 60% health, needs a regression) is cheap there and strong.
+- **Balance, the last pass:** the combat model holds 106/106 goals, with and without weaknesses; every new creature is inside its band (S: 38
+  creatures, 36 farmable). The ten new creatures sped the S souls up (S 2580 h at 63.5M): S went to 71M, which gives B 180 h, A 480 h and S 3240 h,
+  the first S kill at about 420 h, like every phase since W5.
+- **Deviations:** the foundry's three parts are three zones and the mould is a challenge, like the other guardians; the people of the Still hour
+  don't loop with the hero's own loops (they remember a hero through memories, as the first world does); Rewind heals and doesn't cleanse (a combat
+  cleanse needs a debuff to cast on).

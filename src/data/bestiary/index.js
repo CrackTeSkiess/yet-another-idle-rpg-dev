@@ -16,7 +16,11 @@ import scattered_isles from "./scattered_isles.js";
 import frostmarch from "./frostmarch.js";
 import gloamwood from "./gloamwood.js";
 import mirefen from "./mirefen.js";
+import underdeep from "./underdeep.js";
+import cinder_reaches from "./cinder_reaches.js";
+import skyreach from "./skyreach.js";
+import unwound_lands from "./unwound_lands.js";
 
-const bestiary_modules = [kingsway, brinemouth, gullhaven, saltmarsh, stillpeak, duneveil, scattered_isles, frostmarch, gloamwood, mirefen];
+const bestiary_modules = [kingsway, brinemouth, gullhaven, saltmarsh, stillpeak, duneveil, scattered_isles, frostmarch, gloamwood, mirefen, underdeep, cinder_reaches, skyreach, unwound_lands];
 
 export { bestiary_modules };

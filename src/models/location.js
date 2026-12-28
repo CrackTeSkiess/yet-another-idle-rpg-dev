@@ -320,6 +320,7 @@ class CombatZone extends BaseLocation {
                  start_conditions = {}, //e.g. {world_events: {active: "Wolf raid"}} for a zone that is only there during a world event
                  first_clear_soul_multiplier, //souls of the first clear in all loops, × the zone's highest soul value (default: config.soul_first_clear_multiplier)
                  resets_progress_on_leave = false, //true: leaving before the clear starts the zone's groups over (a fight in several phases)
+                 replays_last_fight = false, //true (W14, broken time): leaving before the clear takes back the last fight won, which comes again
                  region = null, //its region of the atlas, when it isn't its parent location's
                 }) {
 
@@ -388,6 +389,12 @@ class CombatZone extends BaseLocation {
 
         this.first_clear_soul_multiplier = first_clear_soul_multiplier;
         this.resets_progress_on_leave = resets_progress_on_leave;
+        //broken time (docs/world.md, W14): leaving undoes the last fight won since the hero came in (one fight back), and the same enemies
+        //come again first (replay_last_fight(), called by change_location() in main.js; saved with the zone's progress)
+        this.replays_last_fight = replays_last_fight;
+        this.last_drawn_group = null; //enemy ids of the fight drawn last
+        this.last_won_group = null; //enemy ids of the last fight won since the hero came in, while the clear isn't complete
+        this.replay_group = null; //enemy ids of the fight that comes again
 
         //skills and their xp gain on every tick, based on location types;
         this.gained_skills = this.types
@@ -460,6 +467,16 @@ class CombatZone extends BaseLocation {
     draw_enemy_group({context} = {}) {
         let enemy_group = [];
 
+        //broken time (W14): the fight the hero walked away from comes first
+        if(this.replay_group?.length) {
+            enemy_group = this.replay_group.filter(enemy_id => enemy_templates[enemy_id]);
+            this.replay_group = null;
+            if(enemy_group.length) {
+                this.last_drawn_group = enemy_group;
+                return enemy_group;
+            }
+        }
+
         if(this.enemy_groups_list.length > 0 && this.enemy_groups_killed%this.predefined_lineup_on_nth_group == 0 && (this.enemy_groups_killed > 0 || this.predefined_lineup_on_nth_group == 1)) { // PREDEFINED GROUPS EXIST
             
             if(this.is_enemy_groups_list_random) { 
@@ -482,7 +499,34 @@ class CombatZone extends BaseLocation {
                 enemy_group.push(pick_weighted(spawns.length ? spawns : this.enemy_spawns)?.enemy);
             }
         }
+        this.last_drawn_group = enemy_group;
         return enemy_group;
+    }
+
+    /**
+     * a fight was won in the zone (finish_combat_round() in main.js): broken time remembers it until the clear is complete (W14)
+     */
+    note_fight_won() {
+        if(!this.replays_last_fight) {
+            return;
+        }
+        this.last_won_group = this.enemy_groups_killed % this.enemy_count === 0 ? null : (this.last_drawn_group ? [...this.last_drawn_group] : null);
+    }
+
+    /**
+     * the hero leaves the zone (change_location() in main.js): in broken time (W14), the last fight won since they came in is taken back,
+     * one fight of progress, and its enemies come again first
+     * @returns {Boolean} if a fight was taken back
+     */
+    replay_last_fight() {
+        if(!this.replays_last_fight || !this.last_won_group?.length || this.enemy_groups_killed % this.enemy_count === 0) {
+            this.last_won_group = null;
+            return false;
+        }
+        this.enemy_groups_killed -= 1;
+        this.replay_group = this.last_won_group;
+        this.last_won_group = null;
+        return true;
     }
 
     /**

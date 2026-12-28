@@ -69,6 +69,9 @@ class GameAction{
 
         this.completion_count = 0;
         this.tags = data.tags || {};
+        //a price taken on each attempt, once its conditions are met (W11: the second gate takes a full bar of mana), like a bargain's
+        //(Textline.price): {health_share, mana, mana_share, souls_share}; main.js, get_price_obstacle() and pay_price()
+        this.price = data.price || null;
 
         this.#availability = new AvailabilityComponent({...data, repeatable: data.repeatable ?? false});
         availabilities["action"][this.action_id] = this.getAvailabilityComponent();

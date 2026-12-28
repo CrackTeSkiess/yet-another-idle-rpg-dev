@@ -63,10 +63,10 @@ help.html           in-game help page
 changelog.html      player-facing changelog (collapsible sections per version)
 docs/               design notes (materials.md: materials by monster class and their sources; crafting.md: their recipes and stations;
                     zones.md: the class C to S zones added for the last sources; gameplay.md: the plan of the next
-                    gameplay improvements; magic.md: the plan of magic, in phases M1 to M8, and what each did (M1 to M6);
+                    gameplay improvements; magic.md: the plan of magic, in phases M1 to M8, and what each did (M1 to M6, and M8 in W11);
                     bestiary.md: the plan of the bestiary: sub-tiers, families, traits, spawn tables, knowledge, 45 new creatures, phases B1 to B7;
                     world.md: the plan of a far larger world: regions and the atlas, exploration, ways of travel, the Undercroft,
-                    other cradles, 14 new regions, phases W1 to W14, and what W1 to W10 did)
+                    other cradles, 14 new regions, phases W1 to W14, and what each did)
 build.js            esbuild bundling + version string rewrite in index.html
 locales/english.js  all translatable text (dialogues, UI, skills, locations, achievements...)
 resources/          fonts, images, HackTimer (keeps timers running in background tabs)
@@ -88,7 +88,7 @@ src/
                     enemy_weaknesses.js (weaknesses of families against weapon types and spell elements),
                     inns.js (rented beds), exploration.js (what was explored, charted discoveries),
                     waystones.js (the attuned waystones), dungeon.js (the descent of the Undercroft, floors' pools),
-                    tides.js (the tide table of the coast)
+                    tides.js (the tide table of the coast), stir.js (the Stir of the Underdeep)
   data/             content definitions and registries: locations, dialogues, skills, npcs,
                     traders, inventory_templates, interactables, achievements, guilds,
                     storage, character, component_references, soul_upgrades, monster_classes,
@@ -97,7 +97,8 @@ src/
                     passages (ships, caravans, wagons on timetables), waystones, dungeon (the Undercroft's strata, relics),
                     origins (where a fresh life can begin),
                     regions/ (one module per region of the new world: kingsway.js, brinemouth.js, gullhaven.js, saltmarsh.js,
-                    stillpeak.js, duneveil.js, scattered_isles.js, frostmarch.js, gloamwood.js, mirefen.js;
+                    stillpeak.js, duneveil.js, scattered_isles.js, frostmarch.js, gloamwood.js, mirefen.js, underdeep.js,
+                    cinder_reaches.js, skyreach.js, unwound_lands.js;
                     index.js lists them),
                     bestiary/ (their creatures, one file per region)
   models/           classes: Location types, Person/Hero/NPC, Interactable, Skill, Combat,
@@ -288,7 +289,8 @@ src/
   awake at its location witnesses it (`witness_rewards`, once per loop). `check_world_events()` runs every tick, in `change_location()` and
   in `leave_limbo()`, once `run()` has set `has_game_started`. `world_event_state` (`noticed`, `witnessed`) is saved as `world_events` and
   reset by a regression like the rest of the world (an anchor keeps its own). Content depends on an event with the condition
-  `world_events: {active, inactive, witnessed, not_witnessed}` (`get_context()` lists the active ones; an event's own `conditions` decide
+  `world_events: {active, inactive, witnessed, not_witnessed}` (`get_context()` lists the active ones; a list in `active` or `witnessed` needs
+  all of them, in `inactive` or `not_witnessed` none: for "any of them", give one entry per event, W12's salamanders; an event's own `conditions` decide
   whether it happens in a loop). Traders take `display_conditions` for that. When an event starts or ends where the hero is, the location
   is redrawn if nothing is shown on top of it. No game time passes in the limbo (`update()` only autosaves there, `tick_autosaves()`), so
   the hero wakes up at the moment the regression goes back to. Current events: "Falling star" (03/04/999 22:00, Village, the "Star shard"
@@ -369,7 +371,7 @@ src/
   B5's twelve B and A creatures, and S to 34.5M with B6's eight S creatures, then A and S to 3.9M and 36M with the Undercroft's ten
   denizens, and S to 36.5M with W6's nineteen F, E and C creatures, then B, A and S to 520k, 4.4M and 38M with W7's thirteen C and B
   creatures, then A and S to 5M and 40.5M with W8's fourteen B and A creatures, then B, A and S to 540k, 5.8M and 43.5M with W9's fourteen B and A
-  creatures, then to 580k, 6.6M and 46.5M with W10's seventeen B and A creatures).
+  creatures, then to 580k, 6.6M and 46.5M with W10's seventeen B and A creatures, then A and S to 7.2M and 52.5M with W11's fourteen B to S creatures, then to 8M and 57.5M with W12's eleven A and S creatures, then S to 63.5M with W13's eleven A and S creatures, then to 71M with W14's ten S creatures).
   **Families** (`enemy_families` in `enemies.js`: beast, bird, reptile, insect, aquatic, fabled, dragon, human, eldritch, construct,
   spirit, undead): `Enemy.family`, required on bestiary enemies (the verifier checks it), shown in the bestiary tooltip. The bestiary
   list is grouped by class: `refresh_bestiary_layout()` sorts the entries by rank and rebuilds the `.bestiary_class_header`s
@@ -689,7 +691,26 @@ src/
   pools' illusory creatures and the Moonlit glade closed at the new moon, the Lantern widow, "The wild hunt" and its consequences "The court's
   revel" or "The court's scorn") and Mirefen (A, a day by punt from the Swampland tribe once the Sunken grove shows it, for Swamp reputation 1000
   or Poison resistance 25: the bog witch, her cauldron lent at reputation 300 (the reward `crafting: [location_id]`), the Peat banks, the Leech
-  fields, the Wisp marsh at night and the three-part drowned keep, the Mire-mother, "The rot bloom", which closes the Sunken grove).
+  fields, the Wisp marsh at night and the three-part drowned keep, the Mire-mother, "The rot bloom", which closes the Sunken grove), and W11's
+  Underdeep (B–S, M8's magic dungeon, timeless, a day below the Mysterious depths' second gate, which takes a full bar of mana: Glimmerhold, the
+  lantern-warden, the deep trader, the crystal cutter and his wheel (tier 6, lent at reputation 300), the mind-keeper (the Lucid draught, the Mind
+  ward spell), the Lamplit rest, the Fungal forest, the Underground sea, the ferry to the Glass shore (closed while the deep stirs), the Crystal
+  galleries, the Eldritch fault (eldritch 3), the three-part Abyssal stair, the Thing below (only while the deep stirs), "The dimming" and its
+  consequence "The long dark"), and W12's Cinder reaches (A–S, two days from Starfall crater once the Crater floor shows the ash road, for Heat
+  resistance 20 or a soul of class A: the Ember forge, the forgemaster (emberglass, the charm, the forge itself, tier 7, lent at reputation 300 or
+  to a smith of Forging 45), the obsidian trader, the ash-warden (the Clearlung salve), the fire-speaker (the Emberskin spell), the Smiths'
+  bunkhouse, the Cinder flats and their obsidian, the Ashfall plain, the Obsidian fields, the Lava tubes (scorching 3), the Caldera rim, the Slag
+  king, "The summer eruption" and its consequence "The burnt flats", which closes the flats, and "The autumn eruption"), and W13's Skyreach (A–S,
+  the Gryphon ledge above the Mountain camp once the Eyrie's fifth clear shows it, then the gryphon flight at dawn, for rank A and 8 gold, or the
+  Wind stair, for Climbing or Equilibrium 40: the Windward abbey, the wind-prior, the storm-scribe (the Windstep spell), the balance-keeper (the
+  ropes, the Gale-grip balm) and the featherwright (stormfeather weave, the Stormfeather cloak), guest cells, the Stray isle, the Drifting isles
+  and the Storm crown (gales that throw the hero onto the Stray isle; the crown always rains), the three-part Sunspire, the Thunder roc, "The great
+  tempest" with its eye over the abbey, and its consequence "The torn sky-bridge", which closes the Sunspire), and W14's Unwound lands (S, the
+  last region, timeless, a day past the Hour's edge, which the Silken galleries' third clear shows, for one who beat the first weaver or a soul of
+  class A: the Still hour, the bell-keeper, the clock-mender (aeon glass, the great clock), the old founder (why the hero loops), the
+  hourglass-blower (the Pocket hourglass, her glasshouse lent at reputation 300 or to a smelter of Smelting 45) and the time-scholar (the Rewind
+  spell, the Hourglass tonic), the Fields of the last dawn, the Broken orrery, the three-part Hourglass foundry, the Unwinder (its memory changes
+  the limbo's introduction), "The hour strikes" and its consequence "The lost hour", which closes the fields). The `items` hook also gets `Book`, `BookData` and `book_stats`, and `locations` gets `get_stir_text`.
   The `dialogues` hook also gets `config`, the bestiary's `enemies()` gets `add_active_effect`, `recipes({recipes, ItemRecipe})` runs in
   crafting_recipes.js before `register_recipes()`, so a region's recipes are registered and their unlocks saved, `spells({spells, Spell,
   cast_conditions})` runs in data/spells.js before the ids are set, and the `items` hook gets `Amulet` and `Cape`.
@@ -708,6 +729,21 @@ src/
   `tide: "low"` (the verifier checks the value) closes a way at high tide (with a `conditions_text`), or a challenge through its own
   `start_conditions`. `check_tide_turn()` (main.js, every tick) refreshes the ways when the tide turns. `get_tide_description()` describes it
   (Lighthouse point's `getDescription`, through the `locations` hook's `get_tide_text`).
+- **The Stir and timeless places** (`src/stir.js`, data/regions.js, "Done (W11)" in `docs/world.md`): a `Region` with `timeless` has no day or
+  night: `is_night_at(location, time)` (use it, not `is_night()`, for what depends on the hero's place: the light penalty, exploring, Night vision's
+  xp) is false there, the clock shows the Stir, and the verifier refuses `hours`, `season`, `day_of_week` and `moon_phase` conditions on its places
+  (`get_timeless_issues()`). The Stir follows a fixed table like the tides (`config.stir_cycle_minutes` 1200, its first `config.stir_share`
+  "stirring"); `get_context().stir` and the condition `stir: "stirring" | "still"` (also a spawn key) read it, and `check_time_gates()` watches it
+  with the hour (`gate_condition_keys`). The eldritch type has a third stage scaled to 50 levels of Strength of mind (the skill stops at 40): the
+  Mind ward (+10, `bonus_skill_levels`) and the Lucid draught (+5, the same group) lend the rest.
+- **Broken time** (data/regions.js, magic.js, models/location.js, "Done (W14)" in `docs/world.md`): a `Region` takes `clock_text` (a text key the
+  clock shows instead of the time, `get_place_clock_text()`) and `school_bonuses` (`{school: {mana_cost, power, duration}}`,
+  `get_place_school_bonus()`), which magic.js applies to the hero's place through `set_school_place_bonus_provider()` (spell power, mana cost,
+  a brand's mana per blow, effect durations). A `CombatZone` with `replays_last_fight` takes back the last fight won there when the hero leaves
+  before the clear (`replay_last_fight()` in `change_location()`, after `note_fight_won()` in `finish_combat_round()`), and draws that group first
+  when they come back (`replay_group`); `last_won_group` and `replay_group` are saved as `locations[id].broken_time`. A `Memory` takes
+  `limbo_intro`, a text key that replaces the limbo's introduction once it is remembered (`get_limbo_intro_text()`, display.js). The verifier
+  checks the four keys.
 - **Climates and heat** (weather.js, "Done (W7)" in `docs/world.md`): a `Region` takes `climate` (`{temperature, season_scale, day_scale, dry,
   rain_events, sandstorms: {cycle, days, hours: {from, to}}}`; the verifier checks it), read for every place of the region (`get_climate()`;
   none in the first world, which doesn't change). A dry climate has no rain but during its `rain_events` (world events, by their dates).
@@ -728,10 +764,25 @@ src/
   tolerance: the Frostfur coat, the spiced mead, the Rime-iron torc, Cold resistance).
   **Glamours** ("Done (W10)"): the location type `bewildering` (skill Strength of mind) weighs on aim, guard and intuition unless the stat
   `fey_sight` (`Person.getFeySight()`: the "Fey sight" effect, the Widow's lantern) is above 0, which makes the type inactive.
+  **Ash** ("Done (W12)"): a climate's `ashfalls` (`{cycle, days, hours}`, like sandstorms) and `ash_events` (world events: ash all day) make ash
+  fall (`is_ashfall()`, the condition `weather: {ashfall}`, also a spawn key); the location type `ashfall` (skill Breathing) weighs only then
+  (`is_ashfall_now()`), unless the stat `ash_ward` (`Person.getAshWard()`: the Ashcloth mantle, the Clearlung salve, the Slag crown) is above 0.
+  The scorching type has a third stage scaled to 50 levels of Heat resistance (the skill stops at 40), so only heat tolerance lifts it (the Lava
+  tubes are 44°C: Emberskin's +10, or the emberglass charm and the mantle).
+  **Gales** ("Done (W13)"): a climate's `gales` (`{cycle, share}`: a gale for the first share of each cycle of minutes, the same in every loop) and
+  `gale_events` (world events: no pause) make a gale blow (`is_gale()`, the condition `weather: {gale}`, also a spawn key); the location type
+  `gale` (skill Equilibrium) weighs only then (`is_gale_now()`), unless the stat `gale_footing` (`Person.getGaleFooting()`: the Stormfeather cloak,
+  the Gale-grip balm, Windstep, the Thunder plume) is above 0. A gale place with `gale_throw` (`{to, chance, text}`; assign it after the zone is
+  built, like `climate`) may throw such a hero (`check_gale_throw()` in main.js, every tick: a roll `config.gale_throw_grace_minutes` after arriving
+  or the gale's rise, then every `config.gale_throw_interval`, at the chance × (1 − Equilibrium's level / its highest)): a fifth of their health,
+  Equilibrium xp, out of the fight onto one of `to`. Read a skill's level with `getCurrentLvl()`: skills have no `current_level` field.
 - **Bargains** (main.js, "Done (W10)" in `docs/world.md`): a `Textline` takes `price: {health_share, mana, souls_share}` (a share of the max
   health, never the last of it; mana, awakened heroes only; a share of this life's souls, `take_loop_souls()`), shown next to the line
   (`get_textline_price_html()`). `start_textline()` takes it before the rewards, or refuses with a message and gives nothing when
-  `get_price_obstacle()` finds it can't be paid. The verifier checks the keys and values.
+  `get_price_obstacle()` finds it can't be paid. The verifier checks the keys and values. W11: a `GameAction` (location or dialogue action) takes a
+  `price` too, with `mana_share` (0 to 1, 1 the whole bar; textlines take it as well): `start_game_action()` refuses one that can't be paid,
+  `finish_game_action()` takes it on every attempt whose conditions are met, won or lost, and the buttons show it. The condition
+  `magic: {full_mana: true}` holds for an awakened hero whose bar is full.
 - **Time and stat gates** (main.js, "Done (W9)" in `docs/world.md`): `check_time_gates()` (every tick, acting on each new in-game hour) watches the
   places whose start conditions read the time (`hours`, `season`, `day_of_week`, `moon_phase`) and the ways whose conditions do
   (`get_time_gates()`, found once): when one opens or closes, it finds the paths again, sends a hero out of a zone that has just closed (to its
