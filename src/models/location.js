@@ -148,6 +148,7 @@ class BaseLocation {
         entrance_rewards = {}, //rewards gained on entering it
         start_conditions = {}, //conditions to enter it and see it among the connected locations, e.g. a world event (see conditions.js)
         region = null, //id of its region of the atlas (data/regions.js); a combat zone or a challenge without one is in its parent location's
+        climate = null, //a climate of its own (weather.js, W8: Thunderhead isle's storm), else its region's; its zones share it
     }) {
 
 
@@ -172,6 +173,7 @@ class BaseLocation {
         this.temperature_modifier = temperature_modifier; //flat modifier to temperature, applied AFTER range modifier
         this.is_under_roof = is_under_roof; //only for weather display
         this.region = region;
+        this.climate = climate;
     }
 
     getAvailabilityComponent() {
@@ -240,6 +242,7 @@ class SafeLocation extends BaseLocation {
                 entrance_rewards, //rewards gained on entering it, because why not
                 start_conditions = {}, //e.g. closed while a world event lasts (the Slums during the "Quarantine"); a hero inside can still leave
                 region = null, //id of its region of the atlas (data/regions.js), required
+                climate = null, //a climate of its own (weather.js, W8), which its zones share
             }) {
         // always a safe zone
 
@@ -247,7 +250,7 @@ class SafeLocation extends BaseLocation {
             name, id, description, getDescription,
             types, light_level, tags, 
             is_temperature_static, static_temperature, reverse_day_night_temperatures, temperature_range_modifier, temperature_modifier, is_under_roof,
-            entrance_rewards, is_unlocked, start_conditions, region
+            entrance_rewards, is_unlocked, start_conditions, region, climate
         });
 
         this.background_noises = background_noises;
@@ -830,6 +833,16 @@ function is_location_type_active(type) {
     return !location_types[type]?.is_active || !!location_types[type].is_active();
 }
 
+/**
+ * @param {Object} location 
+ * @returns {String} the types of the place that weigh only at times (those with is_active), each with whether it weighs now: the key
+ *          changes when one of them flips (update() in main.js redraws the stats then)
+ */
+function get_active_types_key(location) {
+    return (location?.types || []).filter(type => location_types[type.type]?.is_active)
+                                   .map(type => `${type.type}:${is_location_type_active(type.type)}`).join();
+}
+
 function get_location_type_penalty(type, stage, stat, category) {
     
     const skill = skills[location_types[type].stages[stage].related_skill];
@@ -856,5 +869,5 @@ availability_havers.push(BaseLocation, LocationHousing, LocationCrafting, Locati
 export {
     LocationHousing, LocationCrafting, LocationProperty, LocationGatheringActivity, LocationType, LocationActivity,
     SafeLocation, CombatZone, ChallengeZone, DungeonZone,
-    get_location_type_penalty, is_location_type_active
+    get_location_type_penalty, is_location_type_active, get_active_types_key
 };

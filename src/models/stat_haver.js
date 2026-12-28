@@ -11,7 +11,7 @@ class StatHaver {
             health_regeneration_flat: data.health_regeneration_flat ?? 0, //in combat
             health_regeneration_percent: data.health_regeneration_percent ?? 0, //in combat
             health_loss_flat: data.health_loss_flat ?? 0, //despite the name, it's values below 0 that mean actual health loss
-            health_loss_percent: data.health_loss_percent ?? 0,
+            health_loss_percent: data.health_loss_percent ?? 0, //like health_loss_flat, values below 0 are a loss (a share of max health per minute)
             max_stamina: data.max_stamina ?? 40,
             stamina: data.stamina ?? 40,
             stamina_regeneration_flat: data.stamina_regeneration_flat ?? 0, //in combat
@@ -38,8 +38,9 @@ class StatHaver {
             block_chance: data.block_chance ?? 0,
             evasion_points: data.evasion_points ?? 0, //EP
             attack_points: data.attack_points ?? 0, //AP
-            heat_tolerance: data.heat_tolerance ?? 0, //currently useless
+            heat_tolerance: data.heat_tolerance ?? 0, //raises the temperature at which a place scorches (W7, weather.js)
             cold_tolerance: data.cold_tolerance ?? 0,
+            water_breathing: data.water_breathing ?? 0, //above 0, the hero breathes under water: a submerged place doesn't drown them (W8)
             unarmed_power: data.unarmed_power || 1, //base damage for unarmed, as it has no weapon dmg to scale with
             armor_penetration: data.armor_penetration ?? 0,
         };

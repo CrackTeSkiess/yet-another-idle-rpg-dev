@@ -19,7 +19,7 @@
     interactables: [{id, name, dialogue}] (data/interactables.js; dialogue is an id)
     memories({memories, Memory}) (data/memories.js)
     achievements({achievements, Achievement}) (data/achievements.js)
-    items({item_templates, OtherItem, Material, UsableItem, Artifact}) (items.js), before the gear is built
+    items({item_templates, OtherItem, Material, UsableItem, Artifact, Amulet}) (items.js), before the gear is built
     effects({effect_templates, ActiveEffect}) (active_effects.js)
     dialogues({dialogues, DialogueComponent, Textline, DialogueAction, config}) (data/dialogues.js)
     inventory_templates({inventory_templates, TradeItem, TradeItemGroup}) (data/inventory_templates.js)
@@ -36,8 +36,9 @@
     property_upgrades({property_upgrades, PropertyUpgrade}) (data/property_upgrades.js)
     recipes({recipes, ItemRecipe}) (crafting_recipes.js, W7): recipes[category][subcategory][id], registered (and their unlocks saved) with
         the others
+    spells({spells, Spell, cast_conditions}) (data/spells.js, W8): spells taught in the region, before their ids are set
     region.climate (W7): the region's own weather (data/regions.js, weather.js): its temperature, how much the seasons and the hours move
-        it, no rain, sandstorms
+        it, no rain, sandstorms; a place can have a climate of its own (W8: always_rains, Thunderhead isle's storm), which its zones share
 */
 
 import kingsway from "./kingsway.js";
@@ -46,8 +47,9 @@ import gullhaven from "./gullhaven.js";
 import saltmarsh from "./saltmarsh.js";
 import stillpeak from "./stillpeak.js";
 import duneveil from "./duneveil.js";
+import scattered_isles from "./scattered_isles.js";
 
 //in this order: a module's locations can connect to those of the modules before it
-const region_modules = [kingsway, brinemouth, gullhaven, saltmarsh, stillpeak, duneveil];
+const region_modules = [kingsway, brinemouth, gullhaven, saltmarsh, stillpeak, duneveil, scattered_isles];
 
 export { region_modules };

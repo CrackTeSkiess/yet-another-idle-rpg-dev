@@ -57,6 +57,8 @@ class Rewards {
         this.crafting = data.crafting;
         //[String] // location keys
         this.activities = data.activities;
+        this.global_activities = data.global_activities;
+        //[String] // keys of activities that can then be done wherever a place offers them (swimming, climbing)
         /*
         [
             {

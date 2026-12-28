@@ -66,7 +66,7 @@ docs/               design notes (materials.md: materials by monster class and t
                     gameplay improvements; magic.md: the plan of magic, in phases M1 to M8, and what each did (M1 to M6);
                     bestiary.md: the plan of the bestiary: sub-tiers, families, traits, spawn tables, knowledge, 45 new creatures, phases B1 to B7;
                     world.md: the plan of a far larger world: regions and the atlas, exploration, ways of travel, the Undercroft,
-                    other cradles, 14 new regions, phases W1 to W14, and what W1 to W7 did)
+                    other cradles, 14 new regions, phases W1 to W14, and what W1 to W8 did)
 build.js            esbuild bundling + version string rewrite in index.html
 locales/english.js  all translatable text (dialogues, UI, skills, locations, achievements...)
 resources/          fonts, images, HackTimer (keeps timers running in background tabs)
@@ -97,7 +97,7 @@ src/
                     passages (ships, caravans, wagons on timetables), waystones, dungeon (the Undercroft's strata, relics),
                     origins (where a fresh life can begin),
                     regions/ (one module per region of the new world: kingsway.js, brinemouth.js, gullhaven.js, saltmarsh.js,
-                    stillpeak.js, duneveil.js; index.js lists them),
+                    stillpeak.js, duneveil.js, scattered_isles.js; index.js lists them),
                     bestiary/ (their creatures, one file per region)
   models/           classes: Location types, Person/Hero/NPC, Interactable, Skill, Combat,
                     GameAction/DialogueAction, Achievement, StatHaver, TradeItem, Story
@@ -367,7 +367,7 @@ src/
   B, A and S went to 320k, 2.5M and 23.5M with the sub-tiers, which raised the souls of most monsters, then to 450k, 3.5M and 26M with
   B5's twelve B and A creatures, and S to 34.5M with B6's eight S creatures, then A and S to 3.9M and 36M with the Undercroft's ten
   denizens, and S to 36.5M with W6's nineteen F, E and C creatures, then B, A and S to 520k, 4.4M and 38M with W7's thirteen C and B
-  creatures).
+  creatures, then A and S to 5M and 40.5M with W8's fourteen B and A creatures).
   **Families** (`enemy_families` in `enemies.js`: beast, bird, reptile, insect, aquatic, fabled, dragon, human, eldritch, construct,
   spirit, undead): `Enemy.family`, required on bestiary enemies (the verifier checks it), shown in the bestiary tooltip. The bestiary
   list is grouped by class: `refresh_bestiary_layout()` sorts the entries by rank and rebuilds the `.bestiary_class_header`s
@@ -671,9 +671,13 @@ src/
   origin: the net-mender, the Net loft, four zones, the smack from the Harbour), the Saltmarsh coast (C: the Saltpans, salt raking, four zones,
   the Old Shellback) and Stillpeak (F–E, an origin above the Mountain path: the abbot's teachings and early awakening, four zones), and W7's
   Duneveil (C–B, a desert two days south of the Town farms: the desert guide, Mirage well, the Shaded courtyard and its Sun kiln, sunglass,
-  six zones with the three-part Buried city, the Sun-eaten king, "The great caravan" and "The autumn rains").
-  The `dialogues` hook also gets `config`, the bestiary's `enemies()` gets `add_active_effect`, and `recipes({recipes, ItemRecipe})` runs in
-  crafting_recipes.js before `register_recipes()`, so a region's recipes are registered and their unlocks saved.
+  six zones with the three-part Buried city, the Sun-eaten king, "The great caravan" and "The autumn rains"), and W8's Scattered isles (B–A,
+  by ship from the Harbour: Shellharbour, the tide-speaker, the pearl trader, the Stilt house and its Pearl-shell workshop, island boats and
+  the reef path at low tide, Stormwatch cove's endless storm, six zones with the three-part Sunken temple under water, the Maw, "The turtle
+  hatching" and "The pearl moon").
+  The `dialogues` hook also gets `config`, the bestiary's `enemies()` gets `add_active_effect`, `recipes({recipes, ItemRecipe})` runs in
+  crafting_recipes.js before `register_recipes()`, so a region's recipes are registered and their unlocks saved, `spells({spells, Spell,
+  cast_conditions})` runs in data/spells.js before the ids are set, and the `items` hook gets `Amulet`.
 - **Origins** (`src/data/origins.js`, "Done (W6)" in `docs/world.md`): an `Origin` (`id`, `name`, `description`, `location`, `memory`, `rewards`,
   `wake_text`); the Village (`village_origin_id`) needs no memory, and a region module adds one with its `origin` part. Once its memory
   is remembered (`is_origin_available()`), the limbo's "Where you wake up" lists it next to the anchors; `choose_wake_origin(id)` (main.js)
@@ -697,8 +701,13 @@ src/
   condition `weather: {sandstorm}`. The location type `scorching` (skill Heat resistance) only weighs while it's hot: a `LocationType` takes
   `is_active`, and `is_scorching_now()` holds when the smoothed temperature reaches `get_scorching_threshold()` (`config.scorching_temperature`
   + the hero's heat tolerance: a sun hat, the Waterskin, the Cooling draught). `get_total_effect()` and the zones' skill xp skip an inactive
-  type, `update()` reapplies the penalties when it flips (`was_scorching`), and the display greys it out. The calendar's seasons are months
-  1–3 spring, 4–6 summer (the game starts on the 1st of April), 7–9 autumn and 10–12 winter (`getSeason()`, game_time.js).
+  type, `update()` reapplies a place's penalties when one of its conditional types flips (`get_active_types_key()`, models/location.js), and
+  the display greys it out and says why. The calendar's seasons are months 1–3 spring, 4–6 summer (the game starts on the 1st of April), 7–9
+  autumn and 10–12 winter (`getSeason()`, game_time.js).
+  A `SafeLocation` can take a `climate` of its own, which its zones share (`get_climate()`: the place, its parent, then the region); W8's
+  `always_rains` makes it rain there all year (Stormwatch cove). **Under water** ("Done (W8)"): the location type `submerged` (skill Breathing)
+  drowns the hero, a `health_loss_percent` below 0 being a loss each minute (like `health_loss_flat`), unless the stat `water_breathing`
+  (`Person.getWaterBreathing()`: the "Deepbreath" and "Tidebreath" effects) is above 0, which makes the type inactive.
 - **Inline HTML handlers**: `index.html` and the generated HTML call functions through `window.*`
   assignments at the bottom of `main.js`. A function used from markup must be exported there.
 - **Save / load** (`create_save` / `load` in `main.js`): JSON in localStorage. The keys are
@@ -753,6 +762,9 @@ src/
   lists, so `skills: [id]` was lost. It's listed now (W6: the abbot's teachings unlock Meditation), and the verifier checks the ids. A key
   that `process_rewards()` handles must be added there too to work in a textline. `process_rewards()` gives `skill_xp` before it unlocks
   `skills`, and a locked skill (Meditation starts locked) gains no xp, so don't give xp in the reward that unlocks it.
+  Quests' rewards and zones' `repeatable_reward` are `Rewards` too. `global_activities` was dropped the same way, so swimming and climbing
+  never came (the elder's "more training", its stand-in quest, the Nearby cave's zone); it's copied now (W8), and
+  `catch_up_global_activities()` (startup) gives them to saves that went past those.
 - Reward fields that take a list (`achievements`, `textlines`, `recipes`...) need an array, even for a
   single entry. A string is iterated character by character, and `process_rewards` throws. This happened
   with the temple priest's `"fate"` textline, and it is fixed now.

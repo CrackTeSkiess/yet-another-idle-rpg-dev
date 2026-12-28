@@ -78,13 +78,18 @@ function get_temperature_components(time) {
 }
 
 /**
- * @description the climate of a place (docs/world.md, W7): its region's (data/regions.js, Region's climate), or none (the first world's)
+ * @description the climate of a place (docs/world.md, W7): its own (a location's climate, which its zones share, W8: Thunderhead isle's
+ *              storm), else its region's (data/regions.js, Region's climate), else none (the first world's)
  * @param {Object} location 
- * @returns {Object|null} {temperature, season_scale, day_scale, dry, sandstorms}
+ * @returns {Object|null} {temperature, season_scale, day_scale, dry, always_rains, rain_events, sandstorms}
  */
 function get_climate(location = current_location) {
     if(!location) {
         return null;
+    }
+    const own = location.climate || location.parent_location?.climate;
+    if(own) {
+        return own;
     }
     return regions[get_location_region_id(location)]?.climate || null;
 }
@@ -226,10 +231,13 @@ function get_current_temperature_smoothed() {
 }
 
 /**
- * based on a simple 13-long cycle; never in a dry climate (W7, the desert)
+ * based on a simple 13-long cycle; never in a dry climate (W7, the desert), always in a stormy one (W8, Thunderhead isle)
  */
 function is_raining() {
     const climate = get_climate();
+    if(climate?.always_rains) {
+        return true;
+    }
     if(climate?.dry) {
         return is_climate_rain_event(climate);
     }
@@ -263,6 +271,9 @@ function is_rain_day(day_count) {
  */
 function has_rained_recently() {
     const climate = get_climate();
+    if(climate?.always_rains) {
+        return true;
+    }
     if(climate?.dry) {
         return is_climate_rain_event(climate, 1440);
     }

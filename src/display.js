@@ -3997,7 +3997,7 @@ function create_location_types_display(current_location){
     for(let i = 0; i < current_location.types?.length; i++) {
         const type_div = document.createElement("div");
 
-        //a type that weighs only at times (W7: scorching, while it's hot) is greyed out when it doesn't
+        //a type that weighs only at times (W7: scorching, while it's hot; W8: submerged, without water breathing) is greyed out when it doesn't
         const is_active = is_location_type_active(current_location.types[i].type);
         insert_HTML(type_div, current_location.types[i].type + (current_location.types[i].stage>1?` ${"I".repeat(current_location.types[i].stage)}`:""));
         type_div.classList.add("location_type_div");
@@ -4008,7 +4008,11 @@ function create_location_types_display(current_location){
         const type_tooltip = document.createElement("div");
         let type_tooltip_html_content = translate(location_types[current_location.types[i].type].stages[current_location.types[i].stage].description);
         if(!is_active) {
-            type_tooltip_html_content += `<br><i>It doesn't weigh on you now${current_location.types[i].type === "scorching" ? `: it's cooler than ${Math.round(10*get_scorching_threshold())/10}°C` : ""}</i>`;
+            const why = {
+                scorching: `: it's cooler than ${Math.round(10*get_scorching_threshold())/10}°C`,
+                submerged: ": you can breathe under water",
+            }[current_location.types[i].type] || "";
+            type_tooltip_html_content += `<br><i>It doesn't weigh on you now${why}</i>`;
         }
         type_tooltip.classList.add("location_type_tooltip");
 

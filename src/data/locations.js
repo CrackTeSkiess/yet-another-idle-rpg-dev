@@ -398,6 +398,35 @@ const favourite_locations = {};
             }
         }
     });
+    //under water (docs/world.md, W8): only while the hero can't breathe there (the stat water_breathing: the Tidebreath draught or spell);
+    //then it drowns them, a share of their health every minute, which Breathing lightens (and trains only then); swimming is the
+    //"aquatic" type's, which submerged places have too
+    location_types["submerged"] = new LocationType({
+        name: "submerged",
+        is_active: () => !(character.getWaterBreathing() > 0),
+        stages: {
+            1: {
+                description: "submerged desc 1",
+                related_skill: "Breathing",
+                scaling_lvl: 30,
+                effects: {
+                    health_loss_percent: {flat: -4},
+                    stamina_efficiency: {multiplier: 0.5},
+                    attack_speed: {multiplier: 0.8},
+                }
+            },
+            2: {
+                description: "submerged desc 2",
+                related_skill: "Breathing",
+                scaling_lvl: 40,
+                effects: {
+                    health_loss_percent: {flat: -8},
+                    stamina_efficiency: {multiplier: 0.35},
+                    attack_speed: {multiplier: 0.65},
+                }
+            }
+        }
+    });
 })();
 
 //create locations and zones

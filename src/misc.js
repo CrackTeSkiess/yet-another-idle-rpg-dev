@@ -30,6 +30,7 @@ const stat_names = {  //can be removed once everything is moved to translations
     "attack_points": "AP",
     "heat_tolerance": "heat resistance",
     "cold_tolerance": "cold resistance",
+    "water_breathing": "water breathing",
     "unarmed_power": "unarmed base dmg",
     "armor_penetration": "armor pen",
     "defense": "defense",

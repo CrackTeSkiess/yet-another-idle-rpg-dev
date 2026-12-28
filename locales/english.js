@@ -1226,6 +1226,7 @@ const locations = {
     "craft overgrown": "Work at the ancient anvils and benches",
     "craft timeless": "Work at the timeless forge",
     "craft courtyard": "Work in the shade of your courtyard",
+    "craft stilt house": "Work at the bench over the lagoon",
 }
 
 const location_types = {
@@ -1271,6 +1272,8 @@ const location_types = {
     "miasma desc 3": "Highly poisonous gas fills the area",
     "scorching desc 1": "The sun beats down on the sand and the air shimmers. Every step costs twice the sweat (only while it's hot)",
     "scorching desc 2": "A furnace of a place, where the sand burns through boots and the air hurts to breathe (only while it's hot)",
+    "submerged desc 1": "Under the water, every breath you hold runs out. You drown a little more each minute (unless you can breathe under water)",
+    "submerged desc 2": "Deep under the sea, in the dark and the cold, where the water presses on your chest. You drown fast (unless you can breathe under water)",
 }
 
 const achievements = {
@@ -2079,11 +2082,112 @@ const duneveil = {
     "bestiary sun-eaten king memory note": "You remember his fight: the sun in his chest dims for a moment after each blow he lands, and his guard drops with it",
 }
 
+const scattered_isles = {
+    "region scattered isles name": "The Scattered isles",
+    "region scattered isles desc": "Islands far out at sea, two and a half days by ship from Brinemouth: Turtleback isle and its pearl lagoon, Thunderhead isle under its endless storm, the wreckers' atoll, and, deep under the whirlpool, a temple the sea took. Warm and mild, but much of it is under water.",
+
+    "memory charted isles name": "The isles charted",
+    "memory charted isles desc": "You know every secret of the isles, from the turtle stone to the wreckers' hoard. When you come back, you'll find them at once.",
+    "memory maw name": "The Maw",
+    "memory maw desc": "You beat the beast at the bottom of the whirlpool. You remember the way down through the drowned temple, and the tide-speaker will believe you in any life.",
+    "memory turtle hatching name": "The turtle hatching",
+    "memory turtle hatching desc": "Every summer, the turtles hatch on the beaches of Turtleback isle for two nights, and the monitors come down to the shallows to feed on them.",
+    "memory pearl moon name": "The pearl moon",
+    "memory pearl moon desc": "Under the full moon at the end of summer, for three nights, the beds of the Pearl lagoon give black pearls, which are found at no other time.",
+
+    "achievement islander name": "Islander",
+    "achievement islander desc": "Charted every secret of the Scattered isles",
+    "achievement islander title": "Islander",
+    "achievement mawbreaker name": "Mawbreaker",
+    "achievement mawbreaker desc": "Beat the Maw, the guardian of the Scattered isles",
+    "achievement mawbreaker title": "Mawbreaker",
+    "achievement pearl of the isles name": "Pearl of the isles",
+    "achievement pearl of the isles desc": "Reached 1000 reputation in the Scattered isles",
+    "achievement pearl of the isles title": "Pearl of the isles",
+
+    "spell tidebreath name": "Tidebreath",
+    "spell tidebreath desc": "The sea fills your lungs and breathes for you: under water, you don't drown. Keep it up to stay down as long as you like.",
+
+    "isles harbourmaster description": "A short, wide woman with a captain's coat over a fisherwoman's smock, a slate of timetables under one arm and a whistle on a cord.",
+    "isles harbourmaster hello": "Is this your harbour?",
+    "isles harbourmaster hello answ": "Every boat that comes in or goes out, I know about it, and most of them I've scolded. *[She looks you up and down]* Off the isles ship, are you? Welcome to Shellharbour. Mind the nets, mind the divers, and don't swim past the reef unless you want to meet what lives there.",
+    "isles harbourmaster isles": "What's out there, beyond Turtleback?",
+    "isles harbourmaster isles answ": "Thunderhead, to the north, under a storm that hasn't stopped since my grandmother's grandmother. The wreckers' atoll to the west, where they light false beacons on bad nights. And the whirlpool, out past the lagoon, that never closes. There was a temple under it, they say, before the sea came up. Nobody who dived for it came back up.",
+    "isles harbourmaster boats": "How do I get to the other isles?",
+    "isles harbourmaster boats answ": "*[She taps her slate]* The Thunderhead boat leaves at seven and at three, and comes back at eleven and seven, if the boatman's brave that day. The atoll boat leaves at eight and comes back at five. The isles ship sails for Brinemouth on Mondays and Thursdays, and the fishing fleet on Sundays before dawn: it takes anyone who'll haul nets for nothing, but it fishes all the way. And at low tide, you can walk the reef to the atoll, if you're quick about it.",
+
+    "pearl trader description": "A thin old man with a jeweller's lens screwed into one eye and trays of pearls on a table in the shade, sorted by size down to the grain.",
+    "pearl trader hello": "Are these all from the isles?",
+    "pearl trader hello answ": "Every one. *[He rolls a pearl across his palm]* Seed pearls from the lagoon, a few sea pearls from the deep beds, coral from the reef. On the mainland, they're worth twice what I ask. That's why I ask it here.",
+    "pearl trader pearls": "Where do the best pearls come from?",
+    "pearl trader pearls answ": "From the beds of the Pearl lagoon, and from the clamjaws on the Coral shelf, if you can get one open without losing a hand. The divers bring up more under a full moon: the oysters open to look at it, they say. And once a year, at the end of summer, the full moon makes black pearls. Three nights, then nothing for a year.",
+    "pearl trader jewels": "Do you make jewels too?",
+    "pearl trader jewels answ": "Small ones. *[He shows you a fish carved from red coral, on a silver chain]* A coral charm: three branches of coral and a little silver. The sailors swear it keeps them from drowning. It doesn't, but it keeps them alive in other ways. Here, I'll show you how to carve it.",
+    "pearl trader pendant": "Could you teach me to set a sea pearl?",
+    "pearl trader pendant answ": "*[He looks at you for a long time through his lens]* The isles know you now, so I'll tell you. A sea pearl, two ingots of gold, and a steady hand. A pendant like that turns curses aside and keeps the mind clear. Don't sell it on the mainland for less than it's worth.",
+
+    "isles fishwife description": "A loud woman with salt-white hair and forearms like a sailor's, gutting snapper with a knife she never seems to look at.",
+    "isles fishwife hello": "What's good today?",
+    "isles fishwife hello answ": "Snapper, fresh off the reef! Eel, if you're brave. Kelp by the armful. *[She slaps a fish down]* And if you're going diving, I've a few of the tide-speaker's green draughts. Ugly stuff. Saves your life.",
+    "isles fishwife kelp": "What's the kelp for?",
+    "isles fishwife kelp answ": "Soup, bread, cloth, rope, and the tide-speaker's draught, the one that lets you breathe under water. She uses it with a ground pearl. Don't ask me why a pearl. Ask her. She'll tell you it's the moon in it.",
+
+    "tide-speaker description": "A tall woman in a robe the green of deep water, barefoot, with shells woven into her braids and eyes that seem to look at something far below you.",
+    "tide-speaker hello": "Who are you?",
+    "tide-speaker hello answ": "I speak for the tide. *[She smiles]* That's what the islanders say. I listen to the sea, and I tell them when it's angry. It's angry more often than it used to be. Something under the whirlpool is waking.",
+    "tide-speaker breath": "How do the divers stay down so long?",
+    "tide-speaker breath answ": "They hold their breath and pray. The ones who dive deep drink my draught: kelp, a seed pearl ground fine, and a little of the sea. *[She shows you how]* For three hours, the water fills your lungs like air. Don't let it run out down there. The sea is not kind to those who forget it.",
+    "tide-speaker drowned": "What was the temple under the whirlpool?",
+    "tide-speaker drowned answ": "A temple of the drowned god, from when the isles were mountains and the sea was far away. Its priests fed a beast to keep the god happy, and the beast grew, and grew, until it swallowed the sea and the temple with it. They're still down there, singing. I hear them on calm nights.",
+    "tide-speaker tidebreath": "I've felt magic in your voice. Can you teach me to breathe the sea?",
+    "tide-speaker tidebreath answ": "*[She takes your hands and holds them under the water of a tide pool]* You ward yourself against fire and cold. Ward yourself against the air, then: let the sea in, and ask it to breathe for you. *[The water in your palms turns cold, then warm]* There. Tidebreath. It lasts as long as your mana holds.",
+    "tide-speaker temple": "There are steps going down below the Coral shelf.",
+    "tide-speaker temple answ": "*[She closes her eyes]* The temple steps. Then the sea has opened the way. Go down if you must, but go down breathing, and go down armed. Its acolytes don't know they're dead, and its golems were made to crush anyone who comes in without the god's blessing.",
+    "tide-speaker maw": "The sanctum under the whirlpool is empty of priestesses.",
+    "tide-speaker maw answ": "Then nobody is feeding it. *[The shells in her braids rattle]* The Maw, the god's beast. It'll come up through the whirlpool to find its own food, and it's always hungry. Its wounds close as fast as the water. If you mean to fight it, you'll need to hit it harder than the sea can heal it.",
+    "tide-speaker maw remember": "I know the way down to the Maw.",
+    "tide-speaker maw remember answ": "*[She listens to you describe the green steps, the singing nave, the roaring sanctum]* You've been down there, and come back. I don't know how. The sea doesn't give back what it takes, as a rule. Then go: the way is open to you, the steps, the nave, the sanctum, and the whirlpool.",
+
+    "driftwood innkeeper description": "A one-legged man with a wooden leg carved like a mermaid's tail, who pours rum with a heavy hand and tells stories with a heavier one.",
+    "driftwood innkeeper hello": "Do you have a room?",
+    "driftwood innkeeper hello answ": "A silver and a half for three nights, and the hammocks are dry. Mostly. *[He hands you a key on a cork]* The whole inn's made of wrecks, you know. Every board has a story. Some of them knock at night.",
+    "driftwood innkeeper hatching": "Anything worth seeing on the isles?",
+    "driftwood innkeeper hatching answ": "In the middle of summer, for two nights, the turtles hatch on the beaches. Thousands of them, little as your thumb, running for the sea under the moon. The whole town goes down to watch, and the children chase the gulls away. The monitors come too, mind. Bring a spear.",
+    "driftwood innkeeper moon": "What about the full moon? The divers talk of it.",
+    "driftwood innkeeper moon answ": "The pearl moon! At the end of summer, the last full moon before autumn. Three nights when the lagoon gives black pearls, and every diver on the isles goes down. The ones who come up with one drink here for a year. The ones who don't, drink here anyway.",
+
+    "isles guild clerk description": "A sunburnt guild clerk in a straw hat, with a ledger wrapped in oilcloth against the spray.",
+    "isles guild clerk hello": "The guild has a branch here too?",
+    "isles guild clerk hello answ": "On the quay, yes, in the old salt store. The fishers pay to have the shallows cleared, the pearl trader pays for coral, and there are people who'd pay a lot to see the wreckers gone. The board's by the door, and contracts here count with the guild like anywhere else.",
+
+    "castaway description": "A man burnt dark by years of sun, in the rags of a ship's officer's coat, with a beard down to his belt and a careful look at the sea.",
+    "castaway hello": "Do you live here?",
+    "castaway hello answ": "Eleven years, by the notches on my door. *[He gestures at the upturned hull]* My ship came onto this reef one stormy night, following a light that shouldn't have been there. I swam. The others didn't. I stayed, to see who lit the light.",
+    "castaway wreckers": "Who lit it?",
+    "castaway wreckers answ": "The wreckers, on the far side of the atoll. Corsairs, and a sea-witch who sells them their storms. They light false beacons on bad nights, and the ships come onto the reef, and they finish what the reef starts. *[His jaw tightens]* If you're going over there, I'll pray for you. And for them, a little.",
+    "castaway reef": "How did you get here from Shellharbour?",
+    "castaway reef answ": "At low tide, the reef comes out of the water, all the way from Turtleback to here. Four hours of walking on coral, with the sea on both sides. Don't get caught halfway when the tide turns. Or learn to swim like a fish, and then it doesn't matter.",
+
+    "board guild scattered isles": "The guild's board on the quay of Shellharbour",
+    "board pearl trader": "The pearl trader's orders",
+
+    "world event turtle hatching name": "The turtle hatching",
+    "world event turtle hatching desc": "For two nights in the middle of summer, the turtles hatch on the beaches of Turtleback isle, and the monitors come down for them.",
+    "world event turtle hatching notice": "On the beaches of Turtleback isle, the sand is moving: the turtles are hatching!",
+    "world event turtle hatching witness": "The whole of Shellharbour is on the beach with lanterns, and thousands of little turtles run for the sea. The children give everyone a seed pearl for luck.",
+    "world event pearl moon name": "The pearl moon",
+    "world event pearl moon desc": "For three nights under the last full moon of summer, the beds of the Pearl lagoon give black pearls.",
+    "world event pearl moon notice": "The moon rises full and huge over the isles, and the divers run to the Pearl lagoon: the pearl moon has come!",
+    "world event pearl moon witness": "The lagoon is silver under the moon, full of divers, and every few minutes, someone comes up shouting with a black pearl in their fist.",
+
+    "bestiary maw memory note": "You remember its fight: each time the whirlpool turns, it opens its mouth to swallow the sea, and its throat is soft for a moment",
+}
+
 const english = {...dialogues, ...racial, ...ui, ...stats, ...skills, ...bio, ...misc_texts, ...locations, ...location_types, ...achievements,
-                 ...kingsway, ...brinemouth, ...gullhaven, ...saltmarsh, ...stillpeak, ...duneveil, ...origin_texts};
+                 ...kingsway, ...brinemouth, ...gullhaven, ...saltmarsh, ...stillpeak, ...duneveil, ...scattered_isles, ...origin_texts};
 //separation exists purely for easier management
 
-const translations_for_verifier = { dialogues, racial, ui, stats, skills, bio, misc_texts, locations, location_types, achievements, kingsway, brinemouth, gullhaven, saltmarsh, stillpeak, duneveil, origin_texts };
+const translations_for_verifier = { dialogues, racial, ui, stats, skills, bio, misc_texts, locations, location_types, achievements, kingsway, brinemouth, gullhaven, saltmarsh, stillpeak, duneveil, scattered_isles, origin_texts };
 //kept separately so that it's also possible to check for accidental overwrites
 
 export default english;

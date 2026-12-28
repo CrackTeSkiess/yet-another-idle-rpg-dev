@@ -459,6 +459,10 @@ class Person{
         return this.getLevelableComponent().stats.full.heat_tolerance;
     }
 
+    getWaterBreathing(){
+        return this.getLevelableComponent().stats.full.water_breathing || 0;
+    }
+
     getStats() {
         return this.getLevelableComponent().getStats();
     }

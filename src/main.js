@@ -148,8 +148,8 @@ import { omens } from "./data/omens.js";
 import { world_events, get_world_minutes, format_world_date } from "./data/world_events.js";
 import { get_tide } from "./tides.js";
 import { quests, questManager, active_quests } from "./quests.js";
-import { is_location_type_active } from "./models/location.js";
-import { get_current_temperature_smoothed, is_raining, has_rained_recently, is_hero_in_rain, is_sandstorm, is_hero_in_sandstorm, is_scorching_now } from "./weather.js";
+import { is_location_type_active, get_active_types_key } from "./models/location.js";
+import { get_current_temperature_smoothed, is_raining, has_rained_recently, is_hero_in_rain, is_sandstorm, is_hero_in_sandstorm } from "./weather.js";
 import { Pathfinder, speed_modifiers_from_skills, is_connection_open, get_connection_toll, is_passage_open } from "./pathfinding.js";
 import { passages, passage_kinds, get_week_minute, format_week_minute } from "./data/passages.js";
 import { waystones } from "./data/waystones.js";
@@ -279,7 +279,7 @@ let is_regression_under_way = false;
 
 //temperature
 let current_temperature = 20;
-let was_scorching = false; //whether the hero was scorched at the last minute (W7), to redraw when it changes
+let was_active_types = ""; //which of the current place's types weighed on the hero at the last minute (W7: scorching, W8: submerged), to redraw when it changes
 
 let rain_counter = 0;
 const cold_status_counters = [0,0,0,0];
@@ -6197,6 +6197,29 @@ function catch_up_finished_textlines() {
 }
 
 /**
+ * swimming and climbing (global activities) were never given: Rewards didn't copy global_activities, so the elder's "more training", the quest
+ * that stands in for it and the zones that teach them lost them; this gives them to saves that went past those (the quest is replayed on load,
+ * a zone's repeatable reward once it has been cleared); called on startup
+ */
+function catch_up_global_activities() {
+    const ids = [];
+    const elder_line = dialogues["village elder"]?.textlines["more training"];
+    if(elder_line?.isFinished()) {
+        ids.push(...(elder_line.rewards?.global_activities || []));
+    }
+    Object.values(locations).forEach(location => {
+        if(location.repeatable_reward?.global_activities && location.enemy_count && location.enemy_groups_killed >= location.enemy_count) {
+            ids.push(...location.repeatable_reward.global_activities);
+        }
+    });
+    ids.forEach(id => {
+        if(activities[id] && !activities[id].isUnlocked()) {
+            activities[id].setUnlocked();
+        }
+    });
+}
+
+/**
  * the unlocks that the exams of the Mages' guild give since M3 (the Mages' workshop, the tonic recipes), for heroes who passed them before;
  * the rank is what the exams gave, so it's read rather than the cleared exams; called on startup
  */
@@ -9079,10 +9102,11 @@ function update() {
         
         current_temperature = new_temperature;
 
-        //a scorching place (W7, weather.js) weighs on the hero only while it's hot: when that changes, the stats and the types are redrawn
-        const scorching = is_scorching_now();
-        if(scorching !== was_scorching) {
-            was_scorching = scorching;
+        //some types weigh on the hero only at times (LocationType's is_active: scorching while it's hot, W7; submerged without water breathing,
+        //W8): when that changes, the stats and the types are redrawn
+        const active_types = get_active_types_key(current_location);
+        if(active_types !== was_active_types) {
+            was_active_types = active_types;
             character.updateStatsAndDisplay();
             update_displayed_location_types(current_location);
         }
@@ -9308,7 +9332,8 @@ function update() {
             health_to_subtract -= full_stats.health_loss_flat;
         }
         if(full_stats.health_loss_percent) {
-            health_to_subtract += full_stats.max_health * full_stats.health_loss_percent/100;
+            //below 0 is a loss, like health_loss_flat (as the stats' tooltip and getHealthLossTotal() read it)
+            health_to_subtract -= full_stats.max_health * full_stats.health_loss_percent/100;
         }
 
         update_health({ammount_to_restore: health_to_add, ammount_to_loose: health_to_subtract});
@@ -9420,6 +9445,7 @@ function run() {
     }
     catch_up_memories();
     catch_up_finished_textlines();
+    catch_up_global_activities();
     catch_up_mages_exam_unlocks();
     if(open_milestones({skip_message: true}).length && pathfinder && current_location) { //saves from before the milestones (docs/world.md, W3)
         update_pathing();

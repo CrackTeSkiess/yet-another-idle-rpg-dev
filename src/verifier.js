@@ -247,6 +247,40 @@ function verify_time_conditions(conditions) {
     return issues;
 }
 
+/**
+ * @param {Object} climate a region's or a place's climate (weather.js, W7 and W8)
+ * @returns {Array} what is wrong with it, each a phrase that follows "has"
+ */
+function get_climate_issues(climate) {
+    const issues = [];
+    const {temperature, season_scale, day_scale, dry, always_rains, sandstorms, rain_events, ...rest} = climate;
+    Object.keys(rest).forEach(climate_key => {
+        issues.push(`an unknown climate key "${climate_key}" (temperature, season_scale, day_scale, dry, always_rains, sandstorms, rain_events)`);
+    });
+    if(rain_events !== undefined && (!Array.isArray(rain_events) || rain_events.some(id => !world_events[id]) || !dry)) {
+        issues.push(`climate rain_events that aren't a list of world event ids of a dry climate: ${JSON.stringify(rain_events)}`);
+    }
+    [["temperature", temperature], ["season_scale", season_scale], ["day_scale", day_scale]].filter(([, value]) => value !== undefined)
+        .filter(([name, value]) => typeof value !== "number" || isNaN(value) || (name !== "temperature" && value < 0)).forEach(([name, value]) => {
+            issues.push(`a climate ${name} that isn't a number${name === "temperature" ? "" : " of 0 or more"}: "${value}"`);
+        });
+    [["dry", dry], ["always_rains", always_rains]].filter(([, value]) => value !== undefined && typeof value !== "boolean").forEach(([name, value]) => {
+        issues.push(`a climate ${name} that isn't true or false: "${value}"`);
+    });
+    if(dry && always_rains) {
+        issues.push(`a climate that is both dry and always rainy`);
+    }
+    if(sandstorms) {
+        const {cycle, days, hours} = sandstorms;
+        if(!Number.isInteger(cycle) || cycle < 1 || !Array.isArray(days) || !days.length
+           || days.some(day => !Number.isInteger(day) || day < 0 || day >= cycle)
+           || !hours || !(hours.from >= 0 && hours.from < hours.to && hours.to <= 24)) {
+            issues.push(`climate sandstorms that need {cycle, days (0 to cycle - 1), hours: {from, to} with from below to, within 0 to 24}, got ${JSON.stringify(sandstorms)}`);
+        }
+    }
+    return issues;
+}
+
 function Verify_Game_Objects() {
     if(!playable_races[character.getBio()?.race]) {
         //dialogue texts can depend on the hero (race...), and some checks read the current location
@@ -511,6 +545,13 @@ function Verify_Game_Objects() {
             } else if(!regions[region_id]) {
                 console.error(`Location "${key}" is in a non-existent region "${region_id}"`);
                 has_issue = true;
+            }
+            //a climate of its own (W8, weather.js: Thunderhead isle's storm), shared by its zones
+            if(location.climate) {
+                get_climate_issues(location.climate).forEach(issue => {
+                    console.error(`Location "${key}" has ${issue}`);
+                    has_issue = true;
+                });
             }
             if(location.housing && !translations[language]?.[location.housing.text_to_sleep]) {
                 console.error(`Location "${key}" has no translation provided for its sleeping text ("${location.housing.text_to_sleep}") for your chosen language "${language}"`);
@@ -964,33 +1005,10 @@ function Verify_Game_Objects() {
         }
         //its climate (W7, weather.js)
         if(region.climate) {
-            const {temperature, season_scale, day_scale, dry, sandstorms, rain_events, ...rest} = region.climate;
-            Object.keys(rest).forEach(climate_key => {
-                console.error(`Region "${key}" has an unknown climate key "${climate_key}" (temperature, season_scale, day_scale, dry, sandstorms, rain_events)`);
+            get_climate_issues(region.climate).forEach(issue => {
+                console.error(`Region "${key}" has ${issue}`);
                 has_issue = true;
             });
-            if(rain_events !== undefined && (!Array.isArray(rain_events) || rain_events.some(id => !world_events[id]) || !dry)) {
-                console.error(`Region "${key}" has climate rain_events that aren't a list of world event ids of a dry climate: ${JSON.stringify(rain_events)}`);
-                has_issue = true;
-            }
-            [["temperature", temperature], ["season_scale", season_scale], ["day_scale", day_scale]].filter(([, value]) => value !== undefined)
-                .filter(([name, value]) => typeof value !== "number" || isNaN(value) || (name !== "temperature" && value < 0)).forEach(([name, value]) => {
-                    console.error(`Region "${key}" has a climate ${name} that isn't a number${name === "temperature" ? "" : " of 0 or more"}: "${value}"`);
-                    has_issue = true;
-                });
-            if(dry !== undefined && typeof dry !== "boolean") {
-                console.error(`Region "${key}" has a climate dry that isn't true or false: "${dry}"`);
-                has_issue = true;
-            }
-            if(sandstorms) {
-                const {cycle, days, hours} = sandstorms;
-                if(!Number.isInteger(cycle) || cycle < 1 || !Array.isArray(days) || !days.length
-                   || days.some(day => !Number.isInteger(day) || day < 0 || day >= cycle)
-                   || !hours || !(hours.from >= 0 && hours.from < hours.to && hours.to <= 24)) {
-                    console.error(`Region "${key}" has climate sandstorms that need {cycle, days (0 to cycle - 1), hours: {from, to} with from below to, within 0 to 24}, got ${JSON.stringify(sandstorms)}`);
-                    has_issue = true;
-                }
-            }
         }
         region_results[0]++;
         region_results[1]+=has_issue;

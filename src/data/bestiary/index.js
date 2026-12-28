@@ -12,7 +12,8 @@ import gullhaven from "./gullhaven.js";
 import saltmarsh from "./saltmarsh.js";
 import stillpeak from "./stillpeak.js";
 import duneveil from "./duneveil.js";
+import scattered_isles from "./scattered_isles.js";
 
-const bestiary_modules = [kingsway, brinemouth, gullhaven, saltmarsh, stillpeak, duneveil];
+const bestiary_modules = [kingsway, brinemouth, gullhaven, saltmarsh, stillpeak, duneveil, scattered_isles];
 
 export { bestiary_modules };

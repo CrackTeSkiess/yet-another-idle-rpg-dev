@@ -1073,3 +1073,72 @@ or two regions, with their creatures, items, events, a guardian and a balance pa
 - **Deviations:** the events of the plan were in July and October, but the calendar's seasons run 1–3 spring, 4–6 summer, 7–9 autumn and
   10–12 winter, so the great caravan is in June (summer) and the autumn rains in September (autumn). The desert guide is a paid dialogue
   action, not a quest. The plan's "Salt pan" is gathered at Mirage well, not a place of its own.
+
+## Done (W8)
+
+- **Under water** (location type `submerged`, two stages, skill Breathing; data/locations.js): the hero drowns, 4% of their health a minute
+  (8% at stage 2), lightened by Breathing (which only grows from it while it weighs), and stamina goes faster and attacks slower. It only
+  weighs on a hero who can't breathe under water: the new stat `water_breathing` (`Person.getWaterBreathing()`), from the "Deepbreath"
+  effect (the Deepbreath draught, 3 hours) or the "Tidebreath" spell (an hour), makes the type inactive (`is_active`, as scorching), and
+  the display greys it out and says why.
+  - The health tick now reads `health_loss_percent` as a loss when it's below 0, like `health_loss_flat` (nothing used it before).
+  - `update()` reapplies a place's penalties whenever one of its conditional types flips (`get_active_types_key()`, models/location.js),
+    which takes the place of W7's `was_scorching`.
+- **A place's own climate:** a `SafeLocation` takes `climate`, which its zones share (`get_climate()` reads the place, then its parent, then
+  the region). `always_rains: true` makes it rain there whatever the season (`is_raining()`, `has_rained_recently()`). The verifier checks a
+  place's climate like a region's.
+- **Spells hook:** a region module's `spells({spells, Spell, cast_conditions})` runs in data/spells.js before the ids are set. The items
+  hook also gets `Amulet`.
+- **A fix:** `Rewards` didn't copy `global_activities`, so swimming and climbing never came from the elder's "more training", the quest that
+  stands in for it, or the Nearby cave's zone. It does now, and `catch_up_global_activities()` (startup) gives them to saves that went past
+  those.
+- **The Scattered isles** (B–A, `src/data/regions/scattered_isles.js`): warm and mild all year, two and a half days at sea from Brinemouth.
+  - **The way:** the old sailor of the Sailors' rest tells of the isles (a rumour). The isles ship leaves the Harbour on Tuesdays and
+    Saturdays at 6 (6 silver, 60 hours), and comes back on Mondays and Thursdays. The fishing fleet takes anyone back to the Harbour for
+    nothing on Sundays at 4 (four days), so a hero who spent their last coin isn't stranded. There's no road.
+  - **Shellharbour** (the hub, on Turtleback isle):
+    - the harbourmaster ("isles", "boats");
+    - the tide-speaker ("breath" teaches the Deepbreath draught, Alchemy 28–38; "drowned"; "tidebreath" teaches Tidebreath to an awakened
+      hero with Warding 10; "temple" after the Coral shelf, "maw" after the sanctum, "maw remember" in a later life);
+    - the pearl trader (a trader; "jewels" teaches the Coral charm, Crafting 28–38, and "pendant", once the isles know the hero, the Pearl
+      pendant, Crafting 36–46; commissions of seed pearls from Fishing 15, coral from Mining 20 and sea pearls from Fishing 30);
+    - the fishwife (a trader), the Driftwood inn (1 silver 50 copper for three nights) and its innkeeper, the guild's branch (kill, delivery,
+      survey and bounty contracts, ranks B and A);
+    - reef fishing (Reef snapper, mackerel sharks, eels) and the kelp wrack (seaweed).
+  - **The Stilt house** (a property, 75 silver: a bed, crafting and cooking 2, alchemy 3). Its "Pearl-shell workshop" (70 silver, 20 wood,
+    15 red coral and 2 sea pearls) makes it a tier 6 workbench and still.
+  - **The Pearl lagoon** (an hour out): the pearl beds (seed and sea pearls, more sea pearls under a full moon, black pearls during the pearl
+    moon), the coral garden (red coral, found by exploring) and swimming.
+  - **Island hopping:** the Thunderhead boat (30 copper, 4 hours, at 7 and 15; back at 11 and 19 for nothing) and the atoll boat (30 copper,
+    2 and a half hours, at 8; back at 17). The reef path to Castaway spit (4 hours) is open at low tide, or to a hero with Swimming 35.
+  - **Thunderhead isle:** Stormwatch cove lies under a storm that never ends (its own climate, `always_rains`), with climbing.
+  - **Zones:** Turtleback shallows (B, aquatic 1: reef sharks, more at dusk, glass jellies, bloodtongue monitors; it teaches swimming), the
+    Coral shelf (B+, submerged 1, after 2 clears of the shallows: coral serpents, clamjaws, reef sirens, more at night), Thunderhead
+    heights (A, rough and open 2: thunderwings, stormhorn rams, squall wraiths, more at night; it teaches climbing), Wrecker's atoll (A,
+    Castaway spit: corsairs and sea-witches), and the Sunken temple's steps, nave and sanctum (A to A+, submerged 2 and dark; three clears
+    each open the next; the sanctum starts over when the hero leaves it).
+  - **The Maw** (A+, guardian, aquatic, regenerates): three clears of the sanctum open its fight, for adventurers of rank A. It gives the
+    Tooth of the Maw (an artifact: +10% strength, +12% health), "Mawbreaker", the memory "The Maw" (the tide-speaker's "maw remember" opens
+    the whole temple and the fight in a later life) and the guardian's souls.
+  - **Events:** "The turtle hatching" (10/07/999 20:00, two nights in Shellharbour: more monitors in the shallows; witnessing it gives
+    seed pearls) and "The pearl moon" (28/08/999 18:00, three nights of full moon in the Pearl lagoon: black pearls, and pearl divers sell
+    their finds).
+  - **Exploration:** eight secrets (the turtle stone, a smuggler's jar, the coral garden, the drowned bell at Swimming 30, the glass tree, a
+    thunderwing's nest at Climbing 30, the ship's log, and the deep wreckers' hoard at Swimming 45). Charting them gives "Charted isles" and
+    "Islander".
+  - **Reputation** (the lore, first clears, contracts): three Deepbreath draughts at 100, the Stilt house 10%, 15% and 20% cheaper at 300,
+    600 and 1000, a Brilliant sapphire at 600, and "Pearl of the isles" at 1000. Pearls and coral (`isle goods`) are cheap on the isles and
+    dear in Brinemouth, the Town and Duneveil; wood and metal are dear on the isles.
+- **Creatures** (fifteen, inside their stat bands, `src/data/bestiary/scattered_isles.js`): Reef shark (B−, ambush), Glass jelly (B−,
+  venomous), Bloodtongue monitor (B, venomous), Coral serpent (B, ambush), Clamjaw (B+, shell), Reef siren (B+, drains, a caster),
+  Thunderwing (A−, flying, a caster), Stormhorn ram (A−, enrages), Atoll corsair (A−, pack), Drowned acolyte (A−, rises again), Squall
+  wraith (A, flying, unnatural, a caster), Corsair sea-witch (A, drains, a caster), Coral golem (A, shell), Deep priestess (A+, drains, a
+  caster), and the Maw (A+, guardian).
+- **Balance:** the combat model holds 106/106 goals. The class medians of health stay (B 6800, A 16750) and those of defense barely move (B
+  400 to 410, A 600 to 620): four of the eight A creatures are A−, below the median, so the three of rank 17 sit near the top of their band
+  (16800 to 17000 health), above it; with them lower, the A frontier fell (a share of 0.39 rather than 0.43) and Storm brand was no longer
+  learned there. The reef siren's magic resistance stays at 400, and the glass jelly's and the reef shark's low (their defense is low too,
+  which favours blows): higher, a wand fell below 0.9 of a sword against class B without the weaknesses. The new kinds sped the soul
+  classes up (A 420 h, S 2940 h): their thresholds went to 5M and 40.5M, which gives B 180 h, A 480 h and S 3240 h again.
+- **Deviations:** the plan's "Thunderhead isle" is a place (Stormwatch cove) with one zone, Thunderhead heights. The kelp-and-pearl draught
+  takes seaweed, a seed pearl and a glass phial. The turtle hatching is an event of its own, in July.
