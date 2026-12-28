@@ -38,7 +38,7 @@ const monster_classes = [
     {id: "C", min_rank: 10, soul_value: 50,  soul_threshold: 25000},
     {id: "B", min_rank: 13, soul_value: 120, soul_threshold: 580000},
     {id: "A", min_rank: 16, soul_value: 300, soul_threshold: 8000000},
-    {id: "S", min_rank: 19, soul_value: 800, soul_threshold: 57500000},
+    {id: "S", min_rank: 19, soul_value: 800, soul_threshold: 63500000},
 ];
 
 //the three sub-tiers of a class (docs/bestiary.md): a rank is 3 × the class index + 1 + the sub-tier

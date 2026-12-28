@@ -471,6 +471,10 @@ class Person{
         return this.getLevelableComponent().stats.full.ash_ward || 0;
     }
 
+    getGaleFooting(){
+        return this.getLevelableComponent().stats.full.gale_footing || 0;
+    }
+
     getStats() {
         return this.getLevelableComponent().getStats();
     }

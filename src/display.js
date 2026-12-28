@@ -55,7 +55,7 @@ import { player_storage } from "./data/storage.js";
 import { quests } from "./quests.js";
 import { get_current_light_level, get_current_light_level_for_roofed_location, get_current_temperature_smoothed, is_raining, is_rain_day,
          is_sandstorm, get_next_sandstorm, get_scorching_threshold, is_scorching_now, get_freezing_threshold, get_climate,
-         is_ashfall, is_climate_ash_event, get_next_ashfall } from "./weather.js";
+         is_ashfall, is_climate_ash_event, get_next_ashfall, is_gale, is_climate_gale_event, get_next_gale } from "./weather.js";
 import { PointyStarParticle, RainParticle, SnowParticle } from "./particles.js";
 import { get_game_version } from "./game_version.js";
 import { playable_races } from "./races.js";
@@ -4025,7 +4025,8 @@ function create_location_types_display(current_location){
         const type_div = document.createElement("div");
 
         //a type that weighs only at times (W7: scorching, while it's hot; W8: submerged, without water breathing; W9: frozen, while the cold
-        //reaches the hero; W10: bewildering, without fey sight; W12: ashfall, while ash falls on a hero without an ash ward) is greyed out when it doesn't
+        //reaches the hero; W10: bewildering, without fey sight; W12: ashfall, while ash falls on a hero without an ash ward; W13: gale, while a gale
+        //blows on a hero whose footing doesn't hold) is greyed out when it doesn't
         const is_active = is_location_type_active(current_location.types[i].type);
         insert_HTML(type_div, current_location.types[i].type + (current_location.types[i].stage>1?` ${"I".repeat(current_location.types[i].stage)}`:""));
         type_div.classList.add("location_type_div");
@@ -4042,8 +4043,16 @@ function create_location_types_display(current_location){
                 bewildering: ": you see through the glamours (fey sight)",
                 frozen: `: you're warm enough (it weighs at or below ${Math.round(10*get_freezing_threshold())/10}°C)`,
                 ashfall: is_ashfall() ? ": your ash ward keeps the ash out of your lungs and eyes" : ": no ash is falling now",
+                gale: is_gale() ? ": your footing holds against the gale" : ": no gale is blowing now",
             }[current_location.types[i].type] || "";
             type_tooltip_html_content += `<br><i>It doesn't weigh on you now${why}</i>`;
+        }
+        //a gale place that throws (W13, check_gale_throw() in main.js): the chance of each roll, lowered by Equilibrium
+        if(current_location.types[i].type === "gale" && current_location.gale_throw) {
+            const equilibrium = skills["Equilibrium"];
+            const share = equilibrium ? Math.min(1, equilibrium.getCurrentLvl() / equilibrium.max_level) : 0;
+            const chance = Math.round(1000 * current_location.gale_throw.chance * (1 - share)) / 10;
+            type_tooltip_html_content += `<br><i>While it weighs on you, a gale may throw you off this place: a ${chance}% chance each hour (less with Equilibrium)</i>`;
         }
         type_tooltip.classList.add("location_type_tooltip");
 
@@ -5555,7 +5564,10 @@ function update_displayed_temperature() {
     if(current_location.is_under_roof) {
         html_content = displayed_temperature + temperature_unit;
     } else {
-        if(is_ashfall()) {
+        if(is_gale()) {
+            //a gale blowing (W13, the climate of the region, and its tempests)
+            html_content = `<span class="material-icons icon">storm</span><span class="${temperature_class}">` + displayed_temperature + temperature_unit+"</span>";
+        } else if(is_ashfall()) {
             //ash falling (W12, the climate of the region, and its eruptions)
             html_content = `<span class="material-icons icon">volcano</span><span class="${temperature_class}">` + displayed_temperature + temperature_unit+"</span>";
         } else if(is_sandstorm()) {
@@ -5617,6 +5629,18 @@ function create_temperature_tooltip() {
                 const when = ash.days === 0 ? (is_ashfall() ? "<strong>falling now</strong>, until " + ash.to + ":00" : `today, ${ash.from}:00 to ${ash.to}:00`)
                                              : `${ash.days === 1 ? "tomorrow" : `in ${ash.days} days`}, ${ash.from}:00 to ${ash.to}:00`;
                 html_content += `Ashfall: ${when}<br><br>`;
+            }
+        }
+    }
+    //gales (W13): the climate's table, and without a pause during a tempest
+    if(climate?.gales || climate?.gale_events) {
+        if(is_climate_gale_event(climate)) {
+            html_content += `Gale: <strong>blowing without a pause</strong>, a tempest is on the isles<br><br>`;
+        } else {
+            const gale = get_next_gale();
+            if(gale) {
+                const when = gale.now ? `<strong>blowing now</strong>, for ${format_reading_time(gale.minutes)} more` : `rises in ${format_reading_time(gale.minutes)}, for ${format_reading_time(gale.duration)}`;
+                html_content += `Gale: ${when}<br><br>`;
             }
         }
     }
@@ -7004,6 +7028,11 @@ function describe_spawn_conditions(spawn) {
             parts.push("in ashfall");
         } else if(conditions.weather.ashfall === false) {
             parts.push("when no ash falls");
+        }
+        if(conditions.weather.gale === true) {
+            parts.push("in gales");
+        } else if(conditions.weather.gale === false) {
+            parts.push("when the wind drops");
         }
         if(conditions.weather.sandstorm === true) {
             parts.push("in sandstorms");

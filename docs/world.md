@@ -1415,3 +1415,56 @@ or two regions, with their creatures, items, events, a guardian and a balance pa
   the first S kill at about 420 h.
 - **Deviations:** the herbs the eruptions burn are on the Cinder flats, a safe place below the plain (a combat zone has no gathering); the July
   eruption has an outcome, the September one doesn't.
+
+## Done (W13)
+
+- **Gales** (weather.js): a `Region`'s climate takes `gales` (`{cycle, share}`: a gale for the first `share` of every `cycle` minutes, counted from
+  the calendar's start, the same in every loop; Skyreach's is 480 and 0.3, so from 0:00, 8:00 and 16:00, for 2 h 24 min) and `gale_events` (world
+  events during which the gale doesn't stop). `is_gale_minute(climate, minute)`, `is_climate_gale_event(climate)`, `is_gale(location)`,
+  `get_next_gale()`; the condition `weather: {gale}` (also on spawns, described "in gales" or "when the wind drops"); the weather icon and its
+  tooltip show the next gale. The verifier checks both climate keys.
+- **The location type "gale"** (skill Equilibrium, two stages scaled to 25 and 40 levels): stamina efficiency, agility, attack and evasion points,
+  and from the second stage attack speed. It only weighs while a gale blows (`is_gale_now()`), and not on a hero whose stat `gale_footing` is
+  above 0 (`Person.getGaleFooting()`: the Stormfeather cloak, the Gale-grip balm's "Gale grip", the Windstep spell, the Thunder plume). The type
+  says which of the two keeps it off.
+- **Thrown between isles** (main.js, `check_gale_throw()`, every tick): a place with `gale_throw` (`{to: [ids of safe places], chance, text}`, on a
+  gale place; the verifier checks it) may throw a hero the gale weighs on: a first roll `config.gale_throw_grace_minutes` (20) after they arrive or
+  the gale rises, then one every `config.gale_throw_interval` (60) minutes, at the place's chance × (1 − Equilibrium's level / its highest)
+  (`get_gale_throw_chance()`, none at level 50). A thrown hero loses `config.gale_throw_health_share` (a fifth) of their health, never the last of
+  it, gains `config.gale_throw_equilibrium_xp` Equilibrium xp and lands on one of the open places of `to`, out of the fight. The type's tooltip
+  gives the chance. No state is saved: the next roll starts over after a reload.
+- **Skyreach** (A–S, `src/data/regions/skyreach.js`, creatures in `src/data/bestiary/skyreach.js`), cold and thin (−6°C):
+  - **The way**: the Gryphon ledge, four hours above the Mountain camp, shown with the Windward abbey by the Eyrie's fifth clear (and the rumour
+    of Skyreach). From there, the gryphon flight (dawn, four hours, 8 gold, for adventurers of rank A, not in the tempest; back at 18:00, three
+    hours, 8 gold) or the Wind stair (half a day, for Climbing `config.wind_stair_climbing` or Equilibrium `config.wind_stair_equilibrium`, 40;
+    the way down is open to anyone, in eighteen hours). In a later life, with the memory "The Thunder roc", the camp's "find the gryphon riders"
+    finds the ledge without the Eyrie.
+  - **The Windward abbey**: the wind-prior (the abbey, the gales with Equilibrium xp, the isles; the tempest's eye while it blows; the Thunder roc
+    after three clears of the upper Sunspire; "roc remember" in a later life opens the way up at once, locked in the life the hero found it alone),
+    the storm-scribe (Elementalism, and Windstep for an awakened hero with Elementalism 30), the balance-keeper (the ropes, the "balancing"
+    activity; Breathing; the Gale-grip balm at Alchemy 32) and the featherwright (a trader and commissions; the stormfeather weave at Crafting 38).
+    Guest cells to rent, a workroom (crafting 6, alchemy 5, cooking 3), skymoss on its terraces.
+  - **The Stray isle**, a rope bridge from the abbey, where the gales throw a hero and leave stormfeathers.
+  - **Zones**: the Drifting isles (A−/A+: gale kites, more in gales, driftstone rams, cloud rays, windworn sentinels; gale 1, a throw at 0.3), the
+    Storm crown (S−/S: tempest shades, thunder eels, storm drakes, more shades and drakes in gales; gale 2, a throw at 0.4, always raining: its
+    own climate with `always_rains`), then the Sunspire: lower (wardens, eels), middle (dawn seraphs, wardens) and upper (gilded eagles, seraphs;
+    gale 2, starts over when left). Three clears open the crown, three the lower Sunspire, two each floor, three the guardian.
+  - **The Thunder roc** (S+, the guardian): for adventurers of rank A. The Thunder plume (an artifact: gale footing, agility, attack speed), the
+    "Codex of the winds" (a book: Equilibrium, Breathing and Elementalism xp), "Roc-slayer" and the memory "The Thunder roc".
+  - **The great tempest** (05/08, two days, the abbey): a gale without a pause, no flights, and the "Eye of the tempest", a zone over the abbey
+    while it lasts. Clearing it holds the sky-bridge ("held": reputation and stormfeather weave); otherwise "torn" and **the torn sky-bridge**
+    (07/08, four days: the three floors of the Sunspire and the roc are closed).
+  - Reputation "Skyreach" (balms at 100, stormfeathers at 300, a radiant topaz at 600, "Windward friend" at 1000), market rules ("sky goods"
+    cheap at the abbey, dear in the Town; food dear at the abbey), eight secrets (two deep), the featherwright's commissions and the guild's board
+    (ranks A and S, a survey, bounties on the sentinels and the eagles), the achievements "Cloudstrider" (charted), "Roc-slayer" and "Windward
+    friend". Three recipes: the stormfeather weave (crafting), the Stormfeather cloak (a Cape row of eight weaves) and the Gale-grip balm (alchemy).
+- **Creatures** (11): Gale kite (A−, flying, pack), Driftstone ram (A−, ambush), Cloud ray (A, flying, venomous: a numbing sting), Windworn sentinel
+  (A+, shell), Tempest shade (S−, unnatural), Thunder eel (S−, flying, thunderstruck), Storm drake (S, flying, thunderstruck), Sunspire warden (S,
+  rises again), Dawn seraph (S, illusory), Gilded eagle (S+, flying) and the Thunder roc (S+, the guardian, flying, enrages, the roc's thunder).
+  What lives in the storm doesn't fear the lightning: the shade and the eel are neutral to it, the roc resists it.
+- **Balance:** the combat model holds 106/106 goals, with and without weaknesses. The eleven new creatures sped the S souls up (S 2640 h at 57.5M):
+  S went to 63.5M, which gives B 180 h, A 480 h and S 3240 h, the first S kill at about 420 h.
+- **Deviations:** the flights leave from a ledge above the Eyrie rather than the Eyrie itself (a combat zone has no passages), and the stair also
+  takes Equilibrium; the creatures of the storm come out in gales rather than in storms (Skyreach's weather is the gale); the Sunspire's three parts
+  are three zones, closed by a consequence of the tempest. The dev console's `add_skill_xp` now returns the skill's level (it read a field skills
+  don't have).

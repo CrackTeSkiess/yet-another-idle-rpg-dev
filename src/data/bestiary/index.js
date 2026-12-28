@@ -18,7 +18,8 @@ import gloamwood from "./gloamwood.js";
 import mirefen from "./mirefen.js";
 import underdeep from "./underdeep.js";
 import cinder_reaches from "./cinder_reaches.js";
+import skyreach from "./skyreach.js";
 
-const bestiary_modules = [kingsway, brinemouth, gullhaven, saltmarsh, stillpeak, duneveil, scattered_isles, frostmarch, gloamwood, mirefen, underdeep, cinder_reaches];
+const bestiary_modules = [kingsway, brinemouth, gullhaven, saltmarsh, stillpeak, duneveil, scattered_isles, frostmarch, gloamwood, mirefen, underdeep, cinder_reaches, skyreach];
 
 export { bestiary_modules };

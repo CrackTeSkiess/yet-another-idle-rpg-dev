@@ -81,7 +81,7 @@ function get_temperature_components(time) {
  * @description the climate of a place (docs/world.md, W7): its own (a location's climate, which its zones share, W8: Thunderhead isle's
  *              storm), else its region's (data/regions.js, Region's climate), else none (the first world's)
  * @param {Object} location 
- * @returns {Object|null} {temperature, season_scale, day_scale, dry, always_rains, rain_events, sandstorms, ashfalls, ash_events}
+ * @returns {Object|null} {temperature, season_scale, day_scale, dry, always_rains, rain_events, sandstorms, ashfalls, ash_events, gales, gale_events}
  */
 function get_climate(location = current_location) {
     if(!location) {
@@ -416,6 +416,78 @@ function get_next_ashfall() {
 }
 
 /**
+ * @description gales (docs/world.md, W13): a climate's gales: {cycle, share} blow for the first share of each cycle of `cycle` minutes,
+ *              counted from the first minute of the calendar, the same in every loop (like the Stir); and without a pause while one of its
+ *              gale_events (world events: the tempest) is under way (only the event's dates count, like rain_events)
+ * @param {Object} climate
+ * @param {Number} [world_minute] minutes since the calendar's start (get_world_minutes())
+ * @returns {Boolean} whether a gale of the climate's table blows at that minute
+ */
+function is_gale_minute(climate, world_minute = get_world_minutes(current_game_time)) {
+    const gales = climate?.gales;
+    if(!gales) {
+        return false;
+    }
+    const minute = ((world_minute % gales.cycle) + gales.cycle) % gales.cycle;
+    return minute < gales.cycle * gales.share;
+}
+
+/**
+ * @param {Object} climate
+ * @returns {Boolean} one of the climate's gale_events (the tempest) is under way
+ */
+function is_climate_gale_event(climate) {
+    const now = get_world_minutes(current_game_time);
+    return (climate?.gale_events || []).some(id => {
+        const event = world_events[id];
+        return event && now >= event.getStartMinutes() && now < event.getEndMinutes();
+    });
+}
+
+/**
+ * @param {Object} location
+ * @returns {Boolean} a gale blows where the hero is (under a roof or not: the zones' spawns read it, weather.gale)
+ */
+function is_gale(location = current_location) {
+    const climate = get_climate(location);
+    if(!climate) {
+        return false;
+    }
+    return is_climate_gale_event(climate) || is_gale_minute(climate);
+}
+
+/**
+ * @returns {Boolean} the hero is in a gale place (location type "gale") while a gale blows on it, without a footing that holds against it
+ *          (the stat gale_footing: a stormfeather cloak, the Windstep spell, a grip-balm) (models/location.js, LocationType's is_active)
+ */
+function is_gale_now() {
+    if(!current_location?.types?.some(type => type.type === "gale")) {
+        return false;
+    }
+    return is_gale() && !(character?.getGaleFooting?.() > 0);
+}
+
+/**
+ * @returns {Object|null} where the hero is, the gale blowing now or the next one of the climate's table: {now, minutes, duration}
+ *          (now: it blows, and minutes is how long it still blows; otherwise minutes until it rises); null without a table (the tempest is
+ *          a world event, shown in the chronicle)
+ */
+function get_next_gale() {
+    const climate = get_climate();
+    const gales = climate?.gales;
+    if(!gales) {
+        return null;
+    }
+    const world_minute = get_world_minutes(current_game_time);
+    const minute = ((world_minute % gales.cycle) + gales.cycle) % gales.cycle;
+    const duration = gales.cycle * gales.share;
+    if(minute < duration) {
+        return {now: true, minutes: Math.ceil(duration - minute), duration};
+    }
+    return {now: false, minutes: Math.ceil(gales.cycle - minute), duration};
+}
+
+/**
  * @returns {Number} the temperature above which a scorching place weighs on the hero (W7): config.scorching_temperature, raised by
  *          the hero's heat tolerance (a sun hat, a veil, water)
  */
@@ -521,4 +593,5 @@ export {
     is_rain_day, has_rained_recently, is_hero_in_rain,
     get_climate, is_sandstorm, is_sandstorm_day, is_hero_in_sandstorm, get_next_sandstorm, get_scorching_threshold, is_scorching_now, get_freezing_threshold, is_frozen_now,
     is_ash_day, is_climate_ash_event, is_ashfall, is_ashfall_now, get_next_ashfall,
+    is_gale_minute, is_climate_gale_event, is_gale, is_gale_now, get_next_gale,
 };

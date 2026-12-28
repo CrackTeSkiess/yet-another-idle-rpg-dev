@@ -49,6 +49,9 @@
     W11: region.timeless: no day or night in its places, whose conditions can't read the time (the verifier checks it), but can read the
         Stir (stir: "stirring" | "still", looked at as it turns); a GameAction can take a price too, with mana_share (a share of the max mana,
         1: the whole bar), taken on each attempt whose conditions are met; the condition magic: {full_mana: true}
+    W13: region.climate.gales ({cycle, share}: a gale for the first share of every cycle of minutes) and gale_events (world events: the
+        tempest, a gale without a pause); a gale place (location type "gale") can take a gale_throw ({to: [safe places], chance, text}, set
+        on the place after it's built), the places a gale may throw the hero onto (check_gale_throw() in main.js)
 */
 
 import kingsway from "./kingsway.js";
@@ -63,9 +66,10 @@ import gloamwood from "./gloamwood.js";
 import mirefen from "./mirefen.js";
 import underdeep from "./underdeep.js";
 import cinder_reaches from "./cinder_reaches.js";
+import skyreach from "./skyreach.js";
 
 //in this order: a module's locations can connect to those of the modules before it
-const region_modules = [kingsway, brinemouth, gullhaven, saltmarsh, stillpeak, duneveil, scattered_isles, frostmarch, gloamwood, mirefen, underdeep, cinder_reaches];
+const region_modules = [kingsway, brinemouth, gullhaven, saltmarsh, stillpeak, duneveil, scattered_isles, frostmarch, gloamwood, mirefen, underdeep, cinder_reaches, skyreach];
 
 //what a hook put in place of something already in its registry (W9: Frostmarch's longhouse replaced the Swampland tribe's, and its
 //wyrm scale the elder wyrm's): the verifier reports them, as a new id should never take an old one

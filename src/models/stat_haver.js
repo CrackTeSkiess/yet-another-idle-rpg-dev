@@ -43,6 +43,7 @@ class StatHaver {
             water_breathing: data.water_breathing ?? 0, //above 0, the hero breathes under water: a submerged place doesn't drown them (W8)
             fey_sight: data.fey_sight ?? 0, //above 0, the hero sees through glamours: a bewildering place doesn't confuse them (W10)
             ash_ward: data.ash_ward ?? 0, //above 0, the ash doesn't reach the hero's lungs and eyes: an ashfall place doesn't choke them (W12)
+            gale_footing: data.gale_footing ?? 0, //above 0, the hero keeps their feet in a gale: a gale place neither weighs on them nor throws them (W13)
             unarmed_power: data.unarmed_power || 1, //base damage for unarmed, as it has no weapon dmg to scale with
             armor_penetration: data.armor_penetration ?? 0,
         };

@@ -172,6 +172,16 @@ const config = {
     //or whose soul has grown to this class
     cinder_road_heat_resistance: 20,
     cinder_road_soul_class: "A",
+    //Skyreach (docs/world.md, W13, data/regions/skyreach.js): the Wind stair takes this Climbing (or this Equilibrium); a gale may throw a hero
+    //whose footing doesn't hold off a place with a gale_throw (check_gale_throw() in main.js): the first roll this long after they arrive or
+    //the gale rises, then one every interval, at the place's chance lowered by Equilibrium (none at its highest level); they lose this share
+    //of their health (never the last of it), and their balance learns from it
+    wind_stair_climbing: 40,
+    wind_stair_equilibrium: 40,
+    gale_throw_grace_minutes: 20,
+    gale_throw_interval: 60,
+    gale_throw_health_share: 0.2,
+    gale_throw_equilibrium_xp: 400,
     //the Undercroft (docs/world.md, W4, data/dungeon.js)
     dungeon_floor_fights: 15, //fights that clear a floor (a guardian's floor: the guardian alone)
     dungeon_group_size: [1, 3], //enemies in a fight, from the floor's pool

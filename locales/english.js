@@ -1276,6 +1276,8 @@ const location_types = {
     "scorching desc 3": "Rock that glows red under a skin of black, and air that blisters: no one was ever meant to stand here, and no skill alone will let you (only while it's hot)",
     "ashfall desc 1": "Grey ash falling like snow, that gets into your eyes and your throat and settles on everything (only while ash falls, and you breathe it)",
     "ashfall desc 2": "Ash so thick the sun is a dim red coin, still warm when it lands, with burning cinders in it. Every breath is a cough (only while ash falls, and you breathe it)",
+    "gale desc 1": "Wind that shoves and tugs from every side at once, on rock with nothing but sky around it (only while a gale blows, and your footing doesn't hold)",
+    "gale desc 2": "A gale that bends the rock's few trees flat and tears loose stones away, and would take you with them. Every step is a fight for your feet (only while a gale blows, and your footing doesn't hold)",
     "submerged desc 1": "Under the water, every breath you hold runs out. You drown a little more each minute (unless you can breathe under water)",
     "submerged desc 2": "Deep under the sea, in the dark and the cold, where the water presses on your chest. You drown fast (unless you can breathe under water)",
     "frozen desc 1": "Ice underfoot and a wind that cuts through cloth. Your hands go numb and your feet slip (only while the cold reaches you)",
@@ -2662,12 +2664,111 @@ const cinder_reaches = {
     "bestiary slag king memory note": "You've broken him once, in another life. His crust gives way where the old crown sits on it, and the fire under it burns him as much as you",
 };
 
+//Skyreach (docs/world.md, W13; src/data/regions/skyreach.js)
+const skyreach = {
+    "region skyreach name": "Skyreach",
+    "region skyreach desc": "Isles of rock that float in the wind above the Wyrm's roost, where the sky-monks of the Windward abbey walk ropes between towers that sway. Gales blow over the isles three times a day, and throw whoever doesn't hold on from one rock to another; a tempest blows for two days in August, and the Thunder roc nests on the Sunspire above it all",
+
+    "memory charted skyreach name": "Skyreach charted",
+    "memory charted skyreach desc": "You know every secret of Skyreach, from the first bell of the abbey to the anchor that hangs under the Stray isle. When you come back, you'll find them again at once",
+    "memory thunder roc name": "The Thunder roc",
+    "memory thunder roc desc": "You climbed the Sunspire and brought down the Thunder roc, whose wings are the gales of the isles. In any life, you can find the gryphon riders' ledge from the Mountain camp, and the wind-prior shows you the way to the Sunspire at once",
+    "memory great tempest name": "The great tempest",
+    "memory great tempest desc": "On the 5th of August, a tempest blows over Skyreach for two days without a pause, and the gryphons don't fly. Its eye passes over the Windward abbey, and the creatures in it make for the ropes of the sky-bridge to the Sunspire: someone has to clear the eye, or they tear it",
+    "memory torn sky-bridge name": "The torn sky-bridge",
+    "memory torn sky-bridge desc": "When nobody cleared the eye of the tempest, its creatures tore the sky-bridge, and for four days nobody could reach the Sunspire",
+
+    "achievement cloudstrider name": "Cloudstrider",
+    "achievement cloudstrider desc": "Charted every secret of Skyreach",
+    "achievement cloudstrider title": "Cloudstrider",
+    "achievement roc-slayer name": "Roc-slayer",
+    "achievement roc-slayer desc": "Brought down the Thunder roc, the guardian of Skyreach",
+    "achievement roc-slayer title": "Roc-slayer",
+    "achievement windward friend name": "Friend of the Windward abbey",
+    "achievement windward friend desc": "Reached 1000 reputation in Skyreach",
+    "achievement windward friend title": "Windward friend",
+
+    "craft windward workroom": "Work in the abbey's workroom",
+    "sleep text guest cell": "Sleep in a guest cell of the abbey, with the wind-bells ringing outside the shutters",
+
+    "spell windstep name": "Windstep",
+    "spell windstep desc": "The wind holds you up instead of pushing you down: for half an hour, your footing holds in any gale, and you're a little lighter on your feet",
+
+    "gryphon-master description": "A lean old rider with a face burnt brown by the wind, a coat of gryphon leather patched a hundred times, and a whistle on a cord around his neck that every gryphon on the ledge turns its head to",
+    "gryphon-master hello": "Who are you?",
+    "gryphon-master hello answ": "*[He doesn't look up from the saddle he's mending]* The master of this ledge, and of the riders, and of the beasts, which is the part that matters. You cleared the Eyrie. *[He nods]* The gryphons noticed. So did I",
+    "gryphon-master flights": "Do your gryphons fly up to the floating isles?",
+    "gryphon-master flights answ": "Every dawn, when the wind is at its calmest, up to the Windward abbey, and back down at dusk. *[He holds up a hand]* For adventurers the guild trusts with its best rank, and who pay: a gryphon is worth more than you are. And not when the tempest blows in August. Nothing flies in that",
+    "gryphon-master stair": "Is there another way up?",
+    "gryphon-master stair answ": "The Wind stair. *[He points at a line of stones floating up through the clouds, one above the other]* Half a day of jumping from one stone to the next with nothing under you. A climber can do it, or someone with a monk's balance. Here: put your weight on the balls of your feet, never on your heels",
+
+    "wind-prior description": "A tall, thin monk in grey with a shaved head and a long white scarf that the wind never stops pulling at, who stands on the edge of the abbey's highest tower as calmly as on a floor",
+    "wind-prior hello": "Who are you?",
+    "wind-prior hello answ": "*[She bows, without stepping back from the edge]* The wind-prior of this abbey, which means the monks, the ropes and the bells are mine to keep. You came up the stair, or on a gryphon? Either way, welcome to the Windward abbey. Hold on to something",
+    "wind-prior abbey": "Why build an abbey up here?",
+    "wind-prior abbey answ": "To learn from the wind. *[She lets her scarf go, and it flies straight out]* Down there, you push against the world, and it pushes back. Up here, you learn to stand where you are and let it all blow past you. The first monks came up a thousand years ago. Some of us are still learning",
+    "wind-prior gales": "How often do the gales blow?",
+    "wind-prior gales answ": "Three times a day, for two hours and more, as regular as the bells: we ring them before each one. *[She shows you how she stands, knees soft, weight low]* A gale weighs on whoever fights it, and throws whoever can't hold on off their rock. Like this. Let the wind move you, a little, so it doesn't move you a lot",
+    "wind-prior isles": "What are the other isles?",
+    "wind-prior isles answ": "The drifting isles, all around us, where the kites and the rams live. Above them, the Storm crown, under a thundercloud that has never moved. And on the highest rock of all, the Sunspire, a tower of gold the builders of the isles left behind. *[She looks up at it]* Nobody knows who they were. We only know they never came back",
+    "wind-prior tempest": "The tempest is here!",
+    "wind-prior tempest answ": "*[She has to shout over the wind]* Yes! And its eye is over the abbey: still air, with everything the storm has carried up from the crown in it, and all of it making for the ropes of the sky-bridge! Go out into the eye and clear it, or they'll tear the bridge, and nobody will reach the Sunspire for days!",
+    "wind-prior roc": "Something huge nests on the top of the Sunspire.",
+    "wind-prior roc answ": "*[She closes her eyes]* The Thunder roc. Its wings are the gales of the isles: when it stirs, we ring the bells. It has nested on the Sunspire since before the abbey. *[She opens them]* Adventurers have climbed to it. Bring a footing the wind can't take, and the guild's best rank, or don't go",
+    "wind-prior roc remember": "I know the way to the Sunspire, and what nests at its top.",
+    "wind-prior roc remember answ": "*[She looks at you as though she's seen you before]* ...You stand on the edge like someone who's already been up there. *[She bows]* The crown, the sky-bridge, the tower and the nest: you know the way. I won't waste your time telling you",
+
+    "storm-scribe description": "A small, bent monk with ink on her fingers and a copper wire twisted through her grey hair, who smells of rain and burnt paper and keeps the shutters of the library bolted",
+    "storm-scribe hello": "Who are you?",
+    "storm-scribe hello answ": "*[She looks at you over a book as big as a door]* The storm-scribe. I keep what the monks have learned of the storm's magic in a thousand years of being struck by it. *[A spark jumps from her hair to the book]* Don't touch anything copper",
+    "storm-scribe library": "What is written in the library?",
+    "storm-scribe library answ": "How the lightning chooses what it strikes. How the wind can be asked to blow and not told. *[She opens a book of slate leaves for you]* Read. The words move as you read them, as the wind does. It'll come easier to you, the magic of the storm, once you've read them",
+    "storm-scribe windstep": "Could magic keep me on my feet in a gale?",
+    "storm-scribe windstep answ": "*[She looks at you properly]* You're awakened, and you've called the lightning already, I can smell it on you. Good. Don't hold against the wind: ask it to hold you instead. *[She shows you, and floats a little off her stool]* Windstep. Half an hour, and the gale lifts you instead of throwing you",
+
+    "balance-keeper description": "A wiry monk with bare feet hard as leather and arms held a little out from her sides, as though she's always on a rope, even on solid ground",
+    "balance-keeper hello": "Who are you?",
+    "balance-keeper hello answ": "*[She's standing on one foot on a railing over the void]* The balance-keeper. I teach the novices to walk the ropes, and to breathe the air up here, which is thinner than yours. Most of them fall, once. *[She smiles]* There's a net. Mostly",
+    "balance-keeper ropes": "Could you teach me to walk the ropes?",
+    "balance-keeper ropes answ": "*[She steps onto a rope between two towers as if it were a road]* Look at the end of it, never down. Let your arms float. When it sways, sway with it. *[She holds out a hand]* Come. Walk the ropes with the novices whenever you like: the wind is the best teacher there is",
+    "balance-keeper breath": "How do the monks breathe up here?",
+    "balance-keeper breath answ": "Slowly, and all the way down. *[She puts your hand on her belly]* Here, not here. The air is thin, so you take more of it, and less often. Your head will ache for a day or two. Then you'll forget the air was ever thicker",
+    "balance-keeper balm": "What do the monks rub on their feet?",
+    "balance-keeper balm answ": "Gale-grip balm. Skymoss holds on to the rocks in any wind, so we hold on with it. *[She gives you a jar]* Three handfuls of moss crushed into a phial of its own juice. An hour of it, and your feet won't leave the rock whatever the wind says",
+
+    "featherwright description": "A round, cheerful monk covered in grey down from head to foot, with a needle in her mouth and a bundle of crackling feathers under each arm",
+    "featherwright hello": "What do you sell?",
+    "featherwright hello answ": "*[She spits out the needle to talk]* Feathers! Stormfeathers, the ones the gales bring, and moss, and the balm, and cloaks when I've finished one. Food we buy, at a terrible price, from the gryphon riders. *[She sneezes down everywhere]* Sorry. Occupational",
+    "featherwright feathers": "Where do the stormfeathers come from?",
+    "featherwright feathers answ": "From the roc, the old monks say, or the kites, or the storm itself: nobody's seen a bird drop one. The gales bring them, and leave them on the Stray isle with everything else they carry. *[She strokes one, and it crackles]* The wind can't take them out of your hand. That's what makes them good for cloaks",
+    "featherwright weave": "How do you make a cloak of them?",
+    "featherwright weave answ": "You weave them tight on a cloud ray's hide, quill over quill, six to a hand's width, like this. *[She shows you, very fast]* Eight lengths of the weave make a cloak, and in a stormfeather cloak the gales slide off you. Anyone with fingers as good as yours can do it",
+
+    "board featherwright": "The featherwright's commissions",
+    "board guild skyreach": "Adventurers' bounties at the abbey's gatehouse",
+
+    "world event great tempest name": "The great tempest",
+    "world event great tempest desc": "A tempest blows over Skyreach for two days without a pause, and the gryphons don't fly. Its eye passes over the Windward abbey, and the creatures in it make for the ropes of the sky-bridge to the Sunspire",
+    "world event great tempest notice": "Every wind-bell of the isles rings at once, and doesn't stop. The sky over the floating rocks goes black from one side to the other",
+    "world event great tempest witness": "You stand in the courtyard of the Windward abbey as the monks run to tie down the bells, and look up into the eye of the tempest, still and pale, with shapes moving in it towards the sky-bridge",
+    "world event great tempest outcome held": "The sky-bridge held",
+    "world event great tempest outcome held text": "The eye of the tempest was cleared before the creatures in it reached the ropes, and the sky-bridge held; the monks gave whoever cleared it stormfeather weave from the featherwright's own loom",
+    "world event great tempest outcome torn": "The sky-bridge torn",
+    "world event great tempest outcome torn text": "Nobody cleared the eye of the tempest, and the creatures in it tore the ropes of the sky-bridge: for four days, nobody can reach the Sunspire",
+    "world event torn sky-bridge name": "The torn sky-bridge",
+    "world event torn sky-bridge desc": "The creatures of the tempest's eye tore the sky-bridge to the Sunspire, and for four days the monks are mending it, and nobody can cross",
+    "world event torn sky-bridge notice": "Where the sky-bridge to the Sunspire was, two ends of rope blow loose in the wind",
+    "world event torn sky-bridge witness": "You help the monks haul up what's left of the sky-bridge, and find stormfeathers tangled in the torn ropes",
+
+    "bestiary thunder roc memory note": "You've brought it down once, in another life. It strikes hardest just after a gale has passed, while its wings are still beating: stand firm then, and it tires",
+};
+
 const english = {...dialogues, ...racial, ...ui, ...stats, ...skills, ...bio, ...misc_texts, ...locations, ...location_types, ...achievements,
-                 ...kingsway, ...brinemouth, ...gullhaven, ...saltmarsh, ...stillpeak, ...duneveil, ...scattered_isles, ...frostmarch, ...gloamwood, ...mirefen, ...underdeep, ...cinder_reaches,
+                 ...kingsway, ...brinemouth, ...gullhaven, ...saltmarsh, ...stillpeak, ...duneveil, ...scattered_isles, ...frostmarch, ...gloamwood, ...mirefen, ...underdeep, ...cinder_reaches, ...skyreach,
                  ...origin_texts};
 //separation exists purely for easier management
 
-const translations_for_verifier = { dialogues, racial, ui, stats, skills, bio, misc_texts, locations, location_types, achievements, kingsway, brinemouth, gullhaven, saltmarsh, stillpeak, duneveil, scattered_isles, frostmarch, gloamwood, mirefen, underdeep, cinder_reaches, origin_texts };
+const translations_for_verifier = { dialogues, racial, ui, stats, skills, bio, misc_texts, locations, location_types, achievements, kingsway, brinemouth, gullhaven, saltmarsh, stillpeak, duneveil, scattered_isles, frostmarch, gloamwood, mirefen, underdeep, cinder_reaches, skyreach, origin_texts };
 //kept separately so that it's also possible to check for accidental overwrites
 
 export default english;

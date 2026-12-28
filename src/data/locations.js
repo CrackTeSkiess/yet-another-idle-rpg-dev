@@ -18,7 +18,7 @@ import { exploration_sites } from "./exploration.js";
 import { run_region_hooks } from "./regions/index.js";
 import { get_tide_description } from "../tides.js";
 import { get_stir_description } from "../stir.js";
-import { is_scorching_now, is_frozen_now, is_ashfall_now } from "../weather.js";
+import { is_scorching_now, is_frozen_now, is_ashfall_now, is_gale_now } from "../weather.js";
 const locations = {}; //contains all the created locations
 const location_types = {};
 
@@ -455,6 +455,38 @@ const favourite_locations = {};
                     intuition: {multiplier: 0.65},
                     attack_points: {multiplier: 0.8},
                     health_loss_flat: {flat: -15},
+                }
+            }
+        }
+    });
+    //the floating isles (docs/world.md, W13): wind that shoves and tugs, only while a gale blows (weather.js, is_gale_now(): the climate's gale
+    //table and its tempests), and not on a hero whose footing holds (the stat gale_footing); Equilibrium lightens it, and a gale that rises
+    //may throw a hero who stands on such a place to another isle (the place's gale_throw, check_gale_throw() in main.js)
+    location_types["gale"] = new LocationType({
+        name: "gale",
+        is_active: () => is_gale_now(),
+        stages: {
+            1: {
+                description: "gale desc 1",
+                related_skill: "Equilibrium",
+                scaling_lvl: 25,
+                effects: {
+                    stamina_efficiency: {multiplier: 0.7},
+                    agility: {multiplier: 0.75},
+                    attack_points: {multiplier: 0.85},
+                    evasion_points: {multiplier: 0.85},
+                }
+            },
+            2: {
+                description: "gale desc 2",
+                related_skill: "Equilibrium",
+                scaling_lvl: 40,
+                effects: {
+                    stamina_efficiency: {multiplier: 0.5},
+                    agility: {multiplier: 0.6},
+                    attack_points: {multiplier: 0.7},
+                    evasion_points: {multiplier: 0.7},
+                    attack_speed: {multiplier: 0.85},
                 }
             }
         }

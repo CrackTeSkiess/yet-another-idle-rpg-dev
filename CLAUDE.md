@@ -66,7 +66,7 @@ docs/               design notes (materials.md: materials by monster class and t
                     gameplay improvements; magic.md: the plan of magic, in phases M1 to M8, and what each did (M1 to M6, and M8 in W11);
                     bestiary.md: the plan of the bestiary: sub-tiers, families, traits, spawn tables, knowledge, 45 new creatures, phases B1 to B7;
                     world.md: the plan of a far larger world: regions and the atlas, exploration, ways of travel, the Undercroft,
-                    other cradles, 14 new regions, phases W1 to W14, and what W1 to W12 did)
+                    other cradles, 14 new regions, phases W1 to W14, and what W1 to W13 did)
 build.js            esbuild bundling + version string rewrite in index.html
 locales/english.js  all translatable text (dialogues, UI, skills, locations, achievements...)
 resources/          fonts, images, HackTimer (keeps timers running in background tabs)
@@ -98,7 +98,7 @@ src/
                     origins (where a fresh life can begin),
                     regions/ (one module per region of the new world: kingsway.js, brinemouth.js, gullhaven.js, saltmarsh.js,
                     stillpeak.js, duneveil.js, scattered_isles.js, frostmarch.js, gloamwood.js, mirefen.js, underdeep.js,
-                    cinder_reaches.js;
+                    cinder_reaches.js, skyreach.js;
                     index.js lists them),
                     bestiary/ (their creatures, one file per region)
   models/           classes: Location types, Person/Hero/NPC, Interactable, Skill, Combat,
@@ -371,7 +371,7 @@ src/
   B5's twelve B and A creatures, and S to 34.5M with B6's eight S creatures, then A and S to 3.9M and 36M with the Undercroft's ten
   denizens, and S to 36.5M with W6's nineteen F, E and C creatures, then B, A and S to 520k, 4.4M and 38M with W7's thirteen C and B
   creatures, then A and S to 5M and 40.5M with W8's fourteen B and A creatures, then B, A and S to 540k, 5.8M and 43.5M with W9's fourteen B and A
-  creatures, then to 580k, 6.6M and 46.5M with W10's seventeen B and A creatures, then A and S to 7.2M and 52.5M with W11's fourteen B to S creatures, then to 8M and 57.5M with W12's eleven A and S creatures).
+  creatures, then to 580k, 6.6M and 46.5M with W10's seventeen B and A creatures, then A and S to 7.2M and 52.5M with W11's fourteen B to S creatures, then to 8M and 57.5M with W12's eleven A and S creatures, then S to 63.5M with W13's eleven A and S creatures).
   **Families** (`enemy_families` in `enemies.js`: beast, bird, reptile, insect, aquatic, fabled, dragon, human, eldritch, construct,
   spirit, undead): `Enemy.family`, required on bestiary enemies (the verifier checks it), shown in the bestiary tooltip. The bestiary
   list is grouped by class: `refresh_bestiary_layout()` sorts the entries by rank and rebuilds the `.bestiary_class_header`s
@@ -700,7 +700,12 @@ src/
   resistance 20 or a soul of class A: the Ember forge, the forgemaster (emberglass, the charm, the forge itself, tier 7, lent at reputation 300 or
   to a smith of Forging 45), the obsidian trader, the ash-warden (the Clearlung salve), the fire-speaker (the Emberskin spell), the Smiths'
   bunkhouse, the Cinder flats and their obsidian, the Ashfall plain, the Obsidian fields, the Lava tubes (scorching 3), the Caldera rim, the Slag
-  king, "The summer eruption" and its consequence "The burnt flats", which closes the flats, and "The autumn eruption"). The `items` hook also gets `Book`, `BookData` and `book_stats`, and `locations` gets `get_stir_text`.
+  king, "The summer eruption" and its consequence "The burnt flats", which closes the flats, and "The autumn eruption"), and W13's Skyreach (A–S,
+  the Gryphon ledge above the Mountain camp once the Eyrie's fifth clear shows it, then the gryphon flight at dawn, for rank A and 8 gold, or the
+  Wind stair, for Climbing or Equilibrium 40: the Windward abbey, the wind-prior, the storm-scribe (the Windstep spell), the balance-keeper (the
+  ropes, the Gale-grip balm) and the featherwright (stormfeather weave, the Stormfeather cloak), guest cells, the Stray isle, the Drifting isles
+  and the Storm crown (gales that throw the hero onto the Stray isle; the crown always rains), the three-part Sunspire, the Thunder roc, "The great
+  tempest" with its eye over the abbey, and its consequence "The torn sky-bridge", which closes the Sunspire). The `items` hook also gets `Book`, `BookData` and `book_stats`, and `locations` gets `get_stir_text`.
   The `dialogues` hook also gets `config`, the bestiary's `enemies()` gets `add_active_effect`, `recipes({recipes, ItemRecipe})` runs in
   crafting_recipes.js before `register_recipes()`, so a region's recipes are registered and their unlocks saved, `spells({spells, Spell,
   cast_conditions})` runs in data/spells.js before the ids are set, and the `items` hook gets `Amulet` and `Cape`.
@@ -751,6 +756,13 @@ src/
   (`is_ashfall_now()`), unless the stat `ash_ward` (`Person.getAshWard()`: the Ashcloth mantle, the Clearlung salve, the Slag crown) is above 0.
   The scorching type has a third stage scaled to 50 levels of Heat resistance (the skill stops at 40), so only heat tolerance lifts it (the Lava
   tubes are 44°C: Emberskin's +10, or the emberglass charm and the mantle).
+  **Gales** ("Done (W13)"): a climate's `gales` (`{cycle, share}`: a gale for the first share of each cycle of minutes, the same in every loop) and
+  `gale_events` (world events: no pause) make a gale blow (`is_gale()`, the condition `weather: {gale}`, also a spawn key); the location type
+  `gale` (skill Equilibrium) weighs only then (`is_gale_now()`), unless the stat `gale_footing` (`Person.getGaleFooting()`: the Stormfeather cloak,
+  the Gale-grip balm, Windstep, the Thunder plume) is above 0. A gale place with `gale_throw` (`{to, chance, text}`; assign it after the zone is
+  built, like `climate`) may throw such a hero (`check_gale_throw()` in main.js, every tick: a roll `config.gale_throw_grace_minutes` after arriving
+  or the gale's rise, then every `config.gale_throw_interval`, at the chance × (1 − Equilibrium's level / its highest)): a fifth of their health,
+  Equilibrium xp, out of the fight onto one of `to`. Read a skill's level with `getCurrentLvl()`: skills have no `current_level` field.
 - **Bargains** (main.js, "Done (W10)" in `docs/world.md`): a `Textline` takes `price: {health_share, mana, souls_share}` (a share of the max
   health, never the last of it; mana, awakened heroes only; a share of this life's souls, `take_loop_souls()`), shown next to the line
   (`get_textline_price_html()`). `start_textline()` takes it before the rewards, or refuses with a message and gives nothing when

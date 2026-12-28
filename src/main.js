@@ -150,7 +150,7 @@ import { get_tide } from "./tides.js";
 import { get_stir } from "./stir.js";
 import { quests, questManager, active_quests } from "./quests.js";
 import { is_location_type_active, get_active_types_key } from "./models/location.js";
-import { get_current_temperature_smoothed, is_raining, has_rained_recently, is_hero_in_rain, is_sandstorm, is_hero_in_sandstorm, is_ashfall } from "./weather.js";
+import { get_current_temperature_smoothed, is_raining, has_rained_recently, is_hero_in_rain, is_sandstorm, is_hero_in_sandstorm, is_ashfall, is_gale, is_gale_now } from "./weather.js";
 import { Pathfinder, speed_modifiers_from_skills, is_connection_open, get_connection_toll, is_passage_open } from "./pathfinding.js";
 import { passages, passage_kinds, get_week_minute, format_week_minute } from "./data/passages.js";
 import { waystones } from "./data/waystones.js";
@@ -869,6 +869,63 @@ function check_time_gates() {
     if(is_next_to && current_location.tags.safe_zone && content_stack.length === 0 && !is_in_trade() && !is_sleeping && !is_reading && !current_dialogue_source?.id && !current_game_action) {
         reload_normal_location();
     }
+}
+
+let gale_throw_state = {location_id: null, next_roll: null}; //when the gale may next throw the hero (W13, check_gale_throw())
+
+/**
+ * @param {Object} location
+ * @returns {Number} the chance that a gale throws the hero off that place at a roll: the place's gale_throw.chance, lowered by Equilibrium
+ *          (none at its highest level), 0 when nothing would throw them (no gale, or a footing that holds)
+ */
+function get_gale_throw_chance(location = current_location) {
+    const throw_data = location?.gale_throw;
+    if(!throw_data || location !== current_location || !is_gale_now()) {
+        return 0;
+    }
+    const equilibrium = skills["Equilibrium"];
+    const share = equilibrium ? Math.min(1, equilibrium.getCurrentLvl() / equilibrium.max_level) : 0;
+    return throw_data.chance * (1 - share);
+}
+
+/**
+ * the floating isles (docs/world.md, W13): while a gale blows on a place that has a gale_throw ({to: [location ids], chance, text}), and the
+ * hero's footing doesn't hold (is_gale_now()), it may throw them off: config.gale_throw_grace_minutes after they arrive or the gale rises,
+ * then every config.gale_throw_interval minutes, get_gale_throw_chance(); a thrown hero loses config.gale_throw_health_share of their
+ * health (never the last of it), the fight is over, and they land on one of the places of `to` that's open to them
+ */
+function check_gale_throw() {
+    const throw_data = current_location?.gale_throw;
+    if(!throw_data || is_regression_under_way || !is_gale_now()) {
+        gale_throw_state = {location_id: null, next_roll: null};
+        return;
+    }
+    const now = get_world_minutes(current_game_time);
+    if(gale_throw_state.location_id !== current_location.id || gale_throw_state.next_roll === null) {
+        gale_throw_state = {location_id: current_location.id, next_roll: now + config.gale_throw_grace_minutes};
+        return;
+    }
+    if(now < gale_throw_state.next_roll) {
+        return;
+    }
+    gale_throw_state.next_roll = now + config.gale_throw_interval;
+    if(Math.random() >= get_gale_throw_chance()) {
+        return;
+    }
+    const context = get_context();
+    const landings = (throw_data.to || []).filter(id => locations[id] && locations[id].canBeStarted(context));
+    if(landings.length === 0) {
+        return;
+    }
+    const landing = landings[Math.floor(Math.random() * landings.length)];
+    const loss = Math.min(full_stats.health - 1, full_stats.max_health * config.gale_throw_health_share);
+    if(loss > 0) {
+        update_health({ammount_to_loose: loss, add_xp: false});
+    }
+    log_message(throw_data.text || `The gale tears you off ${current_location.name} and throws you through the air, and you land, hard, on ${locations[landing].name}`, "location_unlocked");
+    add_xp_to_skill({skill: skills["Equilibrium"], xp_to_add: config.gale_throw_equilibrium_xp});
+    gale_throw_state = {location_id: null, next_roll: null};
+    change_location({location_id: landing, skip_travel_time: true});
 }
 
 let stat_gate_state = null; //{location_id, key}: the ways out of the hero's location that need stats (W9), open (1) or not, at the last tick
@@ -3082,6 +3139,7 @@ function get_context() {
         rained_recently: has_rained_recently(),
         sandstorm: is_sandstorm(),
         ashfall: is_ashfall(),
+        gale: is_gale(),
         temperature: current_temperature,
     };
     //for the condition magic (magic.js)
@@ -9157,6 +9215,7 @@ function update() {
         check_tide_turn();
         check_time_gates();
         check_stat_gates();
+        check_gale_throw();
 
         check_item_count_rewards();
         check_reputation_tiers();
@@ -10052,7 +10111,7 @@ function enable_dev_console() {
                 return;
             }
             add_xp_to_skill({skill: skills[skill], xp_to_add: amount});
-            return skills[skill].current_level;
+            return skills[skill].getCurrentLvl();
         },
 
         //goes to specified location, unlocks it if needed

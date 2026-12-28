@@ -163,11 +163,11 @@ function verify_time_conditions(conditions) {
         if(condition.weather) {
             const weather = condition.weather;
             Object.keys(weather).forEach(key => {
-                if(!["raining", "rained_recently", "sandstorm", "ashfall", "temperature"].includes(key)) {
-                    issues.push(`unknown weather condition "${key}" (should be one of: raining, rained_recently, sandstorm, ashfall, temperature)`);
+                if(!["raining", "rained_recently", "sandstorm", "ashfall", "gale", "temperature"].includes(key)) {
+                    issues.push(`unknown weather condition "${key}" (should be one of: raining, rained_recently, sandstorm, ashfall, gale, temperature)`);
                 }
             });
-            ["raining", "rained_recently", "sandstorm", "ashfall"].forEach(key => {
+            ["raining", "rained_recently", "sandstorm", "ashfall", "gale"].forEach(key => {
                 if(key in weather && typeof weather[key] !== "boolean") {
                     issues.push(`weather ${key} should be true or false, not "${weather[key]}"`);
                 }
@@ -262,12 +262,19 @@ function verify_time_conditions(conditions) {
  */
 function get_climate_issues(climate) {
     const issues = [];
-    const {temperature, season_scale, day_scale, dry, always_rains, sandstorms, rain_events, ashfalls, ash_events, ...rest} = climate;
+    const {temperature, season_scale, day_scale, dry, always_rains, sandstorms, rain_events, ashfalls, ash_events, gales, gale_events, ...rest} = climate;
     Object.keys(rest).forEach(climate_key => {
-        issues.push(`an unknown climate key "${climate_key}" (temperature, season_scale, day_scale, dry, always_rains, sandstorms, rain_events, ashfalls, ash_events)`);
+        issues.push(`an unknown climate key "${climate_key}" (temperature, season_scale, day_scale, dry, always_rains, sandstorms, rain_events, ashfalls, ash_events, gales, gale_events)`);
     });
-    if(ash_events !== undefined && (!Array.isArray(ash_events) || ash_events.some(id => !world_events[id]))) {
-        issues.push(`climate ash_events that aren't a list of world event ids: ${JSON.stringify(ash_events)}`);
+    //ash_events (W12) and gale_events (W13): world events during which ash falls, or a gale blows, without a pause
+    [["ash_events", ash_events], ["gale_events", gale_events]].filter(([, list]) => list !== undefined).forEach(([name, list]) => {
+        if(!Array.isArray(list) || list.some(id => !world_events[id])) {
+            issues.push(`climate ${name} that aren't a list of world event ids: ${JSON.stringify(list)}`);
+        }
+    });
+    //gales (W13): {cycle, share}, a gale for the first share of each cycle (minutes)
+    if(gales !== undefined && !(Number.isInteger(gales?.cycle) && gales.cycle >= 60 && gales.share > 0 && gales.share < 1 && Object.keys(gales).length === 2)) {
+        issues.push(`climate gales that need {cycle (whole minutes, at least 60), share (above 0, below 1)}, got ${JSON.stringify(gales)}`);
     }
     if(rain_events !== undefined && (!Array.isArray(rain_events) || rain_events.some(id => !world_events[id]) || !dry)) {
         issues.push(`climate rain_events that aren't a list of world event ids of a dry climate: ${JSON.stringify(rain_events)}`);
@@ -565,6 +572,30 @@ function Verify_Game_Objects() {
                     console.error(`Location "${key}" has ${issue}`);
                     has_issue = true;
                 });
+            }
+            //a gale that throws (W13, check_gale_throw() in main.js): {to: [ids of safe places], chance (above 0, at most 1), text}, on a gale place
+            if(location.gale_throw !== undefined) {
+                const {to, chance, text, ...rest} = location.gale_throw || {};
+                if(Object.keys(rest).length) {
+                    console.error(`Location "${key}" has unknown gale_throw keys: ${Object.keys(rest).join(", ")} (to, chance, text)`);
+                    has_issue = true;
+                }
+                if(!Array.isArray(to) || to.length === 0 || to.some(id => !locations[id] || !locations[id].tags?.safe_zone)) {
+                    console.error(`Location "${key}" has a gale_throw whose "to" isn't a list of ids of safe places: ${JSON.stringify(to)}`);
+                    has_issue = true;
+                }
+                if(!(typeof chance === "number" && chance > 0 && chance <= 1)) {
+                    console.error(`Location "${key}" has a gale_throw chance that isn't above 0 and at most 1: ${chance}`);
+                    has_issue = true;
+                }
+                if(text !== undefined && typeof text !== "string") {
+                    console.error(`Location "${key}" has a gale_throw text that isn't a string`);
+                    has_issue = true;
+                }
+                if(!location.types?.some(type => type.type === "gale")) {
+                    console.error(`Location "${key}" has a gale_throw but isn't a gale place (location type "gale"): nothing would throw the hero`);
+                    has_issue = true;
+                }
             }
             if(location.housing && !translations[language]?.[location.housing.text_to_sleep]) {
                 console.error(`Location "${key}" has no translation provided for its sleeping text ("${location.housing.text_to_sleep}") for your chosen language "${language}"`);
