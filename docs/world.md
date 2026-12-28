@@ -1365,3 +1365,53 @@ or two regions, with their creatures, items, events, a guardian and a balance pa
   sped the S soul up (2580 h): A and S went to 7.2M and 52.5M, which gives B 180 h, A 480 h and S 3240 h again.
 - **Deviations:** M8's test ("a full bar of mana held for a while") is a full bar poured in an hour, with the skills as its success conditions;
   the dimming is in October, which only long loops or anchors reach.
+
+## Done (W12)
+
+- **Ashfall** (weather.js): a `Region`'s climate takes `ashfalls` (`{cycle, days, hours: {from, to}}`, like sandstorms: ash falls on the days whose
+  day_count modulo the cycle is listed, between the hours) and `ash_events` (world events during which ash falls all day). `is_ashfall(location)`,
+  `is_climate_ash_event(climate)`, `get_next_ashfall()`; the condition `weather: {ashfall}` (also on spawns, described "in ashfall" or "when no ash
+  falls"); the weather icon and its tooltip show it. The verifier checks both climate keys.
+- **The location type "ashfall"** (skill Breathing, two stages scaled to 25 and 35 levels): stamina efficiency, intuition and attack points, and from
+  the second stage health a minute. It only weighs while ash falls (`is_ashfall_now()`), and not on a hero whose stat `ash_ward` is above 0
+  (`Person.getAshWard()`: the Ashcloth mantle, the Clearlung salve's "Clear lungs", the Slag crown). The type says which of the two keeps it off.
+- **The third stage of the scorching type** (Heat resistance, scaling level 50, so the skill's 40 levels never lift it): stamina efficiency ×0.2,
+  strength and agility ×0.45, attack speed ×0.6, 60 health a minute at the base. Only heat tolerance puts it off: the Lava tubes are 44°C
+  (`static_temperature`), 9 degrees above `config.scorching_temperature`, so Emberskin (+10) or the emberglass charm with the mantle (+10) does.
+- **The Cinder reaches** (A–S, `src/data/regions/cinder_reaches.js`, creatures in `src/data/bestiary/cinder_reaches.js`), hot and dry, ash two
+  days out of five from 9:00 to 17:00:
+  - **The way**: two days from Starfall crater, shown by the Crater floor's second clear (and the rumour of the reaches), for a hero with Heat
+    resistance `config.cinder_road_heat_resistance` (20) or a soul of class `config.cinder_road_soul_class` (A). In a later life, with the memory
+    "The Slag king", the crater's "follow the ash road" finds it without the Crater floor.
+  - **The Ember forge**, the smiths' enclave: the forgemaster (the enclave, the eruptions, emberglass at Smelting 35, the emberglass charm at
+    Crafting 38; the forge itself, the second tier 7 forge and smelting station, lent at reputation 300 or to a smith of Forging 45, with the
+    reward `crafting`; the Slag king after three clears of the rim; "slag remember" in a later life opens the way up at once, locked in the life
+    the hero found it alone), the obsidian trader, the ash-warden (Breathing, the Clearlung salve), the fire-speaker (Heat resistance, and
+    Emberskin for an awakened hero with Elementalism 25). The Smiths' bunkhouse is an inn.
+  - **The Cinder flats**, below the forge: fireroot (burnt during the eruptions), obsidian (two clears of the Obsidian fields) and the glass vent
+    (a discovery: obsidian and fire opals).
+  - **Zones**: the Ashfall plain (A−/A: ash hounds, cinder beetles, ashwings, twice as many while ash falls; ashfall 1, open), the Obsidian fields
+    (A/A+: obsidian adders and golems; ashfall 1), the Lava tubes (S−: magma worms, lava salamanders; scorching 3, dark, closed during the
+    eruptions) and the Caldera rim (S/S+: caldera drakes, cinder wraiths, more in the ash, molten colossi, and salamanders during the eruptions;
+    scorching 2, ashfall 2). Each opens the next after three clears.
+  - **The Slag king** (S+, the guardian, after three clears of the rim): for adventurers of rank A. The Slag crown (an artifact: heat tolerance,
+    ash ward, strength, health), the "Ledger of the Ember forge" (a book: Forging and Smelting xp, heat tolerance), "Slag-breaker" and the
+    memory "The Slag king".
+  - **The summer eruption** (18/07, three days, the Ember forge): ten obsidians and Mining 30 line the lava channel ("turned": reputation and
+    emberglass), or "burnt" and **the burnt flats** (21/07, five days: the Cinder flats are closed). **The autumn eruption** (02/09, two days)
+    only brings the ash and closes the tubes.
+  - Reputation "Cinder reaches" (salves at 100, the forge at 300, a radiant ruby at 600, "Forge-friend" at 1000), market rules ("cinder goods"
+    cheap at the forge, dear in the Town), eight secrets (two deep), the forgemaster's commissions and the guild's board (ranks A and S, a survey,
+    bounties on the golems and the colossi), the achievements "Ashwalker" (charted), "Slag-breaker" and "Forge-friend". Three recipes:
+    emberglass (smelting), the emberglass charm (crafting) and the Clearlung salve (alchemy).
+- **Creatures** (11): Ash hound (A−, pack), Cinder beetle (A−, shell), Ashwing (A, flying, choking ash), Obsidian adder (A, venomous), Obsidian
+  golem (A+, rises again), Magma worm (S−, regenerates), Lava salamander (S−, enrages, burns), Caldera drake (S, flying), Cinder wraith (S,
+  drains, a caster), Molten colossus (S+, enrages, burns) and the Slag king (S+, the guardian, shell, enrages, molten slag). What lives in the
+  fire resists it (the beetle, the worm, the salamander, the king), so the frost and the hammer are the reaches' weapons.
+- **Balance:** the combat model holds 106/106 goals, with and without weaknesses. A staff against class S came out at 1.11 of a sword (the
+  goal is 0.9 to 1.1): the constructs resist the sword, so the Slag king (1.89) and the colossus (1.36) pushed the mean up. They are neutral to
+  the sword now (their own weakness), the worm and the salamander have a magic resistance of 600, and the wraith is neutral to frost: 1.07. The
+  eleven new creatures sped the A and S souls up (A 420 h, S 2640 h): A and S went to 8M and 57.5M, which gives B 180 h, A 480 h and S 3240 h,
+  the first S kill at about 420 h.
+- **Deviations:** the herbs the eruptions burn are on the Cinder flats, a safe place below the plain (a combat zone has no gathering); the July
+  eruption has an outcome, the September one doesn't.

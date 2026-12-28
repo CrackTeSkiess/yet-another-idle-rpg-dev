@@ -26,6 +26,7 @@ import { is_night } from "../game_time.js";
             days and nights)
         dry: no rain, except while one of rain_events (world event ids) is under way, by its dates (the desert's autumn rains)
         sandstorms: {cycle, days, hours: {from, to}}: storms on the days whose day_count modulo cycle is in days, between those hours
+        ashfalls: {cycle, days, hours: {from, to}}: ash falls the same way (W12), and all day long during the climate's ash_events (world events)
     timeless (W11): no day or night there (the Underdeep, under the earth): its places are never in the night's dark (is_night_at()), the
         clock shows the deep's own rhythm instead of the time of day (the Stir, stir.js), and no condition of its places, ways, zones,
         actions, activities or discoveries may read the hour, the season, the day of the week or the moon (the verifier checks it)

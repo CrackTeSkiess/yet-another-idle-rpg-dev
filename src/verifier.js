@@ -163,11 +163,11 @@ function verify_time_conditions(conditions) {
         if(condition.weather) {
             const weather = condition.weather;
             Object.keys(weather).forEach(key => {
-                if(!["raining", "rained_recently", "sandstorm", "temperature"].includes(key)) {
-                    issues.push(`unknown weather condition "${key}" (should be one of: raining, rained_recently, sandstorm, temperature)`);
+                if(!["raining", "rained_recently", "sandstorm", "ashfall", "temperature"].includes(key)) {
+                    issues.push(`unknown weather condition "${key}" (should be one of: raining, rained_recently, sandstorm, ashfall, temperature)`);
                 }
             });
-            ["raining", "rained_recently", "sandstorm"].forEach(key => {
+            ["raining", "rained_recently", "sandstorm", "ashfall"].forEach(key => {
                 if(key in weather && typeof weather[key] !== "boolean") {
                     issues.push(`weather ${key} should be true or false, not "${weather[key]}"`);
                 }
@@ -262,10 +262,13 @@ function verify_time_conditions(conditions) {
  */
 function get_climate_issues(climate) {
     const issues = [];
-    const {temperature, season_scale, day_scale, dry, always_rains, sandstorms, rain_events, ...rest} = climate;
+    const {temperature, season_scale, day_scale, dry, always_rains, sandstorms, rain_events, ashfalls, ash_events, ...rest} = climate;
     Object.keys(rest).forEach(climate_key => {
-        issues.push(`an unknown climate key "${climate_key}" (temperature, season_scale, day_scale, dry, always_rains, sandstorms, rain_events)`);
+        issues.push(`an unknown climate key "${climate_key}" (temperature, season_scale, day_scale, dry, always_rains, sandstorms, rain_events, ashfalls, ash_events)`);
     });
+    if(ash_events !== undefined && (!Array.isArray(ash_events) || ash_events.some(id => !world_events[id]))) {
+        issues.push(`climate ash_events that aren't a list of world event ids: ${JSON.stringify(ash_events)}`);
+    }
     if(rain_events !== undefined && (!Array.isArray(rain_events) || rain_events.some(id => !world_events[id]) || !dry)) {
         issues.push(`climate rain_events that aren't a list of world event ids of a dry climate: ${JSON.stringify(rain_events)}`);
     }
@@ -279,14 +282,15 @@ function get_climate_issues(climate) {
     if(dry && always_rains) {
         issues.push(`a climate that is both dry and always rainy`);
     }
-    if(sandstorms) {
-        const {cycle, days, hours} = sandstorms;
+    //sandstorms (W7) and ashfalls (W12) are tables of the same shape
+    [["sandstorms", sandstorms], ["ashfalls", ashfalls]].filter(([, table]) => table).forEach(([name, table]) => {
+        const {cycle, days, hours} = table;
         if(!Number.isInteger(cycle) || cycle < 1 || !Array.isArray(days) || !days.length
            || days.some(day => !Number.isInteger(day) || day < 0 || day >= cycle)
            || !hours || !(hours.from >= 0 && hours.from < hours.to && hours.to <= 24)) {
-            issues.push(`climate sandstorms that need {cycle, days (0 to cycle - 1), hours: {from, to} with from below to, within 0 to 24}, got ${JSON.stringify(sandstorms)}`);
+            issues.push(`climate ${name} that need {cycle, days (0 to cycle - 1), hours: {from, to} with from below to, within 0 to 24}, got ${JSON.stringify(table)}`);
         }
-    }
+    });
     return issues;
 }
 

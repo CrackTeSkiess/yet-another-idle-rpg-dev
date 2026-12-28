@@ -1273,6 +1273,9 @@ const location_types = {
     "miasma desc 3": "Highly poisonous gas fills the area",
     "scorching desc 1": "The sun beats down on the sand and the air shimmers. Every step costs twice the sweat (only while it's hot)",
     "scorching desc 2": "A furnace of a place, where the sand burns through boots and the air hurts to breathe (only while it's hot)",
+    "scorching desc 3": "Rock that glows red under a skin of black, and air that blisters: no one was ever meant to stand here, and no skill alone will let you (only while it's hot)",
+    "ashfall desc 1": "Grey ash falling like snow, that gets into your eyes and your throat and settles on everything (only while ash falls, and you breathe it)",
+    "ashfall desc 2": "Ash so thick the sun is a dim red coin, still warm when it lands, with burning cinders in it. Every breath is a cough (only while ash falls, and you breathe it)",
     "submerged desc 1": "Under the water, every breath you hold runs out. You drown a little more each minute (unless you can breathe under water)",
     "submerged desc 2": "Deep under the sea, in the dark and the cold, where the water presses on your chest. You drown fast (unless you can breathe under water)",
     "frozen desc 1": "Ice underfoot and a wind that cuts through cloth. Your hands go numb and your feet slip (only while the cold reaches you)",
@@ -2560,11 +2563,111 @@ const underdeep = {
     "bestiary thing below memory note": "You remember its fight: when it rears up to dream at you, the eyes on its underside are shut, and blind",
 };
 
+//the Cinder reaches (docs/world.md, W12; src/data/regions/cinder_reaches.js)
+const cinder_reaches = {
+    "region cinder reaches name": "The Cinder reaches",
+    "region cinder reaches desc": "A land of ash and black glass two days beyond Starfall crater, where the smiths of the Ember forge work at the foot of a caldera that is never quite asleep. Ash falls two days out of five, and all day long when the mountain erupts, and the heat of the lava tubes is more than any skill can bear alone",
+
+    "memory charted cinder reaches name": "The Cinder reaches charted",
+    "memory charted cinder reaches desc": "You know every secret of the Cinder reaches, from the first anvil to the old caldera road under the ash. When you come back, you'll find them again at once",
+    "memory slag king name": "The Slag king",
+    "memory slag king desc": "You climbed to the throne of slag on the caldera rim and broke the last king of the old smiths. In any life, the forgemaster shows you the way up the mountain at once",
+    "memory summer eruption name": "The summer eruption",
+    "memory summer eruption desc": "On the 18th of July, the mountain above the Ember forge erupts for three days, and the lava comes down towards the Cinder flats. The old channel that would turn it is cracked: ten obsidians and a miner's hand would line it again",
+    "memory burnt flats name": "The burnt flats",
+    "memory burnt flats desc": "When nobody lined the lava channel, the lava ran over the Cinder flats, and for five days nobody could set foot on them",
+    "memory autumn eruption name": "The autumn eruption",
+    "memory autumn eruption desc": "On the 2nd of September, the mountain erupts again for two days: ash all day, the lava tubes running full, and the salamanders up on the caldera rim",
+
+    "achievement ashwalker name": "Ashwalker",
+    "achievement ashwalker desc": "Charted every secret of the Cinder reaches",
+    "achievement ashwalker title": "Ashwalker",
+    "achievement slag-breaker name": "Slag-breaker",
+    "achievement slag-breaker desc": "Beat the Slag king, the guardian of the Cinder reaches",
+    "achievement slag-breaker title": "Slag-breaker",
+    "achievement forge-friend name": "Forge-friend",
+    "achievement forge-friend desc": "Reached 1000 reputation in the Cinder reaches",
+    "achievement forge-friend title": "Forge-friend",
+
+    "craft ember forge": "Work at the Ember forge",
+    "sleep text smiths bunkhouse": "Sleep in the smiths' bunkhouse, with the forges still ringing outside",
+
+    "spell emberskin name": "Emberskin",
+    "spell emberskin desc": "Your skin learns to drink the heat as a smith's hands do: for half an hour, your heat tolerance is 10 degrees higher, enough for the lava tubes",
+
+    "forgemaster description": "A broad woman with forearms like a blacksmith's and no eyebrows left, a leather apron scorched black, and a hammer through her belt that she touches when she thinks",
+    "forgemaster hello": "Who are you?",
+    "forgemaster hello answ": "*[She doesn't stop hammering]* The forgemaster, which means the forges are mine, and the smiths, and the trouble. You came over the plain? *[She looks at your boots]* Then you're either a smith, a fool, or both. Welcome to the Ember forge",
+    "forgemaster enclave": "Why build a town here?",
+    "forgemaster enclave answ": "Heat. *[She nods at the mountain]* There's no forge in the world as hot as what's under that, and no ore as good as what it throws up. The old smiths had a town on the rim itself, with a king and a crown. The lava took it, three hundred years ago. We came back down here, and we're still here",
+    "forgemaster eruptions": "Does the mountain erupt often?",
+    "forgemaster eruptions answ": "Twice a year, as regular as the seasons: in the middle of summer for three days, and early in autumn for two. Then the ash falls all day, the tubes run full, and nothing grows on the flats. *[She shrugs]* We know when. We get ready. Mostly",
+    "forgemaster emberglass": "What is that glowing glass?",
+    "forgemaster emberglass answ": "Emberglass. Obsidian melted with fireroot until the heat gets caught in it, and stays. *[She holds one up to the light]* You've the hands of a smelter. Here: four obsidians, a fireroot, coal, and more heat than you think. Don't let it cool too fast",
+    "forgemaster charm": "Could emberglass be worn?",
+    "forgemaster charm answ": "It can. Two drops of it around a fire opal, on silver, and the heat of the world stays a step away from you. The old smiths all wore one. *[She shows you how to set it]* Mind the opal: it cracks if you rush it",
+    "forgemaster anvil": "Could I use the great forge?",
+    "forgemaster anvil answ": "*[She looks at you for a long time]* You've stood enough ash, and the smiths speak well of you. Yes. The Ember forge is yours to use, as it's theirs. Feed it, and it'll melt anything",
+    "forgemaster anvil smith": "Could I use the great forge? I know my way around one",
+    "forgemaster anvil smith answ": "*[She hands you her own hammer and watches you strike]* ...You do. Go on, then: the great forge is yours to use. I won't stand between a smith like that and a fire like this",
+    "forgemaster king": "Someone sits on a throne of slag up on the rim.",
+    "forgemaster king answ": "*[She puts her hammer down]* The Slag king. The last king of the old smiths, who walked into the lava rather than leave his forge, and came back out as that. He's sat up there ever since, and lets nobody past. *[She looks up at the rim]* Adventurers have tried. Bring a ward against the heat, and the guild's best rank, or don't go",
+    "forgemaster slag remember": "I know the way up the mountain, and who sits at the top.",
+    "forgemaster slag remember answ": "*[She stops hammering, and looks at you as if she's seen you before]* ...You talk like someone who's already been up there. *[She shakes her head]* The fields, the tubes, the rim and the throne: you know the way. I won't waste your time telling you",
+
+    "obsidian trader description": "A thin, quick man with a veil of ashcloth over his face and fingers covered in tiny scars, who sells the reaches' glass and fire to whoever crosses the plain",
+    "obsidian trader hello": "What do you sell?",
+    "obsidian trader hello answ": "Everything the mountain makes, and some of what it doesn't. *[He lifts his veil]* Obsidian, fireroot, the warden's salve, mantles that keep the ash out. Food, no: food comes over the plain, and it's dear. Buy something, or I'll sell you a story",
+    "obsidian trader glass": "Isn't obsidian dangerous to carry?",
+    "obsidian trader glass answ": "*[He holds up his scarred hands]* Only if you're careless, and I was, once. Wrap it in ashcloth and it's as safe as bread. The smiths in the Town pay double for it, if you can get it there without cutting your fingers off",
+
+    "ash-warden description": "A short, stocky woman with grey ash in every line of her face, a veil around her neck and a pouch of salve on her belt, who keeps the town's lungs clear",
+    "ash-warden hello": "Who are you?",
+    "ash-warden hello answ": "*[She coughs, and spits grey]* The ash-warden. When it falls, I make sure nobody chokes in it. When the mountain erupts, I make sure nobody burns in it. You'll want to know me, out here",
+    "ash-warden ash": "How do you live with all this ash?",
+    "ash-warden ash answ": "You breathe through cloth, slow and shallow, and you don't fight it. *[She shows you how, in through the nose behind the veil, out through the mouth]* Like that. Your chest will hurt the first few times. Then it won't",
+    "ash-warden salve": "What is in your pouch?",
+    "ash-warden salve answ": "Clearlung salve: fireroot and fat, under your nose and on your eyelids, and for an hour the ash doesn't get in. *[She hands you a pot]* Three fireroots and a phial, crushed and warmed. Make your own: I can't make enough for everyone",
+    "ash-warden channel": "The lava is coming down the mountain!",
+    "ash-warden channel answ": "*[She's already running]* Towards the flats, yes. There's an old channel the smiths built to turn it, but it's cracked. Line it with obsidian, ten at least, and set them right, a miner's work, and the lava goes past. If not, we lose the flats for a week",
+
+    "fire-speaker description": "An old, thin mage in robes that were once red and are now the colour of ash, with burns up both arms that he doesn't seem to feel, who sits closer to the forges than anyone",
+    "fire-speaker hello": "Who are you?",
+    "fire-speaker hello answ": "*[He doesn't take his eyes off the forge]* Someone who came to listen to the fire. In the cities they teach you to throw it. Here, you can hear what it says before it's thrown. *[He smiles]* It says very little, and all of it is hot",
+    "fire-speaker fire": "Don't the burns hurt?",
+    "fire-speaker fire answ": "They did, at first. Then I stopped fighting the heat and let it through me, as the smiths do with their hands. *[He holds his arm over a coal]* Try it. Not with your hand, not yet. Just stand closer than you'd like, and breathe",
+    "fire-speaker emberskin": "Could magic let me bear the heat of the tubes?",
+    "fire-speaker emberskin answ": "*[He looks at you properly for the first time]* You're awakened, and you've played with fire already. Good. It's not a ward: a ward pushes the heat away, and the heat pushes back. You let it into your skin, and give it nowhere to go. *[He shows you]* Emberskin. Half an hour, and the tubes are only very hot",
+
+    "board forgemaster": "The forgemaster's commissions",
+    "board guild cinder reaches": "Adventurers' bounties at the hall of anvils",
+
+    "world event summer eruption name": "The summer eruption",
+    "world event summer eruption desc": "The mountain above the Ember forge erupts for three days: ash falls all day, the lava tubes run full, and the lava comes down towards the Cinder flats",
+    "world event summer eruption notice": "The ground shakes, and the mountain above the Ember forge throws a column of fire into the sky. The ash comes down like night",
+    "world event summer eruption witness": "You stand in the street of the Ember forge as the smiths run past with buckets and veils, and watch the river of fire come down the side of the mountain. The ash-warden is shouting about the old channel",
+    "world event summer eruption outcome turned": "The lava turned",
+    "world event summer eruption outcome turned text": "The lined channel held: the lava ran past the Cinder flats into its old bed, and the smiths gave whoever lined it emberglass from the hottest forge",
+    "world event summer eruption outcome burnt": "The flats burnt",
+    "world event summer eruption outcome burnt text": "Nobody lined the old channel, and the lava ran over the Cinder flats: they'll be a sea of black rock, too hot to walk on, for five days",
+    "world event burnt flats name": "The burnt flats",
+    "world event burnt flats desc": "The lava ran over the Cinder flats, and for five days they're a sea of cooling black rock that nobody can walk on",
+    "world event burnt flats notice": "Below the Ember forge, where the flats were, a field of black rock still glows red in its cracks",
+    "world event burnt flats witness": "You look down from the forge town at the flats, smoking and black, and break off a piece of the new obsidian at their edge",
+    "world event autumn eruption name": "The autumn eruption",
+    "world event autumn eruption desc": "The mountain erupts again for two days: ash falls all day, the lava tubes run full, and the salamanders come up onto the caldera rim with the lava",
+    "world event autumn eruption notice": "The mountain above the Ember forge rumbles, and throws up fire again. The ash comes back, thicker than ever",
+    "world event autumn eruption witness": "You watch from the forge town as salamanders crawl out of the caldera with the lava, and one of them, too slow, is caught by the smiths at the edge of town",
+
+    "bestiary slag king memory note": "You've broken him once, in another life. His crust gives way where the old crown sits on it, and the fire under it burns him as much as you",
+};
+
 const english = {...dialogues, ...racial, ...ui, ...stats, ...skills, ...bio, ...misc_texts, ...locations, ...location_types, ...achievements,
-                 ...kingsway, ...brinemouth, ...gullhaven, ...saltmarsh, ...stillpeak, ...duneveil, ...scattered_isles, ...frostmarch, ...gloamwood, ...mirefen, ...underdeep, ...origin_texts};
+                 ...kingsway, ...brinemouth, ...gullhaven, ...saltmarsh, ...stillpeak, ...duneveil, ...scattered_isles, ...frostmarch, ...gloamwood, ...mirefen, ...underdeep, ...cinder_reaches,
+                 ...origin_texts};
 //separation exists purely for easier management
 
-const translations_for_verifier = { dialogues, racial, ui, stats, skills, bio, misc_texts, locations, location_types, achievements, kingsway, brinemouth, gullhaven, saltmarsh, stillpeak, duneveil, scattered_isles, frostmarch, gloamwood, mirefen, underdeep, origin_texts };
+const translations_for_verifier = { dialogues, racial, ui, stats, skills, bio, misc_texts, locations, location_types, achievements, kingsway, brinemouth, gullhaven, saltmarsh, stillpeak, duneveil, scattered_isles, frostmarch, gloamwood, mirefen, underdeep, cinder_reaches, origin_texts };
 //kept separately so that it's also possible to check for accidental overwrites
 
 export default english;

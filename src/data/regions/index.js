@@ -40,7 +40,8 @@
         the others
     spells({spells, Spell, cast_conditions}) (data/spells.js, W8): spells taught in the region, before their ids are set
     region.climate (W7): the region's own weather (data/regions.js, weather.js): its temperature, how much the seasons and the hours move
-        it, no rain, sandstorms; a place can have a climate of its own (W8: always_rains, Thunderhead isle's storm), which its zones share
+        it, no rain, sandstorms; a place can have a climate of its own (W8: always_rains, Thunderhead isle's storm), which its zones share;
+        W12: ashfalls ({cycle, days, hours}, like sandstorms) and ash_events (world events, the eruptions: ash falls all day while they last)
     W9: a place's or a way's conditions can read the time (hours, season: a season or a list of them), and are looked at again every
         in-game hour (check_time_gates() in main.js); a way's stats conditions (cold tolerance) are looked at every tick
     W10: a textline can take a price ({health_share, mana, souls_share}: a bargain, paid when it's picked, refused if the hero can't pay);
@@ -61,9 +62,10 @@ import frostmarch from "./frostmarch.js";
 import gloamwood from "./gloamwood.js";
 import mirefen from "./mirefen.js";
 import underdeep from "./underdeep.js";
+import cinder_reaches from "./cinder_reaches.js";
 
 //in this order: a module's locations can connect to those of the modules before it
-const region_modules = [kingsway, brinemouth, gullhaven, saltmarsh, stillpeak, duneveil, scattered_isles, frostmarch, gloamwood, mirefen, underdeep];
+const region_modules = [kingsway, brinemouth, gullhaven, saltmarsh, stillpeak, duneveil, scattered_isles, frostmarch, gloamwood, mirefen, underdeep, cinder_reaches];
 
 //what a hook put in place of something already in its registry (W9: Frostmarch's longhouse replaced the Swampland tribe's, and its
 //wyrm scale the elder wyrm's): the verifier reports them, as a new id should never take an old one

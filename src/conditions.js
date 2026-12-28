@@ -90,6 +90,7 @@
             raining: Boolean, //it rains (true) or doesn't (false) now; the rain cycle is the same everywhere, but a dry climate has none (W7)
             rained_recently: Boolean, //it rains now or rained the day before (true), or neither (false)
             sandstorm: Boolean, //a sandstorm blows where the hero is (true) or not (false), from the climate of its region (W7)
+            ashfall: Boolean, //ash falls where the hero is (true) or not (false): the climate's ash days and its eruptions (W12)
             temperature: { //the temperature where the hero is, in °C, as shown (min and max included)
                 min: Number,
                 max: Number,
@@ -404,7 +405,7 @@ const process_conditions = (conditions, context) => {
     //checks the weather (a context without it meets no weather condition)
     if(conditions[0].weather) {
         const weather = context.weather;
-        const {raining, rained_recently, sandstorm, temperature} = conditions[0].weather;
+        const {raining, rained_recently, sandstorm, ashfall, temperature} = conditions[0].weather;
         if(!weather) {
             met = 0;
         } else {
@@ -412,6 +413,9 @@ const process_conditions = (conditions, context) => {
                 met = 0;
             }
             if(typeof sandstorm === "boolean" && !!weather.sandstorm !== sandstorm) {
+                met = 0;
+            }
+            if(typeof ashfall === "boolean" && !!weather.ashfall !== ashfall) {
                 met = 0;
             }
             if(typeof rained_recently === "boolean" && weather.rained_recently !== rained_recently) {

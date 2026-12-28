@@ -18,7 +18,7 @@ import { exploration_sites } from "./exploration.js";
 import { run_region_hooks } from "./regions/index.js";
 import { get_tide_description } from "../tides.js";
 import { get_stir_description } from "../stir.js";
-import { is_scorching_now, is_frozen_now } from "../weather.js";
+import { is_scorching_now, is_frozen_now, is_ashfall_now } from "../weather.js";
 const locations = {}; //contains all the created locations
 const location_types = {};
 
@@ -410,6 +410,51 @@ const favourite_locations = {};
                     agility: {multiplier: 0.6},
                     attack_speed: {multiplier: 0.7},
                     health_loss_flat: {flat: -10},
+                }
+            },
+            3: {
+                //the lava tubes of the Cinder reaches (W12): scaled to 50 levels, so Heat resistance alone (it stops at 40) never lifts it; heat
+                //tolerance puts the whole type off, as everywhere (the tubes are at 44°C: the Emberskin spell's 10 degrees, or an emberglass charm
+                //with an ashcloth mantle, raise the threshold above it)
+                description: "scorching desc 3",
+                related_skill: "Heat resistance",
+                scaling_lvl: 50,
+                effects: {
+                    stamina_efficiency: {multiplier: 0.2},
+                    strength: {multiplier: 0.45},
+                    agility: {multiplier: 0.45},
+                    attack_speed: {multiplier: 0.6},
+                    health_loss_flat: {flat: -60},
+                }
+            }
+        }
+    });
+    //the Cinder reaches (docs/world.md, W12): only while ash falls on the place (weather.js, is_ashfall(): the climate's ash days, and the
+    //eruptions), and only for a hero who breathes it: an ash ward (the stat ash_ward: an ashcloth mantle, a clearlung salve, the Slag crown)
+    //puts it off; Breathing lightens it, and trains only then
+    location_types["ashfall"] = new LocationType({
+        name: "ashfall",
+        is_active: () => is_ashfall_now(),
+        stages: {
+            1: {
+                description: "ashfall desc 1",
+                related_skill: "Breathing",
+                scaling_lvl: 25,
+                effects: {
+                    stamina_efficiency: {multiplier: 0.6},
+                    intuition: {multiplier: 0.8},
+                    attack_points: {multiplier: 0.9},
+                }
+            },
+            2: {
+                description: "ashfall desc 2",
+                related_skill: "Breathing",
+                scaling_lvl: 35,
+                effects: {
+                    stamina_efficiency: {multiplier: 0.4},
+                    intuition: {multiplier: 0.65},
+                    attack_points: {multiplier: 0.8},
+                    health_loss_flat: {flat: -15},
                 }
             }
         }

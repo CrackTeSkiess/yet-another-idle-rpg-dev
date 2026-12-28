@@ -150,7 +150,7 @@ import { get_tide } from "./tides.js";
 import { get_stir } from "./stir.js";
 import { quests, questManager, active_quests } from "./quests.js";
 import { is_location_type_active, get_active_types_key } from "./models/location.js";
-import { get_current_temperature_smoothed, is_raining, has_rained_recently, is_hero_in_rain, is_sandstorm, is_hero_in_sandstorm } from "./weather.js";
+import { get_current_temperature_smoothed, is_raining, has_rained_recently, is_hero_in_rain, is_sandstorm, is_hero_in_sandstorm, is_ashfall } from "./weather.js";
 import { Pathfinder, speed_modifiers_from_skills, is_connection_open, get_connection_toll, is_passage_open } from "./pathfinding.js";
 import { passages, passage_kinds, get_week_minute, format_week_minute } from "./data/passages.js";
 import { waystones } from "./data/waystones.js";
@@ -3081,6 +3081,7 @@ function get_context() {
         raining: is_raining(),
         rained_recently: has_rained_recently(),
         sandstorm: is_sandstorm(),
+        ashfall: is_ashfall(),
         temperature: current_temperature,
     };
     //for the condition magic (magic.js)

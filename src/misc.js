@@ -32,6 +32,7 @@ const stat_names = {  //can be removed once everything is moved to translations
     "cold_tolerance": "cold resistance",
     "water_breathing": "water breathing",
     "fey_sight": "fey sight",
+    "ash_ward": "ash ward",
     "unarmed_power": "unarmed base dmg",
     "armor_penetration": "armor pen",
     "defense": "defense",

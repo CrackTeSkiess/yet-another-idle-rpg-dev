@@ -168,6 +168,10 @@ const config = {
     underdeep_gate_spellcasting: 15,
     underdeep_gate_strength_of_mind: 10,
     underdeep_ferry_fare: 600,
+    //the Cinder reaches (docs/world.md, W12): the road from Starfall crater is two days of ash and heat, for a hero with this Heat resistance,
+    //or whose soul has grown to this class
+    cinder_road_heat_resistance: 20,
+    cinder_road_soul_class: "A",
     //the Undercroft (docs/world.md, W4, data/dungeon.js)
     dungeon_floor_fights: 15, //fights that clear a floor (a guardian's floor: the guardian alone)
     dungeon_group_size: [1, 3], //enemies in a fight, from the floor's pool

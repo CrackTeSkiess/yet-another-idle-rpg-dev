@@ -467,6 +467,10 @@ class Person{
         return this.getLevelableComponent().stats.full.fey_sight || 0;
     }
 
+    getAshWard(){
+        return this.getLevelableComponent().stats.full.ash_ward || 0;
+    }
+
     getStats() {
         return this.getLevelableComponent().getStats();
     }

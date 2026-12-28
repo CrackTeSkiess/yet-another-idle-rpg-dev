@@ -54,7 +54,8 @@ import { effect_templates } from "./active_effects.js";
 import { player_storage } from "./data/storage.js";
 import { quests } from "./quests.js";
 import { get_current_light_level, get_current_light_level_for_roofed_location, get_current_temperature_smoothed, is_raining, is_rain_day,
-         is_sandstorm, get_next_sandstorm, get_scorching_threshold, is_scorching_now, get_freezing_threshold, get_climate } from "./weather.js";
+         is_sandstorm, get_next_sandstorm, get_scorching_threshold, is_scorching_now, get_freezing_threshold, get_climate,
+         is_ashfall, is_climate_ash_event, get_next_ashfall } from "./weather.js";
 import { PointyStarParticle, RainParticle, SnowParticle } from "./particles.js";
 import { get_game_version } from "./game_version.js";
 import { playable_races } from "./races.js";
@@ -4024,7 +4025,7 @@ function create_location_types_display(current_location){
         const type_div = document.createElement("div");
 
         //a type that weighs only at times (W7: scorching, while it's hot; W8: submerged, without water breathing; W9: frozen, while the cold
-        //reaches the hero; W10: bewildering, without fey sight) is greyed out when it doesn't
+        //reaches the hero; W10: bewildering, without fey sight; W12: ashfall, while ash falls on a hero without an ash ward) is greyed out when it doesn't
         const is_active = is_location_type_active(current_location.types[i].type);
         insert_HTML(type_div, current_location.types[i].type + (current_location.types[i].stage>1?` ${"I".repeat(current_location.types[i].stage)}`:""));
         type_div.classList.add("location_type_div");
@@ -4040,6 +4041,7 @@ function create_location_types_display(current_location){
                 submerged: ": you can breathe under water",
                 bewildering: ": you see through the glamours (fey sight)",
                 frozen: `: you're warm enough (it weighs at or below ${Math.round(10*get_freezing_threshold())/10}°C)`,
+                ashfall: is_ashfall() ? ": your ash ward keeps the ash out of your lungs and eyes" : ": no ash is falling now",
             }[current_location.types[i].type] || "";
             type_tooltip_html_content += `<br><i>It doesn't weigh on you now${why}</i>`;
         }
@@ -5553,7 +5555,10 @@ function update_displayed_temperature() {
     if(current_location.is_under_roof) {
         html_content = displayed_temperature + temperature_unit;
     } else {
-        if(is_sandstorm()) {
+        if(is_ashfall()) {
+            //ash falling (W12, the climate of the region, and its eruptions)
+            html_content = `<span class="material-icons icon">volcano</span><span class="${temperature_class}">` + displayed_temperature + temperature_unit+"</span>";
+        } else if(is_sandstorm()) {
             //a sandstorm (W7, the climate of the region)
             html_content = `<span class="material-icons icon">air</span><span class="${temperature_class}">` + displayed_temperature + temperature_unit+"</span>";
         } else if(is_raining()) {
@@ -5600,6 +5605,19 @@ function create_temperature_tooltip() {
             const when = storm.days === 0 ? (is_sandstorm() ? "<strong>blowing now</strong>, until " + storm.to + ":00" : `today, ${storm.from}:00 to ${storm.to}:00`)
                                            : `${storm.days === 1 ? "tomorrow" : `in ${storm.days} days`}, ${storm.from}:00 to ${storm.to}:00`;
             html_content += `Sandstorm: ${when}<br><br>`;
+        }
+    }
+    //ashfall (W12): the climate's ash days, and all day long during an eruption
+    if(climate?.ashfalls || climate?.ash_events) {
+        if(is_climate_ash_event(climate)) {
+            html_content += `Ashfall: <strong>falling all day</strong>, the mountain is erupting<br><br>`;
+        } else {
+            const ash = get_next_ashfall();
+            if(ash) {
+                const when = ash.days === 0 ? (is_ashfall() ? "<strong>falling now</strong>, until " + ash.to + ":00" : `today, ${ash.from}:00 to ${ash.to}:00`)
+                                             : `${ash.days === 1 ? "tomorrow" : `in ${ash.days} days`}, ${ash.from}:00 to ${ash.to}:00`;
+                html_content += `Ashfall: ${when}<br><br>`;
+            }
         }
     }
     const to_scale = value => Math.round(10*(game_options.use_uncivilised_temperature_scale ? celsius_to_fahrenheit(value) : value))/10;
@@ -6981,6 +6999,11 @@ function describe_spawn_conditions(spawn) {
         }
         if(conditions.weather.rained_recently === true) {
             parts.push("after rain");
+        }
+        if(conditions.weather.ashfall === true) {
+            parts.push("in ashfall");
+        } else if(conditions.weather.ashfall === false) {
+            parts.push("when no ash falls");
         }
         if(conditions.weather.sandstorm === true) {
             parts.push("in sandstorms");

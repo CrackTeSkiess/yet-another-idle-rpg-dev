@@ -66,7 +66,7 @@ docs/               design notes (materials.md: materials by monster class and t
                     gameplay improvements; magic.md: the plan of magic, in phases M1 to M8, and what each did (M1 to M6, and M8 in W11);
                     bestiary.md: the plan of the bestiary: sub-tiers, families, traits, spawn tables, knowledge, 45 new creatures, phases B1 to B7;
                     world.md: the plan of a far larger world: regions and the atlas, exploration, ways of travel, the Undercroft,
-                    other cradles, 14 new regions, phases W1 to W14, and what W1 to W11 did)
+                    other cradles, 14 new regions, phases W1 to W14, and what W1 to W12 did)
 build.js            esbuild bundling + version string rewrite in index.html
 locales/english.js  all translatable text (dialogues, UI, skills, locations, achievements...)
 resources/          fonts, images, HackTimer (keeps timers running in background tabs)
@@ -97,7 +97,8 @@ src/
                     passages (ships, caravans, wagons on timetables), waystones, dungeon (the Undercroft's strata, relics),
                     origins (where a fresh life can begin),
                     regions/ (one module per region of the new world: kingsway.js, brinemouth.js, gullhaven.js, saltmarsh.js,
-                    stillpeak.js, duneveil.js, scattered_isles.js, frostmarch.js, gloamwood.js, mirefen.js, underdeep.js;
+                    stillpeak.js, duneveil.js, scattered_isles.js, frostmarch.js, gloamwood.js, mirefen.js, underdeep.js,
+                    cinder_reaches.js;
                     index.js lists them),
                     bestiary/ (their creatures, one file per region)
   models/           classes: Location types, Person/Hero/NPC, Interactable, Skill, Combat,
@@ -288,7 +289,8 @@ src/
   awake at its location witnesses it (`witness_rewards`, once per loop). `check_world_events()` runs every tick, in `change_location()` and
   in `leave_limbo()`, once `run()` has set `has_game_started`. `world_event_state` (`noticed`, `witnessed`) is saved as `world_events` and
   reset by a regression like the rest of the world (an anchor keeps its own). Content depends on an event with the condition
-  `world_events: {active, inactive, witnessed, not_witnessed}` (`get_context()` lists the active ones; an event's own `conditions` decide
+  `world_events: {active, inactive, witnessed, not_witnessed}` (`get_context()` lists the active ones; a list in `active` or `witnessed` needs
+  all of them, in `inactive` or `not_witnessed` none: for "any of them", give one entry per event, W12's salamanders; an event's own `conditions` decide
   whether it happens in a loop). Traders take `display_conditions` for that. When an event starts or ends where the hero is, the location
   is redrawn if nothing is shown on top of it. No game time passes in the limbo (`update()` only autosaves there, `tick_autosaves()`), so
   the hero wakes up at the moment the regression goes back to. Current events: "Falling star" (03/04/999 22:00, Village, the "Star shard"
@@ -369,7 +371,7 @@ src/
   B5's twelve B and A creatures, and S to 34.5M with B6's eight S creatures, then A and S to 3.9M and 36M with the Undercroft's ten
   denizens, and S to 36.5M with W6's nineteen F, E and C creatures, then B, A and S to 520k, 4.4M and 38M with W7's thirteen C and B
   creatures, then A and S to 5M and 40.5M with W8's fourteen B and A creatures, then B, A and S to 540k, 5.8M and 43.5M with W9's fourteen B and A
-  creatures, then to 580k, 6.6M and 46.5M with W10's seventeen B and A creatures, then A and S to 7.2M and 52.5M with W11's fourteen B to S creatures).
+  creatures, then to 580k, 6.6M and 46.5M with W10's seventeen B and A creatures, then A and S to 7.2M and 52.5M with W11's fourteen B to S creatures, then to 8M and 57.5M with W12's eleven A and S creatures).
   **Families** (`enemy_families` in `enemies.js`: beast, bird, reptile, insect, aquatic, fabled, dragon, human, eldritch, construct,
   spirit, undead): `Enemy.family`, required on bestiary enemies (the verifier checks it), shown in the bestiary tooltip. The bestiary
   list is grouped by class: `refresh_bestiary_layout()` sorts the entries by rank and rebuilds the `.bestiary_class_header`s
@@ -694,7 +696,11 @@ src/
   lantern-warden, the deep trader, the crystal cutter and his wheel (tier 6, lent at reputation 300), the mind-keeper (the Lucid draught, the Mind
   ward spell), the Lamplit rest, the Fungal forest, the Underground sea, the ferry to the Glass shore (closed while the deep stirs), the Crystal
   galleries, the Eldritch fault (eldritch 3), the three-part Abyssal stair, the Thing below (only while the deep stirs), "The dimming" and its
-  consequence "The long dark"). The `items` hook also gets `Book`, `BookData` and `book_stats`, and `locations` gets `get_stir_text`.
+  consequence "The long dark"), and W12's Cinder reaches (A–S, two days from Starfall crater once the Crater floor shows the ash road, for Heat
+  resistance 20 or a soul of class A: the Ember forge, the forgemaster (emberglass, the charm, the forge itself, tier 7, lent at reputation 300 or
+  to a smith of Forging 45), the obsidian trader, the ash-warden (the Clearlung salve), the fire-speaker (the Emberskin spell), the Smiths'
+  bunkhouse, the Cinder flats and their obsidian, the Ashfall plain, the Obsidian fields, the Lava tubes (scorching 3), the Caldera rim, the Slag
+  king, "The summer eruption" and its consequence "The burnt flats", which closes the flats, and "The autumn eruption"). The `items` hook also gets `Book`, `BookData` and `book_stats`, and `locations` gets `get_stir_text`.
   The `dialogues` hook also gets `config`, the bestiary's `enemies()` gets `add_active_effect`, `recipes({recipes, ItemRecipe})` runs in
   crafting_recipes.js before `register_recipes()`, so a region's recipes are registered and their unlocks saved, `spells({spells, Spell,
   cast_conditions})` runs in data/spells.js before the ids are set, and the `items` hook gets `Amulet` and `Cape`.
@@ -740,6 +746,11 @@ src/
   tolerance: the Frostfur coat, the spiced mead, the Rime-iron torc, Cold resistance).
   **Glamours** ("Done (W10)"): the location type `bewildering` (skill Strength of mind) weighs on aim, guard and intuition unless the stat
   `fey_sight` (`Person.getFeySight()`: the "Fey sight" effect, the Widow's lantern) is above 0, which makes the type inactive.
+  **Ash** ("Done (W12)"): a climate's `ashfalls` (`{cycle, days, hours}`, like sandstorms) and `ash_events` (world events: ash all day) make ash
+  fall (`is_ashfall()`, the condition `weather: {ashfall}`, also a spawn key); the location type `ashfall` (skill Breathing) weighs only then
+  (`is_ashfall_now()`), unless the stat `ash_ward` (`Person.getAshWard()`: the Ashcloth mantle, the Clearlung salve, the Slag crown) is above 0.
+  The scorching type has a third stage scaled to 50 levels of Heat resistance (the skill stops at 40), so only heat tolerance lifts it (the Lava
+  tubes are 44°C: Emberskin's +10, or the emberglass charm and the mantle).
 - **Bargains** (main.js, "Done (W10)" in `docs/world.md`): a `Textline` takes `price: {health_share, mana, souls_share}` (a share of the max
   health, never the last of it; mana, awakened heroes only; a share of this life's souls, `take_loop_souls()`), shown next to the line
   (`get_textline_price_html()`). `start_textline()` takes it before the rewards, or refuses with a message and gives nothing when
