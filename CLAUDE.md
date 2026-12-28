@@ -838,6 +838,9 @@ src/
   capped; a one-time reward or a sum of per-minute gains is not, and passes `cap_gained_xp: false` (`rewards.skill_xp`, loading, the
   Wanderlust xp of a trip or a passage, Piety's offerings, the garden's harvest, a gale's throw, the dev console's `add_skill_xp`). In tests,
   call `add_xp_to_skill()` with `cap_gained_xp: false`, or give `skill_xp` through `process_rewards()`.
+  The uncapped gains had hidden a bug of the same age: `updateStatsAndDisplay()` added the magic bonus and the location penalties before
+  `#updateStats()` summed the bonus skill levels, so an effect lending levels (the Mind ward in the Eldritch fault) only weighed at the next
+  recalculation, which a level-up used to bring at once. `#updateBonusSkillLevels()` now runs first.
 
 - **Import paths must match file names exactly, including case.** Upstream development happens on a
   case-insensitive filesystem, where `../models/NPC.js` happily resolves to `npc.js`. On Linux and on
