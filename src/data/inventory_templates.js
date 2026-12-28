@@ -688,6 +688,7 @@ inventory_templates["Mages' library"] =
         start_conditions: item_conditions.mages_journeyman,
         items: [
             new TradeItem({item_name: "Grimoire of storms", count: [1]}),
+            new TradeItem({item_name: "Grimoire of the hearth", count: [1]}),
         ],
     }),
     new TradeItemGroup({

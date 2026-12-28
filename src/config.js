@@ -121,6 +121,7 @@ const config = {
     garden_growth_skill_bonus: 0.5, //crops grow up to 1.5× as fast at max Herbalism
     garden_yield_skill_bonus: 1, //and give up to twice as much
     garden_harvest_xp: 8, //Herbalism xp per harvest, × the crop's tier^1.2
+    max_station_tier: 7, //magic at work (M7, src/work.js): an effect (Forge heart) raises a station's tier up to this one
     gem_drop_chance: 0.01, //chance that a kill by the hero drops a random gem of the enemy's class (see roll_gem_drop() in main.js)
     //adventurers' guild (data/guilds.js, contracts.js): guild xp for the exam to rank r is guild_rank_base_xp × xp_scaling^(r - 1)
     guild_rank_base_xp: 100,

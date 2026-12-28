@@ -341,8 +341,8 @@ Each phase is one pull request with its tests, docs and changelog.
 | M4 (done) | The world: magic resistance on magical creatures, enemy casters, combat modifiers on enemies, weather modifiers, Chronomancy (Stillness, Echo, Borrowed moment, Unravel) gated by regression and the Hollow of ages, the bestiary. | Needs the engine and the gear to be tested against |
 | M5 (done) | Balance: the combat script with reference builds, tuning of `config.js`, the soul model re-run, docs. | Last, with everything in place |
 | M6 (done) | Enchanting: weapon brands (Flame, Frost and Storm brand), a hit of the element's magic damage on each blow for mana; the "spellblade" build of the combat model. | The sword user's side of magic, now that B7's weaknesses give the elements a use |
-| M7 | Magic at work: effects that speed up gathering, heat a forge (a crafting station one tier higher) and grow a garden; Light in the dark, and four new utility spells. | Utility spells beyond Warmth and Light, once combat is settled |
-| M8 | The magic dungeon: the second gate of the Mysterious depths, opened by magic, and three zones below it where Strength of mind holds off the eldritch; a mind ward, a guardian and its rewards. | Content, last: it uses the brands, the work spells and every school |
+| M7 (done) | Magic at work: effects that speed up gathering, heat a forge (a crafting station one tier higher) and grow a garden; Light in the dark, and four new utility spells. | Utility spells beyond Warmth and Light, once combat is settled |
+| M8 (done in W11, the Underdeep, `docs/world.md`) | The magic dungeon: the second gate of the Mysterious depths, opened by magic, and three zones below it where Strength of mind holds off the eldritch; a mind ward, a guardian and its rewards. | Content, last: it uses the brands, the work spells and every school |
 
 ## Done (M1)
 
@@ -698,6 +698,42 @@ Each phase is one pull request with its tests, docs and changelog.
   (mana, xp, the hit's damage and crit, the weakness to fire, the log), no brand on a spell, a wand's blow or without mana, searing,
   story fights, the loadout, the Magic tab, the model with each brand, the verifier with broken brands, the effect in a save).
   `t_bestiaryE`, `F` and `G` count 100 goals now, and `G` lists the brands' elements.
+
+## Done (M7)
+
+- **The work part of effects** (`src/work.js`): an `ActiveEffect` takes `work` (the constructor keeps it, so the copies made when an
+  effect is given or loaded keep it too; nothing new is saved, the templates hold it):
+  - `gathering: {activity_id | "all": time multiplier}`: `getActivityEfficiency()` (models/location.js) multiplies the gathering time by
+    `get_gathering_work_multiplier(activity)`, the product of the active effects' entries for that activity and for `all`;
+  - `in_the_dark`: those multipliers only count while the hero's place is dark: a place whose light level is `dark` (the `dark` type), or a
+    `normal` one at night (`is_hero_in_the_dark()` in main.js, with `is_night_at()`, so never in a timeless region);
+  - `station_tiers: {category: bonus}`: `get_effective_station_tier(location, category)` adds them to the station's tier, up to
+    `config.max_station_tier` (7), for a category the station has (a 0 stays 0). `use_recipe()` and the recipe tooltips use it, so the
+    success chance and the quality follow;
+  - `garden_growth`: a multiplier of `get_growth_multiplier()` (garden.js), so of the growth in `tick_garden()` and the time left shown.
+  main.js hands the active effects and the darkness to work.js (`set_work_context_provider()`), which imports nothing of it.
+- **Light** ("Magic light") also has `work: {gathering: {all: 0.85}, in_the_dark: true}`, next to its Night vision.
+- **Four utility spells** (`data/spells.js`, effects of an hour × the school's duration multiplier, each its own group tag):
+  - "Deep sight" (Elementalism 6, 8 mana): mining and digging ×0.8 in the dark;
+  - "Forge heart" (Elementalism 30, or the "Grimoire of the hearth", 12 mana): forging and smelting stations one tier higher;
+  - "Verdant touch" (Mending 6, 10 mana): the garden ×1.3, herbalism ×0.85;
+  - "Quickened hands" (Chronomancy 10, after a regression, 15 mana): all gathering ×0.85.
+  They stack with each other and with Light (Deep sight and Light: mining ×0.68 in the dark).
+  **Deviation:** the plan gave Forge heart the fire element; an element is for damage (B7's weaknesses), and the verifier refuses one on a
+  spell without damage, so it has none.
+- **Mana:** each costs at most 15 for an hour, a fifth of the flat regeneration of that hour (`config.awakened_mana_regen` × 60 = 78), so the
+  four together, with Light and Warmth, are kept up out of combat without meditating.
+- **Sources:** the milestones (replayed on load), and the "Grimoire of the hearth" (8000, the Mages' library from Journeyman, Smelting xp
+  ×1.1), for a smith who doesn't take Elementalism to 30.
+- **Display:** the gathering tooltips say "(quickened by …)" with the effects that speed it up now; the station's tooltip says "(+1 from your
+  magic, up to 7)"; effect tooltips and the Magic tab's line list what they do ("Mining time: x0.8 (in the dark)", "Forging stations: tier +1",
+  "Garden growth: x1.3").
+- **Verifier:** `work` keys, gathering activities (or `all`) with multipliers between 0 and 1, `in_the_dark` a boolean next to a gathering
+  part, crafting categories with whole bonuses from 1, a garden multiplier above 1, `config.max_station_tier`; a spell whose effect helps work
+  is a utility spell that costs no more than the flat regeneration of its effect's duration.
+- Test: `t_magicG` in the harness (29 checks: the data, the milestones and the grimoire, the regression Quickened hands needs, gathering in
+  the dark and in the light, at night under the open sky, by activity, the stations and their cap, a recipe's chance, the garden, the cost of
+  keeping three up, the gathering and station tooltips, the Magic tab, the effect tooltips, the verifier with broken work parts, a reload).
 
 ## Later: plan (M6 to M8)
 

@@ -177,6 +177,7 @@ import { magic_state, set_magic_context_provider, set_school_place_bonus_provide
     get_spell_mana_spent, get_cast_obstacle, has_debuff, start_spell_cooldown, reset_spell_cooldowns, start_spell_recast, tick_spell_recasts, awaken,
     learn_spell, set_loadout_slot, toggle_keep_up, get_spells_to_keep_up, get_magic_save_data, load_magic_state,
     get_active_brand, get_brand_mana_cost, get_brand_damage } from "./magic.js";
+import { set_work_context_provider, get_effective_station_tier } from "./work.js";
 import { spells } from "./data/spells.js";
 import NPCRegistry from "./data/npcs.js";
 import { inventories } from "./components/inventory_component.js";
@@ -3173,6 +3174,16 @@ function get_context() {
 //broken time (W14): the school bonuses of the region the hero is in (Chronomancy in the Unwound lands)
 set_school_place_bonus_provider(school => get_place_school_bonus(current_location, school));
 
+/**
+ * @returns {Boolean} the hero's place is dark now: a dark place, or a place of normal light at night (not in a timeless region)
+ */
+function is_hero_in_the_dark() {
+    return !!current_location && (current_location.light_level === "dark" || (current_location.light_level === "normal" && is_night_at(current_location)));
+}
+
+//magic at work (M7, src/work.js): the effects that help gathering, crafting and the garden
+set_work_context_provider(() => ({active_effects, is_dark: is_hero_in_the_dark()}));
+
 //magic.js checks spells' required conditions and damage modifiers (the weather) against it; null before the game is ready
 set_magic_context_provider(() => {
     try {
@@ -4239,7 +4250,8 @@ function use_recipe(target, ammount_wanted_to_craft = 1) {
     const category = target.parentNode.parentNode.dataset.crafting_category;
     const subcategory = target.parentNode.parentNode.dataset.crafting_subcategory;
     const recipe_id = target.parentNode.dataset.recipe_id;
-    const station_tier = current_location.crafting.tiers[category];
+    //magic at work (M7, src/work.js): Forge heart raises the station's tier
+    const station_tier = get_effective_station_tier(current_location, category);
 
     if(!category || !subcategory || !recipe_id) {
         //shouldn't be possible to reach this
