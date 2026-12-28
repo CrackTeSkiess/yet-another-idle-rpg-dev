@@ -1158,6 +1158,10 @@ or two regions, with their creatures, items, events, a guardian and a balance pa
   - `check_stat_gates()` (main.js) looks, each tick, at the ways out of the hero's place that need stats (the north road's cold tolerance),
     so putting a coat on or taking it off, or a hot meal wearing off, opens or closes them at once.
 - **Items hook:** a region module's `items` hook also gets `Cape`.
+- **No id taken twice:** the registry files call the hooks through `run_region_hooks()` (`data/regions/index.js`), which notes every key that
+  a hook gives another object (`region_overwrites`); the verifier reports them. The first draft of Frostmarch named its property "Longhouse"
+  and its trophy "Wyrm scale", both already taken (the Swampland tribe's longhouse, whose quest would have unlocked the northern property, and
+  the elder wyrm's scale): they are the "Rimehold longhouse" and the "Ice wyrm scale".
 - **Frostmarch** (B–A, `src/data/regions/frostmarch.js`): cold all year (−10°C), bitter in winter.
   - **The way:** three clears of the High pass show the cairns of the north road (Rimehold becomes known, and a rumour of the region). The
     road from the Mountain camp takes two days, and only a hero dressed for the snow (cold tolerance `config.north_road_cold_tolerance`, 10:
@@ -1173,7 +1177,7 @@ or two regions, with their creatures, items, events, a guardian and a balance pa
     - the guild's bounties (kill, delivery, survey and bounty contracts, ranks B and A);
     - the Hearth hall (an inn, 1 silver 20 copper for three nights, 20°C whatever the weather) and its keeper (a trader: spiced mead, stew,
       ice char);
-    - the Longhouse (a property, 85 silver: a bed, crafting, forging and smelting 2, cooking 1, the Hearth and Feather bed upgrades). Its
+    - the Rimehold longhouse (a property, 85 silver: a bed, crafting, forging and smelting 2, cooking 1, the Hearth and Feather bed upgrades). Its
       "Rime forge" (70 silver, 30 stone bricks and 10 rime-iron ingots) makes it a tier 6 forge and furnace.
   - **The Glacier foot** (two hours north): the rime-iron vein (Mining 30–45, more during the thaw) and the blue seam (Mining 40–55, found by
     exploring).
@@ -1196,12 +1200,12 @@ or two regions, with their creatures, items, events, a guardian and a balance pa
   - **Exploration:** nine secrets (the warden's roll, a frozen cellar, the hunter in the ice, the blue seam at Mining 30, the singing ice, the
     grotto under the isle, the first cairn, the mammoth graveyard in autumn and winter, and the deep hermit's hoard at Climbing 35). Charting
     them gives "Charted frostmarch" and "Marcher".
-  - **Reputation** (the lore, first clears, contracts): three spiced meads at 100, the Longhouse 10%, 15% and 20% cheaper at 300, 600 and
+  - **Reputation** (the lore, first clears, contracts): three spiced meads at 100, the Rimehold longhouse 10%, 15% and 20% cheaper at 300, 600 and
     1000, a Brilliant ruby at 600, and "Shield of the march" at 1000. Furs and ivory (`march goods`) are cheap in the march and dear in the
     Town, Brinemouth and Duneveil; wood and food are dear in the march.
   - **Things:** frostfur and its processed form (eight make the Frostfur coat on the cape recipe: defense 9, cold tolerance 14), rime-iron ore
     and ingots, ice char, the spiced mead (cold tolerance 8 for three hours), the Rime-iron torc (an amulet: cold tolerance 6, +6% health),
-    and trophies (rime fangs, elk antlers, mammoth ivory, aurora motes, barrow silver, wyrm scales). The ice wyrm's bite can give
+    and trophies (rime fangs, elk antlers, mammoth ivory, aurora motes, barrow silver, ice wyrm scales). The ice wyrm's bite can give
     "Frostbite" (25 health a minute, −10% agility).
 - **Creatures** (fifteen, inside their stat bands, `src/data/bestiary/frostmarch.js`): Snow lynx (B−, ambush), Rime beetle (B−, shell), Tundra
   wolf (B, pack), Icicle bat (B, flying), Ice troll (B+, regenerates), Rime elk (A−, pack), Tusked mammoth (A−, enrages), Aurora wisp (A−,

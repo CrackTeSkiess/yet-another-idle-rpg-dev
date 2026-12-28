@@ -15,7 +15,7 @@ import { enemy_templates } from "../enemies.js";
 import { config } from "../config.js";
 import { regions, get_location_region_id } from "./regions.js";
 import { exploration_sites } from "./exploration.js";
-import { region_modules } from "./regions/index.js";
+import { run_region_hooks } from "./regions/index.js";
 import { get_tide_description } from "../tides.js";
 import { is_scorching_now, is_frozen_now } from "../weather.js";
 const locations = {}; //contains all the created locations
@@ -5683,9 +5683,9 @@ You almost muster the courage to venture in, but hesitate at the last moment`],
 })();
 
 //the places of the regions added from W5 on (data/regions/index.js), which connect to the places above
-region_modules.forEach(module => module.locations?.({locations, SafeLocation, CombatZone, ChallengeZone, LocationHousing, LocationProperty,
-                                                     LocationCrafting, LocationActivity, LocationGatheringActivity, GameAction, config,
-                                                     get_tide_text: () => get_tide_description(current_game_time)}));
+run_region_hooks({hook: "locations", registry: locations, parts: {locations, SafeLocation, CombatZone, ChallengeZone, LocationHousing, LocationProperty,
+                                                                  LocationCrafting, LocationActivity, LocationGatheringActivity, GameAction, config,
+                                                                  get_tide_text: () => get_tide_description(current_game_time)}});
 
 //milestones (docs/world.md, W3): places halfway along a long road, where a trip can be broken up for the night; a milestone has
 //milestone_of, the places the road leads to, and opens with the first of them (open_milestones() in main.js)

@@ -1,6 +1,6 @@
 "use strict";
 
-import { region_modules } from "./data/regions/index.js";
+import { run_region_hooks } from "./data/regions/index.js";
 
 /*
     item_templates contain some predefined equipment for easier access (instead of having to create them with proper components each time)
@@ -5546,7 +5546,7 @@ function setup_ids() {
 
 
 //the items of the regions added from W5 on (data/regions/index.js)
-region_modules.forEach(module => module.items?.({item_templates, OtherItem, Material, UsableItem, Artifact, Amulet, Cape}));
+run_region_hooks({hook: "items", registry: item_templates, parts: {item_templates, OtherItem, Material, UsableItem, Artifact, Amulet, Cape}});
 
 add_gear_components();
 crafting_component_manager.fill_components();

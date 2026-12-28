@@ -1,6 +1,6 @@
 "use strict";
 
-import { region_modules } from "./regions/index.js";
+import { run_region_hooks } from "./regions/index.js";
 
 /*
     spells (docs/magic.md): the hero learns them with rewards.spells (learn_spell() in magic.js) or with skill milestones
@@ -371,7 +371,7 @@ spells["Storm brand"] = new Spell({
 });
 
 //the spells of the regions added from W5 on (data/regions/index.js, W8: Tidebreath, taught on the Scattered isles), before their ids are set
-region_modules.forEach(module => module.spells?.({spells, Spell, cast_conditions}));
+run_region_hooks({hook: "spells", registry: spells, parts: {spells, Spell, cast_conditions}});
 
 Object.keys(spells).forEach(spell_id => {
     spells[spell_id].id = spell_id;

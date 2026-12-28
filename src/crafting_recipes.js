@@ -9,7 +9,7 @@ import { availabilities, availability_havers } from "./data/component_references
 import AvailabilityComponent from "./components/availability_component.js";
 import { config } from "./config.js";
 import { gem_list, focus_settings, get_focus_id } from "./data/gems.js";
-import { region_modules } from "./data/regions/index.js";
+import { run_region_hooks } from "./data/regions/index.js";
 
 availabilities["recipe"] = {};
 
@@ -3028,8 +3028,17 @@ function register_recipes() {
     });
 }
 
-//the recipes of the regions added from W5 on (data/regions/index.js, W7), before they are registered
-region_modules.forEach(module => module.recipes?.({recipes, ItemRecipe}));
+/**
+ * @returns {Array} the [key, recipe] pairs of every recipe, keyed "category/subcategory/id" like their availabilities, for run_region_hooks()
+ */
+function recipe_entries() {
+    return Object.keys(recipes).flatMap(recipe_category => Object.keys(recipes[recipe_category]).flatMap(recipe_subcategory =>
+        Object.entries(recipes[recipe_category][recipe_subcategory]).map(([recipe_key, recipe]) => [`${recipe_category}/${recipe_subcategory}/${recipe_key}`, recipe])));
+}
+
+//the recipes of the regions added from W5 on (data/regions/index.js, W7), before they are registered; one that would replace a recipe
+//is reported by the verifier (run_region_hooks())
+run_region_hooks({hook: "recipes", registry: recipes, parts: {recipes, ItemRecipe}, entries: recipe_entries});
 
 register_recipes();
 

@@ -10,7 +10,7 @@
     or used to it (Cold resistance config.north_road_cold_resistance); the way back down is always open
 
     Rimehold is the hub (the march-warden and her bounties, the furrier, the smith of rime-iron), with the Hearth hall (an inn, warm all
-    year) and the Longhouse (a property, whose "Rime forge" makes it a tier 6 forge and furnace); rime-iron is mined at the Glacier foot
+    year) and the Rimehold longhouse (a property, whose "Rime forge" makes it a tier 6 forge and furnace); rime-iron is mined at the Glacier foot
     (more when the thaw uncovers the veins), frostfur is taken from the beasts and worked by the furrier's art into the warmest coat there is
     (the region's materials: the furrier teaches the processed fur, the smith the ingot and, once the march knows the hero, the torc)
 
@@ -19,7 +19,7 @@
       hero's dexterity, agility and blows while the cold reaches them (the temperature + their cold tolerance at most
       config.frozen_temperature, weather.js); Cold resistance lightens it, and warm clothes put it off
     - the climate (data/regions.js): cold all year, and bitter in winter; the cold statuses (data/character.js) weigh outside, the Hearth
-      hall is warm, and the Longhouse with its hearth keeps a sleeper warm
+      hall is warm, and the Rimehold longhouse with its hearth keeps a sleeper warm
     - the frozen lake: Icewater shore's way over the ice to the hermit's isle is only open in winter (season), and the Aurora fields only
       at night (hours); both are looked at again every in-game hour (check_time_gates() in main.js)
 
@@ -57,7 +57,7 @@ const reputation_tiers = {
             rewards: {items: [{item: "Spiced mead", count: 3}]},
         },
         {
-            message: "The march counts you as one of its own. The owner of the Longhouse lowers the price",
+            message: "The march counts you as one of its own. The owner of the longhouse by the wall lowers the price",
             property_discount: 0.1,
         },
         {
@@ -176,7 +176,7 @@ function items({item_templates, OtherItem, Material, UsableItem, Artifact, Amule
         tags: {"march goods": true},
     });
     item_templates["Rime-iron ingot"] = new OtherItem({
-        //the smith teaches it ("rime"); it goes into the torc and the Longhouse's Rime forge
+        //the smith teaches it ("rime"); it goes into the torc and the Rimehold longhouse's Rime forge
         name: "Rime-iron ingot",
         description: "An ingot of rime-iron, pale as frost, that rings like a bell when struck. It never rusts, and it never quite warms",
         value: 900,
@@ -226,8 +226,8 @@ function items({item_templates, OtherItem, Material, UsableItem, Artifact, Amule
         description: "A torc of black silver from the grave of an old king of the march, so cold it numbs your fingers",
         value: 900,
     });
-    item_templates["Wyrm scale"] = new OtherItem({
-        name: "Wyrm scale",
+    item_templates["Ice wyrm scale"] = new OtherItem({
+        name: "Ice wyrm scale",
         description: "A scale of an ice wyrm, as clear as a pane of ice and as hard as steel",
         value: 900,
     });
@@ -703,10 +703,10 @@ function locations({locations, SafeLocation, CombatZone, ChallengeZone, Location
     });
     locations["Rimehold"].connected_locations.push({location: locations["Hearth hall"], custom_text: "Go into the [Hearth hall]", travel_time: 5, azimuth: 90});
 
-    locations["Longhouse"] = new SafeLocation({
+    locations["Rimehold longhouse"] = new SafeLocation({
         connected_locations: [{location: locations["Rimehold"], custom_text: "Go back to [Rimehold]", travel_time: 10}],
         description: "A longhouse of stone and turf, half sunk into the ground against the cold, with a sleeping bench, a workbench, a small forge and a furnace at the far end",
-        name: "Longhouse",
+        name: "Rimehold longhouse",
         region: "Frostmarch",
         market_region: "Frostmarch",
         is_unlocked: false,
@@ -738,7 +738,7 @@ function locations({locations, SafeLocation, CombatZone, ChallengeZone, Location
         temperature_modifier: 12,
         is_under_roof: true,
     });
-    locations["Rimehold"].connected_locations.push({location: locations["Longhouse"], custom_text: "Go to your [Longhouse]", travel_time: 10});
+    locations["Rimehold"].connected_locations.push({location: locations["Rimehold longhouse"], custom_text: "Go to your [Longhouse]", travel_time: 10});
 
     locations["Glacier foot"] = new SafeLocation({
         connected_locations: [{location: locations["Rimehold"], custom_text: "Walk back to [Rimehold]", travel_time: 120}],
@@ -1223,7 +1223,7 @@ function contracts({add_board, add_template, ContractBoard}) {
 
 function property_upgrades({property_upgrades, PropertyUpgrade}) {
     property_upgrades["Rime forge"] = new PropertyUpgrade({
-        //makes the Longhouse a tier 6 forge and furnace (its station has 2 of each; docs/world.md, W9)
+        //makes the Rimehold longhouse a tier 6 forge and furnace (its station has 2 of each; docs/world.md, W9)
         name: "Rime forge",
         description: "A great forge and furnace of black stone, banded with rime-iron that never cracks in the heat, where the march's smiths say any metal can be worked",
         price: 70000,

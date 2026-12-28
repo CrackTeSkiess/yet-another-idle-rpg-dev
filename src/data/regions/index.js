@@ -55,4 +55,34 @@ import frostmarch from "./frostmarch.js";
 //in this order: a module's locations can connect to those of the modules before it
 const region_modules = [kingsway, brinemouth, gullhaven, saltmarsh, stillpeak, duneveil, scattered_isles, frostmarch];
 
-export { region_modules };
+//what a hook put in place of something already in its registry (W9: Frostmarch's longhouse replaced the Swampland tribe's, and its
+//wyrm scale the elder wyrm's): the verifier reports them, as a new id should never take an old one
+const region_overwrites = [];
+
+/**
+ * calls a hook of every module, noting each key of the registry that it gave another object (region_overwrites); a hook can still change
+ * what's there (push a connection onto a place, a material onto a recipe)
+ * @param {Object} options
+ * @param {String} options.hook the hook's name
+ * @param {Object} options.registry what the hook adds to
+ * @param {Object} options.parts what the hook is given
+ * @param {Array} [options.modules] region_modules, or bestiary_modules (data/bestiary/index.js)
+ * @param {Function} [options.entries] the registry's [key, object] pairs (the recipes are nested)
+ */
+function run_region_hooks({hook, registry, parts, modules = region_modules, entries = Object.entries}) {
+    modules.forEach((module, index) => {
+        if(!module[hook]) {
+            return;
+        }
+        const before = entries(registry);
+        module[hook](parts);
+        const after = new Map(entries(registry));
+        before.forEach(([key, value]) => {
+            if(after.get(key) !== value) {
+                region_overwrites.push(`The ${hook} hook of ${module.id ? `the region "${module.id}"` : `module ${index + 1}`} replaces "${key}"`);
+            }
+        });
+    });
+}
+
+export { region_modules, region_overwrites, run_region_hooks };

@@ -1,4 +1,4 @@
-import { region_modules } from "./data/regions/index.js";
+import { run_region_hooks } from "./data/regions/index.js";
 
 
 const effect_templates = {}; 
@@ -997,7 +997,7 @@ effect_templates["Spark of Inspiration"] = new ActiveEffect({
 })();
 
 //the effects of the regions added from W5 on (data/regions/index.js)
-region_modules.forEach(module => module.effects?.({effect_templates, ActiveEffect}));
+run_region_hooks({hook: "effects", registry: effect_templates, parts: {effect_templates, ActiveEffect}});
 
 Object.keys(effect_templates).forEach(effect_key => {
     effect_templates[effect_key].id = effect_key;

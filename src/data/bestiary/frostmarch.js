@@ -245,7 +245,7 @@ function enemies({enemy_templates, Enemy, enemy_sizes, add_active_effect}) {
         tags: ["living", "monster"],
         stats: {health: 20500, attack: 860, agility: 240, dexterity: 300, intuition: 220, magic: 0, attack_speed: 1.0, defense: 850, magic_resistance: 500},
         loot_list: [
-            {item_name: "Wyrm scale", chance: 0.12},
+            {item_name: "Ice wyrm scale", chance: 0.12},
         ],
         on_hit: () => {
             if(Math.random() < 0.15) {

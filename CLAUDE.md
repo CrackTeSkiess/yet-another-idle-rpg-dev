@@ -665,6 +665,9 @@ src/
   `bestiary_modules`, whose `enemies()` runs in enemies.js) and calls its hook before its ids are set, with the registry and the classes it
   needs, so a new region needs no edit of the core: add its module to `index.js`, its texts in a section of `locales/english.js` (spread into
   `english` and `translations_for_verifier`). The `locations` hook runs after the first world's places, so it can push connections onto them.
+  The registry files call the hooks through `run_region_hooks({hook, registry, parts, modules, entries})` (`regions/index.js`), which notes any
+  key a hook gives another object (`region_overwrites`, reported by the verifier): a new id must never take one of the first world's or another
+  region's (W9's longhouse once replaced the Swampland tribe's, whose quest would then have unlocked the northern property). Check new ids.
   Reputation isn't saved: give a new region's reputation on first clears (replayed on load), textlines, contracts or event outcomes, not on a
   zone's later clears nor on location actions. A `Region` takes `charted_achievement`. Content: the Kingsway (E–D: the toll bridge, the
   Crossroads inn, the highwayman captain, "Raiders on the road") and Brinemouth (D–C: the harbour, the Harbour loft with its "Dockside forge",
@@ -676,7 +679,7 @@ src/
   by ship from the Harbour: Shellharbour, the tide-speaker, the pearl trader, the Stilt house and its Pearl-shell workshop, island boats and
   the reef path at low tide, Stormwatch cove's endless storm, six zones with the three-part Sunken temple under water, the Maw, "The turtle
   hatching" and "The pearl moon"), and W9's Frostmarch (B–A, two days north of the Mountain camp once the High pass shows the cairns, for a hero
-  with cold tolerance 10 or Cold resistance 15: Rimehold, the march-warden, the furrier and the smith, the Hearth hall, the Longhouse and its
+  with cold tolerance 10 or Cold resistance 15: Rimehold, the march-warden, the furrier and the smith, the Hearth hall, the Rimehold longhouse and its
   Rime forge, rime-iron and frostfur, the Frostfur coat, the dog sledge, the frozen lake to the Hermit's isle in winter only, six zones with the
   Aurora fields at night and the herds by season on the Tundra, the Frostback, "The thaw" and "The long night").
   The `dialogues` hook also gets `config`, the bestiary's `enemies()` gets `add_active_effect`, `recipes({recipes, ItemRecipe})` runs in

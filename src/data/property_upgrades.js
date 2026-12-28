@@ -1,6 +1,6 @@
 "use strict";
 
-import { region_modules } from "./regions/index.js";
+import { run_region_hooks } from "./regions/index.js";
 
 /*
     property upgrades (docs/gameplay.md item 14): improvements the hero buys for a home they own, from the home's own menu
@@ -70,7 +70,7 @@ property_upgrades["Workbench"] = new PropertyUpgrade({
 });
 
 //the upgrades of the regions added from W5 on (data/regions/index.js)
-region_modules.forEach(module => module.property_upgrades?.({property_upgrades, PropertyUpgrade}));
+run_region_hooks({hook: "property_upgrades", registry: property_upgrades, parts: {property_upgrades, PropertyUpgrade}});
 
 Object.keys(property_upgrades).forEach(upgrade_id => {
     property_upgrades[upgrade_id].id = upgrade_id;
