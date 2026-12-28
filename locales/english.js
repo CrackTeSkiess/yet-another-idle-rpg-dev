@@ -1276,6 +1276,8 @@ const location_types = {
     "submerged desc 2": "Deep under the sea, in the dark and the cold, where the water presses on your chest. You drown fast (unless you can breathe under water)",
     "frozen desc 1": "Ice underfoot and a wind that cuts through cloth. Your hands go numb and your feet slip (only while the cold reaches you)",
     "frozen desc 2": "A cold that kills, where your breath freezes in your beard and your fingers stop answering. It eats at you every minute (only while the cold reaches you)",
+    "bewildering desc 1": "The paths turn back on themselves and the shadows move when you don't look. Your blows and your guard go astray (unless you see through glamours)",
+    "bewildering desc 2": "Glamours thick as fog, where three foes stand where there is one and the ground lies about where it is. Nothing you see can be trusted (unless you see through glamours)",
 }
 
 const achievements = {
@@ -2289,11 +2291,179 @@ const frostmarch = {
     "bestiary frostback memory note": "You remember its fight: when it rears to breathe its blizzard, the ice of its back cracks open over its heart",
 };
 
+const gloamwood = {
+    "region gloamwood name": "The Gloamwood",
+    "region gloamwood desc": "A forest of endless dusk beyond the Motherwood, reached by following the wisps at night: the Thorn court of the fey and their Briar queen, the moonbark trees, the hollow oaks, the Mirror pools, and the Moonlit glade where the wild hunt sleeps. Nothing there is quite what it looks like.",
+
+    "memory charted gloamwood name": "The Gloamwood charted",
+    "memory charted gloamwood desc": "You know every secret of the Gloamwood, from the court's oldest guest to the first queen's crown. When you come back, you'll find them at once.",
+    "memory wisps way name": "The wisps' way",
+    "memory wisps way desc": "At night, at the edge of the Primeval forest, the wisps of the court dance for whoever looks for them, and lead the way to the Thorn court. You'd find them in any life.",
+    "memory lantern widow name": "The Lantern widow",
+    "memory lantern widow desc": "You put out the widow's lantern. You remember the glade, the cold light among the moonbark trees, and the herald will believe you in any life.",
+    "memory wild hunt name": "The wild hunt",
+    "memory wild hunt desc": "On the night of the autumn equinox, the wild hunt rides out of the Moonlit glade and through the Thorn court. A mortal who stands against it wins the court's favour; if no one does, the court scorns mortals until the year turns.",
+    "memory court revel name": "The court's revel",
+    "memory court revel desc": "After a mortal stands against the wild hunt, the court holds a revel that lasts until the year's end: rarer wonders for sale, and a wilder dance.",
+    "memory court scorn name": "The court's scorn",
+    "memory court scorn desc": "If no mortal stands against the wild hunt, the court scorns mortals until the year's end, and the Briar queen grants nothing but sight.",
+
+    "achievement wisp-walker name": "Wisp-walker",
+    "achievement wisp-walker desc": "Charted every secret of the Gloamwood",
+    "achievement wisp-walker title": "Wisp-walker",
+    "achievement lantern-breaker name": "Lantern-breaker",
+    "achievement lantern-breaker desc": "Beat the Lantern widow, the guardian of the Gloamwood",
+    "achievement lantern-breaker title": "Lantern-breaker",
+    "achievement friend of the court name": "Friend of the court",
+    "achievement friend of the court desc": "Reached 1000 reputation in the Gloamwood",
+    "achievement friend of the court title": "Friend of the court",
+
+    "spell clear sight name": "Clear sight",
+    "spell clear sight desc": "Washes the glamours out of your eyes: for half an hour, you see through the illusions of the fey.",
+
+    "thorn herald description": "A tall fey in a coat of green leaves and a hat with a heron's feather, holding a staff of thorn with a silver bell on it, who smiles with too many teeth.",
+    "thorn herald hello": "Where am I?",
+    "thorn herald hello answ": "*[He rings his bell, and the court falls silent]* A mortal, at the Thorn court! Walked in on its own two feet, following the wisps like a moth follows a candle. *[The court laughs]* Welcome, welcome. You're in the Gloamwood, where the sun has just set and always will. Do try not to eat anything.",
+    "thorn herald court": "Who rules here?",
+    "thorn herald court answ": "The Briar queen, on her throne of roots, who was old when your kingdoms were mud huts. *[He bows towards her]* She makes bargains with mortals, if they amuse her. Everything has a price here, mortal: your blood, your magic, your time, a piece of your soul. Pay it, and she gives gifts no king could.",
+    "thorn herald wisps": "How did I find my way here?",
+    "thorn herald wisps answ": "The wisps found you. *[He laughs]* At night, at the edge of the old forest, they dance for anyone who looks for them. A mind that wanders, they lead in circles until it drops. A mind that holds, they lead here. Remember that, mortal: look for them at night, and hold on to yourself.",
+    "thorn herald hunt": "What's the horn I hear at night?",
+    "thorn herald hunt answ": "*[His smile goes thin]* The hounds of the wild hunt, dreaming in the glade. On the night when day and night are equal, in the autumn, the hunt rides out, through the court and the wood, and takes what it catches. No fey stands against it. *[He looks at you]* A mortal might. It's been a long time since one did.",
+    "thorn herald glade": "The Mirror pools are quiet now.",
+    "thorn herald glade answ": "Quiet? You've drowned half their nymphs and skinned their foxes. *[He laughs, delighted]* The queen is amused. She says you may walk in her Moonlit glade, beyond the moonbark trees, where her knights keep watch and the hounds of the hunt sleep. Except when the moon is new. Then nobody walks there.",
+    "thorn herald widow": "The glade's knights have fallen.",
+    "thorn herald widow answ": "*[For once, he doesn't smile]* Then she'll come for you. The Lantern widow. Three hundred years ago the hunt took her husband, and she walked into the wood with a lantern to bring him back. She's still walking. She takes every mortal for him, and when she sees they aren't, she grieves. Her grief is cold, mortal. Put out her lantern, if you can.",
+    "thorn herald widow remember": "I've seen the widow's lantern before.",
+    "thorn herald widow remember answ": "*[He listens to you describe the glade, the cold blue light, the woman in grey]* You've been there. In another dusk, perhaps. *[He rings his bell]* The court remembers what mortals forget. Go, then. The glade and the widow's grove are open to you.",
+    "thorn herald revel": "Why is everyone dancing?",
+    "thorn herald revel answ": "For you, mortal! *[He spins on his heel]* You stood against the hunt, and the hunt rode around you. The queen hasn't laughed so much in a century. The court will revel until the year turns, and the revel's sellers have brought out their rarest things.",
+    "thorn herald scorn": "Why won't anyone look at me?",
+    "thorn herald scorn answ": "*[He sniffs]* The hunt rode through the court, and no mortal stood against it. The court remembers why it stopped caring for your kind. The queen will grant you sight, because she's not cruel. Nothing else, until the year turns.",
+
+    "briar queen description": "A fey woman on a throne of roots and briars, crowned with thorns that flower, with skin like birch bark and eyes like a cat's in the dark. She watches you as if she's already decided what you'll pay.",
+    "briar queen hello": "*[Bow to the queen]*",
+    "briar queen hello answ": "*[She smiles, and the briars of her throne bloom]* Good manners, in a mortal. How rare. Come closer. I don't bite, unless we agree on it.",
+    "briar queen bargains": "What do you offer?",
+    "briar queen bargains answ": "Gifts, little mortal. Strength like thorns, a glamour of my own on you, eyes that see through all my court's tricks, and, for those who have lived before, my favour. *[She holds out a hand]* And each has its price: blood, or the magic in you, or a slice of your soul. Nothing for nothing. Never nothing for nothing.",
+    "briar queen thorn blessing": "Give me strength like your thorns.",
+    "briar queen thorn blessing answ": "*[She pricks your hand with a thorn of her crown, and drinks a drop]* There. Your skin is bark, and your arm is a branch in a storm.",
+    "briar queen glamour": "Put your glamour on me.",
+    "briar queen glamour answ": "*[She draws the magic out of you like a thread out of cloth, and weaves it around you]* Now you're never quite where they think you are. Mind you don't lose yourself.",
+    "briar queen sight": "Let me see your court as it is.",
+    "briar queen sight answ": "*[She touches your eyelids with cold fingers, and something leaves you with the warmth]* Look now. Not as pretty, is it? Nothing ever is.",
+    "briar queen favour": "Grant me your favour.",
+    "briar queen favour answ": "*[She reaches into your chest, not quite in your body, and takes a handful of something that shines]* A piece of what you've gathered in this life. You'll gather more. And for three days, everything you learn, you'll learn faster: my court will whisper the answers to you.",
+
+    "court seer description": "A small, bent fey with an owl's face, wrapped in grey feathers, with a crystal on a string around her neck and eyes that see through everything, you included.",
+    "court seer hello": "You look at me as if you can see through me.",
+    "court seer hello answ": "I can. *[She hoots softly]* Glamours don't take on me, and they don't take on what's inside you either, the bits you'd rather nobody saw. Don't worry. I've seen worse. Sit.",
+    "court seer glamours": "How do I keep the glamours out of my head?",
+    "court seer glamours answ": "You hold on. *[She taps your forehead]* A glamour is only a suggestion, mortal. It says: the path goes left, the fox is there, you're tired. A mind that knows itself says: no. Practise saying no. *[She makes you stare into her crystal until your head aches, and then, a little, clears]*",
+    "court seer tincture": "Is there a way to see what you see?",
+    "court seer tincture answ": "For a while. *[She hands you a phial]* Moonbark, scraped and steeped, with a pinch of glimmer dust to wake it. Two drops in each eye, and the glamours of my court are paint, for two hours. Don't use it at the revels. It spoils the fun.",
+    "court seer sight": "Could I learn to clear my eyes with magic?",
+    "court seer sight answ": "You have the healer's magic in you, I can see it. *[She puts two feathered fingers on your eyes and murmurs a word]* The same mending that knits skin can wash a glamour out of the eye. Say it like I did. Half an hour, each time, and it costs you little.",
+
+    "moonbark carver description": "A gnarled little fey like a root with a face, sitting on a stump among shavings of silver bark, whittling with a knife of black glass.",
+    "moonbark carver hello": "What are you carving?",
+    "moonbark carver hello answ": "Moonbark! *[He holds up a strip that glows faintly]* From the silver trees of the grove, an hour from here. It glows like the moon, never rots, and the fey will trade anything for something carved of it. *[He winks]* The mortals outside pay even more.",
+    "moonbark carver bark": "How do you cut moonbark?",
+    "moonbark carver bark answ": "Gently, and with permission. *[He bows to an imaginary tree]* Strip it, don't hack it, and never take more than a hand's width from one tree in a night. Under the full moon, they shed it for you, and you can take twice as much. Bring me what you strip, and I'll pay.",
+    "moonbark carver charm": "What are the charms the fey wear?",
+    "moonbark carver charm answ": "*[He looks at you a long while]* The court knows you, so I'll show you. Moonbark, four strips, carved into a closed eye, on a silver ring, dusted with glimmer. It keeps your wits your own, whatever the glamours say, and turns aside a curse or two. *[He hands you the knife]* Your turn.",
+
+    "board guild gloamwood": "The court's tasks, pinned to the thorns by the herald",
+    "board moonbark carver": "The carver's commissions",
+
+    "world event wild hunt name": "The wild hunt",
+    "world event wild hunt desc": "On the night of the autumn equinox, the wild hunt rides out of the Moonlit glade and through the Thorn court. A mortal who stands against it wins the court's favour.",
+    "world event wild hunt notice": "A horn sounds from the glade, long and cold, and every fey of the court goes silent. Hounds bay. The wild hunt is riding!",
+    "world event wild hunt witness": "The hunt thunders through the court, and in the dark, as it passes, a silver bell from a rider's harness falls at your feet.",
+    "world event wild hunt outcome stood": "a mortal stood against the hunt",
+    "world event wild hunt outcome stood text": "The last rider turns its antlered head to you, lowers its lance in salute, and the hunt rides back into the glade. The court roars with laughter and delight.",
+    "world event wild hunt outcome rode": "the hunt rode through the court",
+    "world event wild hunt outcome rode text": "The hunt rides through the court and away, and no mortal stood against it. In the morning, the fey won't meet mortal eyes.",
+    "world event court revel name": "The court's revel",
+    "world event court revel desc": "The Thorn court revels in honour of the mortal who stood against the wild hunt, until the year turns.",
+    "world event court revel notice": "Music pours out of the Thorn court, harps and drums and laughter: the court is revelling, for you.",
+    "world event court revel witness": "A fey you don't know kisses both your cheeks and leaves a handful of glimmer dust in your hair.",
+    "world event court scorn name": "The court's scorn",
+    "world event court scorn desc": "The Thorn court scorns mortals, since none stood against the wild hunt, until the year turns.",
+    "world event court scorn notice": "The Thorn court is cold today: the fey turn their backs as you pass, and the queen's bargains are closed to mortals.",
+    "world event court scorn witness": "The herald tells you, without a smile, what happened on the night of the hunt, and what a mortal should have done.",
+
+    "bestiary lantern widow memory note": "You remember her fight: when she lifts her lantern high to look at your face, she isn't guarding herself",
+};
+
+const mirefen = {
+    "region mirefen name": "Mirefen",
+    "region mirefen desc": "The drowned fens past the swamp, a day by the bog witch's punt: her house on stilts, the peat banks, the flooded fields full of leeches, the marsh where corpse lights rise at night, and the keep that sank three hundred years ago, whose dead still keep it.",
+
+    "memory charted mirefen name": "Mirefen charted",
+    "memory charted mirefen desc": "You know every secret of Mirefen, from the witch's jars to the keep's war chest. When you come back, you'll find them at once.",
+    "memory witch punt name": "The witch's punt",
+    "memory witch punt desc": "Three knocks on a dead tree at the edge of the swamp, and the bog witch's name, and her punt comes out of the fog for you, whatever the tribe thinks of you. You'd call it in any life.",
+    "memory mire-mother name": "The Mire-mother",
+    "memory mire-mother desc": "You killed the oldest thing in the fen, under the drowned keep. You remember the halls, the chapel and the pool, and the witch will believe you in any life.",
+    "memory rot bloom name": "The rot bloom",
+    "memory rot bloom desc": "In mid-August, for three days, the fen blooms: yellow flowers on every pool, leeches swarming out of the fields, and a rot that drifts as far as the tribe's Sunken grove.",
+
+    "achievement fen-strider name": "Fen-strider",
+    "achievement fen-strider desc": "Charted every secret of Mirefen",
+    "achievement fen-strider title": "Fen-strider",
+    "achievement mire-breaker name": "Mire-breaker",
+    "achievement mire-breaker desc": "Beat the Mire-mother, the guardian of Mirefen",
+    "achievement mire-breaker title": "Mire-breaker",
+    "achievement witch's apprentice name": "Witch's apprentice",
+    "achievement witch's apprentice desc": "Reached 1000 reputation in Mirefen",
+    "achievement witch's apprentice title": "Witch's apprentice",
+
+    "craft witch cauldron": "Brew at the witch's cauldron",
+    "sleep text hammock": "Curl up in the hammock on the witch's porch",
+
+    "bog witch description": "A short, wide old woman in a hat that has seen better centuries, with green teeth, a frog on her shoulder, and eyes as sharp and black as a heron's.",
+    "bog witch hello": "Are you the bog witch?",
+    "bog witch hello answ": "*[She looks you up and down]* No, I'm the queen of the fairies. *[The frog on her shoulder croaks]* Of course I'm the bog witch. Who else would live out here? Wipe your feet. Not that it helps.",
+    "bog witch fen": "What is this place?",
+    "bog witch fen answ": "Mirefen. It was farmland once, before the war, with a keep on the hill and a lord who wanted more fields. He tried to drain the fen. *[She cackles]* The fen didn't like that. Now the keep's under the water, the fields grow leeches, and the lord's men still stand guard, which is loyal of them, I suppose.",
+    "bog witch punt": "How did your punt know to come for me?",
+    "bog witch punt answ": "It comes for the tribe's friends. They're good people, they bring me eels. *[She leans close]* But I'll tell you a secret, since you're polite. Three knocks on a dead tree at the edge of the swamp, and my name, and it comes for anyone. Don't spread it around.",
+    "bog witch brews": "What do you brew?",
+    "bog witch brews answ": "Everything, dearie. But this you'll need. *[She hands you a jar of brown sludge]* Witch-moss, three handfuls, steeped with a pinch of rotbloom spores. The moss drinks poison, the spores remember rot. Together they purge you of anything nasty, and keep the fen from eating you for a while.",
+    "bog witch keep": "The corpse lights went out over the marsh.",
+    "bog witch keep answ": "Some of them. *[She points into the fog with her pipe]* Follow the marsh west and you'll find the keep, what's left of it above the water. Its soldiers still guard the gate, its knights walk the halls, and its ladies pray in the chapel at the bottom. Go armed, and take my draughts. The rot down there is older than me.",
+    "bog witch cauldron": "Could I brew at your cauldron?",
+    "bog witch cauldron answ": "*[She looks at you for a long time, then at the frog, who blinks]* The fen hasn't drowned you yet, so I suppose it likes you. Fine. Use the cauldron. Don't touch the jars on the top shelf, don't stir widdershins, and if it starts talking, stop.",
+    "bog witch mother": "The ladies of the chapel are silent.",
+    "bog witch mother answ": "*[She puts her pipe down, which she never does]* Then you'll hear her breathing. Under the chapel, there's a well, and under the well, a pool, and in the pool, the Mire-mother. The fen grew around her. She's the one who drowned the keep, when the lord tried to drain her home. She's waking now. If she wakes all the way, the fen will rise to the swamp.",
+    "bog witch mother remember": "I know the way down to the Mire-mother.",
+    "bog witch mother remember answ": "*[She listens to you describe the halls, the chapel, the pool, the hundred pale eyes]* You've been. I don't know when, and the frog doesn't either. *[She hands you a jar]* Go, then. Down the keep's well. The fen will thank you, in its way.",
+
+    "peat-cutter description": "A thin, quiet man as brown as the peat he cuts, with a long spade on his shoulder and mud to the knees, who never seems to blink.",
+    "peat-cutter hello": "You cut the peat here?",
+    "peat-cutter hello answ": "Since I was a boy. *[He leans on his spade]* The witch buys it for her fire, and the smiths of the town buy what she doesn't burn. Burns hot and slow, peat. Better than coal, some say.",
+    "peat-cutter peat": "Show me how to cut it.",
+    "peat-cutter peat answ": "*[He hands you the spade]* Straight down, then under, then lift. Don't twist. Lay them on the bank in rows to dry, and turn them every day. *[He watches you try]* You'll get it. In a year or two.",
+    "peat-cutter bloom": "What are the yellow flowers in the pools?",
+    "peat-cutter bloom answ": "Rotbloom. They bloom once a year, in the middle of August, three days. *[He spits]* The air goes thick and sweet, the leeches go mad and swarm out of the fields, and the rot drifts all the way to the tribe's grove, so they can't hunt there. The witch gathers the spores. Nobody else goes out.",
+
+    "board bog witch": "The witch's commissions, scratched on a slate by the cauldron",
+    "board guild mirefen": "The fen's bounties, nailed to the witch's porch",
+
+    "world event rot bloom name": "The rot bloom",
+    "world event rot bloom desc": "For three days in mid-August, the fen blooms: the leeches swarm out of the fields, and the rot drifts into the tribe's Sunken grove, which can't be entered.",
+    "world event rot bloom notice": "Yellow flowers have opened on every pool of the fen overnight, and the air is thick and sweet with rot. The rot bloom has come!",
+    "world event rot bloom witness": "The witch is out in the fog with a bag over her shoulder, shaking spores off the flowers. She tips a handful into a jar for you.",
+
+    "bestiary mire-mother memory note": "You remember her fight: when she draws back to bite, the pale skin under her ring of teeth is soft",
+};
+
 const english = {...dialogues, ...racial, ...ui, ...stats, ...skills, ...bio, ...misc_texts, ...locations, ...location_types, ...achievements,
-                 ...kingsway, ...brinemouth, ...gullhaven, ...saltmarsh, ...stillpeak, ...duneveil, ...scattered_isles, ...frostmarch, ...origin_texts};
+                 ...kingsway, ...brinemouth, ...gullhaven, ...saltmarsh, ...stillpeak, ...duneveil, ...scattered_isles, ...frostmarch, ...gloamwood, ...mirefen, ...origin_texts};
 //separation exists purely for easier management
 
-const translations_for_verifier = { dialogues, racial, ui, stats, skills, bio, misc_texts, locations, location_types, achievements, kingsway, brinemouth, gullhaven, saltmarsh, stillpeak, duneveil, scattered_isles, frostmarch, origin_texts };
+const translations_for_verifier = { dialogues, racial, ui, stats, skills, bio, misc_texts, locations, location_types, achievements, kingsway, brinemouth, gullhaven, saltmarsh, stillpeak, duneveil, scattered_isles, frostmarch, gloamwood, mirefen, origin_texts };
 //kept separately so that it's also possible to check for accidental overwrites
 
 export default english;

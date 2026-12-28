@@ -463,6 +463,10 @@ class Person{
         return this.getLevelableComponent().stats.full.water_breathing || 0;
     }
 
+    getFeySight(){
+        return this.getLevelableComponent().stats.full.fey_sight || 0;
+    }
+
     getStats() {
         return this.getLevelableComponent().getStats();
     }

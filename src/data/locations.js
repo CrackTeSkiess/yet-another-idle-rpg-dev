@@ -430,6 +430,36 @@ const favourite_locations = {};
             }
         }
     });
+    //the fey woods (docs/world.md, W10): glamours that turn paths around and show three foes where there is one, a weight on the hero's
+    //aim, guard and wits; Strength of mind lightens it (and trains only then), and fey sight (the stat fey_sight: the Clear sight spell, the
+    //moonbark tincture, a bargain of the court) sees through it
+    location_types["bewildering"] = new LocationType({
+        name: "bewildering",
+        is_active: () => !(character.getFeySight() > 0),
+        stages: {
+            1: {
+                description: "bewildering desc 1",
+                related_skill: "Strength of mind",
+                scaling_lvl: 25,
+                effects: {
+                    attack_points: {multiplier: 0.75},
+                    evasion_points: {multiplier: 0.8},
+                    intuition: {multiplier: 0.85},
+                }
+            },
+            2: {
+                description: "bewildering desc 2",
+                related_skill: "Strength of mind",
+                scaling_lvl: 35,
+                effects: {
+                    attack_points: {multiplier: 0.55},
+                    evasion_points: {multiplier: 0.6},
+                    intuition: {multiplier: 0.7},
+                    stamina_efficiency: {multiplier: 0.8},
+                }
+            }
+        }
+    });
     //under water (docs/world.md, W8): only while the hero can't breathe there (the stat water_breathing: the Tidebreath draught or spell);
     //then it drowns them, a share of their health every minute, which Breathing lightens (and trains only then); swimming is the
     //"aquatic" type's, which submerged places have too

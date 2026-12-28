@@ -1220,3 +1220,91 @@ or two regions, with their creatures, items, events, a guardian and a balance pa
 - **Deviations:** the thaw is at midsummer, not in spring: the calendar's spring is its months 1 to 3, after winter, further than most loops
   go. The long night is in the middle of the calendar's winter (15/11), about 90 hours into a loop, so the frozen lake and the long night
   reward long loops and winter anchors, as planned.
+
+## Done (W10)
+
+- **Glamours** (location type `bewildering`, two stages, skill Strength of mind; data/locations.js): paths that turn back on themselves, a
+  weight on the hero's aim (`attack_points`), guard (`evasion_points`) and wits (intuition), and at stage 2 on stamina too. Like the other
+  conditional types, it only weighs while it's active: `is_active` holds unless the hero sees through glamours, the new stat `fey_sight`
+  (`Person.getFeySight()`: the "Fey sight" effect of the Moonbark tincture, the Clear sight spell and the queen's "sight", or the Widow's lantern).
+  The display greys it out then and says why ("you see through the glamours").
+- **Illusory creatures** (the trait `illusory`, `enemy_traits.js`): a quarter of the hero's blows strike one of the creature's reflections
+  ("Reflection!") and do nothing, a share that Strength of mind lowers (`get_illusion_miss_chance({target, is_magic, skill_share})`: × 1 − the
+  skill's share of its max level). Spells and the blows of a wand or a staff find the true one. The combat model counts it for the sword's
+  blows (`get_build()` gives the skill's share), so the glimmer fox and the mirror nymph weigh on swords, not on casters.
+- **Bargains** (`Textline.price`: `{health_share, mana, souls_share}`): a textline that costs health (a share of the max health, never the last
+  of it), mana (awakened heroes only) or a share of this life's souls (`take_loop_souls()` in regression.js, never the stored ones). The price
+  shows next to the line (`get_textline_price_html()`, display.js). `start_textline()` refuses a price the hero can't pay
+  (`get_price_obstacle()`: health above the share, the mana, at least one soul of this life) with a message and gives nothing. The verifier
+  checks the keys and the values (shares above 0 and below 1).
+- **The Gloamwood** (B–A, `src/data/regions/gloamwood.js`): an endless dusk (9°C, hardly moved by the seasons or the hours).
+  - **The way:** three clears of the Primeval forest show the wisps (the Thorn court becomes known, and a rumour of the region). Following them
+    from the Motherwood takes a day, only at night (21:00 to 4:00, looked at every in-game hour), and only for a mind that holds against them
+    (Strength of mind `config.gloamwood_strength_of_mind`, 10) or eyes that see through glamours (fey sight, an alternative). The way back is
+    always open. In a later life, the memory "The wisps' way" (the herald's "wisps") lets the hero look for them from the Motherwood ("follow
+    the wisps"), without the Primeval forest.
+  - **The Thorn court** (the hub):
+    - the herald ("court", "wisps", "hunt", "glade" after the Mirror pools, "widow" after the Moonlit glade, "widow remember" in a later life,
+      "revel" or "scorn" after the hunt; the revel's trader, only during "The court's revel");
+    - the Briar queen's bargains, one boon at a time (the group `fey_boon`): the Thorn blessing (+10% strength and defense for six hours) for 40%
+      of the health, the Glamour (+15% evasion, +10% aim) for 50 mana, fey sight for four hours for 25% of the health, and in a later life her
+      favour (+10% xp for three days) for a fifth of this life's souls; during the court's scorn, only sight;
+    - the seer ("glamours": Strength of mind; "tincture": the Moonbark tincture, Alchemy 28–38; "sight": the Clear sight spell, Mending, 15 mana
+      for half an hour of fey sight, for an awakened hero with Mending 15);
+    - the moonbark carver (a trader; "bark", and "charm" once the court knows the hero: the Moonbark charm, an amulet, Crafting 36–46;
+      commissions of moonbark from Woodcutting 30, heartwood from 35 and nymph's tears from 40);
+    - the guild's bounties (kill, delivery, survey and bounty contracts, ranks B and A);
+    - two dances, a bargain paid in time: "dance with the court" (a day: Strength of mind and Equilibrium), twice as much in the revel.
+  - **The Moonbark grove** (an hour away): moonbark (Woodcutting 30–45, more under the full moon) and the old stand (Woodcutting 40–55, found by
+    exploring).
+  - **Zones:** the Wisp-lit path (B, bewildering 1 and dark: gloam wisps, briar sprites, dusk moths), the Hollow oaks (B, after 2 clears of the
+    path: hollow owls, oakhearts), the Mirror pools (B+, bewildering 2, after 2 clears of the oaks: glimmer foxes and mirror nymphs, both
+    illusory), the Moonlit glade (A, off the grove, after 3 clears of the pools, closed at the new moon: hunt hounds and thorn knights, moon harts
+    at the full moon) and the wild hunt (A, only while the hunt rides: hounds and riders).
+  - **The Lantern widow** (A+, guardian, drains, unnatural, a caster; her touch gives "Widow's chill"): three clears of the glade wake her, in the
+    grove, for adventurers of rank A. She gives the Widow's lantern (an artifact: fey sight, +8% intuition, +6% health), "Lantern-breaker", the
+    memory "The Lantern widow" (the herald's "widow remember" opens the pools, the glade and the fight in a later life) and the guardian's souls.
+  - **Events:** "The wild hunt" (21/09/999 20:00, ten hours, at the court; witnessing it gives hunt silver). Standing against it (clearing "The
+    wild hunt", the flag `is_wild_hunt_stood`) ends it "stood" (+100 reputation) and brings "The court's revel" (from 22/09 08:00, for the rest
+    of a long loop: the revel's trader and dance); otherwise it ends "rode", and "The court's scorn" follows (the queen's dearer boons are gone).
+  - **Exploration:** six secrets (the court's oldest guest, a changeling's cradle, the deep first queen's crown at Strength of mind 30, the ring
+    of mushrooms, the old stand at Woodcutting 30, the widow's grave). Charting them gives "Charted gloamwood" and "Wisp-walker".
+  - **Reputation** (the lore, first clears, contracts, the hunt): three tinctures at 100, the carver's charm at 300, a Brilliant emerald at 600,
+    and "Friend of the court" at 1000. Fey goods are cheap in the wood and dear in the Town and Brinemouth; gems are dear in the wood.
+- **Mirefen** (A, `src/data/regions/mirefen.js`): warm and wet fens past the swamp.
+  - **The way:** three clears of the Sunken grove show the witch's punt (her house becomes known, and a rumour). The punt from the Swampland
+    tribe takes a day, and only comes for friends of the tribe (Swamp reputation `config.mirefen_swamp_reputation`, 1000) or a body hardened to
+    poisons (Poison resistance `config.mirefen_poison_resistance`, 25). In a later life, the memory "The witch's punt" (the witch's "punt") lets
+    the hero call it from the tribe ("call for the witch's punt"), and opens the way whatever the tribe thinks.
+  - **The Bog witch's house** (the hub, a hammock): the bog witch (a trader: witch-moss, peat, phials, her draught; "fen", "punt", "brews": the
+    Witch's draught, Alchemy 36–46; "keep", "mother" after the chapel, "mother remember" in a later life; "cauldron" at Mirefen reputation 300,
+    which lends her cauldron, a tier 6 alchemy station, through the reward `crafting: [location_id]`; commissions from Alchemy 20) and the
+    peat-cutter ("peat", "bloom").
+  - **The Peat banks** (an hour away): peat (Digging 20–35; a coal, for the forge), witch-moss (Herbalism 30–45) and the deep cut (Digging 35–50:
+    drowned iron, rotbloom spores; found by exploring at Digging 30).
+  - **Zones:** the Leech fields (A, miasma: bog leeches, peat lurkers, drowned soldiers; more leeches during the rot bloom), the Wisp marsh (A,
+    from 20:00 to 5:00 only, after 2 clears of the fields: corpse lights), and the drowned keep: its gate (after 2 clears of the marsh), halls
+    and chapel (A+, starts over when the hero leaves it: the drowned ladies).
+  - **The Mire-mother** (A+, guardian, regenerates, venomous: "Bog rot"): three clears of the chapel wake her, under the keep, for adventurers of
+    rank A. She gives the Mire-mother's heart (an artifact: +8% health, 20 health a minute, +5% stamina efficiency), "Mire-breaker", the memory
+    "The Mire-mother" (the witch's "mother remember") and the guardian's souls.
+  - **Event:** "The rot bloom" (12/08/999 06:00, three days, at the witch's house; witnessing it gives rotbloom spores): the leeches swarm and the
+    rot drifts into the Sunken grove, which closes (its start conditions; a hero inside is sent back to the tribe).
+  - **Exploration:** five secrets (the witch's jars, a sunken punt, the bog man, the deep cut, and the deep war chest at Poison resistance 30).
+    Charting them gives "Charted mirefen" and "Fen-strider".
+  - **Reputation:** two draughts at 100, the cauldron at 300, a Radiant amethyst at 600, "Witch's apprentice" at 1000. Fen goods are cheap in
+    the fen and dear in the Town; metal is dear in the fen.
+- **Creatures** (nineteen, inside their stat bands, `src/data/bestiary/gloamwood.js` and `mirefen.js`): Gloam wisp (B−, flying, unnatural, a
+  caster), Briar sprite (B−, pack), Dusk moth (B, flying, venomous), Hollow owl (B, flying, ambush), Oakheart (B+, regenerates), Glimmer fox
+  (B+, illusory, ambush), Mirror nymph (B+, illusory, drains, a caster), Hunt hound (A−, pack), Moon hart (A, enrages), Thorn knight (A, shell),
+  Hunt rider (A, enrages), the Lantern widow (A+, guardian); Bog leech (A−, drains), Peat lurker (A−, ambush, venomous), Drowned soldier (A−,
+  rises again), Corpse light (A, flying, unnatural, a caster, a resistant one), Heron knight (A, shell), Drowned lady (A+, drains, a caster),
+  the Mire-mother (A+, guardian). The creatures of the briars and the oaks (sprites, oakhearts, thorn knights) fear fire; the fen's undead fear fire and the hammer, like the others. The fen's shelled knight was first named "Drowned
+  knight", a name the Undercroft already had: `region_overwrites` caught it.
+- **Balance:** the combat model holds 106/106 goals, with and without weaknesses. The Corpse light's magic resistance (1800) makes it the
+  class A's second resistant creature (a staff against them: 0.55 to 0.58 of a sword), and the gloam wisp's and the nymph's are low (180, 280):
+  higher, a wand fell below 0.9 of a sword against class B without the weaknesses. The class medians barely move (B: defense 420, health 6800;
+  A: defense 620, health 16600). The new kinds sped the soul classes up: B, A and S went to 580k, 6.6M and 46.5M, which gives B 180 h, A 480 h
+  and S 3240 h again.
+- **Deviations:** the rot bloom is in August, before most loops reach the fen: it matters in long loops and to anchors set in summer. The
+  court's revel and scorn last sixty days, the rest of almost any loop.

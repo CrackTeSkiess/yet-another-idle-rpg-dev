@@ -14,7 +14,9 @@ import stillpeak from "./stillpeak.js";
 import duneveil from "./duneveil.js";
 import scattered_isles from "./scattered_isles.js";
 import frostmarch from "./frostmarch.js";
+import gloamwood from "./gloamwood.js";
+import mirefen from "./mirefen.js";
 
-const bestiary_modules = [kingsway, brinemouth, gullhaven, saltmarsh, stillpeak, duneveil, scattered_isles, frostmarch];
+const bestiary_modules = [kingsway, brinemouth, gullhaven, saltmarsh, stillpeak, duneveil, scattered_isles, frostmarch, gloamwood, mirefen];
 
 export { bestiary_modules };

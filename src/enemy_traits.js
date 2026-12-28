@@ -70,6 +70,13 @@ const enemy_traits = {
         intuition_penalty: 0.1,
         related_skill: "Strength of mind",
     },
+    illusory: {
+        //the fey woods (docs/world.md, W10): like flying, left out of the combat model; magic is its answer, as the spear is a flyer's
+        name: "Illusory",
+        description: "Hides among its own reflections: a quarter of your blows strike a reflection and do nothing (fewer with Strength of mind); spells and magic blows find the true one",
+        miss_chance: 0.25,
+        related_skill: "Strength of mind",
+    },
 };
 
 /**
@@ -174,5 +181,19 @@ function get_unnatural_intuition_multiplier(opponents, skill_share) {
     return 1 - enemy_traits.unnatural.intuition_penalty * (1 - Math.min(Math.max(skill_share, 0), 1));
 }
 
+/**
+ * @param {Object} data
+ * @param {Enemy} data.target
+ * @param {Boolean} data.is_magic whether it's a spell or a magic blow (they find the true one)
+ * @param {Number} data.skill_share the hero's level of Strength of mind / its max level
+ * @returns {Number} the chance that a blow of the hero strikes one of the target's reflections instead (the "illusory" trait)
+ */
+function get_illusion_miss_chance({target, is_magic, skill_share}) {
+    if(!has_trait(target, "illusory") || is_magic) {
+        return 0;
+    }
+    return enemy_traits.illusory.miss_chance * (1 - Math.min(Math.max(skill_share || 0, 0), 1));
+}
+
 export { enemy_traits, has_trait, get_pack_multiplier, is_enraged, get_extra_heads, get_shell_defense_bonus, get_flying_evasion_multiplier, heal_enemy,
-         get_unnatural_intuition_multiplier };
+         get_unnatural_intuition_multiplier, get_illusion_miss_chance };

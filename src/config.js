@@ -154,6 +154,12 @@ const config = {
     frozen_temperature: 0,
     north_road_cold_tolerance: 10,
     north_road_cold_resistance: 15,
+    //the Gloamwood (docs/world.md, W10): the wisps' way from the Motherwood, at night, holds for a mind with this much Strength of mind
+    //(or eyes that see through glamours); Mirefen: the bog witch sends her punt for friends of the swamp tribe (Swamp reputation), and a body
+    //hardened to poisons (Poison resistance) wades through the rot without it
+    gloamwood_strength_of_mind: 10,
+    mirefen_swamp_reputation: 1000,
+    mirefen_poison_resistance: 25,
     //the Undercroft (docs/world.md, W4, data/dungeon.js)
     dungeon_floor_fights: 15, //fights that clear a floor (a guardian's floor: the guardian alone)
     dungeon_group_size: [1, 3], //enemies in a fight, from the floor's pool

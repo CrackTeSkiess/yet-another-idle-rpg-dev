@@ -3993,12 +3993,33 @@ function update_location_kill_count(location) {
     clear_count_div.children[0].children[0].innerText = "Clears: [" + Math.floor(location.enemy_groups_killed / location.enemy_count) +"]";
 }
 
+/**
+ * @param {Object} [price] a bargain's price (Textline.price, docs/world.md W10): {health_share, mana, souls_share}
+ * @returns {String} what it costs, after the textline's name ("" for a textline without one)
+ */
+function get_textline_price_html(price) {
+    if(!price) {
+        return "";
+    }
+    const parts = [];
+    if(price.health_share) {
+        parts.push(`${Math.round(100*price.health_share)}% of your health`);
+    }
+    if(price.mana) {
+        parts.push(`${price.mana} mana`);
+    }
+    if(price.souls_share) {
+        parts.push(`${Math.round(100*price.souls_share)}% of this life's souls`);
+    }
+    return ` <span class="textline_price">[price: ${parts.join(", ")}]</span>`;
+}
+
 function create_location_types_display(current_location){
     for(let i = 0; i < current_location.types?.length; i++) {
         const type_div = document.createElement("div");
 
         //a type that weighs only at times (W7: scorching, while it's hot; W8: submerged, without water breathing; W9: frozen, while the cold
-        //reaches the hero) is greyed out when it doesn't
+        //reaches the hero; W10: bewildering, without fey sight) is greyed out when it doesn't
         const is_active = is_location_type_active(current_location.types[i].type);
         insert_HTML(type_div, current_location.types[i].type + (current_location.types[i].stage>1?` ${"I".repeat(current_location.types[i].stage)}`:""));
         type_div.classList.add("location_type_div");
@@ -4012,6 +4033,7 @@ function create_location_types_display(current_location){
             const why = {
                 scorching: `: it's cooler than ${Math.round(10*get_scorching_threshold())/10}°C`,
                 submerged: ": you can breathe under water",
+                bewildering: ": you see through the glamours (fey sight)",
                 frozen: `: you're warm enough (it weighs at or below ${Math.round(10*get_freezing_threshold())/10}°C)`,
             }[current_location.types[i].type] || "";
             type_tooltip_html_content += `<br><i>It doesn't weigh on you now${why}</i>`;
@@ -5786,7 +5808,7 @@ function update_displayed_dialogue({npc_id, interactable_id, textlines, origin})
                 }
                 
                 const textline_div = document.createElement("div");
-                insert_HTML(textline_div, `"${translate(dialogue.textlines[key].name)}"`);
+                insert_HTML(textline_div, `"${translate(dialogue.textlines[key].name)}"` + get_textline_price_html(dialogue.textlines[key].price));
                 textline_div.classList.add("dialogue_textline");
                 textline_div.setAttribute("data-textline", key);
                 textline_div.setAttribute("onclick", `start_textline(this.getAttribute('data-textline'))`);
@@ -5853,7 +5875,7 @@ function update_displayed_dialogue({npc_id, interactable_id, textlines, origin})
                 }
                 
                 const textline_div = document.createElement("div");
-                insert_HTML(textline_div, `"${translate(dialogue.textlines[key].name)}"`);
+                insert_HTML(textline_div, `"${translate(dialogue.textlines[key].name)}"` + get_textline_price_html(dialogue.textlines[key].price));
                 textline_div.classList.add("dialogue_textline");
                 textline_div.setAttribute("data-textline", key);
                 textline_div.setAttribute("onclick", `start_textline(this.getAttribute('data-textline'), ${origin})`); //additional param compared to when there's no textlines passed

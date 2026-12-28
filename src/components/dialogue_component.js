@@ -72,6 +72,7 @@ class Textline {
                 required_flags,
                 display_conditions = [],
                 start_conditions = {},
+                price = null, //a bargain (docs/world.md, W10): {health_share, mana, souls_share}, paid when it's picked (start_textline() in main.js)
             }) 
     {
         this.name = name; // displayed option to click, don't make it too long
@@ -109,6 +110,7 @@ class Textline {
         //e.g. line finishing quest would also lock line like "remind me what I was supposed to do"
 
         this.delayed_rewards = delayed_rewards;
+        this.price = price;
     }
     
     getAvailabilityComponent() {
