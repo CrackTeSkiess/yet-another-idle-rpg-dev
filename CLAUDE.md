@@ -35,7 +35,8 @@ rewrites the `?version=` cache-busting query strings for `dist/bundle.js` and `s
 npm i --no-save esbuild && node build.js
 ```
 
-`dist/` is committed but is usually stale on `master` (it still references v0.5.5.30).
+`dist/` is committed. It was rebuilt for v0.6 (R3), but it goes stale again with every change to `src/`, so rebuild it before a release
+(`index.html` loads `src/main.js` meanwhile). esbuild warns about one `??` in `display.js` whose left side is never null; it is harmless.
 
 ## Validating changes
 
@@ -174,6 +175,10 @@ src/
   processes a region's tier rewards once and saves its id in `claimed_reputation_tiers`; `load()` replays their unlocks without
   achievements. Both keys are reset by a regression. A tier can have a `property_discount`: `get_property_price()` (locations.js)
   takes it off the price of properties sold in that region (`get_location_region()`). The verifier checks the tiers.
+  The other rewards of the first world's tiers (R1, "Done (R1)" in `docs/gameplay.md`) are content gated by `reputation` conditions: the
+  elder's, the craftsman's, the guard's, the suspicious man's and the chief's lines (two books, free training, a stash, "The chief's trial"
+  at Swamp 1000), the suspicious trader's hidden stock (Slums 300), calmer slums (600) and the town council's contracts on the guild's board
+  (Town 300 and 600, a template's `client`).
 - **Guild and contracts** (`src/contracts.js`, data in `src/data/contracts.js`, `docs/gameplay.md` items 1 and 12): a `ContractBoard`
   is a guild's board (`guild_id`, weekly offers) or an NPC's commissions (`npc_id`, `refresh: "commission"`, one offer at a time, the next
   `config.commission_refresh_days` after a hand-in, `config.commission_refused_days` after a refusal, a gift every
@@ -826,10 +831,16 @@ src/
   the guard's third stance was never offered, and NPC descriptions never changed. `catch_up_finished_textlines()` (startup)
   gives the third stance to saves that missed it.
 
-- **The cap on single skill xp gains is never applied** (upstream): `levelable_component.js` compares `typeof skillXP.xp_to_next_lvl ===
-  Number` (the constructor, not `"number"`), so `config.skill_xp_gains_cap` does nothing and one big gain can raise a skill many levels.
-  Fixing it changes how fast every skill grows, so it's left as is for now. In tests, to stop at a level, add the xp to the next level
-  (`getTotalXPToNextLvl() - getTotalXP()`) one level at a time.
+- **The cap on single skill xp gains was never applied** (upstream, fixed in R2): `levelable_component.js` compared `typeof
+  skillXP.xp_to_next_lvl === Number` (the constructor, not `"number"`), so `config.skill_xp_gains_cap` (0.1: a gain is at most a tenth of
+  the xp to the next level) did nothing and one big gain could raise a skill many levels. It applies now, to every `add_xp_to_skill()` call
+  that doesn't pass `cap_gained_xp: false`. The rule: a gain that repeats (a blow, a tick of an activity, a cast, a meal, money earned) is
+  capped; a one-time reward or a sum of per-minute gains is not, and passes `cap_gained_xp: false` (`rewards.skill_xp`, loading, the
+  Wanderlust xp of a trip or a passage, Piety's offerings, the garden's harvest, a gale's throw, the dev console's `add_skill_xp`). In tests,
+  call `add_xp_to_skill()` with `cap_gained_xp: false`, or give `skill_xp` through `process_rewards()`.
+  The uncapped gains had hidden a bug of the same age: `updateStatsAndDisplay()` added the magic bonus and the location penalties before
+  `#updateStats()` summed the bonus skill levels, so an effect lending levels (the Mind ward in the Eldritch fault) only weighed at the next
+  recalculation, which a level-up used to bring at once. `#updateBonusSkillLevels()` now runs first.
 
 - **Import paths must match file names exactly, including case.** Upstream development happens on a
   case-insensitive filesystem, where `../models/NPC.js` happily resolves to `npc.js`. On Linux and on

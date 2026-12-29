@@ -28,6 +28,7 @@ import { region_modules } from "./regions/index.js";
     value_multiplier: [min, max] (commissions): money is this × the item's value at min_quality × count
     reputation: {region: Number} given when handed in (saved in contract_state.reputation, as reputation isn't saved)
     rewards: other rewards when handed in (see rewards.js)
+    client: a text key, shown before the description of the contract (e.g. the town council's work on the guild's board); optional
 */
 
 const contract_kinds = ["kill", "gather", "craft", "deliver", "survey"];
@@ -59,7 +60,7 @@ class ContractBoard {
 
 class ContractTemplate {
     constructor({id, board, kind, target, count = [1, 1], min_quality = 0, rank = 0, conditions = {}, per_unit = {}, value_multiplier = null,
-                 reputation = null, rewards = null, weight = 1}) {
+                 reputation = null, rewards = null, weight = 1, client = null}) {
         this.id = id;
         this.board = board;
         this.kind = kind;
@@ -73,6 +74,7 @@ class ContractTemplate {
         this.reputation = reputation;
         this.rewards = rewards;
         this.weight = weight;
+        this.client = client;
     }
 
     /**
@@ -268,6 +270,24 @@ function add_template(data) {
     ];
     const reputation_by_rank = [2, 2, 3, 5, 5, 8, 8];
     guild_contracts.forEach(data => add_template({...data, board: guild, reputation: {Town: reputation_by_rank[data.rank]}}));
+
+    //docs/gameplay.md, 2 (Done, R1): the town council's work, posted on the guild's board for a hero the town respects (Town 300, ranks E
+    //and D) or honours (Town 600, the best-paid, ranks C to A): about 1.5 × the money of the guild's own, and twice its reputation
+    const council_contracts = [
+        {id: "council sewers", rank: 1, kind: "kill", target: {enemies: ["Giant leech", "Rat king"]}, count: [10, 20], per_unit: {money: 75, guild_xp: 7}},
+        {id: "council thugs", rank: 1, kind: "kill", target: {enemies: ["Slums thug"]}, count: [8, 16], per_unit: {money: 90, guild_xp: 9}},
+        {id: "council bandits", rank: 1, kind: "kill", target: {enemies: ["Highway bandit", "Bandit archer", "Bandit chief"]}, count: [10, 20], per_unit: {money: 90, guild_xp: 7}},
+        {id: "council iron ingots", rank: 1, kind: "deliver", target: {item: "Iron ingot"}, count: [15, 30], per_unit: {money: 35, guild_xp: 4}},
+        {id: "council stags", rank: 2, kind: "kill", target: {enemies: ["Stag", "Gang enforcer"]}, count: [8, 15], per_unit: {money: 240, guild_xp: 30}},
+        {id: "council steel ingots", rank: 2, kind: "deliver", target: {item: "Steel ingot"}, count: [10, 20], per_unit: {money: 70, guild_xp: 12}},
+        {id: "council direwolves", rank: 3, kind: "kill", target: {enemies: ["Direwolf", "Direwolf hunter"]}, count: [8, 15], per_unit: {money: 450, guild_xp: 90}},
+        {id: "council trolls", rank: 4, kind: "kill", target: {enemies: ["Mountain troll", "Wyvern"]}, count: [6, 12], per_unit: {money: 1500, guild_xp: 330}},
+        {id: "council potent potions", rank: 4, kind: "deliver", target: {item: "Potent healing potion"}, count: [5, 10], per_unit: {money: 500, guild_xp: 250}},
+        {id: "council eyrie", rank: 5, kind: "kill", target: {enemies: ["Manticore", "Gryphon"]}, count: [5, 10], per_unit: {money: 4500, guild_xp: 1300}},
+    ];
+    council_contracts.forEach(data => add_template({...data, board: guild, client: "contract client town council",
+                                                    conditions: {reputation: {Town: data.rank <= 2 ? 300 : 600}},
+                                                    reputation: {Town: 2 * reputation_by_rank[data.rank]}}));
 })();
 
 //mages' guild: magical creatures killed by spells, magic reagents and amethysts (the gem of the late school, Chronomancy), by rank

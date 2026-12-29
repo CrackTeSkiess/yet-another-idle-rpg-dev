@@ -1832,6 +1832,10 @@ There's another gate on the wall in front of you, but you have a strange feeling
     locations["Slums"] = new SafeLocation({ 
         connected_locations: [{location: locations["Town outskirts"], travel_time: 60}],
         getDescription: function() {
+            //docs/gameplay.md, 2 (Done, R1): at the Slums reputation tier "Honoured", the thieves leave the hero alone
+            if(locations["Gang hideout"].isFinished() && (character.reputation.Slums || 0) >= 600) {
+                return "A wild settlement next to city walls, filled with decaying buildings and poverty. People nod at you as you pass, and the thieves look the other way";
+            }
             if(locations["Gang hideout"].isFinished()) {
                 return "A wild settlement next to city walls, filled with decaying buildings, poverty, and occasional thieves";
             }
@@ -1861,6 +1865,9 @@ There's another gate on the wall in front of you, but you have a strange feeling
                 noises.push("*You hear a terrified scream.*");
             } else {
                 noises.push("You're the one who took out that gang, aren't you? Thank you so much.", "Things got a lot better since those thugs left...", "The crime isn't as bad as it used to be");
+            }
+            if((character.reputation.Slums || 0) >= 600) {
+                noises.push("Leave that one alone, idiot. That's the one who looks after us", "*A child runs up to you, shows you a coin they found, and runs off again*", "Oi, need anything? Just ask");
             }
             return noises;
         },
@@ -3128,6 +3135,27 @@ There's another gate on the wall in front of you, but you have a strange feeling
     });
 
     locations["Swampland tribe"].connected_locations.push({location: locations["Longhouse"], travel_time: 5});
+
+    //docs/gameplay.md, 2 (Done, R1): the chief's trial, opened by the chief's "trial" line at Swamp reputation 1000; won once per life
+    locations["The chief's trial"] = new ChallengeZone({
+        description: "A ring of old, moss-covered stones in the middle of the bog. The tribe's champion waits inside, painted for war, and the whole tribe has come to watch",
+        enemy_count: 1,
+        types: [{type: "rough", stage: 2, xp_gain: 5}, {type: "wet", stage: 1}],
+        enemies_list: ["Tribe champion"],
+        is_unlocked: false,
+        name: "The chief's trial",
+        leave_text: "Step out of the ring",
+        parent_location: locations["Swampland tribe"],
+        first_reward: {
+            xp: 10000,
+        },
+        repeatable_reward: {
+            items: ["Champion's torc"],
+            achievements: ["Champion of the tribe"],
+        },
+        unlock_text: "The tribe gathers around the old stones of the bog, where its champion waits for you",
+    });
+    locations["Swampland tribe"].connected_locations.push({location: locations["The chief's trial"], custom_text: "Face the [tribe's champion]", travel_time: 30});
 })();
 
 //challenge zones

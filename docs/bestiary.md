@@ -318,7 +318,7 @@ Counts: F 12 (6 new), E 12 (10 new), D 12 (3 new and the unicorn placed), C 12 (
 | High pass | Mountain camp | B | 3 clears of the Alpine meadow | mountain trolls, wyverns |
 | Writhing depths | Nearby cave | B | 3 clears of the Writhing tunnel | eyeless crawlers, whispering masses, wall rats |
 | Eyrie | Mountain camp (past the High pass) | A | 3 clears of the High pass | gryphons, manticores |
-| Sunken grove | Swampland tribe | A | Swamp reputation 600 (the chief's trial, left for later in `docs/gameplay.md`) | cockatrices, lindworms |
+| Sunken grove | Swampland tribe | A | Swamp reputation 600 (the chief's trial came with R1, at 1000) | cockatrices, lindworms |
 | Crater heart | Starfall crater | S | 3 clears of the Crater floor | star-eater worms, ember phoenixes |
 | Drowned hollow | Hollow of ages | S | 2 clears of the Silken galleries | the hydra |
 | Wyrm's roost | Mountain camp (past the Eyrie) | S | 3 clears of the Eyrie and guild rank A | the elder wyrm |

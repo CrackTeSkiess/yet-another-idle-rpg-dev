@@ -2112,6 +2112,19 @@ const enemy_abilites = {
         size: enemy_sizes.MEDIUM,
         stats: {health: 300, attack: 20, agility: 20, dexterity: 50, magic: 0, intuition: 20, attack_speed: 2, defense: 10},
     });
+    //docs/gameplay.md, 2 (Done, R1): the tribe's champion, fought in "The chief's trial" (Swamp reputation 1000), as strong as a class A
+    //creature of the middle sub-tier, like the guild's examiner for rank A
+    enemy_templates["Tribe champion"] = new Enemy({
+        name: "Tribe champion",
+        description: "",
+        add_to_bestiary: false,
+        xp_value: 1,
+        rank: 17,
+        family: "human",
+        tags: ["living", "human"],
+        size: enemy_sizes.MEDIUM,
+        stats: {health: 13000, attack: 800, agility: 260, dexterity: 280, magic: 0, intuition: 260, attack_speed: 1.2, defense: 580},
+    });
     //examiners of the adventurers' guild rank exams (story fights, see "Guild exam (E)" and the next ones in data/locations.js),
     //about as strong as the monsters of the class of the rank they test for
     [

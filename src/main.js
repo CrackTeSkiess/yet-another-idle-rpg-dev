@@ -924,7 +924,8 @@ function check_gale_throw() {
         update_health({ammount_to_loose: loss, add_xp: false});
     }
     log_message(throw_data.text || `The gale tears you off ${current_location.name} and throws you through the air, and you land, hard, on ${locations[landing].name}`, "location_unlocked");
-    add_xp_to_skill({skill: skills["Equilibrium"], xp_to_add: config.gale_throw_equilibrium_xp});
+    //a one-time reward, not a repeated gain: no cap on single gains (levelable_component.js)
+    add_xp_to_skill({skill: skills["Equilibrium"], xp_to_add: config.gale_throw_equilibrium_xp, cap_gained_xp: false});
     gale_throw_state = {location_id: null, next_roll: null};
     change_location({location_id: landing, skip_travel_time: true});
 }
@@ -1043,8 +1044,8 @@ function take_passage(passage_id) {
               + (passage.fare > 0 ? ` (${format_money(passage.fare)})` : ""), "message_travel");
     record_passage_taken(passage);
     progress_time({value: wait + passage.duration, source: "travel"});
-    //habit skill: the minutes on the way, not the wait
-    add_xp_to_skill({skill: skills["Wanderlust"], xp_to_add: passage.duration});
+    //habit skill: the minutes on the way, not the wait (a sum of one gain per minute, so not capped as a single gain)
+    add_xp_to_skill({skill: skills["Wanderlust"], xp_to_add: passage.duration, cap_gained_xp: false});
     change_location({location_id: passage.to, skip_travel_time: true});
 }
 
@@ -1298,7 +1299,8 @@ function change_location({location_id, event, skip_travel_time = false, do_quest
         //habit skill: each minute of travel, not the waits for passages
         const waits = passage_travel ? passage_travel.steps.reduce((sum, step) => sum + (step.wait || 0), 0) : 0;
         if(travel_time - waits > 0 && Number.isFinite(travel_time)) {
-            add_xp_to_skill({skill: skills["Wanderlust"], xp_to_add: travel_time - waits});
+            //a sum of one gain per minute of travel, so not capped as a single gain
+            add_xp_to_skill({skill: skills["Wanderlust"], xp_to_add: travel_time - waits, cap_gained_xp: false});
         }
     }
 
@@ -5485,7 +5487,8 @@ function grant_blessing({tier = 1} = {}) {
     const duration = Math.round(config.blessing_duration * piety * get_book_effect("blessing_duration_multiplier"));
     add_active_effect(effect_id, duration, true);
     log_message(`The altar's stone feels warm under your hand: ${effect_id} (${Math.round(duration/6)/10} hours)`, "activity_unlocked");
-    add_xp_to_skill({skill: skills["Piety"], xp_to_add: config.piety_xp_per_offering * tier});
+    //a reward for the offering, not a repeated gain: not capped
+    add_xp_to_skill({skill: skills["Piety"], xp_to_add: config.piety_xp_per_offering * tier, cap_gained_xp: false});
     game_stats.altar_offerings++;
     if(game_stats.altar_offerings >= config.devout_offerings) {
         process_rewards({rewards: {achievements: ["Devout"]}, source_type: "action", source_name: "altar1"});
@@ -5595,6 +5598,17 @@ function advance_contract_progress(event, details = {}) {
  */
 function get_contract_description(contract) {
     const template = contract_templates[contract.template_id];
+    const task = describe_contract_task(contract, template);
+    //docs/gameplay.md, 2 (Done, R1): who the contract is for, e.g. "Town council: kill 12 × Direwolf / Direwolf hunter"
+    return template.client ? `${translate(template.client)}: ${task.charAt(0).toLowerCase()}${task.slice(1)}` : task;
+}
+
+/**
+ * @param {Object} contract
+ * @param {ContractTemplate} template
+ * @returns {String} what the contract asks, e.g. "Kill 12 × Boar / Boar matriarch"
+ */
+function describe_contract_task(contract, template) {
     const quality = contract.min_quality ? ` of ${contract.min_quality}% quality or better` : "";
     if(template.kind === "kill") {
         return `Kill ${contract.count} × ${template.target.enemies.join(" / ")}${template.target.by_spell ? " with spells" : ""}`;
@@ -9130,7 +9144,8 @@ function harvest_garden_plot(plot_index) {
     if(harvest.count > 0) {
         character.addToInventory([{item_id: harvest.crop.product, count: harvest.count}]);
         update_displayed_character_inventory();
-        add_xp_to_skill({skill: skills["Herbalism"], xp_to_add: config.garden_harvest_xp * harvest.crop.tier ** 1.2});
+        //the reward of a whole crop, not a repeated gain: not capped
+        add_xp_to_skill({skill: skills["Herbalism"], xp_to_add: config.garden_harvest_xp * harvest.crop.tier ** 1.2, cap_gained_xp: false});
         game_stats.gathered_materials[harvest.crop.product] = (game_stats.gathered_materials[harvest.crop.product] || 0) + harvest.count;
         report_game_event("gather", {amount: harvest.count, item_id: harvest.crop.product});
         log_message(`You harvest ${harvest.crop.product} x${harvest.count}`, "crafting");
@@ -10150,7 +10165,7 @@ function enable_dev_console() {
                 console.error(`No such skill as "${skill}". Try list_skills().`);
                 return;
             }
-            add_xp_to_skill({skill: skills[skill], xp_to_add: amount});
+            add_xp_to_skill({skill: skills[skill], xp_to_add: amount, cap_gained_xp: false});
             return skills[skill].getCurrentLvl();
         },
 

@@ -597,18 +597,11 @@ class Person{
     }
 
     /**
-     * full stat recalculation, do not call directly but through the one that has remaining display updates
-     * @returns object with skills that need to have their display updated
+     * sums the bonus skill levels (equipment, active effects, skills) into bonus_skill_levels.full;
+     * updateStatsAndDisplay() calls it before the magic bonus and the location penalties, which read the total skill levels
      */
-    #updateStats() {
+    #updateBonusSkillLevels({update_display = true} = {}) {
         const levelable = this.getLevelableComponent();
-        const equipment = this.getEquipment();
-        const skills_needing_update = {};
-        const missing_health = Math.max((levelable.stats.full["max_health"] - levelable.stats.full["health"]), 0) || 0;   
-        const missing_stamina = Math.max((levelable.stats.full["max_stamina"] - levelable.stats.full["stamina"]), 0) || 0;   
-        const missing_mana = Math.max((levelable.stats.full["max_mana"] - levelable.stats.full["mana"]), 0) || 0;   
-        //to avoid fully restoring all whenever this function is called
-
         Object.keys(levelable.bonus_skill_levels.full).forEach(bonus_target => {
             if(bonus_target.includes("category_")) {
                 return;
@@ -626,10 +619,26 @@ class Person{
             
             const bonus = levelable.bonus_skill_levels.full[bonus_target];
 
-            if(bonus != 0){
+            if(bonus != 0 && update_display){
                 this.updateDisplayedSkillLevel(skills[bonus_target]);
             }        
         });
+    }
+
+    /**
+     * full stat recalculation, do not call directly but through the one that has remaining display updates
+     * @returns object with skills that need to have their display updated
+     */
+    #updateStats() {
+        const levelable = this.getLevelableComponent();
+        const equipment = this.getEquipment();
+        const skills_needing_update = {};
+        const missing_health = Math.max((levelable.stats.full["max_health"] - levelable.stats.full["health"]), 0) || 0;   
+        const missing_stamina = Math.max((levelable.stats.full["max_stamina"] - levelable.stats.full["stamina"]), 0) || 0;   
+        const missing_mana = Math.max((levelable.stats.full["max_mana"] - levelable.stats.full["mana"]), 0) || 0;   
+        //to avoid fully restoring all whenever this function is called
+
+        this.#updateBonusSkillLevels();
 
         this.addAllSkillLevelBonus();
         this.addAllStanceBonus();
@@ -719,6 +728,9 @@ class Person{
         const inventory = this.getItems();
         const initial_block_strength = levelable.stats.full.block_strength;
 
+        //the magic bonus and the location penalties read the total skill levels, so their bonus levels must be summed first
+        //(a Mind ward cast in the Eldritch fault lightened its penalty only at the next recalculation)
+        this.#updateBonusSkillLevels({update_display: false});
         this.addMagicBonus();
         this.addLocationPenalties();
         const skills_needing_display_update = this.#updateStats();
