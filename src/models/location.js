@@ -791,7 +791,7 @@ class LocationActivity {
  * @param {Number} param0.skill_modifier 0 to 1: the place in the activity's skill range (get_skill_range_modifier())
  * @param {Number} [param0.time_multiplier] multiplies the time per attempt
  * @param {Number} [param0.quality_level] the skill level the quality of the finds is rolled from (fishing)
- * @returns {Object} {gathering_time_needed, gained_resources: [{name, count, chance, conditions, conditions_text, workers}], quality_range}
+ * @returns {Object} {gathering_time_needed, gained_resources: [{name, count, chance, conditions, conditions_text, workers, top_chance}], quality_range}
  */
 function get_gathering_efficiency({location_activity, skill_modifier, time_multiplier = 1, quality_level = 0}) {
     const gathering = location_activity.gained_resources;
@@ -804,7 +804,7 @@ function get_gathering_efficiency({location_activity, skill_modifier, time_multi
         const min = Math.round(slerp([resource.ammount[0][0], resource.ammount[1][0]], skill_modifier));
         const max = Math.round(slerp([resource.ammount[0][1], resource.ammount[1][1]], skill_modifier));
         return {name: resource.name, count: [min,max], chance: chance, conditions: resource.conditions, conditions_text: resource.conditions_text,
-                workers: resource.workers};
+                workers: resource.workers, top_chance: Array.isArray(resource.chance) ? resource.chance[resource.chance.length - 1] : resource.chance};
     });
     if(!gathering.roll_quality) {
         return {gathering_time_needed, gained_resources};

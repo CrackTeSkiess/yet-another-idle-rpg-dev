@@ -171,7 +171,8 @@ import { property_upgrades } from "./data/property_upgrades.js";
 import { garden_state, is_garden_available, get_plant_obstacle, plant_crop, tick_garden, harvest_plot, dig_up_plot, load_garden_state } from "./garden.js";
 import { get_crop_by_seed } from "./data/garden.js";
 import { worker_state, get_hall_candidates, get_location_halls, get_worker_slots, create_worker, get_worker, get_send_obstacle, set_worker_walking,
-         dismiss_worker, tick_workers, take_stockpile, load_worker_state, get_stockpile_count, get_stockpile_capacity, count_workers_at } from "./workers.js";
+         dismiss_worker, tick_workers, take_stockpile, load_worker_state, get_stockpile_count, get_stockpile_capacity, count_workers_at,
+         get_skill_tool_type, get_worker_unpaid_days, are_potentials_revealed } from "./workers.js";
 import { worker_halls } from "./data/workers.js";
 import { find_plain_route } from "./pathfinding.js";
 import { inn_state, is_bed_rented, extend_rent, take_expired_rents, load_inn_state } from "./inns.js";
@@ -9249,8 +9250,103 @@ function handle_worker_event(event) {
     } else if(event.type === "unpaid") {
         log_message(`${worker.name} stops working: the purse can't pay for what they find`, "workers");
     } else if(event.type === "left") {
-        log_message(`${worker.name} left your service, unpaid for ${config.worker_unpaid_days} days`, "workers");
+        const days = get_worker_unpaid_days(worker);
+        log_message(`${worker.name} left your service, unpaid for ${days} day${days === 1 ? "" : "s"}`, "workers");
+        return_worker_tool(worker);
+    } else if(event.type === "level") {
+        let text = `${worker.name} is now ${get_skill_display_name(worker.skill_id)} ${worker.level}`;
+        if(event.at_potential) {
+            text += are_potentials_revealed() ? ", as far as they can go" : ": they seem to have learned all they can";
+        }
+        log_message(text, "workers");
     }
+}
+
+/**
+ * @param {String} skill_id 
+ * @returns {String} the skill's name, even if the hero hasn't unlocked it
+ */
+function get_skill_display_name(skill_id) {
+    return Object.values(skills[skill_id]?.names || {})[0] || skill_id;
+}
+
+/**
+ * @param {Object} worker 
+ * @returns {Boolean} the hero can hand that worker a tool or take theirs back: at the place where they stand, or at their hall
+ */
+function can_reach_worker(worker) {
+    if(!current_location || !worker) {
+        return false;
+    }
+    if(worker.walking_minutes <= 0 && worker.place === current_location.id) {
+        return true;
+    }
+    return worker_halls[worker.hall]?.location === current_location.id && can_use_hall(worker.hall);
+}
+
+/**
+ * gives back the tool a worker held: into the inventory if the hero is where they are, else into the chest
+ * @param {Object} worker no longer employed, or giving it back
+ * @param {Object} [param1]
+ * @param {Boolean} [param1.to_inventory]
+ */
+function return_worker_tool(worker, {to_inventory = false} = {}) {
+    if(!worker?.tool) {
+        return;
+    }
+    const item_key = worker.tool;
+    worker.tool = null;
+    const name = getItemFromKey(item_key)?.getName?.() || item_key;
+    if(to_inventory || (current_location && worker.walking_minutes <= 0 && worker.place === current_location.id)) {
+        character.addToInventory([{item_key, count: 1}]);
+        update_displayed_character_inventory();
+        log_message(`${worker.name} gives you back the ${name}`, "workers");
+    } else {
+        player_storage.addToInventory([{item_key, count: 1}]);
+        update_displayed_storage_inventory();
+        log_message(`${worker.name}'s ${name} was put in your chest`, "workers");
+    }
+}
+
+/**
+ * hands one of the hero's tools to a worker (their skill's tool type), whose bonus levels count for them; the one they held comes back
+ * @param {Number} worker_id 
+ * @param {String} item_key a tool in the inventory
+ * @returns {Boolean} if it was handed
+ */
+function give_tool_to_worker(worker_id, item_key) {
+    const worker = get_worker(worker_id);
+    if(!worker || !can_reach_worker(worker)) {
+        return false;
+    }
+    const tool_type = get_skill_tool_type(worker.skill_id);
+    const stack = character.getItems()[item_key];
+    if(!tool_type || !stack || stack.item.equip_slot !== tool_type || !stack.item.tags?.tool) {
+        return false;
+    }
+    if(worker.tool) {
+        return_worker_tool(worker, {to_inventory: true});
+    }
+    character.removeFromInventory([{item_key, item_count: 1}]);
+    worker.tool = item_key;
+    update_displayed_character_inventory();
+    log_message(`You hand ${worker.name} the ${stack.item.getName()}`, "workers");
+    update_displayed_workers({force: true});
+    return true;
+}
+
+/**
+ * takes back the tool a worker holds, into the inventory
+ * @param {Number} worker_id 
+ */
+function take_tool_from_worker(worker_id) {
+    const worker = get_worker(worker_id);
+    if(!worker?.tool || !can_reach_worker(worker)) {
+        return false;
+    }
+    return_worker_tool(worker, {to_inventory: true});
+    update_displayed_workers({force: true});
+    return true;
 }
 
 /**
@@ -9258,6 +9354,7 @@ function handle_worker_event(event) {
  * @param {Number} minutes 
  */
 let last_workers_redraw_minute = null;
+let stewardship_minutes = 0; //worker-minutes not yet counted for Stewardship (1 xp per hour); not saved
 function tick_hired_workers(minutes) {
     if(!worker_state.hired.length || regression_state.is_in_limbo) {
         return;
@@ -9265,6 +9362,7 @@ function tick_hired_workers(minutes) {
     let base_context = null;
     const site_contexts = {};
     let changed = false;
+    const slots_before = get_worker_slots();
     tick_workers({
         minutes,
         get_site_context: location => {
@@ -9273,11 +9371,23 @@ function tick_hired_workers(minutes) {
         },
         on_event: event => {
             handle_worker_event(event);
-            if(event.type !== "worked") {
+            if(event.type === "worked") {
+                stewardship_minutes += event.minutes;
+            } else {
                 changed = true;
             }
         },
     });
+    if(stewardship_minutes >= 60) {
+        const hours = Math.floor(stewardship_minutes / 60);
+        stewardship_minutes -= hours * 60;
+        //a sum of per-minute gains: uncapped
+        add_xp_to_skill({skill: skills["Stewardship"], xp_to_add: hours, cap_gained_xp: false});
+        if(get_worker_slots() !== slots_before) {
+            log_message(`You can now employ ${get_worker_slots()} workers at once`, "workers");
+            changed = true;
+        }
+    }
     const stamp = Math.floor((current_game_time.hour * 60 + current_game_time.minute) / 10);
     if(changed || stamp !== last_workers_redraw_minute) {
         last_workers_redraw_minute = stamp;
@@ -9310,12 +9420,15 @@ function can_use_hall(hall_id) {
 }
 
 /**
- * hires a candidate of the hall the hero is at, on coin terms (the fee now, piecework from the purse)
+ * hires a candidate of the hall the hero is at, on coin terms (the fee now, piecework from the purse) or for a share of their finds
+ * (no fee, no piecework)
  * @param {String} hall_id 
  * @param {Number} seed the candidate's
+ * @param {String} [terms] "coin" or "share"
  * @returns {Object|null} the new worker
  */
-function hire_worker(hall_id, seed) {
+function hire_worker(hall_id, seed, terms = "coin") {
+    terms = terms === "share" ? "share" : "coin";
     if(!can_use_hall(hall_id)) {
         return null;
     }
@@ -9331,15 +9444,17 @@ function hire_worker(hall_id, seed) {
         log_message(`You can't employ more than ${get_worker_slots()} workers at once`, "workers");
         return null;
     }
-    if(character.money < candidate.fee) {
-        log_message(`You can't pay ${candidate.name}'s fee of ${format_money(candidate.fee)}`, "workers");
+    const fee = terms === "coin" ? candidate.fee : 0;
+    if(character.money < fee) {
+        log_message(`You can't pay ${candidate.name}'s fee of ${format_money(fee)}`, "workers");
         return null;
     }
-    character.money -= candidate.fee;
+    character.money -= fee;
     update_displayed_money();
-    const worker = create_worker(candidate, "coin");
+    const worker = create_worker(candidate, terms);
     game_stats.workers_hired = (game_stats.workers_hired || 0) + 1;
-    log_message(`You hired ${worker.name} (${worker.skill_id} ${worker.level}) for ${format_money(candidate.fee)}. Send them to work from the journal's "Workers" tab`, "workers");
+    const how = terms === "coin" ? `for ${format_money(fee)}` : `for a share of what they find`;
+    log_message(`You hired ${worker.name} (${get_skill_display_name(worker.skill_id)} ${worker.level}) ${how}. Send them to work from the journal's "Workers" tab`, "workers");
     update_displayed_workers();
     update_displayed_halls(current_location);
     return worker;
@@ -9424,6 +9539,7 @@ function dismiss_hired_worker(worker_id, {skip_confirmation = false} = {}) {
     }
     dismiss_worker(worker_id);
     log_message(`${worker.name} leaves your service`, "workers");
+    return_worker_tool(worker);
     update_displayed_workers();
     refresh_location_worker_menus();
     return true;
@@ -10102,6 +10218,8 @@ window.dismiss_hired_worker = dismiss_hired_worker;
 window.deposit_to_purse = deposit_to_purse;
 window.withdraw_from_purse = withdraw_from_purse;
 window.collect_stockpile = collect_stockpile;
+window.give_tool_to_worker = give_tool_to_worker;
+window.take_tool_from_worker = take_tool_from_worker;
 window.dig_up_garden_plot = dig_up_garden_plot;
 window.salvage_item = salvage_item;
 window.toggle_loop_challenge = toggle_loop_challenge;
@@ -10332,6 +10450,8 @@ function get_worker_balance_data() {
         config: {
             worker_grades: config.worker_grades, worker_grade_levels: config.worker_grade_levels, worker_hiring_fees: config.worker_hiring_fees,
             worker_time_multiplier: config.worker_time_multiplier, worker_shift: config.worker_shift, worker_piece_share: config.worker_piece_share,
+            worker_grade_potentials: config.worker_grade_potentials, worker_level_minutes: config.worker_level_minutes,
+            worker_level_growth: config.worker_level_growth, worker_kind_share: config.worker_kind_share, worker_max_level: config.worker_max_level,
         },
     };
 }
@@ -10857,7 +10977,7 @@ export {
     kill_target, kill_player,
     process_current_loot, roll_gem_drop,
     socket_gem, fuse_gems, salvage_item, get_socket_obstacle, buy_property_upgrade, plant_seed, harvest_garden_plot, dig_up_garden_plot,
-    get_worksite_context, get_worker_balance_data,
+    get_worksite_context, get_worker_balance_data, can_reach_worker,
     get_garden_condition_checker, get_exploration_rate, get_next_discovery_at, get_conditions_checker,
     get_best_travel, get_waystep_cost, get_waystone_shard_count,
     flag_unlock_texts,

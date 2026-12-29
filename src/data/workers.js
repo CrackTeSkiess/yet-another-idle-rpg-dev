@@ -87,6 +87,31 @@ worker_halls["Guild hands"] = new WorkerHall({
     conditions: {flags: ["is_gathering_unlocked"], guild_ranks: {Adventurer: 0}},
 });
 
+/*
+    traits (H2, docs/workers.md): one per worker, or none (config.worker_trait_chance), drawn with the candidate; shown from Stewardship
+    config.stewardship_trait_level; texts "workers trait <id>" and "workers trait <id> desc"
+    - time_multiplier: × their time per attempt
+    - rare_chance_multiplier: × the chance of the resources whose chance at the top of the range is at most rare_chance_limit
+    - ignores_weather: not slowed by rain or sandstorms
+    - shift: {from, to}, their hours instead of config.worker_shift
+    - xp_multiplier: × the xp they gain
+    - share_reduction: taken off the share they're paid (coin terms) or keep (share terms)
+    - home_region_only: they won't be sent out of their home region
+    - unpaid_days: they leave after that many days unpaid instead of config.worker_unpaid_days
+*/
+const worker_trait_effects = ["time_multiplier", "rare_chance_multiplier", "rare_chance_limit", "ignores_weather", "shift", "xp_multiplier",
+                              "share_reduction", "home_region_only", "unpaid_days"];
+const worker_traits = {
+    strong_back: {time_multiplier: 0.85},
+    keen_eyed: {rare_chance_multiplier: 1.5, rare_chance_limit: 0.1},
+    steady: {ignores_weather: true},
+    night_owl: {shift: {from: 18, to: 6}},
+    quick_learner: {xp_multiplier: 1.5},
+    thrifty: {share_reduction: 0.1},
+    homesick: {share_reduction: 0.15, home_region_only: true},
+    restless: {unpaid_days: 1, xp_multiplier: 1.25},
+};
+
 //the halls of the regions (H4)
 run_region_hooks({hook: "worker_halls", registry: worker_halls, parts: {worker_halls, WorkerHall, worker_names, config}, modules: region_modules});
 
@@ -94,4 +119,4 @@ Object.keys(worker_halls).forEach(id => {
     worker_halls[id].id = id;
 });
 
-export { WorkerHall, worker_halls, worker_names, worker_skills };
+export { WorkerHall, worker_halls, worker_names, worker_skills, worker_traits, worker_trait_effects };

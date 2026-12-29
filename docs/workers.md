@@ -432,6 +432,39 @@ H1 alone already removes most of the brake. H2 makes it a long-term system, kept
 - **Verifier**: the config, the halls (npc in its place, region, grades, guild, skills, names, conditions), the name lists, every
   gathering's `workers` flag and `workers_text`, the resources' condition keys and the regions' `closed_to_workers`.
 
+## Done (H2)
+
+- **Growth**: `draw_growth()` draws the potential (`config.worker_grade_potentials`, the plan's bands, at least the hire level, at most
+  `config.worker_max_level`) and the trait after the H1 draws, so the H1 candidates are the same people. A worker keeps `hire_level`; each
+  minute of work is a point of xp (× the trait's), and a level takes `config.worker_level_minutes` (1100) × `config.worker_level_growth`
+  (1.08)^(levels above the hire level), up to the potential (`add_worker_xp()`, a "level" event). Workers saved by H1 (no `hire_level`)
+  get the potential and trait of their seed on load (`get_growth_from_seed()`).
+- **Traits** (`worker_traits` in data/workers.js, effect keys in `worker_trait_effects`, texts `workers trait <id>` and `<id> desc`):
+  `config.worker_trait_chance` (0.6) of the candidates have one. Strong back and keen-eyed change the efficiency (the efficiency's resources
+  carry `top_chance`, the chance at the top of the range), steady skips the site's weather, night owl has its own `shift`
+  (`get_worker_shift()`), thrifty and homesick lower the share, homesick adds the obstacle "workers obstacle homesick" outside the home
+  region, restless leaves after one unpaid day.
+- **Stewardship** (data/skills.js, "Character", max 40, 10 xp × 1.15 a level): 1 xp per worker-hour, uncapped (`tick_hired_workers()`), a
+  slot at each of `config.stewardship_slot_levels`, traits shown from `config.stewardship_trait_level` (10) and potentials from
+  `config.stewardship_potential_level` (20) (`are_traits_revealed()`, `are_potentials_revealed()`, which H4's memory also opens), and its
+  coefficient (0.8 at 40) multiplies the share (`get_worker_share()`, at least `config.worker_min_share`). It applies to both terms.
+- **Share terms**: `hire_worker(hall, seed, "share")`, no fee; each find's count × (1 − the share) goes to the stockpile, rounded by
+  chance, and the purse pays nothing but the tolls.
+- **Tools**: `give_tool_to_worker(id, item_key)` and `take_tool_from_worker(id)` (main.js) where the worker stands or at their hall
+  (`can_reach_worker()`); the tool must be of the skill's type (`get_skill_tool_type()`, the gathering activities' `required_tool_type`),
+  and its bonus levels count (`get_tool_bonus()`, `get_worker_skill_level()`), for the obstacles too. A worker who leaves or is dismissed
+  gives it back: into the inventory if the hero is where they are, otherwise into the chest. A regression takes the tools workers hold,
+  with the world.
+- **Fish quality** came with H1 (the worker's level, with their tool's bonus now).
+- **Display**: the halls show [hire] and [for a share], the trait and potential once revealed and the share in the tooltip; the tab shows
+  the level with the tool's bonus, the potential, the terms, the time to the next level, the trait and the tool line ([hand a tool], [take
+  back]).
+- **Model**: goal 1 at potential is read like at hire (the potential band reaches 70–90% for all but 15% of the activities, median in the
+  range): 2 misses of 66 (Riverbank fishing, Icewater shore), median 80%. Goal 2 holds at potential too. Goal 3: F 10.9, E 11.2, D 17.4,
+  C 17.7, B 15.0, A 16.1, S 13.5 days of work on average (10–20).
+- **Verifier**: the potentials (a band per grade reaching the highest hire level, within the max level), the growth numbers, the trait
+  chance, the shares, Stewardship and its levels, and each trait's effects and texts.
+
 ## Open questions
 
 1. **Pay.** Piecework in coin, plus share terms from H2 (recommended)? Or a daily wage, which costs even when nothing is

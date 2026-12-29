@@ -8,7 +8,7 @@
       amount range; at a level, the place in the range m = clamp((level − bottom + 1)/(top − bottom + 1), 0, 1) interpolates the
       three geometrically, as get_gathering_efficiency() does, and a worker's time is × config.worker_time_multiplier
     - the hero is at the top of the range (m = 1), without Patience, tools or effects; the worker at the middle level of their grade's
-      band at hire, and at the top of the band at their potential (H2: workers grow up to it)
+      band at hire, and at the middle of their grade's potential band once grown (H2), without traits
     - the "right grade" of an activity is the one whose ratio at hire comes closest to the middle of the goal's range, among those that
       can work it (the band's top at least the bottom of the range)
     - units count every resource the workers may find (not the ones marked workers: false), at their expected chance and amount;
@@ -17,14 +17,16 @@
 
     goals (docs/workers.md):
     1. speed: for each activity, some candidates of its right grade gather 20–35% as fast as the hero at hire (the band's lowest
-       level at most 35%, its highest at least 20%), for all but assumptions.speed_miss_share of the activities, and 70–90% at potential
-       (H2); the levels are drawn in the band, so the middle of the band is what a hire gives on average
+       level at most 35%, its highest at least 20%), for all but assumptions.speed_miss_share of the activities, and likewise 70–90% at
+       their potential (the potential band's highest at least 70%, its lowest at most 90%), with medians in the ranges; the levels are
+       drawn in the bands, so their middle is what a hire gives on average
     2. relief: a crew of three of the right grade gathers 75 ores (a plate vest) in at most 8 days at hire and 2 at potential (mining of
        raw metal only; the aeon crystals are counted apart, as 5 crystals in 3 days at potential)
     4. no money machine: the daily flow of one item that holds a region's saturation at the share is below a crew's output
     5. affordable: a crew of three of a class's grade costs at most two days of the hero's income at that class's frontier
 
-    goal 3 (growth to the potential) comes with H2
+    3. growth: a worker of each grade reaches their potential in 10 to 20 days of work on average (over the levels and potentials
+       drawn in the bands), config.worker_level_minutes × config.worker_level_growth^(levels above the hire level) a level
 
     runs in the browser (worker_balance_report() in the dev console, with get_worker_balance_data() in main.js) and in node, given the
     same data
@@ -44,6 +46,7 @@ const default_worker_assumptions = {
     kills_per_hour: 40,
     income_hours_per_day: 16,
     fee_days: 2,
+    growth_days: [10, 20],
 };
 
 function slerp_values([from, to], t) {
@@ -100,8 +103,9 @@ function build_worker_balance_report(data, assumptions = {}) {
             const middle = (low + high) / 2;
             const rate_at = level => get_gathering_rate(activity, get_range_modifier(level, activity.skill_required), config.worker_time_multiplier);
             const at_hire = rate_at(middle);
-            //the potential (H2): the middle of the grade's potential band, or the top of the hire band without one
-            const potential = config.worker_grade_potentials?.[grade] ? (config.worker_grade_potentials[grade][0] + config.worker_grade_potentials[grade][1]) / 2 : high;
+            //the potential: the middle of the grade's potential band, or the top of the hire band without one
+            const potential_band = config.worker_grade_potentials?.[grade] || [high, high];
+            const potential = (Math.max(low, potential_band[0]) + potential_band[1]) / 2;
             const at_potential = rate_at(potential);
             return {
                 grade, middle, high, potential,
@@ -109,6 +113,8 @@ function build_worker_balance_report(data, assumptions = {}) {
                 lowest_ratio: rate_at(low).per_minute / hero.per_minute,
                 highest_ratio: rate_at(high).per_minute / hero.per_minute,
                 potential_ratio: at_potential.per_minute / hero.per_minute,
+                lowest_potential_ratio: rate_at(Math.max(low, potential_band[0])).per_minute / hero.per_minute,
+                highest_potential_ratio: rate_at(potential_band[1]).per_minute / hero.per_minute,
                 hire_main_per_day: (at_hire.units[main] || 0) / at_hire.time * shift_minutes,
                 potential_main_per_day: (at_potential.units[main] || 0) / at_potential.time * shift_minutes,
                 hire_units_per_day: at_hire.per_minute * shift_minutes,
@@ -133,7 +139,28 @@ function build_worker_balance_report(data, assumptions = {}) {
     const workable = rows.filter(row => row.best);
     const speed_misses = workable.filter(row => row.best.highest_ratio < a.hire_ratio[0] || row.best.lowest_ratio > a.hire_ratio[1]);
     const median_hire_ratio = workable.map(row => row.best.hire_ratio).sort((x, y) => x - y)[Math.floor(workable.length / 2)] || 0;
-    const potential_misses = workable.filter(row => row.best.potential_ratio < a.potential_ratio[0] || row.best.potential_ratio > a.potential_ratio[1]);
+    const potential_misses = workable.filter(row => row.best.highest_potential_ratio < a.potential_ratio[0] || row.best.lowest_potential_ratio > a.potential_ratio[1]);
+    const median_potential_ratio = workable.map(row => row.best.potential_ratio).sort((x, y) => x - y)[Math.floor(workable.length / 2)] || 0;
+    //goal 3: growth, the mean days of work to the potential over the levels and potentials drawn
+    const growth = grades.map(grade => {
+        const [low, high] = config.worker_grade_levels[grade];
+        const [potential_low, potential_high] = config.worker_grade_potentials?.[grade] || [high, high];
+        let total = 0;
+        let count = 0;
+        for(let level = low; level <= high; level++) {
+            for(let drawn = potential_low; drawn <= potential_high; drawn++) {
+                const potential = Math.min(config.worker_max_level || Infinity, Math.max(level, drawn));
+                let minutes = 0;
+                for(let above = 0; above < potential - level; above++) {
+                    minutes += Math.round((config.worker_level_minutes || 0) * (config.worker_level_growth || 1) ** above);
+                }
+                total += minutes / shift_minutes;
+                count++;
+            }
+        }
+        const days = count ? total / count : 0;
+        return {grade, days, ok: days >= a.growth_days[0] && days <= a.growth_days[1]};
+    });
     //goal 2: relief
     const relief_rows = rows.filter(row => row.relief);
     //at potential only once there are potentials (H2)
@@ -155,8 +182,11 @@ function build_worker_balance_report(data, assumptions = {}) {
         speed: {ok: speed_misses.length <= a.speed_miss_share * workable.length && median_hire_ratio >= a.hire_ratio[0] && median_hire_ratio <= a.hire_ratio[1],
                 misses: speed_misses.map(row => `${row.location}/${row.id} ${row.best.grade} ${Math.round(100 * row.best.lowest_ratio)}–${Math.round(100 * row.best.highest_ratio)}%`),
                 checked: workable.length, median_hire_ratio},
-        potential: {ok: !config.worker_grade_potentials || potential_misses.length === 0, misses: potential_misses.map(row => `${row.location}/${row.id} ${row.best.grade} ${Math.round(100 * row.best.potential_ratio)}%`),
-                    checked: workable.length, note: "the potential comes with H2"},
+        potential: {ok: !config.worker_grade_potentials || (potential_misses.length <= a.speed_miss_share * workable.length
+                                                           && median_potential_ratio >= a.potential_ratio[0] && median_potential_ratio <= a.potential_ratio[1]),
+                    misses: potential_misses.map(row => `${row.location}/${row.id} ${row.best.grade} ${Math.round(100 * row.best.lowest_potential_ratio)}–${Math.round(100 * row.best.highest_potential_ratio)}%`),
+                    checked: workable.length, median_potential_ratio},
+        growth: {ok: !config.worker_grade_potentials || growth.every(entry => entry.ok), grades: growth},
         relief: {ok: relief_misses.length === 0, misses: relief_misses.map(row => `${row.location}/${row.id} ${row.best.grade} ${row.relief.at_hire.toFixed(1)}/${row.relief.at_potential.toFixed(1)} days`),
                  checked: relief_rows.length},
         money_machine: {ok: break_even_flow < median_crew_output, break_even_flow, median_crew_output},
@@ -168,8 +198,11 @@ function build_worker_balance_report(data, assumptions = {}) {
     lines.push(`Hired workers: ${rows.length} gathering activities, ${workable.length} workable, shift ${shift_minutes / 60} h, piece share ${pct(share)}`);
     lines.push(`Goal 1, speed at hire (${pct(a.hire_ratio[0])}–${pct(a.hire_ratio[1])} of the hero at the top, median ${pct(median_hire_ratio)}): `
              + `${speed_misses.length} of ${workable.length} activities without such candidates of their grade${speed_misses.length ? ` (${goals.speed.misses.join(", ")})` : ""}: ${goals.speed.ok ? "holds" : "fails"}`);
-    lines.push(`Goal 1, speed at potential (${pct(a.potential_ratio[0])}–${pct(a.potential_ratio[1])}): ${config.worker_grade_potentials ? (goals.potential.ok ? "holds" : `${potential_misses.length} misses`) : "comes with H2"}`);
+    lines.push(`Goal 1, speed at potential (${pct(a.potential_ratio[0])}–${pct(a.potential_ratio[1])}, median ${pct(median_potential_ratio)}): `
+             + (config.worker_grade_potentials ? `${potential_misses.length} of ${workable.length} activities without such candidates of their grade`
+                                                 + `${potential_misses.length ? ` (${goals.potential.misses.join(", ")})` : ""}: ${goals.potential.ok ? "holds" : "fails"}` : "no potentials"));
     lines.push(`Goal 2, relief (${a.crew} workers, ${a.vest_ores} ores in ${a.relief_days_at_hire} days at hire, ${a.relief_days_at_potential} at potential): ${goals.relief.ok ? "holds" : `${relief_misses.length} misses (${goals.relief.misses.join(", ")})`} of ${relief_rows.length}`);
+    lines.push(`Goal 3, growth to the potential (${a.growth_days[0]}–${a.growth_days[1]} days of work): ${growth.map(entry => `${entry.grade} ${entry.days.toFixed(1)} d`).join(", ")}: ${goals.growth.ok ? "holds" : "fails"}`);
     lines.push(`Goal 4, no money machine: ${break_even_flow.toFixed(1)} units a day hold the price at the share; a crew's median output ${median_crew_output.toFixed(1)}: ${goals.money_machine.ok ? "holds" : "fails"}`);
     lines.push(`Goal 5, fees: ${fees.map(fee => `${fee.grade} ${fee.days.toFixed(2)} d`).join(", ")}: ${goals.fees.ok ? "holds" : "fails"}`);
     lines.push("");

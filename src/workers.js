@@ -21,7 +21,7 @@
 */
 
 import { config } from "./config.js";
-import { worker_halls, worker_names } from "./data/workers.js";
+import { worker_halls, worker_names, worker_traits } from "./data/workers.js";
 import { locations } from "./data/locations.js";
 import { activities } from "./activities.js";
 import { item_templates, getItem, getItemFromKey } from "./items.js";
@@ -133,12 +133,41 @@ function get_hall_names(hall) {
 }
 
 /**
+ * @param {Function} random from seeded_random(), after the draws of the grade, skill, level and name
+ * @param {String} grade
+ * @param {Number} level at hire
+ * @returns {Object} {potential, trait} (H2), drawn after the rest so that the H1 draws stay the same
+ */
+function draw_growth(random, grade, level) {
+    const [lowest, highest] = config.worker_grade_potentials[grade];
+    const drawn = lowest + Math.floor(random() * (highest - lowest + 1));
+    const potential = Math.min(config.worker_max_level, Math.max(level, drawn));
+    const trait_ids = Object.keys(worker_traits);
+    const trait = random() < config.worker_trait_chance ? trait_ids[Math.floor(random() * trait_ids.length)] : null;
+    return {potential, trait};
+}
+
+/**
+ * @param {Number} seed a candidate's
+ * @param {String} grade
+ * @param {Number} level
+ * @returns {Object} {potential, trait} that candidate was drawn with (for workers hired before H2)
+ */
+function get_growth_from_seed(seed, grade, level) {
+    const random = seeded_random(seed);
+    for(let i = 0; i < 5; i++) {
+        random(); //grade, skill, level, name, family name
+    }
+    return draw_growth(random, grade, level);
+}
+
+/**
  * @param {Object} param0
  * @param {String} param0.hall_id
  * @param {Number} param0.week
  * @param {Number} param0.slot
  * @param {Number} param0.max_grade_index the highest grade the hall offers now
- * @returns {Object} the candidate of that slot that week: {seed, hall, slot, week, name, grade, skill_id, level, fee}
+ * @returns {Object} the candidate of that slot that week: {seed, hall, slot, week, name, grade, skill_id, level, potential, trait, fee}
  */
 function draw_candidate({hall_id, week, slot, max_grade_index}) {
     const hall = worker_halls[hall_id];
@@ -151,7 +180,8 @@ function draw_candidate({hall_id, week, slot, max_grade_index}) {
     const level = lowest + Math.floor(random() * (highest - lowest + 1));
     const {names, family_names} = get_hall_names(hall);
     const name = `${names[Math.floor(random() * names.length)]} ${family_names[Math.floor(random() * family_names.length)]}`;
-    return {seed, hall: hall_id, slot, week, name, grade, skill_id, level, fee: config.worker_hiring_fees[grade]};
+    const {potential, trait} = draw_growth(random, grade, level);
+    return {seed, hall: hall_id, slot, week, name, grade, skill_id, level, potential, trait, fee: config.worker_hiring_fees[grade]};
 }
 
 /**
@@ -189,15 +219,60 @@ function get_location_halls(location_id, context) {
 }
 
 /**
+ * @returns {Number} the hero's level of Stewardship (H2)
+ */
+function get_stewardship_level() {
+    return character.getSkillXPObject({skill_id: "Stewardship"})?.current_level || 0;
+}
+
+/**
+ * @returns {Number} Stewardship's coefficient, which multiplies the share workers are paid or keep (×0.8 at its highest level)
+ */
+function get_stewardship_coefficient() {
+    return character.getTotalSkillCoefficient({skill_id: "Stewardship", scaling_type: "multiplicative"}) || 1;
+}
+
+/**
+ * @returns {Boolean} the halls and the tab show the workers' traits (Stewardship, or the memory "Familiar faces" from H4)
+ */
+function are_traits_revealed() {
+    return get_stewardship_level() >= config.stewardship_trait_level || is_crew_known();
+}
+
+/**
+ * @returns {Boolean} the halls and the tab show the workers' potentials
+ */
+function are_potentials_revealed() {
+    return get_stewardship_level() >= config.stewardship_potential_level || is_crew_known();
+}
+
+//whether the hero knows the halls' people from an earlier life (H4, the memory "Familiar faces"); set by main.js
+let crew_knowledge_provider = () => false;
+function set_crew_knowledge_provider(provider) {
+    crew_knowledge_provider = provider;
+}
+function is_crew_known() {
+    return !!crew_knowledge_provider();
+}
+
+//workers slots that other sources give (H3: the homes' Bunkhouses); set by main.js
+let extra_slots_provider = () => 0;
+function set_extra_slots_provider(provider) {
+    extra_slots_provider = provider;
+}
+
+/**
  * @returns {Number} how many workers the hero can employ at once
  */
 function get_worker_slots() {
-    return config.worker_base_slots;
+    const stewardship = get_stewardship_level();
+    const from_stewardship = config.stewardship_slot_levels.filter(level => stewardship >= level).length;
+    return config.worker_base_slots + from_stewardship + (extra_slots_provider() || 0);
 }
 
 /**
  * @param {Object} candidate from get_hall_candidates()
- * @param {String} terms "coin" (piecework from the purse)
+ * @param {String} terms "coin" (piecework from the purse) or "share" (they keep a share of their finds, H2)
  * @returns {Object} the new worker, now employed
  */
 function create_worker(candidate, terms = "coin") {
@@ -210,12 +285,13 @@ function create_worker(candidate, terms = "coin") {
         grade: candidate.grade,
         skill_id: candidate.skill_id,
         level: candidate.level,
-        xp: 0,
-        potential: candidate.level,
-        trait: null,
+        hire_level: candidate.level,
+        xp: 0, //minutes of work towards the next level
+        potential: candidate.potential ?? candidate.level,
+        trait: candidate.trait || null,
         home_region: hall.region,
-        terms,
-        tool: null,
+        terms: terms === "share" ? "share" : "coin",
+        tool: null, //the inventory key of the tool the hero handed them
         place: hall.location, //where they are (where they walk from)
         site: null, //{location_id, activity_id}: where they are sent
         walking_minutes: 0,
@@ -240,12 +316,94 @@ function get_worker(worker_id) {
     return worker_state.hired.find(worker => worker.id === worker_id) || null;
 }
 
+const tool_bonus_cache = {};
 /**
  * @param {Object} worker
- * @returns {Number} the worker's level in their skill, with their tool's bonus (H2)
+ * @returns {Number} the bonus levels of the tool the worker holds, in their skill
+ */
+function get_tool_bonus(worker) {
+    if(!worker.tool) {
+        return 0;
+    }
+    const key = `${worker.tool}|${worker.skill_id}`;
+    if(tool_bonus_cache[key] === undefined) {
+        let bonus = 0;
+        try {
+            bonus = getItemFromKey(worker.tool)?.getBonusSkillLevels?.()?.[worker.skill_id] || 0;
+        } catch(error) {
+            bonus = 0;
+        }
+        tool_bonus_cache[key] = bonus;
+    }
+    return tool_bonus_cache[key];
+}
+
+/**
+ * @param {String} skill_id
+ * @returns {String|null} the tool type (equip slot) the gatherings of that skill use, null if none
+ */
+function get_skill_tool_type(skill_id) {
+    const activity = Object.values(activities).find(activity => activity.type === "GATHERING" && activity.base_skills_names?.[0] === skill_id && activity.required_tool_type);
+    return activity?.required_tool_type || null;
+}
+
+/**
+ * @param {Object} worker
+ * @returns {Object|null} the worker's trait (data/workers.js, worker_traits)
+ */
+function get_worker_trait(worker) {
+    return worker_traits[worker.trait] || null;
+}
+
+/**
+ * @param {Object} worker
+ * @returns {Number} the worker's level in their skill, with their tool's bonus
  */
 function get_worker_skill_level(worker) {
-    return worker.level;
+    return worker.level + get_tool_bonus(worker);
+}
+
+/**
+ * @param {Object} worker
+ * @returns {Number} minutes of work to their next level (Infinity at their potential)
+ */
+function get_worker_xp_to_next_level(worker) {
+    if(worker.level >= worker.potential) {
+        return Infinity;
+    }
+    return Math.round(config.worker_level_minutes * config.worker_level_growth ** (worker.level - (worker.hire_level ?? worker.level)));
+}
+
+/**
+ * @param {Object} worker
+ * @returns {Number} × the xp they gain (their trait)
+ */
+function get_worker_xp_multiplier(worker) {
+    return get_worker_trait(worker)?.xp_multiplier || 1;
+}
+
+/**
+ * @param {Object} worker
+ * @param {Number} minutes of work
+ * @param {Function} on_event
+ */
+function add_worker_xp(worker, minutes, on_event) {
+    if(worker.level >= worker.potential) {
+        worker.xp = 0;
+        return;
+    }
+    worker.xp += minutes * get_worker_xp_multiplier(worker);
+    let needed = get_worker_xp_to_next_level(worker);
+    while(worker.xp >= needed && worker.level < worker.potential) {
+        worker.xp -= needed;
+        worker.level++;
+        delete efficiency_cache[worker.id];
+        on_event({type: "level", worker, at_potential: worker.level >= worker.potential});
+        needed = get_worker_xp_to_next_level(worker);
+    }
+    if(worker.level >= worker.potential) {
+        worker.xp = 0;
+    }
 }
 
 /**
@@ -340,6 +498,9 @@ function get_send_obstacle(worker, location_id, activity_id, context) {
     if(location_activity.workers === false) {
         return location_activity.workers_text || "workers obstacle not for workers";
     }
+    if(get_worker_trait(worker)?.home_region_only && get_location_region_id(location) !== worker.home_region) {
+        return "workers obstacle homesick";
+    }
     if(!location.canBeStarted(context) || !location_activity.canBeDisplayed(context) || !activities[location_activity.activity_name].canBeDisplayed(context)) {
         return "workers obstacle not open";
     }
@@ -382,7 +543,7 @@ function set_worker_walking(worker, {location_id, activity_id = null, route}) {
 
 /**
  * @param {Number} worker_id
- * @returns {Object|null} the worker, no longer employed (the tool they held comes back, H2)
+ * @returns {Object|null} the worker, no longer employed (main.js gives back the tool they held)
  */
 function dismiss_worker(worker_id) {
     const index = worker_state.hired.findIndex(worker => worker.id === worker_id);
@@ -428,13 +589,21 @@ function get_worker_efficiency(worker, {fresh = false} = {}) {
     if(!fresh && efficiency_cache[worker.id]?.key === key) {
         return efficiency_cache[worker.id].efficiency;
     }
-    const weather = get_site_weather_multipliers(location, location_activity);
+    const trait = get_worker_trait(worker);
+    const weather = trait?.ignores_weather ? {rain: 1, sandstorm: 1} : get_site_weather_multipliers(location, location_activity);
     const efficiency = get_gathering_efficiency({
         location_activity,
         skill_modifier: get_skill_range_modifier(level, location_activity.gained_resources.skill_required),
-        time_multiplier: config.worker_time_multiplier * weather.rain * weather.sandstorm,
+        time_multiplier: config.worker_time_multiplier * weather.rain * weather.sandstorm * (trait?.time_multiplier || 1),
         quality_level: level,
     });
+    if(trait?.rare_chance_multiplier) {
+        efficiency.gained_resources.forEach(resource => {
+            if(resource.top_chance <= trait.rare_chance_limit) {
+                resource.chance = Math.min(1, resource.chance * trait.rare_chance_multiplier);
+            }
+        });
+    }
     efficiency.gathering_time_needed = Math.max(1, efficiency.gathering_time_needed);
     efficiency.is_slowed = weather.rain > 1 || weather.sandstorm > 1;
     efficiency_cache[worker.id] = {key, efficiency};
@@ -442,20 +611,47 @@ function get_worker_efficiency(worker, {fresh = false} = {}) {
 }
 
 /**
- * @param {Number} [hour]
- * @returns {Boolean} whether it's the workers' shift
+ * @param {Object} [worker]
+ * @returns {Object} {from, to}: the hours a worker works (their trait's, or config.worker_shift)
  */
-function is_worker_shift(hour = current_game_time.hour) {
-    const {from, to} = config.worker_shift;
+function get_worker_shift(worker) {
+    return (worker && get_worker_trait(worker)?.shift) || config.worker_shift;
+}
+
+/**
+ * @param {Number} [hour]
+ * @param {Object} [worker]
+ * @returns {Boolean} whether it's the shift of that worker (of the workers, without one)
+ */
+function is_worker_shift(hour = current_game_time.hour, worker = null) {
+    const {from, to} = get_worker_shift(worker);
     return from < to ? (hour >= from && hour < to) : (hour >= from || hour < to);
 }
 
 /**
  * @param {Object} worker
- * @returns {Number} share of a find's base value the worker is paid on coin terms
+ * @returns {Number} on coin terms, the share of a find's base value the worker is paid; on share terms, the share of each find they keep
+ */
+function get_worker_share(worker) {
+    const base = worker.terms === "share" ? config.worker_kind_share : config.worker_piece_share;
+    const reduction = get_worker_trait(worker)?.share_reduction || 0;
+    return Math.max(config.worker_min_share, (base - reduction) * get_stewardship_coefficient());
+}
+
+/**
+ * @param {Object} worker
+ * @returns {Number} share of a find's base value the worker is paid on coin terms (0 on share terms)
  */
 function get_piece_share(worker) {
-    return config.worker_piece_share;
+    return worker.terms === "share" ? 0 : get_worker_share(worker);
+}
+
+/**
+ * @param {Object} worker
+ * @returns {Number} days without pay after which the worker leaves
+ */
+function get_worker_unpaid_days(worker) {
+    return get_worker_trait(worker)?.unpaid_days || config.worker_unpaid_days;
 }
 
 /**
@@ -499,7 +695,12 @@ function roll_worker_attempt({worker, efficiency, context, on_event}) {
         if(room <= 0) {
             return false;
         }
-        const count = Math.min(room, random_range(resource.count[0], resource.count[1]));
+        let found = random_range(resource.count[0], resource.count[1]);
+        if(worker.terms === "share") {
+            //they keep their share; the hero's part is rounded by chance
+            found = round_by_chance(found * (1 - get_worker_share(worker)));
+        }
+        const count = Math.min(room, found);
         if(count <= 0) {
             continue;
         }
@@ -548,7 +749,7 @@ function get_site_status(worker, context) {
     if(get_stockpile_count(worker.site.location_id) >= get_stockpile_capacity(worker.site.location_id)) {
         return {status: "idle", reason: "workers reason full"};
     }
-    if(!is_worker_shift()) {
+    if(!is_worker_shift(current_game_time.hour, worker)) {
         return {status: "resting", reason: null};
     }
     return {status: "working", reason: null};
@@ -590,7 +791,7 @@ function tick_workers({minutes, get_site_context, on_event}) {
         worker.status_hazard = hazard || null;
         if(status === "unpaid") {
             worker.unpaid_minutes += minutes;
-            if(worker.unpaid_minutes >= config.worker_unpaid_days * 24 * 60) {
+            if(worker.unpaid_minutes >= get_worker_unpaid_days(worker) * 24 * 60) {
                 dismiss_worker(worker.id);
                 on_event({type: "left", worker});
             }
@@ -612,6 +813,7 @@ function tick_workers({minutes, get_site_context, on_event}) {
             return;
         }
         on_event({type: "worked", worker, minutes});
+        add_worker_xp(worker, minutes, on_event);
         worker.progress += minutes;
         let efficiency = get_worker_efficiency(worker);
         while(efficiency && worker.progress >= efficiency.gathering_time_needed) {
@@ -652,16 +854,17 @@ function get_expected_daily_output(worker) {
     if(!efficiency) {
         return {units: 0, piecework: 0};
     }
-    const {from, to} = config.worker_shift;
+    const {from, to} = get_worker_shift(worker);
     const shift_minutes = ((to - from + 24) % 24 || 24) * 60;
     const attempts = shift_minutes / efficiency.gathering_time_needed;
+    const hero_part = worker.terms === "share" ? 1 - get_worker_share(worker) : 1;
     let units = 0;
     let piecework = 0;
     efficiency.gained_resources.forEach(resource => {
         if(resource.workers === false) {
             return;
         }
-        const count = resource.chance * (resource.count[0] + resource.count[1]) / 2 * attempts;
+        const count = resource.chance * (resource.count[0] + resource.count[1]) / 2 * attempts * hero_part;
         units += count;
         if(worker.terms === "coin") {
             piecework += count * get_piece_share(worker) * get_base_value(resource.name);
@@ -691,6 +894,30 @@ function load_worker_state(data) {
         const hall = worker_halls[saved.hall];
         const worker = {...saved};
         worker.found_today ||= {};
+        worker.level = Math.max(1, Number(worker.level) || 1);
+        if(worker.hire_level === undefined) {
+            //hired before H2: their potential and trait come from their seed, as they would have been drawn
+            const growth = config.worker_grade_potentials[worker.grade] ? get_growth_from_seed(worker.seed, worker.grade, worker.level)
+                                                                         : {potential: worker.level, trait: null};
+            worker.hire_level = worker.level;
+            worker.potential = growth.potential;
+            worker.trait = growth.trait;
+        }
+        worker.potential = Math.max(worker.level, Math.min(config.worker_max_level, Number(worker.potential) || worker.level));
+        worker.xp = Math.max(0, Number(worker.xp) || 0);
+        worker.trait = worker_traits[worker.trait] ? worker.trait : null;
+        worker.terms = worker.terms === "share" ? "share" : "coin";
+        if(worker.tool) {
+            let tool = null;
+            try {
+                tool = getItemFromKey(worker.tool);
+            } catch(error) {
+                tool = null;
+            }
+            if(!tool) {
+                worker.tool = null; //an item that no longer exists
+            }
+        }
         worker.place = locations[worker.place] ? worker.place : hall.location;
         if(worker.site && !is_gathering_activity(locations[worker.site.location_id]?.activities?.[worker.site.activity_id])) {
             //an activity that no longer exists: they go back to their hall
@@ -741,6 +968,9 @@ function load_worker_state(data) {
 
 export {
     worker_state, get_worker_week, hash_text, seeded_random, get_grade_index, is_hall_open, get_hall_max_grade_index, draw_candidate,
+    draw_growth, get_growth_from_seed, get_stewardship_level, get_stewardship_coefficient, are_traits_revealed, are_potentials_revealed,
+    set_crew_knowledge_provider, set_extra_slots_provider, get_tool_bonus, get_skill_tool_type, get_worker_trait, get_worker_xp_to_next_level,
+    get_worker_xp_multiplier, add_worker_xp, get_worker_shift, get_worker_share, get_worker_unpaid_days,
     get_hall_candidates, get_location_halls, get_worker_slots, create_worker, get_worker, get_worker_skill_level, get_region_worker_closure,
     get_active_hazard, is_gathering_activity, count_workers_at, get_stockpile_capacity, get_stockpile_count, get_send_obstacle,
     set_worker_walking, dismiss_worker, get_worker_efficiency, is_worker_shift, get_piece_share, get_base_value, tick_workers,

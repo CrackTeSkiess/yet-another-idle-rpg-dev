@@ -54,7 +54,7 @@ import { tide_states } from "./tides.js";
 import { stir_states } from "./stir.js";
 import { origins } from "./data/origins.js";
 import { region_overwrites } from "./data/regions/index.js";
-import { worker_halls, worker_names, worker_skills } from "./data/workers.js";
+import { worker_halls, worker_names, worker_skills, worker_traits, worker_trait_effects } from "./data/workers.js";
 import { regions as worker_check_regions } from "./data/regions.js";
 
 const trc = 1000000; //time rounding precision
@@ -3379,6 +3379,60 @@ function Verify_Game_Objects() {
         }
         (config.worker_hazard_types || []).filter(type => !location_types[type]).forEach(type => {
             worker_issue(`config.worker_hazard_types lists a non-existent location type "${type}"`);
+        });
+
+        //growth (H2): potentials, levels, traits, share terms, Stewardship
+        (grades || []).forEach(grade => {
+            const potentials = config.worker_grade_potentials?.[grade];
+            const levels = config.worker_grade_levels?.[grade];
+            if(!Array.isArray(potentials) || !(potentials[1] >= potentials[0]) || !(potentials[1] <= config.worker_max_level)) {
+                worker_issue(`config.worker_grade_potentials has no valid [lowest, highest] potential for grade ${grade}, at most config.worker_max_level`);
+            } else if(Array.isArray(levels) && potentials[1] < levels[1]) {
+                worker_issue(`config.worker_grade_potentials of grade ${grade} should reach at least the highest level at hire (${levels[1]})`);
+            }
+        });
+        if(!(config.worker_level_minutes > 0) || !(config.worker_level_growth >= 1)) {
+            worker_issue(`config.worker_level_minutes should be above 0 and config.worker_level_growth at least 1`);
+        }
+        [["worker_trait_chance", 0, 1], ["worker_kind_share", 0, 1], ["worker_min_share", 0, 1]].forEach(([key, from, to]) => {
+            if(!(config[key] >= from && config[key] <= to)) {
+                worker_issue(`config.${key} should be between ${from} and ${to}`);
+            }
+        });
+        if(!skills["Stewardship"]) {
+            worker_issue(`the skill "Stewardship" is missing`);
+        } else {
+            if(!Array.isArray(config.stewardship_slot_levels) || config.stewardship_slot_levels.some(level => !(level >= 1 && level <= skills["Stewardship"].max_level))) {
+                worker_issue(`config.stewardship_slot_levels should be levels of Stewardship`);
+            }
+            ["stewardship_trait_level", "stewardship_potential_level"].forEach(key => {
+                if(!(config[key] >= 0 && config[key] <= skills["Stewardship"].max_level)) {
+                    worker_issue(`config.${key} should be a level of Stewardship`);
+                }
+            });
+        }
+        Object.keys(worker_traits).forEach(trait_id => {
+            worker_results[0]++;
+            results[0]++;
+            const trait = worker_traits[trait_id];
+            Object.keys(trait).filter(key => !worker_trait_effects.includes(key)).forEach(key => {
+                worker_issue(`Worker trait "${trait_id}" has an unknown effect "${key}"`);
+            });
+            [`workers trait ${trait_id}`, `workers trait ${trait_id} desc`].filter(key => !translations[language]?.[key]).forEach(key => {
+                worker_issue(`Worker trait "${trait_id}" has no text "${key}"`);
+            });
+            if(trait.shift && !(trait.shift.from >= 0 && trait.shift.from < 24 && trait.shift.to >= 0 && trait.shift.to <= 24 && trait.shift.from !== trait.shift.to)) {
+                worker_issue(`Worker trait "${trait_id}" has an invalid shift`);
+            }
+            ["time_multiplier", "rare_chance_multiplier", "xp_multiplier"].filter(key => trait[key] !== undefined && !(trait[key] > 0)).forEach(key => {
+                worker_issue(`Worker trait "${trait_id}" has an invalid ${key}`);
+            });
+            if(trait.share_reduction !== undefined && !(trait.share_reduction >= 0 && trait.share_reduction < 1)) {
+                worker_issue(`Worker trait "${trait_id}" has an invalid share_reduction`);
+            }
+            if(trait.unpaid_days !== undefined && !(trait.unpaid_days >= 1)) {
+                worker_issue(`Worker trait "${trait_id}" has an invalid unpaid_days`);
+            }
         });
 
         //the halls

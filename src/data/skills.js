@@ -3628,6 +3628,26 @@ One more spell slot at level ${config.spell_slots_spellcasting_level}`;
             },
         }
     });
+
+    //hired workers (docs/workers.md, H2): 1 xp per hour any worker works (main.js, tick_hired_workers())
+    skills["Stewardship"] = new Skill({
+        names: {0: "Stewardship"},
+        description: "Knowing who to hire, and how to keep them. Gains experience for each hour your workers work",
+        flavour_text: "Many hands make light work, if someone tells them where to put it",
+        base_xp_cost: 10,
+        xp_scaling: 1.15,
+        category: "Character",
+        max_level: 40,
+        max_level_coefficient: 0.8, //the share workers are paid or keep ×0.8 at max level (workers.js, get_worker_share())
+        get_effect_description: ()=> {
+            const value = character.getTotalSkillCoefficient({skill_id: "Stewardship", scaling_type: "multiplicative"});
+            const level = skills["Stewardship"].getCurrentLvl();
+            const slots = config.stewardship_slot_levels.filter(slot_level => level >= slot_level).length;
+            return `Multiplies the share your workers are paid or keep by ${Math.round(value*1000)/1000}; ${slots} more worker slot${slots === 1 ? "" : "s"} `
+                 + `(one at each of levels ${config.stewardship_slot_levels.join(", ")}). Shows the workers' traits from level ${config.stewardship_trait_level}, `
+                 + `their potential from ${config.stewardship_potential_level}`;
+        },
+    });
 })();
 
 Object.keys(skills).forEach(id => {

@@ -814,6 +814,11 @@ src/
   close it to workers; a resource whose conditions read the hero must take `workers: false` (the verifier checks the condition keys); a `Region`
   takes `closed_to_workers` (a text key). The "workers" message type has its own filter. `worker_balance_report()` (dev console) runs the model;
   re-run it after changing gathering activities, item values or the worker config.
+  H2 ("Done (H2)"): workers grow to a `potential` (drawn after the H1 draws, `draw_growth()`; H1 saves take their seed's, `get_growth_from_seed()`),
+  a level costing `config.worker_level_minutes` × `config.worker_level_growth`^(levels above `hire_level`); `worker_traits` (data/workers.js) change
+  the efficiency, shift, share, xp or unpaid days; terms are `"coin"` or `"share"` (`get_worker_share()`, × Stewardship's coefficient); a tool the
+  hero hands them (`give_tool_to_worker()`, `worker.tool` is an inventory key) adds its bonus levels and comes back on leaving. The habit skill
+  "Stewardship" gains 1 xp per worker-hour (uncapped) and gives slots (`config.stewardship_slot_levels`) and the reveal of traits and potentials.
 - **Inline HTML handlers**: `index.html` and the generated HTML call functions through `window.*`
   assignments at the bottom of `main.js`. A function used from markup must be exported there.
 - **Save / load** (`create_save` / `load` in `main.js`): JSON in localStorage. The keys are

@@ -22,6 +22,7 @@ import { game_options,
     get_garden_condition_checker,
     get_exploration_rate, get_next_discovery_at, get_conditions_checker,
     get_best_travel, get_waystep_cost, get_waystone_shard_count,
+    can_reach_worker,
     translate} from "./main.js";
 import { contract_boards, contract_templates } from "./data/contracts.js";
 import { contract_state, get_board_offers, get_board_contracts, get_guild_contracts, get_contract_slots, get_contract_progress,
@@ -85,7 +86,9 @@ import { property_upgrades } from "./data/property_upgrades.js";
 import { is_garden_available, get_garden_plots, get_plot_progress, get_plot_time_left, get_plant_obstacle } from "./garden.js";
 import { crops } from "./data/garden.js";
 import { worker_state, get_worker_slots, get_send_obstacle, get_expected_daily_output, get_stockpile_count, get_stockpile_capacity,
-         get_location_halls, get_hall_candidates, is_gathering_activity, count_workers_at } from "./workers.js";
+         get_location_halls, get_hall_candidates, is_gathering_activity, count_workers_at, get_worker_share, are_traits_revealed,
+         are_potentials_revealed, get_tool_bonus, get_skill_tool_type, get_worker_xp_to_next_level, get_worker_xp_multiplier,
+         get_worker_shift } from "./workers.js";
 import { worker_halls } from "./data/workers.js";
 import { get_market_demand, get_market_rush, is_item_in_market_rush, get_next_market_rushes } from "./data/market_demand.js";
 import { magic_state, is_awakened, knows_spell, get_spell_slots, get_spell_power, get_spell_mana_cost, get_school_place_bonus, get_spell_effect_duration, get_mana_regen_multiplier,
@@ -3056,6 +3059,30 @@ function get_worker_grade_badge(grade) {
 }
 
 /**
+ * @param {Object} entry a worker or a candidate
+ * @returns {String} their trait and what it does, once the hero can tell traits (empty otherwise, or without one)
+ */
+function get_worker_trait_text(entry, {with_description = false} = {}) {
+    if(!are_traits_revealed()) {
+        return "";
+    }
+    if(!entry.trait) {
+        return with_description ? "No particular trait" : "";
+    }
+    const name = translate(`workers trait ${entry.trait}`);
+    return with_description ? `${capitalize_first_letter(name)}: ${translate(`workers trait ${entry.trait} desc`)}` : name;
+}
+
+/**
+ * @param {Object} worker 
+ * @returns {String} their terms: what they're paid by the piece, or the share they keep
+ */
+function get_worker_terms_text(worker) {
+    const share = Math.round(100 * get_worker_share(worker));
+    return worker.terms === "share" ? `keeps ${share}% of what they find` : `paid ${share}% by the piece`;
+}
+
+/**
  * @param {Object} worker 
  * @returns {String} what the worker does now
  */
@@ -3082,7 +3109,7 @@ function get_site_workers_html(location_id, activity_id) {
     if(!posted.length) {
         return "";
     }
-    return "<br><br>Your workers here:" + posted.map(worker => `<br>${worker.name} (${worker.skill_id} ${worker.level}): ${get_worker_status_text(worker)}`).join("");
+    return "<br><br>Your workers here:" + posted.map(worker => `<br>${worker.name} (${get_worker_skill_name(worker.skill_id)} ${worker.level}): ${get_worker_status_text(worker)}`).join("");
 }
 
 /**
@@ -3129,8 +3156,8 @@ function create_hall_choices(location) {
         create_worker_button("take back all", () => window.withdraw_from_purse(halls[0], "all"), worker_state.purse < 1 ? "the purse is empty" : null));
     const purse_tooltip = document.createElement("div");
     purse_tooltip.classList.add("job_tooltip");
-    set_HTML(purse_tooltip, `Your workers take their due from this purse for each thing they find (${Math.round(100 * config.worker_piece_share)}% of its base value), `
-                           + `and the tolls and fares on their way. You can fill it and empty it at any hall.`);
+    set_HTML(purse_tooltip, `Your workers paid by the piece take their due from this purse for each thing they find (${Math.round(100 * config.worker_piece_share)}% of its base value, `
+                           + `less with Stewardship), and the tolls and fares on their way. You can fill it and empty it at any hall.`);
     purse.appendChild(purse_tooltip);
     choices.push(purse);
 
@@ -3148,27 +3175,33 @@ function create_hall_choices(location) {
             entry.classList.add("hall_entry", "location_choice", "hall_candidate");
             entry.dataset.seed = candidate.seed;
             const text = document.createElement("span");
-            set_HTML(text, `${get_worker_grade_badge(candidate.grade)} ${candidate.name}, ${get_worker_skill_name(candidate.skill_id)} ${candidate.level}`
+            const trait = get_worker_trait_text(candidate);
+            const potential = are_potentials_revealed() ? `, potential ${candidate.potential}` : "";
+            set_HTML(text, `${get_worker_grade_badge(candidate.grade)} ${candidate.name}, ${get_worker_skill_name(candidate.skill_id)} ${candidate.level}${potential}${trait ? ` (${trait})` : ""}`
                          + (candidate.hired ? " (hired)" : ` — fee ${format_money(candidate.fee)} `));
             entry.appendChild(text);
             if(candidate.hired) {
                 entry.classList.add("hall_candidate_hired");
             } else {
-                let obstacle = null;
-                if(worker_state.hired.length >= get_worker_slots()) {
-                    obstacle = translate("workers obstacle slots");
-                } else if(character.money < candidate.fee) {
-                    obstacle = translate("workers obstacle fee");
-                }
-                entry.appendChild(create_worker_button("hire", () => window.hire_worker(hall_id, candidate.seed), obstacle));
+                const no_slot = worker_state.hired.length >= get_worker_slots() ? translate("workers obstacle slots") : null;
+                entry.appendChild(create_worker_button("hire", () => window.hire_worker(hall_id, candidate.seed, "coin"),
+                                                       no_slot || (character.money < candidate.fee ? translate("workers obstacle fee") : null)));
+                entry.appendChild(create_worker_button("for a share", () => window.hire_worker(hall_id, candidate.seed, "share"), no_slot));
             }
             const can_work = sites.filter(({location: site, activity}) =>
                 activities[activity.activity_name].base_skills_names?.[0] === candidate.skill_id
                 && candidate.level >= (activity.gained_resources.skill_required?.[0] ?? 0) && activity.workers !== false);
             const tooltip = document.createElement("div");
             tooltip.classList.add("job_tooltip");
-            set_HTML(tooltip, `Grade ${candidate.grade}, ${candidate.skill_id} level ${candidate.level}. They work from ${config.worker_shift.from}:00 to ${config.worker_shift.to}:00, `
-                            + `a little slower than you would at the same level, and are paid for each thing they find, from the purse.<br><br>`
+            const shift = are_traits_revealed() ? get_worker_shift(candidate) : config.worker_shift;
+            const share = Math.round(100 * get_worker_share({...candidate, terms: "share"}));
+            const trait_line = get_worker_trait_text(candidate, {with_description: true});
+            set_HTML(tooltip, `Grade ${candidate.grade}, ${get_worker_skill_name(candidate.skill_id)} level ${candidate.level}`
+                            + (are_potentials_revealed() ? `, who could grow to level ${candidate.potential}` : `; they'll get better with work, up to a point`)
+                            + `. They work from ${shift.from}:00 to ${shift.to}:00, a little slower than you would at the same level.`
+                            + (trait_line ? `<br>${trait_line}.` : "")
+                            + `<br><br>Hired for the fee, they're paid for each thing they find, from the purse. Hired for a share, they cost no coin but keep `
+                            + `${share}% of what they find.<br><br>`
                             + (can_work.length ? `They could work, of what you've found:<br>${can_work.slice(0, 8).map(({location: site, activity}) => `${site.name}: ${activity.starting_text}`).join("<br>")}${can_work.length > 8 ? `<br>and ${can_work.length - 8} more` : ""}`
                                                : "Nothing you've found yet suits their skill."));
             entry.appendChild(tooltip);
@@ -3251,6 +3284,103 @@ function update_displayed_stockpile(location) {
 
 //workers whose "send to" list is open in the journal's tab, kept open when it's redrawn
 const open_worker_send_menus = new Set();
+//and those whose list of tools to hand them is open
+const open_worker_tool_menus = new Set();
+
+/**
+ * @param {Object} worker 
+ * @returns {String} how they grow: the time to their next level, or that they've learned all they can, and their trait
+ */
+function get_worker_growth_text(worker) {
+    let text;
+    if(worker.level >= worker.potential) {
+        text = are_potentials_revealed() ? "At their potential" : "They seem to have learned all they can";
+    } else {
+        const minutes = Math.max(1, Math.ceil((get_worker_xp_to_next_level(worker) - worker.xp) / get_worker_xp_multiplier(worker)));
+        text = `Next level after about ${format_working_time(minutes)} of work`;
+    }
+    const trait = get_worker_trait_text(worker, {with_description: true});
+    return trait ? `${text}. ${trait}` : text;
+}
+
+/**
+ * @param {Object} worker 
+ * @returns {Array} [item_key] the tools in the inventory the worker could use
+ */
+function get_tools_for_worker(worker) {
+    const tool_type = get_skill_tool_type(worker.skill_id);
+    if(!tool_type) {
+        return [];
+    }
+    const items = character.getItems();
+    return Object.keys(items).filter(item_key => items[item_key].item.tags?.tool && items[item_key].item.equip_slot === tool_type);
+}
+
+/**
+ * @param {Object} worker 
+ * @returns {HTMLElement} the tool they hold, with [hand a tool] and [take back] when the hero is with them or at their hall
+ */
+function create_worker_tool_line(worker) {
+    const line = document.createElement("div");
+    line.classList.add("worker_entry_tool");
+    if(!get_skill_tool_type(worker.skill_id)) {
+        return line;
+    }
+    let name = null;
+    if(worker.tool) {
+        try {
+            name = getItemFromKey(worker.tool).getName();
+        } catch(error) {
+            name = worker.tool;
+        }
+    }
+    const text = document.createElement("span");
+    text.textContent = `Tool: ${name || "an old one of their own"} `;
+    line.appendChild(text);
+    const reachable = can_reach_worker(worker);
+    const away = reachable ? null : "only where they are, or at their hall";
+    const tools = get_tools_for_worker(worker);
+    line.appendChild(create_worker_button("hand a tool", () => {
+        if(open_worker_tool_menus.has(worker.id)) {
+            open_worker_tool_menus.delete(worker.id);
+        } else {
+            open_worker_tool_menus.add(worker.id);
+        }
+        update_displayed_workers({force: true});
+    }, away || (tools.length ? null : "you carry no tool they could use")));
+    if(worker.tool) {
+        line.appendChild(create_worker_button("take back", () => window.take_tool_from_worker(worker.id), away));
+    }
+    return line;
+}
+
+/**
+ * @param {Object} worker 
+ * @returns {HTMLElement} the tools of the inventory that can be handed to the worker
+ */
+function create_worker_tool_menu(worker) {
+    const menu = document.createElement("div");
+    menu.classList.add("worker_send_menu");
+    const tools = can_reach_worker(worker) ? get_tools_for_worker(worker) : [];
+    if(!tools.length) {
+        menu.textContent = `You have no tool to hand ${worker.name} here.`;
+        return menu;
+    }
+    tools.forEach(item_key => {
+        const item = character.getItems()[item_key].item;
+        const option = document.createElement("div");
+        option.classList.add("worker_send_option");
+        const bonus = item.getBonusSkillLevels?.()?.[worker.skill_id] || 0;
+        option.textContent = `${item.getName()}${bonus ? ` (+${bonus} ${get_worker_skill_name(worker.skill_id)})` : ""}`;
+        option.addEventListener("click", (event) => {
+            event.stopPropagation();
+            open_worker_tool_menus.delete(worker.id);
+            window.give_tool_to_worker(worker.id, item_key);
+        });
+        menu.appendChild(option);
+    });
+    return menu;
+}
 
 /**
  * @param {Object} worker 
@@ -3314,9 +3444,15 @@ function update_displayed_workers({force = false} = {}) {
         const site = worker.site ? locations[worker.site.location_id] : null;
         const activity = site?.activities?.[worker.site.activity_id];
         const found = Object.keys(worker.found_today || {}).map(item_id => `${item_id} x${worker.found_today[item_id]}`).join(", ");
-        insert_HTML(entry, `<div class="worker_entry_name">${get_worker_grade_badge(worker.grade)} ${worker.name} — ${get_worker_skill_name(worker.skill_id)} ${worker.level}, paid by the piece</div>`
+        const tool_bonus = get_tool_bonus(worker);
+        const potential = are_potentials_revealed() ? `, potential ${worker.potential}` : "";
+        insert_HTML(entry, `<div class="worker_entry_name">${get_worker_grade_badge(worker.grade)} ${worker.name} — ${get_worker_skill_name(worker.skill_id)} ${worker.level}`
+                         + `${tool_bonus ? ` (+${tool_bonus} from their tool)` : ""}${potential}, ${get_worker_terms_text(worker)}</div>`
+                         + `<div class="worker_entry_growth">${get_worker_growth_text(worker)}</div>`
                          + `<div class="worker_entry_site">${site ? `${site.name}: ${activity?.starting_text || worker.site.activity_id}` : `no orders (${worker_halls[worker.hall] ? locations[worker_halls[worker.hall].location]?.name : ""})`} — ${get_worker_status_text(worker)}</div>`
-                         + (site ? `<div class="worker_entry_found">Today: ${found || "nothing yet"}, about ${Math.round(outputs[index].units)} a day for ${format_money(Math.round(outputs[index].piecework)) || "nothing"}</div>` : ""));
+                         + (site ? `<div class="worker_entry_found">Today: ${found || "nothing yet"}, about ${Math.round(outputs[index].units)} a day for `
+                                 + `${worker.terms === "share" ? "you" : format_money(Math.round(outputs[index].piecework)) || "nothing"}</div>` : ""));
+        entry.appendChild(create_worker_tool_line(worker));
         const buttons = document.createElement("div");
         buttons.classList.add("worker_entry_buttons");
         buttons.append(
@@ -3334,6 +3470,9 @@ function update_displayed_workers({force = false} = {}) {
         entry.appendChild(buttons);
         if(open_worker_send_menus.has(worker.id)) {
             entry.appendChild(create_worker_send_menu(worker));
+        }
+        if(open_worker_tool_menus.has(worker.id)) {
+            entry.appendChild(create_worker_tool_menu(worker));
         }
         list.appendChild(entry);
     });

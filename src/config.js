@@ -256,6 +256,18 @@ const config = {
     worker_base_slots: 2, //workers employed at once
     workers_per_activity: 3, //workers posted to one activity at most
     stockpile_capacity_per_worker: 60, //units a site's stockpile holds per worker posted there
+    //growth (H2): the level a worker can grow to, drawn in their grade's band (at least their level at hire), and the minutes of work a
+    //level takes: worker_level_minutes × worker_level_growth^(levels above the hire level); tuned with worker_balance_report()
+    worker_grade_potentials: {F: [12, 18], E: [18, 26], D: [24, 32], C: [30, 38], B: [38, 46], A: [46, 54], S: [52, 60]},
+    worker_max_level: 60,
+    worker_level_minutes: 1100,
+    worker_level_growth: 1.08,
+    worker_trait_chance: 0.6, //chance that a candidate has a trait (data/workers.js, worker_traits)
+    worker_kind_share: 0.6, //share terms: the share of each find the worker keeps (they cost no coin)
+    worker_min_share: 0.1, //the lowest share traits and Stewardship can bring a worker to
+    stewardship_slot_levels: [10, 20, 30, 40], //Stewardship levels that each add a worker slot
+    stewardship_trait_level: 10, //Stewardship level from which the halls and the tab show traits
+    stewardship_potential_level: 20, //and potentials
     //location types that stop a worker who isn't a native of the place's region (H4); scorching, frozen, ashfall and gale only while
     //they weigh on the place (the heat, the cold, the ash, a gale)
     worker_hazard_types: ["scorching", "frozen", "ashfall", "gale", "aquatic", "submerged", "miasma", "bewildering", "eldritch"],
