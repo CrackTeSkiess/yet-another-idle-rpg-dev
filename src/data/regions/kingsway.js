@@ -586,6 +586,8 @@ function world_events({world_events, WorldEvent}) {
                 id: "burned",
                 name: "world event raiders on the road outcome burned",
                 text: "world event raiders on the road outcome burned text",
+                //hired workers (docs/workers.md, H4): the raiders carry off a third of what the hero's workers piled up along the road
+                rewards: {stockpile_raid: {region: "Kingsway", share: 1 / 3}},
             },
         ],
     });
@@ -658,8 +660,27 @@ function contracts({add_board, add_template, ContractBoard}) {
     guild({id: "guild bounty highwayman", rank: 2, kind: "kill", target: {enemies: ["Masked highwayman"]}, count: [3, 5], per_unit: {money: 200, guild_xp: 60}, weight: 0.3});
 }
 
+function add_worker_halls({worker_halls, WorkerHall, worker_names}) {
+    //hired workers (docs/workers.md, H4): the innkeeper of the crossroads knows who wants work along the road: miners for the hills and fishers for the meres; natives of the region, faster there and heedless of its hazards
+    worker_names["Kingsway"] = {
+        names: ["Aldo", "Brisa", "Cade", "Dunstan", "Elva", "Fitch", "Gwen", "Harlan", "Isolde", "Jasper", "Kenna", "Linus"],
+        family_names: ["Waymark", "Hedger", "Milestone", "Carter", "Ferris", "Toller"],
+    };
+    worker_halls["Crossroads hands"] = new WorkerHall({
+        id: "Crossroads hands",
+        npc: "crossroadsInnkeeper",
+        location: "Crossroads inn",
+        region: "Kingsway",
+        grades: {from: "E", to: "D"},
+        skills: ["Mining", "Fishing"],
+        natives: true,
+        reputation_region: "Kingsway",
+    });
+}
+
 export default {
     id: "Kingsway",
     region, reputation_tiers, market_neighbours, market_demand, memories, achievements, items, dialogues, inventory_templates, traders, npcs,
     locations, world_events, exploration, contracts,
+    worker_halls: add_worker_halls,
 };

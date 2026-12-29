@@ -634,7 +634,7 @@ const favourite_locations = {};
 
             return noises;
         },
-        npcs: ["villageElder", "villageGuard", "oldCraftsman", "villageTrader", "caravanMerchant", "rat2"],
+        npcs: ["villageElder", "villageGuard", "oldCraftsman", "villageTrader", "caravanMerchant", "villageReeve", "rat2"],
         market_region: "Village",
         name: "Village", 
         crafting: new LocationCrafting({
@@ -5941,6 +5941,13 @@ function get_location_region(location) {
 
 //regions of the atlas (docs/world.md, W1) of the places that were there before them; a place added later names its region in its
 //constructor; combat zones and challenges are in the region of their parent location (get_location_region_id() in data/regions.js)
+//the Bunkhouse (data/property_upgrades.js, docs/workers.md H3) can go in every home with a bed
+Object.values(locations).forEach(location => {
+    if(location.property && location.housing && !location.housing.rent && !location.property.upgrades.includes("Bunkhouse")) {
+        location.property.upgrades.push("Bunkhouse");
+    }
+});
+
 const existing_region_places = {
     "Village": ["Village", "Shack", "Eastern mill"],
     "Caves": ["Nearby cave", "Mysterious depths"],

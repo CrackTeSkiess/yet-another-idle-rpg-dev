@@ -1081,8 +1081,27 @@ function recipes({recipes, ItemRecipe}) {
     });
 }
 
+function add_worker_halls({worker_halls, WorkerHall, worker_names}) {
+    //hired workers (docs/workers.md, H4): the moonbark carver's apprentices cut the grove's pale wood, which only the court's own may cut without a bargain; natives of the region, faster there and heedless of its hazards
+    worker_names["Gloamwood"] = {
+        names: ["Ashling", "Bramble", "Corvin", "Dusk", "Elowen", "Fennick", "Glimmer", "Hollin", "Ivy", "Juniper", "Kestrel", "Lumen"],
+        family_names: ["Thornwood", "Moonbark", "Mosslight", "Briarly", "Nightshade", "Fernhollow"],
+    };
+    worker_halls["Moonbark cutters"] = new WorkerHall({
+        id: "Moonbark cutters",
+        npc: "moonbarkCarver",
+        location: "Thorn court",
+        region: "Gloamwood",
+        grades: {from: "B", to: "A"},
+        skills: ["Woodcutting"],
+        natives: true,
+        reputation_region: "Gloamwood",
+    });
+}
+
 export default {
     id: "Gloamwood",
     region, reputation_tiers, market_neighbours, market_demand, memories, achievements, items, effects, spells, dialogues, inventory_templates,
     traders, npcs, locations, world_events, exploration, contracts, recipes,
+    worker_halls: add_worker_halls,
 };

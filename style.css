@@ -28,6 +28,7 @@
 	--message_events_display: inline-block;
 	--message_background_display: inline-block;
 	--message_crafting_display: inline-block;
+	--message_workers_display: inline-block;
 
 	--trade_ammount_button_display: none;
 	--item_use_button_display: inline-block;
@@ -1024,6 +1025,72 @@ input[type=checkbox], input[type=radio] {
 .property_upgrade_installed {
 	opacity: 0.7;
 	cursor: default;
+}
+
+/* hired workers (docs/workers.md, workers.js): halls, stockpiles and the journal's tab */
+.location_choice_dropdown:not(.location_choice_dropdown_expanded) .hall_entry,
+.location_choice_dropdown:not(.location_choice_dropdown_expanded) .stockpile_entry {
+	display: none;
+}
+.hall_header {
+	font-size: 16px;
+	font-weight: bold;
+	padding-left: 6px;
+	margin-top: 2px;
+	box-shadow: 0 1px 0 gray;
+}
+.hall_candidate_hired {
+	opacity: 0.6;
+	font-style: italic;
+}
+.hall_notes {
+	font-size: 14px;
+	font-style: italic;
+	padding-left: 6px;
+}
+.hall_candidate_past {
+	color: #3a9a6a;
+}
+.stockpile_item, .stockpile_worker {
+	padding-left: 12px;
+	font-size: 15px;
+}
+.worker_action {
+	margin-left: 6px;
+	color: #9fb4e0;
+	cursor: pointer;
+	white-space: nowrap;
+}
+.worker_action:hover {
+	text-decoration: underline;
+}
+.worker_action_disabled {
+	opacity: 0.5;
+	cursor: not-allowed;
+}
+.worker_entry {
+	padding: 4px 6px;
+	box-shadow: 0 1px 0 gray;
+}
+.worker_entry_name {
+	font-weight: bold;
+}
+.worker_entry_site, .worker_entry_found {
+	padding-left: 8px;
+	font-size: 15px;
+}
+.worker_send_menu {
+	margin: 4px 0 2px 12px;
+	max-height: 160px;
+	overflow-y: auto;
+	font-size: 15px;
+}
+.worker_send_option {
+	cursor: pointer;
+	padding: 1px 4px;
+}
+.worker_send_option:hover {
+	background-color: rgba(159, 180, 224, 0.25);
 }
 
 /* contract boards and commissions (contracts.js) */
@@ -2721,16 +2788,16 @@ i {
 				height: 255px;
 			}
 
-			#data_box_div, #books_box_div, #bestiary_box_div, #quests_box_div, #item_box_div, #achievement_box_div, #guild_box_div, #atlas_box_div {
+			#data_box_div, #books_box_div, #bestiary_box_div, #quests_box_div, #item_box_div, #achievement_box_div, #guild_box_div, #atlas_box_div, #workers_box_div {
 				width: 100%;
 				overflow-y: scroll;
 			}
 
-			#data_box_div, #books_box_div, #bestiary_box_div, #item_box_div, #achievement_box_div, #guild_box_div, #atlas_box_div {
+			#data_box_div, #books_box_div, #bestiary_box_div, #item_box_div, #achievement_box_div, #guild_box_div, #atlas_box_div, #workers_box_div {
 				height: 284px;
 			}
 
-			#data_box_div, #books_box_div, #bestiary_box_div, #item_box_div, #achievement_box_div, #guild_box_div, #atlas_box_div {
+			#data_box_div, #books_box_div, #bestiary_box_div, #item_box_div, #achievement_box_div, #guild_box_div, #atlas_box_div, #workers_box_div {
 				display: none;
 			}
 
@@ -3124,6 +3191,9 @@ i {
 	}
 	.message_crafting {
 		display: var(--message_crafting_display);
+	}
+	.message_workers {
+		display: var(--message_workers_display);
 	}
 
 #money_div {

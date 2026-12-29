@@ -22,6 +22,7 @@ import { game_options,
     get_garden_condition_checker,
     get_exploration_rate, get_next_discovery_at, get_conditions_checker,
     get_best_travel, get_waystep_cost, get_waystone_shard_count,
+    can_reach_worker, get_owned_home_ids,
     translate} from "./main.js";
 import { contract_boards, contract_templates } from "./data/contracts.js";
 import { contract_state, get_board_offers, get_board_contracts, get_guild_contracts, get_contract_slots, get_contract_progress,
@@ -83,7 +84,12 @@ import { get_salvage_obstacle } from "./salvage.js";
 import { get_available_property_upgrades, has_property_upgrade, get_property_upgrade_obstacle, format_upgrade_material } from "./properties.js";
 import { property_upgrades } from "./data/property_upgrades.js";
 import { is_garden_available, get_garden_plots, get_plot_progress, get_plot_time_left, get_plant_obstacle } from "./garden.js";
-import { crops } from "./data/garden.js";
+import { crops, gardens } from "./data/garden.js";
+import { worker_state, get_worker_slots, get_send_obstacle, get_expected_daily_output, get_stockpile_count, get_stockpile_capacity,
+         get_location_halls, get_hall_candidates, is_gathering_activity, count_workers_at, get_worker_share, are_traits_revealed,
+         are_potentials_revealed, get_tool_bonus, get_skill_tool_type, get_worker_xp_to_next_level, get_worker_xp_multiplier,
+         get_worker_shift, get_garden_obstacle } from "./workers.js";
+import { worker_halls } from "./data/workers.js";
 import { get_market_demand, get_market_rush, is_item_in_market_rush, get_next_market_rushes } from "./data/market_demand.js";
 import { magic_state, is_awakened, knows_spell, get_spell_slots, get_spell_power, get_spell_mana_cost, get_school_place_bonus, get_spell_effect_duration, get_mana_regen_multiplier,
     get_meditation_mana_regen, get_focus_power, get_school_multiplier, get_spell_damage, get_active_spell_modifiers, are_spell_requirements_met, get_spell_combat_effect_actions,
@@ -222,6 +228,7 @@ const message_count = {
     message_events: 0,
     message_background: 0,
     message_crafting: 0,
+    message_workers: 0,
 };
 
 const dynamic_loot_message_types = {
@@ -1289,6 +1296,11 @@ function end_activity_animation(remove) {
             message_count.message_crafting +=1;
             group_to_add = "message_crafting";
             break;
+        case "workers":
+            //hired workers (docs/workers.md): arrivals, full stockpiles, an empty purse, departures
+            message_count.message_workers +=1;
+            group_to_add = "message_workers";
+            break;
         case "message_critical":
             message_count.message_events += 1;
             group_to_add = "message_events";
@@ -1320,6 +1332,7 @@ function end_activity_animation(remove) {
     || group_to_add === "message_events" && message_count.message_events > 40
     || group_to_add === "message_background" && message_count.message_background > 28
     || group_to_add === "message_crafting" && message_count.message_crafting > 28
+    || group_to_add === "message_workers" && message_count.message_workers > 28
     ) {
         // find first child with specified group
         // delete it
@@ -2656,6 +2669,21 @@ function update_displayed_normal_location(location) {
         location_choice_divs["contracts"].append(...create_location_choices({location: location, category: "contracts"}));
     }
 
+    ///////////////////////////////////////////
+    //hired workers (docs/workers.md): halls where they're hired, and the stockpile of a site where they work
+
+    if(get_location_halls(location.id, get_context()).length > 0) {
+        location_choice_divs["halls"] = create_location_choice_dropdown({name: "Hire workers", icon: "groups", class_name: "choice_halls"});
+
+        location_choice_divs["halls"].append(...create_hall_choices(location));
+    }
+
+    if(get_stockpile_count(location.id) > 0 || count_workers_at(location.id) > 0) {
+        location_choice_divs["stockpile"] = create_location_choice_dropdown({name: "Your workers here", icon: "inventory_2", class_name: "choice_stockpile"});
+
+        location_choice_divs["stockpile"].append(...create_stockpile_choices(location));
+    }
+
      ////////////////////////////////////
     //add buttons for using interactables
 
@@ -2985,6 +3013,577 @@ function update_displayed_contracts() {
     }
     dropdown.querySelectorAll(".contract_entry").forEach(elem => elem.remove());
     dropdown.append(...create_contract_choices(current_location));
+}
+
+/*
+    hired workers (docs/workers.md, workers.js)
+*/
+
+/**
+ * @param {String} label 
+ * @param {Function} on_click 
+ * @param {String} [obstacle] why it can't be used (greyed out, shown on hover)
+ * @returns {HTMLElement} a [label] button of a worker entry
+ */
+function create_worker_button(label, on_click, obstacle = null) {
+    const button = document.createElement("span");
+    button.classList.add("worker_action");
+    button.textContent = `[${label}]`;
+    if(obstacle) {
+        button.classList.add("worker_action_disabled");
+        button.title = obstacle;
+    } else {
+        button.addEventListener("click", (event) => {
+            event.stopPropagation();
+            on_click();
+        });
+    }
+    return button;
+}
+
+/**
+ * @param {String} skill_id 
+ * @returns {String} the skill's first name, even if the hero doesn't know it yet (the worker does)
+ */
+function get_worker_skill_name(skill_id) {
+    const names = skills[skill_id]?.names;
+    return names ? Object.values(names)[0] : skill_id;
+}
+
+/**
+ * @param {String} grade 
+ * @returns {String} the grade's badge (the colours of the monster classes)
+ */
+function get_worker_grade_badge(grade) {
+    return get_class_badge_html({class_id: grade, title: `grade ${grade}`});
+}
+
+/**
+ * @param {Object} entry a worker or a candidate
+ * @returns {String} their trait and what it does, once the hero can tell traits (empty otherwise, or without one)
+ */
+function get_worker_trait_text(entry, {with_description = false} = {}) {
+    if(!are_traits_revealed()) {
+        return "";
+    }
+    if(!entry.trait) {
+        return with_description ? "No particular trait" : "";
+    }
+    const name = translate(`workers trait ${entry.trait}`);
+    return with_description ? `${capitalize_first_letter(name)}: ${translate(`workers trait ${entry.trait} desc`)}` : name;
+}
+
+/**
+ * @param {Object} worker 
+ * @returns {String} their terms: what they're paid by the piece, or the share they keep
+ */
+function get_worker_terms_text(worker) {
+    const share = Math.round(100 * get_worker_share(worker));
+    return worker.terms === "share" ? `keeps ${share}% of what they find` : `paid ${share}% by the piece`;
+}
+
+/**
+ * @param {Object} worker 
+ * @returns {String} their orders: the activity they're posted to, or the garden they tend (H3)
+ */
+function get_worker_task_text(worker) {
+    if(worker.site?.garden) {
+        return "tending the garden";
+    }
+    return locations[worker.site?.location_id]?.activities?.[worker.site?.activity_id]?.starting_text || worker.site?.activity_id || "";
+}
+
+/**
+ * @param {Object} worker 
+ * @returns {String} what the worker does now
+ */
+function get_worker_status_text(worker) {
+    let text = translate(`workers status ${worker.status || "waiting"}`);
+    if(worker.status === "walking") {
+        text += ` to ${locations[worker.destination || worker.site?.location_id]?.name || "their hall"} (${format_working_time(Math.max(1, Math.ceil(worker.walking_minutes)))} left)`;
+    } else if(worker.status_reason) {
+        text += `: ${translate(worker.status_reason)}`;
+    }
+    return text;
+}
+
+/**
+ * @param {String} location_id 
+ * @param {String} activity_id 
+ * @returns {String} the workers sent to that activity, for its tooltip (empty without any)
+ */
+function get_site_workers_html(location_id, activity_id) {
+    if(!location_id) {
+        return "";
+    }
+    const posted = worker_state.hired.filter(worker => worker.site?.location_id === location_id && worker.site.activity_id === activity_id);
+    if(!posted.length) {
+        return "";
+    }
+    return "<br><br>Your workers here:" + posted.map(worker => `<br>${worker.name} (${get_worker_skill_name(worker.skill_id)} ${worker.level}): ${get_worker_status_text(worker)}`).join("");
+}
+
+/**
+ * @returns {Array} [{location, activity_id, activity}] the gathering activities of the places the hero can go to now
+ */
+function get_open_gathering_sites() {
+    const context = get_context();
+    const sites = [];
+    Object.values(locations).forEach(location => {
+        if(location.tags?.combat_zone || !location.activities || !location.canBeStarted?.(context)) {
+            return;
+        }
+        Object.keys(location.activities).forEach(activity_id => {
+            const activity = location.activities[activity_id];
+            if(is_gathering_activity(activity) && activity.canBeDisplayed(context)) {
+                sites.push({location, activity_id, activity});
+            }
+        });
+    });
+    return sites;
+}
+
+/**
+ * @param {Location} location a hall's place
+ * @returns {Array} the entries of its "Hire workers" menu: the purse, then each hall's candidates of the week
+ */
+function create_hall_choices(location) {
+    const context = get_context();
+    const choices = [];
+    const halls = get_location_halls(location.id, context);
+    if(!halls.length) {
+        return choices;
+    }
+    const sites = get_open_gathering_sites();
+
+    const purse = document.createElement("div");
+    purse.classList.add("hall_entry", "location_choice", "hall_purse");
+    const purse_text = document.createElement("span");
+    set_HTML(purse_text, `Workers' purse: ${format_money(worker_state.purse)}${worker_state.purse ? "" : " (empty)"} `);
+    purse.append(purse_text,
+        create_worker_button("leave 1 silver", () => window.deposit_to_purse(halls[0], 1000), character.money < 1000 ? "you don't have that much" : null),
+        create_worker_button("leave a tenth", () => window.deposit_to_purse(halls[0], Math.floor(character.money / 10)), character.money < 10 ? "you have nothing to leave" : null),
+        create_worker_button("leave all", () => window.deposit_to_purse(halls[0], "all"), character.money < 1 ? "you have nothing to leave" : null),
+        create_worker_button("take back all", () => window.withdraw_from_purse(halls[0], "all"), worker_state.purse < 1 ? "the purse is empty" : null));
+    const purse_tooltip = document.createElement("div");
+    purse_tooltip.classList.add("job_tooltip");
+    set_HTML(purse_tooltip, `Your workers paid by the piece take their due from this purse for each thing they find (${Math.round(100 * config.worker_piece_share)}% of its base value, `
+                           + `less with Stewardship), and the tolls and fares on their way. You can fill it and empty it at any hall.`);
+    purse.appendChild(purse_tooltip);
+    choices.push(purse);
+    choices.push(...create_haul_order_choices());
+
+    halls.forEach(hall_id => {
+        const hall = worker_halls[hall_id];
+        const header = document.createElement("div");
+        header.classList.add("hall_entry", "hall_header");
+        const keeper = capitalize_first_letter(NPCRegistry.get(hall.npc)?.name || hall.npc);
+        set_HTML(header, `${keeper}'s hands this week [your workers: ${worker_state.hired.length}/${get_worker_slots()}]`);
+        choices.push(header);
+        const hall_notes = get_hall_notes(hall);
+        if(hall_notes) {
+            const notes = document.createElement("div");
+            notes.classList.add("hall_entry", "hall_notes");
+            set_HTML(notes, hall_notes);
+            choices.push(notes);
+        }
+
+        const candidates = get_hall_candidates(hall_id, context);
+        candidates.forEach(candidate => {
+            const entry = document.createElement("div");
+            entry.classList.add("hall_entry", "location_choice", "hall_candidate");
+            entry.dataset.seed = candidate.seed;
+            const text = document.createElement("span");
+            const trait = get_worker_trait_text(candidate);
+            const potential = are_potentials_revealed() ? `, potential ${candidate.potential}` : "";
+            set_HTML(text, `${get_worker_grade_badge(candidate.grade)} ${candidate.name}, ${get_worker_skill_name(candidate.skill_id)} ${candidate.level}${potential}${trait ? ` (${trait})` : ""}`
+                         + (candidate.hired ? " (hired)" : candidate.past_hand ? ` — knew you in another life, no fee ` : ` — fee ${format_money(candidate.fee)} `));
+            entry.appendChild(text);
+            if(candidate.past_hand) {
+                entry.classList.add("hall_candidate_past");
+            }
+            if(candidate.hired) {
+                entry.classList.add("hall_candidate_hired");
+            } else {
+                const no_slot = worker_state.hired.length >= get_worker_slots() ? translate("workers obstacle slots") : null;
+                entry.appendChild(create_worker_button("hire", () => window.hire_worker(hall_id, candidate.seed, "coin"),
+                                                       no_slot || (character.money < candidate.fee ? translate("workers obstacle fee") : null)));
+                entry.appendChild(create_worker_button("for a share", () => window.hire_worker(hall_id, candidate.seed, "share"), no_slot));
+            }
+            const can_work = sites.filter(({location: site, activity}) =>
+                activities[activity.activity_name].base_skills_names?.[0] === candidate.skill_id
+                && candidate.level >= (activity.gained_resources.skill_required?.[0] ?? 0) && activity.workers !== false);
+            const tooltip = document.createElement("div");
+            tooltip.classList.add("job_tooltip");
+            const shift = are_traits_revealed() ? get_worker_shift(candidate) : config.worker_shift;
+            const share = Math.round(100 * get_worker_share({...candidate, terms: "share"}));
+            const trait_line = get_worker_trait_text(candidate, {with_description: true});
+            set_HTML(tooltip, `Grade ${candidate.grade}, ${get_worker_skill_name(candidate.skill_id)} level ${candidate.level}`
+                            + (are_potentials_revealed() ? `, who could grow to level ${candidate.potential}` : `; they'll get better with work, up to a point`)
+                            + `. They work from ${shift.from}:00 to ${shift.to}:00, a little slower than you would at the same level.`
+                            + (trait_line ? `<br>${trait_line}.` : "")
+                            + (candidate.past_hand ? `<br>You employed them in another life. They don't remember it, but they trust you: no fee, and they learn `
+                                                     + `${Math.round(100 * (config.worker_past_hand_xp_multiplier - 1))}% faster.` : "")
+                            + `<br><br>Hired for the fee, they're paid for each thing they find, from the purse. Hired for a share, they cost no coin but keep `
+                            + `${share}% of what they find.<br><br>`
+                            + (can_work.length ? `They could work, of what you've found:<br>${can_work.slice(0, 8).map(({location: site, activity}) => `${site.name}: ${activity.starting_text}`).join("<br>")}${can_work.length > 8 ? `<br>and ${can_work.length - 8} more` : ""}`
+                                               : "Nothing you've found yet suits their skill."));
+            entry.appendChild(tooltip);
+            choices.push(entry);
+        });
+        if(!candidates.length) {
+            const none = document.createElement("div");
+            none.classList.add("hall_entry");
+            none.textContent = "Nobody to hire here for now";
+            choices.push(none);
+        }
+    });
+    return choices;
+}
+
+/**
+ * @param {WorkerHall} hall
+ * @returns {String} what sets a regional hall apart (H4): its natives, the grade that waits for the hero's standing, the smaller share; "" if nothing
+ */
+function get_hall_notes(hall) {
+    const notes = [];
+    const region_name = regions[hall.region] ? translate(regions[hall.region].name) : hall.region;
+    if(hall.natives) {
+        notes.push(`Natives of ${region_name}: there, they work ${Math.round(100 * (1 / config.worker_native_time_multiplier - 1))}% faster and pay no heed to its dangers`);
+    }
+    if(hall.reputation_region) {
+        const standing = character.reputation?.[hall.reputation_region] || 0;
+        const rep_name = regions[hall.reputation_region] ? translate(regions[hall.reputation_region].name) : hall.reputation_region;
+        const gated = Object.keys(hall.grade_conditions || {}).filter(grade => hall.grade_conditions[grade]?.reputation?.[hall.reputation_region]);
+        gated.forEach(grade => {
+            const tier = hall.grade_conditions[grade].reputation[hall.reputation_region];
+            notes.push(standing >= tier ? `Grade ${grade} hands come to you for your standing in ${rep_name}`
+                                        : `Grade ${grade} hands wait for your standing in ${rep_name} (${standing}/${tier})`);
+        });
+        notes.push(standing >= config.worker_reputation_share_tier
+            ? `For your standing in ${rep_name}, they ask ${Math.round(100 * config.worker_reputation_share_cut)}% less of what they find`
+            : `With a standing of ${config.worker_reputation_share_tier} in ${rep_name}, they would ask ${Math.round(100 * config.worker_reputation_share_cut)}% less`);
+    }
+    return notes.join(". ") + (notes.length ? "." : "");
+}
+
+/**
+ * @returns {Array} the carters' entries of a hall (H3): each site with a stockpile, workers or a standing order, with [order carters]
+ *                  or [cancel carters]
+ */
+function create_haul_order_choices() {
+    const site_ids = new Set([...Object.keys(worker_state.stockpiles).filter(location_id => get_stockpile_count(location_id) > 0),
+                              ...worker_state.hired.filter(worker => worker.site && !worker.site.garden).map(worker => worker.site.location_id),
+                              ...Object.keys(worker_state.haul_orders)]);
+    if(!site_ids.size) {
+        return [];
+    }
+    const choices = [];
+    const header = document.createElement("div");
+    header.classList.add("hall_entry", "hall_header");
+    header.textContent = `Carters, at ${config.haul_hours.map(hour => `${hour}:00`).join(" and ")}`;
+    const tooltip = document.createElement("div");
+    tooltip.classList.add("job_tooltip");
+    set_HTML(tooltip, `With a standing order, carters take a site's stockpile to your chest, by way of the nearest of your homes with a bed. `
+                    + `They ask ${format_money(Math.ceil(10 * config.haul_fee_per_unit_hour))} for ten things for each hour of the way (an hour at least), and the tolls, from the purse. `
+                    + `Without a home, or with a short purse, nothing leaves.`);
+    header.appendChild(tooltip);
+    choices.push(header);
+    [...site_ids].filter(location_id => locations[location_id]).forEach(location_id => {
+        const entry = document.createElement("div");
+        entry.classList.add("hall_entry", "location_choice", "hall_haul_order");
+        entry.dataset.site = location_id;
+        const text = document.createElement("span");
+        const is_on = !!worker_state.haul_orders[location_id];
+        text.textContent = `${locations[location_id].name}: ${get_stockpile_count(location_id)} in the stockpile${is_on ? ", carters ordered" : ""} `;
+        entry.append(text, is_on ? create_worker_button("cancel carters", () => window.set_haul_order(location_id, false))
+                                 : create_worker_button("order carters", () => window.set_haul_order(location_id, true),
+                                                        get_owned_home_ids().length === 0 ? "you have no home with a bed" : null));
+        choices.push(entry);
+    });
+    return choices;
+}
+
+/**
+ * @param {Location} location a gathering site
+ * @returns {Array} the entries of its "Your workers here" menu: the stockpile, then the workers sent there
+ */
+function create_stockpile_choices(location) {
+    const choices = [];
+    const count = get_stockpile_count(location.id);
+    const capacity = get_stockpile_capacity(location.id);
+    const header = document.createElement("div");
+    header.classList.add("stockpile_entry", "location_choice", "stockpile_header");
+    const header_text = document.createElement("span");
+    set_HTML(header_text, `Stockpile (${count}/${capacity}) `);
+    header.append(header_text, create_worker_button("collect", () => window.collect_stockpile(), count ? null : "nothing to collect yet"));
+    choices.push(header);
+
+    const stockpile = worker_state.stockpiles[location.id] || {};
+    Object.keys(stockpile).forEach(item_key => {
+        const entry = document.createElement("div");
+        entry.classList.add("stockpile_entry", "stockpile_item");
+        let name = item_key;
+        try {
+            name = getItemFromKey(item_key).getName();
+        } catch(error) {
+            name = item_key;
+        }
+        entry.textContent = `${name} x${stockpile[item_key]}`;
+        choices.push(entry);
+    });
+
+    worker_state.hired.filter(worker => worker.site?.location_id === location.id).forEach(worker => {
+        const entry = document.createElement("div");
+        entry.classList.add("stockpile_entry", "stockpile_worker");
+        set_HTML(entry, `${get_worker_grade_badge(worker.grade)} ${worker.name}, ${get_worker_task_text(worker)}: ${get_worker_status_text(worker)}`);
+        choices.push(entry);
+    });
+    return choices;
+}
+
+/**
+ * redraws the "Hire workers" menu of the current location in place, if it's shown
+ * @param {Location} location 
+ */
+function update_displayed_halls(location) {
+    const dropdown = location_choice_divs["halls"];
+    if(!location || location.id !== current_location?.id || !dropdown?.isConnected) {
+        return;
+    }
+    dropdown.querySelectorAll(".hall_entry").forEach(elem => elem.remove());
+    dropdown.append(...create_hall_choices(location));
+}
+
+/**
+ * redraws the "Your workers here" menu of the current location in place, if it's shown
+ * @param {Location} location 
+ */
+function update_displayed_stockpile(location) {
+    const dropdown = location_choice_divs["stockpile"];
+    if(!location || location.id !== current_location?.id || !dropdown?.isConnected) {
+        return false;
+    }
+    dropdown.querySelectorAll(".stockpile_entry").forEach(elem => elem.remove());
+    dropdown.append(...create_stockpile_choices(location));
+    return true;
+}
+
+//workers whose "send to" list is open in the journal's tab, kept open when it's redrawn
+const open_worker_send_menus = new Set();
+//and those whose list of tools to hand them is open
+const open_worker_tool_menus = new Set();
+
+/**
+ * @param {Object} worker 
+ * @returns {String} how they grow: the time to their next level, or that they've learned all they can, and their trait
+ */
+function get_worker_growth_text(worker) {
+    let text;
+    if(worker.level >= worker.potential) {
+        text = are_potentials_revealed() ? "At their potential" : "They seem to have learned all they can";
+    } else {
+        const minutes = Math.max(1, Math.ceil((get_worker_xp_to_next_level(worker) - worker.xp) / get_worker_xp_multiplier(worker)));
+        text = `Next level after about ${format_working_time(minutes)} of work`;
+    }
+    const trait = get_worker_trait_text(worker, {with_description: true});
+    return trait ? `${text}. ${trait}` : text;
+}
+
+/**
+ * @param {Object} worker 
+ * @returns {Array} [item_key] the tools in the inventory the worker could use
+ */
+function get_tools_for_worker(worker) {
+    const tool_type = get_skill_tool_type(worker.skill_id);
+    if(!tool_type) {
+        return [];
+    }
+    const items = character.getItems();
+    return Object.keys(items).filter(item_key => items[item_key].item.tags?.tool && items[item_key].item.equip_slot === tool_type);
+}
+
+/**
+ * @param {Object} worker 
+ * @returns {HTMLElement} the tool they hold, with [hand a tool] and [take back] when the hero is with them or at their hall
+ */
+function create_worker_tool_line(worker) {
+    const line = document.createElement("div");
+    line.classList.add("worker_entry_tool");
+    if(!get_skill_tool_type(worker.skill_id)) {
+        return line;
+    }
+    let name = null;
+    if(worker.tool) {
+        try {
+            name = getItemFromKey(worker.tool).getName();
+        } catch(error) {
+            name = worker.tool;
+        }
+    }
+    const text = document.createElement("span");
+    text.textContent = `Tool: ${name || "an old one of their own"} `;
+    line.appendChild(text);
+    const reachable = can_reach_worker(worker);
+    const away = reachable ? null : "only where they are, or at their hall";
+    const tools = get_tools_for_worker(worker);
+    line.appendChild(create_worker_button("hand a tool", () => {
+        if(open_worker_tool_menus.has(worker.id)) {
+            open_worker_tool_menus.delete(worker.id);
+        } else {
+            open_worker_tool_menus.add(worker.id);
+        }
+        update_displayed_workers({force: true});
+    }, away || (tools.length ? null : "you carry no tool they could use")));
+    if(worker.tool) {
+        line.appendChild(create_worker_button("take back", () => window.take_tool_from_worker(worker.id), away));
+    }
+    return line;
+}
+
+/**
+ * @param {Object} worker 
+ * @returns {HTMLElement} the tools of the inventory that can be handed to the worker
+ */
+function create_worker_tool_menu(worker) {
+    const menu = document.createElement("div");
+    menu.classList.add("worker_send_menu");
+    const tools = can_reach_worker(worker) ? get_tools_for_worker(worker) : [];
+    if(!tools.length) {
+        menu.textContent = `You have no tool to hand ${worker.name} here.`;
+        return menu;
+    }
+    tools.forEach(item_key => {
+        const item = character.getItems()[item_key].item;
+        const option = document.createElement("div");
+        option.classList.add("worker_send_option");
+        const bonus = item.getBonusSkillLevels?.()?.[worker.skill_id] || 0;
+        option.textContent = `${item.getName()}${bonus ? ` (+${bonus} ${get_worker_skill_name(worker.skill_id)})` : ""}`;
+        option.addEventListener("click", (event) => {
+            event.stopPropagation();
+            open_worker_tool_menus.delete(worker.id);
+            window.give_tool_to_worker(worker.id, item_key);
+        });
+        menu.appendChild(option);
+    });
+    return menu;
+}
+
+/**
+ * @param {Object} worker 
+ * @returns {HTMLElement} the list of the activities the worker can be sent to
+ */
+function create_worker_send_menu(worker) {
+    const menu = document.createElement("div");
+    menu.classList.add("worker_send_menu");
+    const context = get_context();
+    const options = get_open_gathering_sites().filter(({location, activity_id}) =>
+        !(worker.site?.location_id === location.id && worker.site.activity_id === activity_id)
+        && !get_send_obstacle(worker, location.id, activity_id, context));
+    //gardens a garden hand could tend (H3)
+    const garden_options = Object.keys(gardens).filter(location_id => locations[location_id]
+        && !(worker.site?.garden && worker.site.location_id === location_id)
+        && !get_garden_obstacle(worker, location_id, is_garden_available(location_id, get_garden_condition_checker())));
+    if(!options.length && !garden_options.length) {
+        menu.textContent = `Nothing you've found suits ${worker.name}'s skill and level.`;
+        return menu;
+    }
+    garden_options.forEach(location_id => {
+        const option = document.createElement("div");
+        option.classList.add("worker_send_option", "worker_send_garden");
+        option.textContent = `${locations[location_id].name}: tend your garden`;
+        option.addEventListener("click", (event) => {
+            event.stopPropagation();
+            open_worker_send_menus.delete(worker.id);
+            window.send_worker_to_garden(worker.id, location_id);
+        });
+        menu.appendChild(option);
+    });
+    options.forEach(({location, activity_id, activity}) => {
+        const option = document.createElement("div");
+        option.classList.add("worker_send_option");
+        const range = activity.gained_resources.skill_required;
+        option.textContent = `${location.name}: ${activity.starting_text}${range ? ` (${range[0]}–${range[1]})` : ""}`;
+        option.addEventListener("click", (event) => {
+            event.stopPropagation();
+            open_worker_send_menus.delete(worker.id);
+            window.send_worker(worker.id, location.id, activity_id);
+        });
+        menu.appendChild(option);
+    });
+    return menu;
+}
+
+/**
+ * fills the journal's "Workers" tab: the purse, the slots and the crew's expected piecework, then each worker with their orders
+ * @param {Object} [param0]
+ * @param {Boolean} [param0.force] draw it even if the tab isn't shown
+ */
+function update_displayed_workers({force = false} = {}) {
+    const box = document.getElementById("workers_box_div");
+    const header = document.getElementById("workers_header");
+    const list = document.getElementById("workers_list");
+    if(!box || !header || !list || (!force && box.style.display !== "block")) {
+        return;
+    }
+    clear_HTML_content(header);
+    clear_HTML_content(list);
+
+    const outputs = worker_state.hired.map(worker => get_expected_daily_output(worker));
+    const piecework = outputs.reduce((sum, output) => sum + output.piecework, 0);
+    insert_HTML(header, `<div class="data_entry"><span class="data_entry_name">Workers' purse</span><span class="data_entry_value">${format_money(worker_state.purse) || "empty"}</span></div>`
+                      + `<div class="data_entry"><span class="data_entry_name">Workers employed</span><span class="data_entry_value">${worker_state.hired.length}/${get_worker_slots()}</span></div>`
+                      + `<div class="data_entry"><span class="data_entry_name">Expected piecework a day</span><span class="data_entry_value">${format_money(Math.round(piecework)) || "nothing"}</span></div>`);
+    const orders = Object.keys(worker_state.haul_orders).filter(location_id => locations[location_id]);
+    if(orders.length || worker_state.hauls.length) {
+        const loads = worker_state.hauls.map(haul => `${locations[haul.from]?.name || haul.from} (${format_working_time(Math.max(1, Math.ceil(haul.minutes_left)))} left)`);
+        insert_HTML(header, `<div class="data_entry"><span class="data_entry_name">Carters ordered</span><span class="data_entry_value">${orders.map(location_id => locations[location_id].name).join(", ") || "none"}</span></div>`
+                          + (loads.length ? `<div class="data_entry"><span class="data_entry_name">Loads on the road</span><span class="data_entry_value">${loads.join(", ")}</span></div>` : ""));
+    }
+    if(!worker_state.hired.length) {
+        insert_HTML(list, `<div class="data_entry"><span class="data_entry_name">You employ nobody. Hire workers at a hall: the village reeve, or the Adventurers' guild once you're a member.</span></div>`);
+        return;
+    }
+
+    worker_state.hired.forEach((worker, index) => {
+        const entry = document.createElement("div");
+        entry.classList.add("worker_entry");
+        entry.dataset.worker = worker.id;
+        const site = worker.site ? locations[worker.site.location_id] : null;
+        const found = Object.keys(worker.found_today || {}).map(item_id => `${item_id} x${worker.found_today[item_id]}`).join(", ");
+        const tool_bonus = get_tool_bonus(worker);
+        const potential = are_potentials_revealed() ? `, potential ${worker.potential}` : "";
+        insert_HTML(entry, `<div class="worker_entry_name">${get_worker_grade_badge(worker.grade)} ${worker.name} — ${get_worker_skill_name(worker.skill_id)} ${worker.level}`
+                         + `${tool_bonus ? ` (+${tool_bonus} from their tool)` : ""}${potential}, ${get_worker_terms_text(worker)}</div>`
+                         + `<div class="worker_entry_growth">${get_worker_growth_text(worker)}</div>`
+                         + `<div class="worker_entry_site">${site ? `${site.name}: ${get_worker_task_text(worker)}` : `no orders (${worker_halls[worker.hall] ? locations[worker_halls[worker.hall].location]?.name : ""})`} — ${get_worker_status_text(worker)}</div>`
+                         + (site && worker.site.garden ? `<div class="worker_entry_found">Harvested today: ${found || "nothing yet"}; ripe crops go to your chest, and the same seeds are planted again from it</div>`
+                            : site ? `<div class="worker_entry_found">Today: ${found || "nothing yet"}, about ${Math.round(outputs[index].units)} a day for `
+                                 + `${worker.terms === "share" ? "you" : format_money(Math.round(outputs[index].piecework)) || "nothing"}</div>` : ""));
+        entry.appendChild(create_worker_tool_line(worker));
+        const buttons = document.createElement("div");
+        buttons.classList.add("worker_entry_buttons");
+        buttons.append(
+            create_worker_button("send to…", () => {
+                if(open_worker_send_menus.has(worker.id)) {
+                    open_worker_send_menus.delete(worker.id);
+                } else {
+                    open_worker_send_menus.add(worker.id);
+                }
+                update_displayed_workers({force: true});
+            }),
+            create_worker_button("recall", () => window.recall_worker(worker.id), worker.site || worker.walking_minutes > 0 ? null : "they're waiting at their hall"),
+            create_worker_button("dismiss", () => window.dismiss_hired_worker(worker.id)),
+        );
+        entry.appendChild(buttons);
+        if(open_worker_send_menus.has(worker.id)) {
+            entry.appendChild(create_worker_send_menu(worker));
+        }
+        if(open_worker_tool_menus.has(worker.id)) {
+            entry.appendChild(create_worker_tool_menu(worker));
+        }
+        list.appendChild(entry);
+    });
 }
 
 /**
@@ -4219,6 +4818,9 @@ function get_property_upgrade_effect_lines(location, upgrade) {
         if(effects.warm_sleep) {
             lines.push("you don't get cold while you sleep here");
         }
+        if(effects.worker_slots) {
+            lines.push(`you can employ ${effects.worker_slots} more worker${effects.worker_slots === 1 ? "" : "s"} while you own this home`);
+        }
     }
     Object.keys(effects.crafting_tiers || {}).forEach(category => {
         if(location.crafting?.tiers[category] > 0) {
@@ -4963,6 +5565,7 @@ function create_gathering_tooltip(location_activity) {
             tooltip_content += ` (${gained_resources[i].conditions_text})`;
         }
     }
+    tooltip_content += get_site_workers_html(current_location?.id, location_activity.activity_id);
 
     set_HTML(gathering_tooltip, tooltip_content);
     return gathering_tooltip;
@@ -5007,6 +5610,7 @@ function update_gathering_tooltip(activity) {
             tooltip_content += ` (${gained_resources[i].conditions_text})`;
         }
     }
+    tooltip_content += get_site_workers_html(current_location?.id, activity.activity_id);
     set_HTML(gathering_tooltip, tooltip_content);
 }
 
@@ -9393,6 +9997,7 @@ export {
     log_message,
     clear_action_div,
     update_displayed_normal_location, update_displayed_combat_location, update_displayed_garden,
+    update_displayed_workers, update_displayed_stockpile, update_displayed_halls,
     log_loot, log_location_xp,
     update_displayed_equipment, update_displayed_health, update_displayed_stamina, update_displayed_stats, update_displayed_effects, update_displayed_effect_durations,
     capitalize_first_letter,

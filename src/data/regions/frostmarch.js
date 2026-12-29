@@ -1270,8 +1270,27 @@ function recipes({recipes, ItemRecipe}) {
     recipes.crafting.equipment["Cape"].materials.push({material_id: "Processed frostfur", count: 8, result_id: "Frostfur coat"});
 }
 
+function add_worker_halls({worker_halls, WorkerHall, worker_names}) {
+    //hired workers (docs/workers.md, H4): the march-warden keeps the roll of Rimehold's miners and ice fishers; natives of the region, faster there and heedless of its hazards
+    worker_names["Frostmarch"] = {
+        names: ["Asgeir", "Bodil", "Dagny", "Eirik", "Frode", "Gudrun", "Halvar", "Ingrid", "Jorunn", "Ketil", "Liv", "Magni"],
+        family_names: ["Rimeson", "Snowfell", "Icewater", "Hearthsen", "Furwick", "Coldbrook"],
+    };
+    worker_halls["Rimehold hands"] = new WorkerHall({
+        id: "Rimehold hands",
+        npc: "marchWarden",
+        location: "Rimehold",
+        region: "Frostmarch",
+        grades: {from: "B", to: "A"},
+        skills: ["Mining", "Fishing"],
+        natives: true,
+        reputation_region: "Frostmarch",
+    });
+}
+
 export default {
     id: "Frostmarch",
     region, reputation_tiers, market_neighbours, market_demand, memories, achievements, items, effects, dialogues, inventory_templates,
     traders, npcs, locations, world_events, exploration, passages, contracts, property_upgrades, recipes,
+    worker_halls: add_worker_halls,
 };

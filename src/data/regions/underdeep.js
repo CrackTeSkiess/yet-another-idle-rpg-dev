@@ -1214,8 +1214,27 @@ function recipes({recipes, ItemRecipe}) {
     });
 }
 
+function add_worker_halls({worker_halls, WorkerHall, worker_names}) {
+    //hired workers (docs/workers.md, H4): the lantern-warden lends out the hold's crystal miners and the gatherers of the fungal forest; natives of the region, faster there and heedless of its hazards
+    worker_names["Underdeep"] = {
+        names: ["Ambra", "Brannoc", "Corra", "Delve", "Eryn", "Fosk", "Garnet", "Halun", "Inka", "Jet", "Krell", "Lume"],
+        family_names: ["Deepvein", "Lanternson", "Stonehollow", "Shaftwick", "Gloomby", "Cavell"],
+    };
+    worker_halls["Glimmerhold hands"] = new WorkerHall({
+        id: "Glimmerhold hands",
+        npc: "lanternWarden",
+        location: "Glimmerhold",
+        region: "Underdeep",
+        grades: {from: "A", to: "S"},
+        skills: ["Herbalism", "Mining"],
+        natives: true,
+        reputation_region: "Underdeep",
+    });
+}
+
 export default {
     id: "Underdeep",
     region, reputation_tiers, market_neighbours, market_demand, memories, achievements, items, effects, spells, dialogues, inventory_templates,
     traders, npcs, locations, world_events, exploration, contracts, recipes,
+    worker_halls: add_worker_halls,
 };

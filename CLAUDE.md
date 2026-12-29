@@ -67,7 +67,8 @@ docs/               design notes (materials.md: materials by monster class and t
                     gameplay improvements; magic.md: the plan of magic, in phases M1 to M8, and what each did (M1 to M7, and M8 in W11);
                     bestiary.md: the plan of the bestiary: sub-tiers, families, traits, spawn tables, knowledge, 45 new creatures, phases B1 to B7;
                     world.md: the plan of a far larger world: regions and the atlas, exploration, ways of travel, the Undercroft,
-                    other cradles, 14 new regions, phases W1 to W14, and what each did)
+                    other cradles, 14 new regions, phases W1 to W14, and what each did;
+                    workers.md: the plan of hired workers who gather while the hero does something else, phases H1 to H4)
 build.js            esbuild bundling + version string rewrite in index.html
 locales/english.js  all translatable text (dialogues, UI, skills, locations, achievements...)
 resources/          fonts, images, HackTimer (keeps timers running in background tabs)
@@ -89,14 +90,15 @@ src/
                     enemy_weaknesses.js (weaknesses of families against weapon types and spell elements),
                     inns.js (rented beds), exploration.js (what was explored, charted discoveries),
                     waystones.js (the attuned waystones), dungeon.js (the descent of the Undercroft, floors' pools),
-                    tides.js (the tide table of the coast), stir.js (the Stir of the Underdeep), work.js (effects that help work, M7)
+                    tides.js (the tide table of the coast), stir.js (the Stir of the Underdeep), work.js (effects that help work, M7),
+                    workers.js (hired workers, H1 of docs/workers.md), worker_balance.js (their balance model)
   data/             content definitions and registries: locations, dialogues, skills, npcs,
                     traders, inventory_templates, interactables, achievements, guilds,
                     storage, character, component_references, soul_upgrades, monster_classes,
                     loop_challenges, memories, omens, world_events, gems, contracts,
                     market_demand, property_upgrades, garden, spells, regions, exploration (discoveries),
                     passages (ships, caravans, wagons on timetables), waystones, dungeon (the Undercroft's strata, relics),
-                    origins (where a fresh life can begin),
+                    origins (where a fresh life can begin), workers (the halls that hire out workers),
                     regions/ (one module per region of the new world: kingsway.js, brinemouth.js, gullhaven.js, saltmarsh.js,
                     stillpeak.js, duneveil.js, scattered_isles.js, frostmarch.js, gloamwood.js, mirefen.js, underdeep.js,
                     cinder_reaches.js, skyreach.js, unwound_lands.js;
@@ -800,6 +802,34 @@ src/
   parent location) and redraws the place next to it if nothing is on top (the Aurora fields, only at night; the frozen lake, only in winter; the Moonlit glade, closed at the new moon).
   `check_stat_gates()` (every tick) does the same for the ways out of the hero's place that need `stats` (the north road's cold tolerance), so
   gear and effects open or close them at once. A zone closed by a world event already sends the hero back (`check_world_events()`).
+- **Hired workers** (`src/workers.js`, halls in `src/data/workers.js`, "Done (H1)" in `docs/workers.md`): a `WorkerHall` (an NPC at a place,
+  `grades`, `skills`, `conditions`, a `guild` whose rank caps the grade) offers `config.worker_hall_candidates` candidates a week, drawn from a hash of
+  the hall, the week and the slot (the same in every loop). `hire_worker(hall_id, seed)` (main.js) takes the fee; `send_worker(id, location_id,
+  activity_id)` checks `get_send_obstacle()` and walks them along `find_plain_route()` (pathfinding.js: open roads and passages, the purse pays tolls);
+  `tick_workers()` (from `update_timer()`, through `tick_hired_workers()`, not in the limbo) works them during `config.worker_shift`, with the shared
+  `get_gathering_efficiency()` (models/location.js; `getActivityEfficiency()` uses it too) and the site's context (`get_worksite_context()`: the site's
+  weather, `get_place_temperature()`), pays each find from `worker_state.purse` (`config.worker_piece_share` × the base value) and puts it in the
+  site's stockpile (`collect_stockpile()` at the site). `worker_state` is saved as `workers` (`load_worker_state()` checks every part) and reset by a
+  regression; `game_stats.workers_hired` and `worker_gathered` are kept. A `LocationActivity` takes `workers: false` + `workers_text` (a text key) to
+  close it to workers; a resource whose conditions read the hero must take `workers: false` (the verifier checks the condition keys); a `Region`
+  takes `closed_to_workers` (a text key). The "workers" message type has its own filter. `worker_balance_report()` (dev console) runs the model;
+  re-run it after changing gathering activities, item values or the worker config.
+  H2 ("Done (H2)"): workers grow to a `potential` (drawn after the H1 draws, `draw_growth()`; H1 saves take their seed's, `get_growth_from_seed()`),
+  a level costing `config.worker_level_minutes` × `config.worker_level_growth`^(levels above `hire_level`); `worker_traits` (data/workers.js) change
+  the efficiency, shift, share, xp or unpaid days; terms are `"coin"` or `"share"` (`get_worker_share()`, × Stewardship's coefficient); a tool the
+  hero hands them (`give_tool_to_worker()`, `worker.tool` is an inventory key) adds its bonus levels and comes back on leaving. The habit skill
+  "Stewardship" gains 1 xp per worker-hour (uncapped) and gives slots (`config.stewardship_slot_levels`) and the reveal of traits and potentials.
+  H3 ("Done (H3)"): carters (`set_haul_order()` at a hall; at `config.haul_hours` `dispatch_carters()` sends each ordered stockpile to the nearest
+  owned property with a bed, `get_owned_home_ids()`, as a load in `worker_state.hauls` that `tick_hauls()` delivers to the chest), the "Bunkhouse"
+  upgrade (effect `worker_slots`, on every property with a bed, read through `set_extra_slots_provider()`), and the garden hand (`send_worker_to_garden()`,
+  a site with `garden: true`, tended by `tend_garden_as_worker()`: harvest into the chest, replant from it).
+  H4 ("Done (H4)"): thirteen regional halls, one per region module's `worker_halls` hook (with `worker_names[region]`); a hall's `natives`
+  work × `config.worker_native_time_multiplier` in its region and ignore its hazards (`is_native_at()`); its `reputation_region` gates its
+  highest grade at `config.worker_reputation_grade_tier` (a grade condition the constructor adds) and cuts the share at the 600 tier
+  (`get_hall_share_cut()`). `worker_state.employed_minutes` gives the memory "Familiar faces" (traits and potentials shown); the kept
+  `regression_state.past_hands` (seeds, `remember_past_hand()`) waives a returning candidate's fee and speeds their learning. The reward
+  `stockpile_raid: {region, share}` (the Kingsway's raiders) robs a region's stockpiles. Achievements "Employer", "Crew boss", "Many hands" and
+  "Steward" (`grant_worker_achievements()`); the model's goal 6 checks that each hall of natives has work of its grades in its region.
 - **Inline HTML handlers**: `index.html` and the generated HTML call functions through `window.*`
   assignments at the bottom of `main.js`. A function used from markup must be exported there.
 - **Save / load** (`create_save` / `load` in `main.js`): JSON in localStorage. The keys are

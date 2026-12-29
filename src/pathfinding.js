@@ -310,4 +310,56 @@ class Pathfinder {
     }
 }
 
-export {Pathfinder, speed_modifiers_from_skills, is_connection_open, get_connection_toll, is_passage_open};
+/**
+ * @description the way a hired worker walks (docs/workers.md): the fastest by the open roads between safe places and the passages that run,
+ *              without the hero's travel skills (a passage weighs its duration: the worker takes the next one that leaves)
+ * @param {String} from location id
+ * @param {String} to location id
+ * @param {Object} options
+ * @param {Object} options.locations the locations registry
+ * @param {Object} [options.context] get_context()
+ * @returns {Object|null} {time, cost} (minutes, tolls and fares), null when there's no way
+ */
+function find_plain_route(from, to, {locations, context = get_context()}) {
+    if(from === to) {
+        return {time: 0, cost: 0};
+    }
+    const is_open_place = location => location && !location.tags?.combat_zone && location.canBeStarted(context);
+    const distance = {[from]: 0};
+    const cost = {[from]: 0};
+    const done = new Set();
+    const queue = new PriorityQueue();
+    queue.add_to_queue([0, from]);
+    while(!queue.is_queue_empty()) {
+        const [, current_id] = queue.shift_from_queue();
+        if(done.has(current_id)) {
+            continue;
+        }
+        if(current_id === to) {
+            return {time: Math.round(distance[to]), cost: cost[to] || 0};
+        }
+        done.add(current_id);
+        const current = locations[current_id];
+        const edges = [];
+        (current?.connected_locations || []).forEach(connection => {
+            if(is_open_place(connection.location) && is_connection_open(connection, context)) {
+                edges.push([connection.location.id, connection.travel_time ?? default_travel_time, get_connection_toll(connection, context)]);
+            }
+        });
+        Object.values(passages).forEach(passage => {
+            if(passage.from === current_id && is_open_place(locations[passage.to]) && is_passage_open(passage, context)) {
+                edges.push([passage.to, passage.duration, passage.fare || 0]);
+            }
+        });
+        edges.forEach(([target, weight, toll]) => {
+            if(distance[target] === undefined || distance[target] > distance[current_id] + weight) {
+                distance[target] = distance[current_id] + weight;
+                cost[target] = (cost[current_id] || 0) + (toll || 0);
+                queue.add_to_queue([distance[target], target]);
+            }
+        });
+    }
+    return null;
+}
+
+export {Pathfinder, speed_modifiers_from_skills, is_connection_open, get_connection_toll, is_passage_open, find_plain_route};

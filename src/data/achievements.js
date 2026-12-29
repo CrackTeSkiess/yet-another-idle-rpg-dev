@@ -371,6 +371,51 @@ const achievements = {};
             }
         }
     });
+    //hired workers (docs/workers.md, H4), granted by grant_worker_achievements() in main.js
+    achievements["Employer"] = new Achievement({
+        //for hiring a first worker
+        name: "achievement employer name",
+        description: "achievement employer desc",
+        title: "achievement employer title",
+        bonuses: {
+            xp_multipliers: {
+                Stewardship: 1.05,
+            }
+        }
+    });
+    achievements["Crew boss"] = new Achievement({
+        //for employing config.crew_boss_workers workers at once
+        name: "achievement crew boss name",
+        description: "achievement crew boss desc",
+        title: "achievement crew boss title",
+        bonuses: {
+            xp_multipliers: {
+                Stewardship: 1.1,
+            }
+        }
+    });
+    achievements["Many hands"] = new Achievement({
+        //for config.many_hands_hires hires, over all lives (game_stats.workers_hired)
+        name: "achievement many hands name",
+        description: "achievement many hands desc",
+        title: "achievement many hands title",
+        bonuses: {
+            xp_multipliers: {
+                Stewardship: 1.1,
+            }
+        }
+    });
+    achievements["Steward"] = new Achievement({
+        //for Stewardship at its highest level
+        name: "achievement steward name",
+        description: "achievement steward desc",
+        title: "achievement steward title",
+        bonuses: {
+            xp_multipliers: {
+                all_skill: 1.02,
+            }
+        }
+    });
     achievements["Rank A"] = new Achievement({
         //for passing the exam to rank A
         name: "achievement rank a name",

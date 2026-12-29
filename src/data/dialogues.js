@@ -2004,6 +2004,32 @@ const dialogues = {};
     });
 
 
+    dialogues["village reeve"] = new DialogueComponent({
+        //the reeve hires out village hands who gather for the hero (docs/workers.md, data/workers.js: the "Village reeve" hall)
+        name: "village reeve",
+        description: "village reeve description",
+        textlines: {
+            "hello": new Textline({
+                name: "village reeve hello",
+                text: "village reeve hello answ",
+                rewards: {
+                    textlines: [{dialogue: "village reeve", lines: ["work", "pay"]}],
+                },
+                locks_lines: ["hello"],
+            }),
+            "work": new Textline({
+                name: "village reeve work",
+                text: "village reeve work answ",
+                is_unlocked: false,
+            }),
+            "pay": new Textline({
+                name: "village reeve pay",
+                text: "village reeve pay answ",
+                is_unlocked: false,
+            }),
+        },
+    });
+
     dialogues["forest hermit"] = new DialogueComponent({
         //the hermit of the forest road, whose hut is found by exploring (docs/world.md, W2): talks of the far places, and tells a
         //herbalist where the night grove is

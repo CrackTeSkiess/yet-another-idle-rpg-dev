@@ -243,6 +243,54 @@ const config = {
     //the early awakening of Stillpeak cloister (docs/world.md, W6, data/regions/stillpeak.js): a harder test, a smaller offering
     cloister_vigil_meditation_level: 10, //Meditation needed to sit the abbot's vigil through
     cloister_awakening_fee: 3000, //3 silver offered to the cloister
+
+    //hired workers (docs/workers.md, src/workers.js, data/workers.js), tuned with src/worker_balance.js (worker_balance_report())
+    worker_grades: ["F", "E", "D", "C", "B", "A", "S"], //like the monster classes
+    worker_grade_levels: {F: [6, 13], E: [13, 20], D: [17, 23], C: [22, 30], B: [31, 39], A: [39, 46], S: [46, 53]}, //skill level at hire, tuned with worker_balance_report()
+    worker_hiring_fees: {F: 50, E: 200, D: 500, C: 1500, B: 5000, A: 12000, S: 20000}, //coin terms
+    worker_hall_candidates: 4, //candidates a hall offers each week (a hall's count)
+    worker_time_multiplier: 1.25, //a worker's time per attempt, compared to the hero's formula at the same level
+    worker_shift: {from: 6, to: 18}, //hours of work
+    worker_piece_share: 0.5, //each find costs this share of its base value, from the purse
+    worker_unpaid_days: 3, //days without pay before a worker leaves
+    worker_base_slots: 2, //workers employed at once
+    workers_per_activity: 3, //workers posted to one activity at most
+    stockpile_capacity_per_worker: 60, //units a site's stockpile holds per worker posted there
+    //growth (H2): the level a worker can grow to, drawn in their grade's band (at least their level at hire), and the minutes of work a
+    //level takes: worker_level_minutes × worker_level_growth^(levels above the hire level); tuned with worker_balance_report()
+    worker_grade_potentials: {F: [12, 18], E: [18, 26], D: [24, 32], C: [30, 38], B: [38, 46], A: [46, 54], S: [52, 60]},
+    worker_max_level: 60,
+    worker_level_minutes: 1100,
+    worker_level_growth: 1.08,
+    worker_trait_chance: 0.6, //chance that a candidate has a trait (data/workers.js, worker_traits)
+    worker_kind_share: 0.6, //share terms: the share of each find the worker keeps (they cost no coin)
+    worker_min_share: 0.1, //the lowest share traits and Stewardship can bring a worker to
+    stewardship_slot_levels: [10, 20, 30, 40], //Stewardship levels that each add a worker slot
+    stewardship_trait_level: 10, //Stewardship level from which the halls and the tab show traits
+    stewardship_potential_level: 20, //and potentials
+    //logistics (H3): carters take a site's stockpile to the chest at these hours, for haul_fee_per_unit_hour × units × hours of the way
+    //(at least an hour) and the tolls, from the purse; a garden hand (Herbalism, from grade worker_garden_grade) tends a garden
+    haul_hours: [6, 18],
+    haul_fee_per_unit_hour: 0.5,
+    worker_garden_grade: "E",
+    workers_per_garden: 1,
+    //the world (H4): natives of a regional hall work at × worker_native_time_multiplier in its region and pay no heed to its hazards; a
+    //hall's highest grade waits for the region's reputation tier worker_reputation_grade_tier, and from worker_reputation_share_tier its
+    //people ask worker_reputation_share_cut less; after familiar_faces_days of days with workers in one life, the memory "Familiar faces"
+    //(their traits and potentials are known); a candidate employed in an earlier life (regression_state.past_hands, the last
+    //worker_past_hands_max) is hired without a fee and learns × worker_past_hand_xp_multiplier
+    worker_native_time_multiplier: 0.9,
+    worker_reputation_grade_tier: 300,
+    worker_reputation_share_tier: 600,
+    worker_reputation_share_cut: 0.05,
+    familiar_faces_days: 10,
+    worker_past_hands_max: 500,
+    worker_past_hand_xp_multiplier: 1.5,
+    crew_boss_workers: 6,
+    many_hands_hires: 100,
+    //location types that stop a worker who isn't a native of the place's region (H4); scorching, frozen, ashfall and gale only while
+    //they weigh on the place (the heat, the cold, the ash, a gale)
+    worker_hazard_types: ["scorching", "frozen", "ashfall", "gale", "aquatic", "submerged", "miasma", "bewildering", "eldritch"],
 };
 
 

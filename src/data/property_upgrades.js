@@ -13,6 +13,7 @@ import { run_region_hooks } from "./regions/index.js";
         wound_healing_minutes: uninterrupted sleep there that heals all wounds, instead of config.wound_healing_sleep_minutes
         warm_sleep: no cold status while sleeping there
         crafting_tiers: {crafting_category: tiers}, added to the tiers of the home's crafting station (if it has one)
+        worker_slots: more workers the hero can employ while they own the home (docs/workers.md, H3)
 
     bought upgrades are kept in property_upgrade_state (properties.js), saved as "property_upgrades"
 */
@@ -66,6 +67,17 @@ property_upgrades["Workbench"] = new PropertyUpgrade({
     materials: [{item_id: "Processed ironwood", count: 10}],
     effects: {
         crafting_tiers: {crafting: 1, woodworking: 1},
+    },
+});
+
+//room for hired hands (docs/workers.md, H3): every home with a bed can take one (data/locations.js adds it to their lists)
+property_upgrades["Bunkhouse"] = new PropertyUpgrade({
+    name: "Bunkhouse",
+    description: "A plank bunkhouse out back, with bunks and a stove, where hired hands can sleep between shifts. You can keep one more of them in your service",
+    price: 15000,
+    materials: [{material_type: "wood", count: 30}],
+    effects: {
+        worker_slots: 1,
     },
 });
 

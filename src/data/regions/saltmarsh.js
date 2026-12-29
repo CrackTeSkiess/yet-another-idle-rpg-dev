@@ -357,7 +357,26 @@ function contracts({add_template}) {
     guild({id: "guild bounty kelp strangler", rank: 4, kind: "kill", target: {enemies: ["Kelp strangler"]}, count: [5, 10], per_unit: {money: 500, guild_xp: 150}});
 }
 
+function add_worker_halls({worker_halls, WorkerHall, worker_names}) {
+    //hired workers (docs/workers.md, H4): the salt-warden's rakers, cutters and gatherers of the marsh; the coast answers to Brinemouth, whose standing brings the grade C hands and lowers their share; natives of the region, faster there and heedless of its hazards
+    worker_names["Saltmarsh coast"] = {
+        names: ["Annis", "Barnaby", "Colm", "Dilys", "Eamon", "Freya", "Gethin", "Hazel", "Iolo", "Kerra", "Leyton", "Morwen"],
+        family_names: ["Saltcote", "Rushby", "Fenwick", "Marsham", "Samphire", "Wadeley"],
+    };
+    worker_halls["Saltpans rakers"] = new WorkerHall({
+        id: "Saltpans rakers",
+        npc: "saltWarden",
+        location: "Saltpans",
+        region: "Saltmarsh coast",
+        grades: {from: "D", to: "C"},
+        skills: ["Digging", "Woodcutting", "Herbalism"],
+        natives: true,
+        reputation_region: "Brinemouth",
+    });
+}
+
 export default {
     id: "Saltmarsh coast",
     region, memories, achievements, items, dialogues, npcs, locations, exploration, contracts,
+    worker_halls: add_worker_halls,
 };

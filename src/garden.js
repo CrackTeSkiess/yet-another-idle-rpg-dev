@@ -214,21 +214,24 @@ function tick_garden(minutes) {
 
 /**
  * @param {Object} crop
+ * @param {Number} [herbalism_share] of whoever harvests (a garden hand's, H3); the hero's by default
  * @returns {Number} how many products a harvest gives now (random, raised by Herbalism)
  */
-function roll_crop_yield(crop) {
+function roll_crop_yield(crop, herbalism_share = get_herbalism_share()) {
     const [min, max] = crop.yield;
     const base = min + Math.floor(Math.random() * (max - min + 1));
-    return Math.max(1, Math.round(base * (1 + config.garden_yield_skill_bonus * get_herbalism_share())));
+    return Math.max(1, Math.round(base * (1 + config.garden_yield_skill_bonus * herbalism_share)));
 }
 
 /**
  * empties a ripe or wilted plot
  * @param {String} location_id
  * @param {Number} plot_index
+ * @param {Object} [param2]
+ * @param {Number} [param2.count] the yield, already rolled (a garden hand's, H3)
  * @returns {{crop: Object, count: Number}|null} what was harvested (count 0 for a wilted crop), null if there was nothing
  */
-function harvest_plot(location_id, plot_index) {
+function harvest_plot(location_id, plot_index, {count = null} = {}) {
     const plots = get_garden_plots(location_id);
     const plot = plots[plot_index];
     const crop = crops[plot?.crop];
@@ -236,7 +239,7 @@ function harvest_plot(location_id, plot_index) {
         return null;
     }
     plots[plot_index] = null;
-    return {crop, count: plot.state === "ripe" ? roll_crop_yield(crop) : 0};
+    return {crop, count: plot.state === "ripe" ? (count ?? roll_crop_yield(crop)) : 0};
 }
 
 /**

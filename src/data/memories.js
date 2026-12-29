@@ -169,6 +169,13 @@ memories["Undercroft landings"] = new Memory({
     description: "memory undercroft landings desc",
 });
 
+memories["Familiar faces"] = new Memory({
+    //after config.familiar_faces_days of days with workers employed in one life (docs/workers.md, H4): the halls show every candidate's
+    //trait and potential, as Stewardship 10 and 20 do (are_traits_revealed() and are_potentials_revealed() in workers.js)
+    name: "memory familiar faces name",
+    description: "memory familiar faces desc",
+});
+
 memories["Market rushes"] = new Memory({
     //the weekly rushes (data/market_demand.js) come from the date, so they're the same in every loop; the limbo's chronicle lists the next ones
     name: "memory market rushes name",

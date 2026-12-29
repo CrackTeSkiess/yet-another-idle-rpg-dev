@@ -964,8 +964,27 @@ function property_upgrades({property_upgrades, PropertyUpgrade}) {
     });
 }
 
+function add_worker_halls({worker_halls, WorkerHall, worker_names}) {
+    //hired workers (docs/workers.md, H4): the harbourmaster's list of dockhands between ships: fishers, and diggers for the mudflats; natives of the region, faster there and heedless of its hazards
+    worker_names["Brinemouth"] = {
+        names: ["Arlo", "Bree", "Cormac", "Delphine", "Ewan", "Fiora", "Gil", "Hollis", "Ines", "Jarl", "Kittie", "Loic"],
+        family_names: ["Saltash", "Tarrant", "Keelson", "Wherry", "Brackley", "Netley"],
+    };
+    worker_halls["Harbour hands"] = new WorkerHall({
+        id: "Harbour hands",
+        npc: "harbourmaster",
+        location: "Harbour",
+        region: "Brinemouth",
+        grades: {from: "D", to: "C"},
+        skills: ["Fishing", "Digging"],
+        natives: true,
+        reputation_region: "Brinemouth",
+    });
+}
+
 export default {
     id: "Brinemouth",
     region, reputation_tiers, market_neighbours, market_demand, memories, achievements, items, dialogues, inventory_templates, traders,
     npcs, interactables, locations, world_events, exploration, passages, contracts, property_upgrades,
+    worker_halls: add_worker_halls,
 };

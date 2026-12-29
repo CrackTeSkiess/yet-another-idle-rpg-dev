@@ -1134,8 +1134,27 @@ function recipes({recipes, ItemRecipe}) {
     });
 }
 
+function add_worker_halls({worker_halls, WorkerHall, worker_names}) {
+    //hired workers (docs/workers.md, H4): the forgemaster's crews mine obsidian and gather what grows in the ash; natives of the region, faster there and heedless of its hazards
+    worker_names["Cinder reaches"] = {
+        names: ["Aske", "Brennan", "Calla", "Dax", "Emberly", "Flint", "Garra", "Hesta", "Isolt", "Jett", "Kerrin", "Lyra"],
+        family_names: ["Ashwell", "Slagmoor", "Cinderby", "Smelt", "Charwood", "Bellows"],
+    };
+    worker_halls["Forge hands"] = new WorkerHall({
+        id: "Forge hands",
+        npc: "forgemaster",
+        location: "Ember forge",
+        region: "Cinder reaches",
+        grades: {from: "A", to: "S"},
+        skills: ["Herbalism", "Mining"],
+        natives: true,
+        reputation_region: "Cinder reaches",
+    });
+}
+
 export default {
     id: "Cinder reaches",
     region, reputation_tiers, market_neighbours, market_demand, memories, achievements, items, effects, spells, dialogues, inventory_templates,
     traders, npcs, locations, world_events, exploration, contracts, recipes,
+    worker_halls: add_worker_halls,
 };

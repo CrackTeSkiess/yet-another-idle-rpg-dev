@@ -1138,8 +1138,27 @@ function recipes({recipes, ItemRecipe}) {
     });
 }
 
+function add_worker_halls({worker_halls, WorkerHall, worker_names}) {
+    //hired workers (docs/workers.md, H4): the wind-prior sends the abbey's novices to gather on the isles, roped against the gales; natives of the region, faster there and heedless of its hazards
+    worker_names["Skyreach"] = {
+        names: ["Aeris", "Brisk", "Cirra", "Doran", "Eolande", "Falk", "Galen", "Halcyon", "Iria", "Jasra", "Kite", "Loftus"],
+        family_names: ["Windward", "Cloudsley", "Highcliff", "Feathers", "Stormby", "Updraft"],
+    };
+    worker_halls["Abbey hands"] = new WorkerHall({
+        id: "Abbey hands",
+        npc: "windPrior",
+        location: "Windward abbey",
+        region: "Skyreach",
+        grades: {from: "B", to: "A"},
+        skills: ["Herbalism"],
+        natives: true,
+        reputation_region: "Skyreach",
+    });
+}
+
 export default {
     id: "Skyreach",
     region, reputation_tiers, market_neighbours, market_demand, memories, achievements, items, effects, spells, dialogues, inventory_templates,
     traders, npcs, locations, world_events, exploration, passages, contracts, recipes,
+    worker_halls: add_worker_halls,
 };

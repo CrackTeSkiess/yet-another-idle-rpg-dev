@@ -1370,6 +1370,20 @@ const achievements = {
     "memory mages trials desc": "You know how the Mages' guild tests its members. You can take its exams up to the highest rank you ever reached without the guild experience.",
     "memory altar offering name": "The temple altar",
     "memory altar offering desc": "You made an offering at the temple's altars, and the gods answered. The priestess recognises the warmth of the altars on your soul and lets you make offerings right away.",
+    "achievement employer name": "Employer",
+    "achievement employer desc": "Hired a first worker",
+    "achievement employer title": "the Employer",
+    "achievement crew boss name": "Crew boss",
+    "achievement crew boss desc": "Employed six workers at once",
+    "achievement crew boss title": "the Foreman",
+    "achievement many hands name": "Many hands",
+    "achievement many hands desc": "Hired 100 workers, over all your lives",
+    "achievement many hands title": "of Many Hands",
+    "achievement steward name": "Steward",
+    "achievement steward desc": "Reached the highest level of Stewardship",
+    "achievement steward title": "the Steward",
+    "memory familiar faces name": "Familiar faces",
+    "memory familiar faces desc": "You have employed the halls' people for long enough to know them at a glance: what each one is good for, and how far they can go. Every hall shows its candidates' traits and potentials.",
     "achievement devout name": "Devout",
     "achievement devout desc": "Made 30 offerings at the temple altar, over all your lives",
     "achievement devout title": "the Devout",
@@ -1799,7 +1813,7 @@ const kingsway = {
     "world event raiders on the road outcome held": "the road held",
     "world event raiders on the road outcome held text": "With nobody left in the copse to guide them, the raiders blunder into the wardens and flee back to the hills. The road held.",
     "world event raiders on the road outcome burned": "the road burned",
-    "world event raiders on the road outcome burned text": "Guided by the highwaymen, the raiders burn a farmstead by the road and camp in its ashes. The Kingsway is less safe than ever.",
+    "world event raiders on the road outcome burned text": "Guided by the highwaymen, the raiders burn a farmstead by the road and camp in its ashes. The Kingsway is less safe than ever, and whatever stood piled by the road is gone with them.",
 
     "achievement roadwise name": "Roadwise",
     "achievement roadwise desc": "Charted every secret of the Kingsway",
@@ -2902,12 +2916,69 @@ const unwound_lands = {
     "bestiary unwinder memory note": "You've beaten it once, in another life. Each time it rises, it has unwound a little more of its own hours: the second time it stands, it's slower to strike, but wraiths come out of its crack. Kill them first",
 };
 
+//hired workers (docs/workers.md)
+const worker_texts = {
+    "village reeve description": "A broad woman with ink on her fingers and mud on her boots, who keeps the village's tallies: who owes whom a day's work, whose field lies fallow, who has strong arms and nothing to do with them.",
+    "village reeve hello": "Hello. They say you know who works where?",
+    "village reeve hello answ": "I do. Half of it's in my ledger and the other half's in my head. *[She taps her temple]* If you've wood to cut or ore to dig and no time to do it yourself, I can find you hands. Village folk, mind: they know an axe from a sickle, but don't expect miracles.",
+    "village reeve work": "How would it work?",
+    "village reeve work answ": "You pick who you want from the ones I have this week, and you tell them where to go. They walk there, they work from dawn to dusk, and they pile what they find where they work it. You fetch it yourself. Nobody here will carry ore across the county for you. Don't send them anywhere you haven't been, they'll only get lost. And don't send a lad who's never held a pickaxe into a deep vein: they work at what they know.",
+    "village reeve pay": "And what do they want for it?",
+    "village reeve pay answ": "A fee to take them on, and then their due for each thing they find: half of what it's worth, more or less. Leave some coin with me and they'll take it from there as they go; I keep honest books. If the coin runs out they stop, and if it stays out three days they go home. Can't blame them.",
+
+    "workers closed unwound lands": "nobody but a looper can walk where the hours are broken",
+    "workers obstacle no activity": "there's nothing to gather there",
+    "workers obstacle not for workers": "it takes the hero's own hands",
+    "workers obstacle not open": "it isn't open now",
+    "workers obstacle skill": "it isn't their trade",
+    "workers obstacle level": "they aren't skilled enough",
+    "workers obstacle crowded": "enough workers are there already",
+    "workers obstacle homesick": "they won't work so far from home",
+    "workers obstacle no garden": "you have no garden there",
+    "workers obstacle garden hand": "only a gardener of grade E or above, who knows herbs, tends a garden",
+    "workers obstacle garden taken": "someone already tends that garden",
+    "workers trait strong_back": "strong back",
+    "workers trait strong_back desc": "a little faster at every attempt",
+    "workers trait keen_eyed": "keen-eyed",
+    "workers trait keen_eyed desc": "finds rare things more often",
+    "workers trait steady": "steady",
+    "workers trait steady desc": "neither rain nor sand slows them",
+    "workers trait night_owl": "night owl",
+    "workers trait night_owl desc": "works from 18:00 to 6:00",
+    "workers trait quick_learner": "quick learner",
+    "workers trait quick_learner desc": "learns half again as fast",
+    "workers trait thrifty": "thrifty",
+    "workers trait thrifty desc": "asks a smaller share",
+    "workers trait homesick": "homesick",
+    "workers trait homesick desc": "asks a smaller share, but won't work outside their home region",
+    "workers trait restless": "restless",
+    "workers trait restless desc": "learns faster, but leaves after a single day without pay",
+    "workers obstacle no way": "they can't find a way there",
+    "workers obstacle toll": "the purse can't pay the tolls on the way",
+    "workers obstacle slots": "you can't employ more workers",
+    "workers obstacle fee": "you can't pay the fee",
+    "workers obstacle hired": "they were hired already",
+
+    "workers reason closed": "the work there is closed",
+    "workers reason unpaid": "unpaid, the purse is empty",
+    "workers reason no garden": "you no longer have that garden",
+    "workers reason hazard": "the place is too dangerous for them now",
+    "workers reason full": "the stockpile is full",
+
+    "workers status walking": "walking",
+    "workers status working": "working",
+    "workers status resting": "resting until the shift",
+    "workers status idle": "idle",
+    "workers status unpaid": "unpaid",
+    "workers status waiting": "waiting at their hall",
+};
+
 const english = {...dialogues, ...racial, ...ui, ...stats, ...skills, ...bio, ...misc_texts, ...locations, ...location_types, ...achievements,
                  ...kingsway, ...brinemouth, ...gullhaven, ...saltmarsh, ...stillpeak, ...duneveil, ...scattered_isles, ...frostmarch, ...gloamwood, ...mirefen, ...underdeep, ...cinder_reaches, ...skyreach, ...unwound_lands,
-                 ...origin_texts};
+                 ...origin_texts, ...worker_texts};
 //separation exists purely for easier management
 
-const translations_for_verifier = { dialogues, racial, ui, stats, skills, bio, misc_texts, locations, location_types, achievements, kingsway, brinemouth, gullhaven, saltmarsh, stillpeak, duneveil, scattered_isles, frostmarch, gloamwood, mirefen, underdeep, cinder_reaches, skyreach, unwound_lands, origin_texts };
+const translations_for_verifier = { dialogues, racial, ui, stats, skills, bio, misc_texts, locations, location_types, achievements, kingsway, brinemouth, gullhaven, saltmarsh, stillpeak, duneveil, scattered_isles, frostmarch, gloamwood, mirefen, underdeep, cinder_reaches, skyreach, unwound_lands, origin_texts, worker_texts };
 //kept separately so that it's also possible to check for accidental overwrites
 
 export default english;
