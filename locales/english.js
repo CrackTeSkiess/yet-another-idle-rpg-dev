@@ -2902,12 +2902,48 @@ const unwound_lands = {
     "bestiary unwinder memory note": "You've beaten it once, in another life. Each time it rises, it has unwound a little more of its own hours: the second time it stands, it's slower to strike, but wraiths come out of its crack. Kill them first",
 };
 
+//hired workers (docs/workers.md)
+const worker_texts = {
+    "village reeve description": "A broad woman with ink on her fingers and mud on her boots, who keeps the village's tallies: who owes whom a day's work, whose field lies fallow, who has strong arms and nothing to do with them.",
+    "village reeve hello": "Hello. They say you know who works where?",
+    "village reeve hello answ": "I do. Half of it's in my ledger and the other half's in my head. *[She taps her temple]* If you've wood to cut or ore to dig and no time to do it yourself, I can find you hands. Village folk, mind: they know an axe from a sickle, but don't expect miracles.",
+    "village reeve work": "How would it work?",
+    "village reeve work answ": "You pick who you want from the ones I have this week, and you tell them where to go. They walk there, they work from dawn to dusk, and they pile what they find where they work it. You fetch it yourself. Nobody here will carry ore across the county for you. Don't send them anywhere you haven't been, they'll only get lost. And don't send a lad who's never held a pickaxe into a deep vein: they work at what they know.",
+    "village reeve pay": "And what do they want for it?",
+    "village reeve pay answ": "A fee to take them on, and then their due for each thing they find: half of what it's worth, more or less. Leave some coin with me and they'll take it from there as they go; I keep honest books. If the coin runs out they stop, and if it stays out three days they go home. Can't blame them.",
+
+    "workers closed unwound lands": "nobody but a looper can walk where the hours are broken",
+    "workers obstacle no activity": "there's nothing to gather there",
+    "workers obstacle not for workers": "it takes the hero's own hands",
+    "workers obstacle not open": "it isn't open now",
+    "workers obstacle skill": "it isn't their trade",
+    "workers obstacle level": "they aren't skilled enough",
+    "workers obstacle crowded": "enough workers are there already",
+    "workers obstacle no way": "they can't find a way there",
+    "workers obstacle toll": "the purse can't pay the tolls on the way",
+    "workers obstacle slots": "you can't employ more workers",
+    "workers obstacle fee": "you can't pay the fee",
+    "workers obstacle hired": "they were hired already",
+
+    "workers reason closed": "the work there is closed",
+    "workers reason unpaid": "unpaid, the purse is empty",
+    "workers reason hazard": "the place is too dangerous for them now",
+    "workers reason full": "the stockpile is full",
+
+    "workers status walking": "walking",
+    "workers status working": "working",
+    "workers status resting": "resting until the shift",
+    "workers status idle": "idle",
+    "workers status unpaid": "unpaid",
+    "workers status waiting": "waiting at their hall",
+};
+
 const english = {...dialogues, ...racial, ...ui, ...stats, ...skills, ...bio, ...misc_texts, ...locations, ...location_types, ...achievements,
                  ...kingsway, ...brinemouth, ...gullhaven, ...saltmarsh, ...stillpeak, ...duneveil, ...scattered_isles, ...frostmarch, ...gloamwood, ...mirefen, ...underdeep, ...cinder_reaches, ...skyreach, ...unwound_lands,
-                 ...origin_texts};
+                 ...origin_texts, ...worker_texts};
 //separation exists purely for easier management
 
-const translations_for_verifier = { dialogues, racial, ui, stats, skills, bio, misc_texts, locations, location_types, achievements, kingsway, brinemouth, gullhaven, saltmarsh, stillpeak, duneveil, scattered_isles, frostmarch, gloamwood, mirefen, underdeep, cinder_reaches, skyreach, unwound_lands, origin_texts };
+const translations_for_verifier = { dialogues, racial, ui, stats, skills, bio, misc_texts, locations, location_types, achievements, kingsway, brinemouth, gullhaven, saltmarsh, stillpeak, duneveil, scattered_isles, frostmarch, gloamwood, mirefen, underdeep, cinder_reaches, skyreach, unwound_lands, origin_texts, worker_texts };
 //kept separately so that it's also possible to check for accidental overwrites
 
 export default english;

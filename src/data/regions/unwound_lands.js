@@ -46,6 +46,8 @@ const region = {
     clock_text: "clock unwound lands",
     //broken time: Chronomancy is cheaper and stronger there
     school_bonuses: {Chronomancy: {mana_cost: 0.5, power: 1.5, duration: 1.5}},
+    //hired workers (docs/workers.md) can't be sent there
+    closed_to_workers: "workers closed unwound lands",
     climate: {
         //no seasons, no days: the air of one mild grey morning, always, and it never rains
         temperature: 2,

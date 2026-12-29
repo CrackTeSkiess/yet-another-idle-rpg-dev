@@ -90,14 +90,15 @@ src/
                     enemy_weaknesses.js (weaknesses of families against weapon types and spell elements),
                     inns.js (rented beds), exploration.js (what was explored, charted discoveries),
                     waystones.js (the attuned waystones), dungeon.js (the descent of the Undercroft, floors' pools),
-                    tides.js (the tide table of the coast), stir.js (the Stir of the Underdeep), work.js (effects that help work, M7)
+                    tides.js (the tide table of the coast), stir.js (the Stir of the Underdeep), work.js (effects that help work, M7),
+                    workers.js (hired workers, H1 of docs/workers.md), worker_balance.js (their balance model)
   data/             content definitions and registries: locations, dialogues, skills, npcs,
                     traders, inventory_templates, interactables, achievements, guilds,
                     storage, character, component_references, soul_upgrades, monster_classes,
                     loop_challenges, memories, omens, world_events, gems, contracts,
                     market_demand, property_upgrades, garden, spells, regions, exploration (discoveries),
                     passages (ships, caravans, wagons on timetables), waystones, dungeon (the Undercroft's strata, relics),
-                    origins (where a fresh life can begin),
+                    origins (where a fresh life can begin), workers (the halls that hire out workers),
                     regions/ (one module per region of the new world: kingsway.js, brinemouth.js, gullhaven.js, saltmarsh.js,
                     stillpeak.js, duneveil.js, scattered_isles.js, frostmarch.js, gloamwood.js, mirefen.js, underdeep.js,
                     cinder_reaches.js, skyreach.js, unwound_lands.js;
@@ -801,6 +802,18 @@ src/
   parent location) and redraws the place next to it if nothing is on top (the Aurora fields, only at night; the frozen lake, only in winter; the Moonlit glade, closed at the new moon).
   `check_stat_gates()` (every tick) does the same for the ways out of the hero's place that need `stats` (the north road's cold tolerance), so
   gear and effects open or close them at once. A zone closed by a world event already sends the hero back (`check_world_events()`).
+- **Hired workers** (`src/workers.js`, halls in `src/data/workers.js`, "Done (H1)" in `docs/workers.md`): a `WorkerHall` (an NPC at a place,
+  `grades`, `skills`, `conditions`, a `guild` whose rank caps the grade) offers `config.worker_hall_candidates` candidates a week, drawn from a hash of
+  the hall, the week and the slot (the same in every loop). `hire_worker(hall_id, seed)` (main.js) takes the fee; `send_worker(id, location_id,
+  activity_id)` checks `get_send_obstacle()` and walks them along `find_plain_route()` (pathfinding.js: open roads and passages, the purse pays tolls);
+  `tick_workers()` (from `update_timer()`, through `tick_hired_workers()`, not in the limbo) works them during `config.worker_shift`, with the shared
+  `get_gathering_efficiency()` (models/location.js; `getActivityEfficiency()` uses it too) and the site's context (`get_worksite_context()`: the site's
+  weather, `get_place_temperature()`), pays each find from `worker_state.purse` (`config.worker_piece_share` × the base value) and puts it in the
+  site's stockpile (`collect_stockpile()` at the site). `worker_state` is saved as `workers` (`load_worker_state()` checks every part) and reset by a
+  regression; `game_stats.workers_hired` and `worker_gathered` are kept. A `LocationActivity` takes `workers: false` + `workers_text` (a text key) to
+  close it to workers; a resource whose conditions read the hero must take `workers: false` (the verifier checks the condition keys); a `Region`
+  takes `closed_to_workers` (a text key). The "workers" message type has its own filter. `worker_balance_report()` (dev console) runs the model;
+  re-run it after changing gathering activities, item values or the worker config.
 - **Inline HTML handlers**: `index.html` and the generated HTML call functions through `window.*`
   assignments at the bottom of `main.js`. A function used from markup must be exported there.
 - **Save / load** (`create_save` / `load` in `main.js`): JSON in localStorage. The keys are

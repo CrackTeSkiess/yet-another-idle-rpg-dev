@@ -71,6 +71,7 @@ NPCRegistry.add("oldCraftsman", new NPC({name: "old craftsman", dialogue: dialog
 NPCRegistry.add("villageMillers", new NPC({name: "village millers", dialogue: dialogues["village millers"]}));
 NPCRegistry.add("villageTrader", new NPC({name: "village trader", trader: traders["village trader"]}));
 NPCRegistry.add("caravanMerchant", new NPC({name: "caravan merchant", trader: traders["caravan trader"]}));
+NPCRegistry.add("villageReeve", new NPC({name: "village reeve", dialogue: dialogues["village reeve"]})); //hires out workers (docs/workers.md)
 
 //slums
 NPCRegistry.add("suspiciousMan", new NPC({name: "suspicious man", dialogue: dialogues["suspicious man"]}));

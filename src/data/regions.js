@@ -34,6 +34,8 @@ import { is_night } from "../game_time.js";
         stopped)
     school_bonuses (W14): {school: {mana_cost, power, duration}}, multipliers to the spells of a school cast in the region's places
         (get_place_school_bonus(), read by magic.js): in the Unwound lands, Chronomancy is cheaper and stronger
+    closed_to_workers (docs/workers.md, H1): a text key saying why hired workers can't be sent to its places (the Unwound lands: broken
+        time holds no one but a looper); null: they can
 
     the atlas (journal) lists the regions the hero is in, has visited in any life (regression_state.visited_regions), has heard of
     (rewards.rumours, regression_state.region_rumours) or has a place unlocked in
@@ -41,8 +43,9 @@ import { is_night } from "../game_time.js";
 
 class Region {
     constructor({id, name, description, classes, hub, first_visit_souls = false, achievements = [], charted_memory = null, charted_achievement = null,
-                 climate = null, timeless = false, clock_text = null, school_bonuses = {}}) {
+                 climate = null, timeless = false, clock_text = null, school_bonuses = {}, closed_to_workers = null}) {
         this.id = id;
+        this.closed_to_workers = closed_to_workers; //a text key: why hired workers can't be sent there (docs/workers.md), null: they can
         this.climate = climate;
         this.timeless = timeless; //no day or night there (W11)
         this.clock_text = clock_text; //what the clock shows there, if it's timeless and not the Stir (W14)

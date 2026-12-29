@@ -134,6 +134,26 @@ function get_temperature_at(time) {
 }
 
 /**
+ * @description the temperature of any place, unsmoothed (hired workers' sites, docs/workers.md: what grows on hot days); the same parts as
+ *              get_temperature_at(), which reads the hero's place
+ * @param {Object} location
+ * @param {Game_Time} [time]
+ * @returns {Number}
+ */
+function get_place_temperature(location, time = current_game_time) {
+    if(!location) {
+        return base_temperature;
+    }
+    const place = location.tags?.combat_zone && location.parent_location ? location.parent_location : location;
+    if(place.is_temperature_static) {
+        return place.static_temperature ?? base_temperature;
+    }
+    const climate = get_climate(place);
+    return base_temperature + (place.temperature_modifier || 0) + (climate?.temperature || 0)
+         + (place.temperature_range_modifier ?? 1) * combine_temperature_components(get_temperature_components(time), climate);
+}
+
+/**
  * @description calculates temperature in a simple deterministic manner, based on time of year, time of day, daycount, and location modifier
  */ 
 function get_current_temperature() {
@@ -233,8 +253,8 @@ function get_current_temperature_smoothed() {
 /**
  * based on a simple 13-long cycle; never in a dry climate (W7, the desert), always in a stormy one (W8, Thunderhead isle)
  */
-function is_raining() {
-    const climate = get_climate();
+function is_raining(location = current_location) {
+    const climate = get_climate(location);
     if(climate?.always_rains) {
         return true;
     }
@@ -269,8 +289,8 @@ function is_rain_day(day_count) {
 /**
  * @returns {Boolean} it rains, or it rained the day before (for what grows after rain, the condition weather.rained_recently)
  */
-function has_rained_recently() {
-    const climate = get_climate();
+function has_rained_recently(location = current_location) {
+    const climate = get_climate(location);
     if(climate?.always_rains) {
         return true;
     }
@@ -298,8 +318,8 @@ function is_sandstorm_day(day_count, climate = get_climate()) {
 /**
  * @returns {Boolean} a sandstorm blows where the hero is (outside or not: the zones' spawns read it, weather.sandstorm)
  */
-function is_sandstorm() {
-    const climate = get_climate();
+function is_sandstorm(location = current_location) {
+    const climate = get_climate(location);
     if(!climate?.sandstorms || !is_sandstorm_day(current_game_time.day_count, climate)) {
         return false;
     }
@@ -589,7 +609,7 @@ function get_current_light_level_for_roofed_location() {
 }
 
 export {
-    get_current_temperature_smoothed, is_raining, get_current_light_level, get_current_light_level_for_roofed_location,
+    get_current_temperature_smoothed, get_place_temperature, is_raining, get_current_light_level, get_current_light_level_for_roofed_location,
     is_rain_day, has_rained_recently, is_hero_in_rain,
     get_climate, is_sandstorm, is_sandstorm_day, is_hero_in_sandstorm, get_next_sandstorm, get_scorching_threshold, is_scorching_now, get_freezing_threshold, is_frozen_now,
     is_ash_day, is_climate_ash_event, is_ashfall, is_ashfall_now, get_next_ashfall,

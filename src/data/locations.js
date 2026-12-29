@@ -634,7 +634,7 @@ const favourite_locations = {};
 
             return noises;
         },
-        npcs: ["villageElder", "villageGuard", "oldCraftsman", "villageTrader", "caravanMerchant", "rat2"],
+        npcs: ["villageElder", "villageGuard", "oldCraftsman", "villageTrader", "caravanMerchant", "villageReeve", "rat2"],
         market_region: "Village",
         name: "Village", 
         crafting: new LocationCrafting({

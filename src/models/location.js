@@ -693,8 +693,12 @@ class LocationActivity {
                  require_tool = false,
                  applied_effects = [],
                  display_conditions = {}, //e.g. closed while a world event lasts; an ongoing activity stops when they fail (can_work in main.js)
+                 workers = true, //false: hired workers can't be sent to it (docs/workers.md), with workers_text (a text key) saying why
+                 workers_text = null,
                 })
     {
+        this.workers = workers;
+        this.workers_text = workers_text;
         this.activity_name = activity_name; //name of activity from activities.js
         this.starting_text = starting_text; //text displayed on button to start action
 
@@ -756,13 +760,9 @@ class LocationActivity {
     }
 
     getActivityEfficiency = function () {
-        let gathering_time_needed = this.working_period;
-        const gained_resources = [];
-
         if (!this.gained_resources) {
-            return {gathering_time_needed, gained_resources};
+            return {gathering_time_needed: this.working_period, gained_resources: []};
         }
-
         let skill_modifier = 1;
         if(this.gained_resources.skill_required && this.gained_resources.skill_required.length == 2){
             let skill_level_sum = 0;
@@ -771,34 +771,61 @@ class LocationActivity {
             }
             skill_modifier = (skill_level_sum/(activities[this.activity_name].base_skills_names?.length || 1));
         }
-        //Patience (a habit skill) shortens all gathering, by up to 10% at max level
-        //rain slows some gathering outside (woodcutting and mining, rain_time_multiplier in activities.js), a sandstorm all of it (W7)
         const rain_multiplier = is_hero_in_rain() ? (activities[this.activity_name]?.rain_time_multiplier || 1) : 1;
         const sandstorm_multiplier = is_hero_in_sandstorm() ? config.sandstorm_gathering_multiplier : 1;
-        //magic at work (M7, src/work.js): effects that speed up gathering (Light and Deep sight only in the dark)
         const work_multiplier = get_gathering_work_multiplier(this.activity_name);
-        gathering_time_needed = Math.floor(slerp(this.gained_resources.time_period, skill_modifier) * character.getTotalSkillCoefficient({skill_id: "Patience", scaling_type: "multiplicative"}) * rain_multiplier * sandstorm_multiplier * work_multiplier);
-
-        for (let resource of this.gained_resources.resources) {
-            const chance = slerp(resource.chance, skill_modifier);
-            const min = Math.round(slerp([resource.ammount[0][0], resource.ammount[1][0]], skill_modifier));
-            const max = Math.round(slerp([resource.ammount[0][1], resource.ammount[1][1]], skill_modifier));
-            gained_resources.push({name: resource.name, count: [min,max], chance: chance, conditions: resource.conditions, conditions_text: resource.conditions_text});
-        }
-
-        if (this.gained_resources.roll_quality) {
-            const skill = skills[activities[this.activity_name].base_skills_names[0]];
-            const quality_cap = Math.min(Math.round(100+2*character.getTotalSkillLevel(skill.skill_id)),200);
-            const quality = (3 * character.getTotalSkillLevel(skill.skill_id) - skill.max_level) + 130/* + (15 * tier)*/;
-            const quality_range = [
-                clamp(Math.round(quality - 15), 10, quality_cap),
-                clamp(Math.round(quality + 10), 10, quality_cap),
-            ];
-            return { gathering_time_needed, gained_resources, quality_range, is_slowed_by_rain: rain_multiplier > 1, work_multiplier }
-        } else {
-            return { gathering_time_needed, gained_resources, is_slowed_by_rain: rain_multiplier > 1, work_multiplier };
-        }
+        const time_multiplier = character.getTotalSkillCoefficient({skill_id: "Patience", scaling_type: "multiplicative"}) * rain_multiplier * sandstorm_multiplier * work_multiplier;
+        const quality_skill_id = activities[this.activity_name].base_skills_names?.[0];
+        const result = get_gathering_efficiency({location_activity: this, skill_modifier, time_multiplier,
+                                                 quality_level: quality_skill_id ? character.getTotalSkillLevel(quality_skill_id) : 0});
+        return {...result, is_slowed_by_rain: rain_multiplier > 1, work_multiplier};
     }
+}
+
+/**
+ * @description the efficiency of a gathering activity for whoever works it (docs/workers.md): the hero (getActivityEfficiency(), with the
+ *              average of their skills, Patience, the weather and the M7 effects in time_multiplier) or a hired worker (workers.js, with their
+ *              own level, config.worker_time_multiplier and the weather of the site)
+ * @param {Object} param0
+ * @param {LocationActivity} param0.location_activity a gathering activity (with gained_resources)
+ * @param {Number} param0.skill_modifier 0 to 1: the place in the activity's skill range (get_skill_range_modifier())
+ * @param {Number} [param0.time_multiplier] multiplies the time per attempt
+ * @param {Number} [param0.quality_level] the skill level the quality of the finds is rolled from (fishing)
+ * @returns {Object} {gathering_time_needed, gained_resources: [{name, count, chance, conditions, conditions_text, workers}], quality_range}
+ */
+function get_gathering_efficiency({location_activity, skill_modifier, time_multiplier = 1, quality_level = 0}) {
+    const gathering = location_activity.gained_resources;
+    if(!gathering) {
+        return {gathering_time_needed: location_activity.working_period, gained_resources: []};
+    }
+    const gathering_time_needed = Math.floor(slerp(gathering.time_period, skill_modifier) * time_multiplier);
+    const gained_resources = gathering.resources.map(resource => {
+        const chance = slerp(resource.chance, skill_modifier);
+        const min = Math.round(slerp([resource.ammount[0][0], resource.ammount[1][0]], skill_modifier));
+        const max = Math.round(slerp([resource.ammount[0][1], resource.ammount[1][1]], skill_modifier));
+        return {name: resource.name, count: [min,max], chance: chance, conditions: resource.conditions, conditions_text: resource.conditions_text,
+                workers: resource.workers};
+    });
+    if(!gathering.roll_quality) {
+        return {gathering_time_needed, gained_resources};
+    }
+    const skill = skills[activities[location_activity.activity_name].base_skills_names[0]];
+    const quality_cap = Math.min(Math.round(100+2*quality_level),200);
+    const quality = (3 * quality_level - skill.max_level) + 130;
+    const quality_range = [clamp(Math.round(quality - 15), 10, quality_cap), clamp(Math.round(quality + 10), 10, quality_cap)];
+    return {gathering_time_needed, gained_resources, quality_range};
+}
+
+/**
+ * @param {Number} level a skill level
+ * @param {Array} range [bottom, top], an activity's skill_required
+ * @returns {Number} 0 to 1, the place of the level in the range (Hero.getSkillModifier() for one skill)
+ */
+function get_skill_range_modifier(level, range) {
+    if(!range || range.length !== 2) {
+        return 1;
+    }
+    return clamp((level - range[0] + 1)/(range[1] - range[0] + 1), 0, 1);
 }
 
 class GainedResources {
@@ -916,5 +943,5 @@ availability_havers.push(BaseLocation, LocationHousing, LocationCrafting, Locati
 export {
     LocationHousing, LocationCrafting, LocationProperty, LocationGatheringActivity, LocationType, LocationActivity,
     SafeLocation, CombatZone, ChallengeZone, DungeonZone,
-    get_location_type_penalty, is_location_type_active, get_active_types_key
+    get_location_type_penalty, is_location_type_active, get_active_types_key, get_gathering_efficiency, get_skill_range_modifier
 };

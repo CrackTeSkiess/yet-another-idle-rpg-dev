@@ -391,6 +391,47 @@ Re-run it after changing gathering activities, item values, the worker config or
 
 H1 alone already removes most of the brake. H2 makes it a long-term system, kept through the loops by Stewardship.
 
+## Done (H1)
+
+- **Engine** (`src/workers.js`, data in `src/data/workers.js`): `worker_state` (`next_id`, `hired`, `purse`, `stockpiles`, `halls`,
+  `haul_orders`), saved as `workers`, reset by a regression with the world (`game_stats.workers_hired` and `worker_gathered`, item id →
+  count, are kept). A `WorkerHall` (`id`, `npc`, `location`, `region`, `grades`, `guild`, `skills`, `count`, `conditions`,
+  `grade_conditions`, `names`, `family_names`) is in `worker_halls`; region modules add theirs with the `worker_halls` hook (H4). The
+  week's candidates (`get_hall_candidates()`) come from `seeded_random(hash_text("hall|week|slot"))`, drawn in the order grade, skill,
+  level, name, so the same people come in the same week of every loop; a hire is kept in `halls[hall] = {week, hired_seeds}`. The guild's
+  hall caps the grade at the hero's rank in it (rank X: S).
+- **Workers** hold `id, seed, hall, name, grade, skill_id, level, xp, potential, trait, home_region, terms, tool, place, destination,
+  site, walking_minutes, progress, unpaid_minutes, unpaid_cost, found_today, found_day, status, status_reason`: `place` is where they
+  stand (where they walk from), `destination` where they walk to, two fields the plan didn't list.
+- **Orders**: `get_send_obstacle()` (a text key: no activity, closed region, `workers: false`, not open, skill, level, crowded) and
+  `find_plain_route()` (pathfinding.js: a Dijkstra over the open roads between non-combat places the hero can enter, and the open passages
+  by their duration, fares as costs; the hero's skills don't shorten it). The purse pays the tolls. A worker who arrives works during
+  `config.worker_shift`; `get_site_status()` stops them when unpaid, closed (the activity's or the place's conditions), facing a hazard
+  (`config.worker_hazard_types`, for the weather-bound ones only while they weigh), with a full stockpile, or outside the shift.
+- **Efficiency**: `get_gathering_efficiency()` (models/location.js) is shared with the hero's `getActivityEfficiency()`; a worker passes
+  their place in the skill range, `config.worker_time_multiplier` × the site's rain and sandstorm (`get_site_weather_multipliers()`), and
+  their level as the quality level. The site's context (`get_worksite_context()` in main.js) reads the weather of the site, not the
+  hero's (`is_raining(location)`, `get_place_temperature(location)` in weather.js). Workers already roll the quality of fish from
+  their level (planned for H2). Resources whose conditions read the hero must be `workers: false` (the verifier checks the keys).
+- **Piecework**: each find costs `config.worker_piece_share` × its base value, rounded by chance; a find the purse can't pay stops the
+  worker (`unpaid`), who leaves after `config.worker_unpaid_days`. Stockpiles hold `config.stockpile_capacity_per_worker` × the workers
+  posted there.
+- **Display**: the journal's "Workers" tab (`update_displayed_workers()`: purse, slots, the crew's expected piecework, each worker with
+  [send to…], [recall], [dismiss]), "Hire workers" at a hall (the purse's buttons and the candidates, `update_displayed_halls()`), "Your
+  workers here" at a site (the stockpile with [collect], `update_displayed_stockpile()`; `refresh_location_worker_menus()` redraws the
+  place when the menu should appear or go), the workers in the gathering tooltips, and the "workers" message filter.
+- **Content**: the village reeve (`villageReeve`, the Village, F–E, every gathering skill, once the hero can gather) and the guild's hands
+  (`guildReceptionist`, F up to the guild rank, for members). The Unwound lands are `closed_to_workers` (a `Region` key, a text key).
+- **Model** (`src/worker_balance.js`, `worker_balance_report()` in the dev console, data from `get_worker_balance_data()`): goal 1 is
+  read per activity as "some candidates of its right grade gather 20–35% at hire" (the band's lowest level at most 35%, its highest at
+  least 20%), for all but 15% of the activities, with a median between 20 and 35%; a strict check at the middle of the band can't hold
+  for 66 activities with seven bands. With the bands F 6–13, E 13–20, D 17–23, C 22–30, B 31–39, A 39–46, S 46–53: 2 misses of 66
+  (Gullhaven's fishing, 0–10, is too easy for any grade; the Stray isle's stormfeathers), median 23%; relief at hire 0.5 to 6.1 days
+  for a vest's ores (meteoric iron 5.2, aeonite 6.1); 16.2 units a day hold a region's price at the share, under a crew's median output
+  (29.6); a crew's fees cost 0.4 to 1.95 days of the income at their class. The checks at potential come with H2.
+- **Verifier**: the config, the halls (npc in its place, region, grades, guild, skills, names, conditions), the name lists, every
+  gathering's `workers` flag and `workers_text`, the resources' condition keys and the regions' `closed_to_workers`.
+
 ## Open questions
 
 1. **Pay.** Piecework in coin, plus share terms from H2 (recommended)? Or a daily wage, which costs even when nothing is

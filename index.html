@@ -411,6 +411,7 @@
                         <div id = "journal_show_bestiary" class = "journal_control_button" onclick = "showBestiary()"> Bestiary </div>
                         <div id = "journal_show_guild" class = "journal_control_button" onclick = "showGuild()"> Guild </div>
                         <div id = "journal_show_atlas" class = "journal_control_button" onclick = "showAtlas()"> Atlas </div>
+                        <div id = "journal_show_workers" class = "journal_control_button" onclick = "showWorkers()"> Workers </div>
                         <div id = "journal_show_books" class = "journal_control_button" onclick = "showReadBooks()"> Anthology </div>
                         <div id = "journal_show_achievements" class = "journal_control_button hidden" onclick = "showAchievements()" data-notificationable_button> Achievements </div>
                         <div id = "journal_show_data" class = "journal_control_button" onclick = "showData()"> Data </div>
@@ -459,6 +460,14 @@
                         </div>
                         <div id = "atlas_box_div">
                             <div id = "atlas_list">
+
+                            </div>
+                        </div>
+                        <div id = "workers_box_div">
+                            <div id = "workers_header">
+
+                            </div>
+                            <div id = "workers_list">
 
                             </div>
                         </div>
@@ -690,6 +699,9 @@
                     </div>
                     <div id = "message_show_loot" class = "message_control_button active_selection_button" onclick = "showLootMessages()">
                         Loot
+                    </div>
+                    <div id = "message_show_workers" class = "message_control_button active_selection_button" onclick = "showWorkersMessages()">
+                        Workers
                     </div>
                     <div id = "message_show_background" class = "message_control_button active_selection_button" onclick = "showBackgroundMessages()">
                         BGM
@@ -933,6 +945,14 @@
                 }
             }
 
+            function showWorkersMessages() {
+                if(document.documentElement.style.getPropertyValue('--message_workers_display') !== "none") {
+                    document.documentElement.style.setProperty('--message_workers_display', 'none');
+                } else {
+                    document.documentElement.style.setProperty('--message_workers_display', 'inline-block');
+                }
+            }
+
             function showBackgroundMessages() {
                 if(document.documentElement.style.getPropertyValue('--message_background_display') !== "none") {
                     document.documentElement.style.setProperty('--message_background_display', 'none');
@@ -969,6 +989,10 @@
             function showAtlas() {
                 window.update_displayed_atlas?.();
                 changeTab(document.getElementById("atlas_box_div"));
+            }
+            function showWorkers() {
+                window.update_displayed_workers?.({force: true});
+                changeTab(document.getElementById("workers_box_div"));
             }
             function showAchievements() {
                 changeTab(document.getElementById("achievement_box_div"));

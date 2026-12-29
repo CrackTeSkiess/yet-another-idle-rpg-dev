@@ -1149,7 +1149,7 @@ const kept_save_keys = [
     //statistics
     "total_playtime", "total_deaths", "total_crafting_attempts", "total_crafting_successes", "total_kills", "total_crits_done",
     "total_crits_taken", "total_hits_done", "total_hits_taken", "strongest_hit", "gathered_materials", "altar_offerings",
-    "passages_taken", "waysteps",
+    "passages_taken", "waysteps", "worker_gathered", "workers_hired",
     //knowledge
     "books", "enemy_killcount", "item_log", "picked_textlines", "claimed_item_count_rewards",
     //the awakening, known spells, the loadout and spells kept up (magic.js): magic belongs to the soul; mana is full on waking up
@@ -1161,6 +1161,7 @@ const kept_save_keys = [
     "last_rewarded_export",
     "regression",
 ];
+//reset with the world: "workers" (hired workers, their stockpiles and purse, docs/workers.md; the purse counts as money for "Soulbound purse")
 //reset with the world, like the reputation they go with: "claimed_reputation_tiers" (tiers are reached again, achievements stay),
 //"textline_reputation" (reputation given by textlines in this loop), "guild" (membership, guild xp and ranks; the highest ranks are
 //in regression_state.highest_guild_ranks) and "contracts" (boards, offers and contracts, see contracts.js)
@@ -1228,7 +1229,9 @@ function build_regressed_save({fresh, previous, hero_id, property_ids = [], path
     //except when the destination is changed in the limbo: then the upgrades from before are in regression_material_upgrades
     const kept = get_kept_material(previous.regression_material_upgrades || previous.regression?.upgrades);
     if(kept.money > 0) {
-        save.character.money = (save.character.money || 0) + Math.floor((previous.character?.money || 0) * kept.money);
+        //the coin left in the workers' purse counts as money (docs/workers.md); the workers themselves are reset with the world
+        const previous_money = (previous.character?.money || 0) + (previous.workers?.purse || 0);
+        save.character.money = (save.character.money || 0) + Math.floor(previous_money * kept.money);
     }
     if(kept.equipment && previous.character?.equipment) {
         save.character.equipment ||= {};

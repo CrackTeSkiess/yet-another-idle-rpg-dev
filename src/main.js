@@ -23,6 +23,7 @@ import { end_activity_animation,
          update_displayed_character_inventory, update_displayed_trader_inventory, sort_displayed_inventory, sort_displayed_skills,
          update_displayed_money, log_message,
          update_displayed_combat_location, update_displayed_normal_location, update_displayed_garden,
+         update_displayed_workers, update_displayed_stockpile, update_displayed_halls,
          log_loot, update_displayed_equipment,
          update_displayed_health, update_displayed_stamina,
          format_money, update_displayed_stats,
@@ -127,6 +128,7 @@ import { enemy_traits } from "./enemy_traits.js";
 import { soul_upgrades } from "./data/soul_upgrades.js";
 import { simulate_progression, format_progression_report } from "./balance_model.js";
 import { simulate_combat_balance, format_combat_balance_report } from "./combat_balance.js";
+import { build_worker_balance_report } from "./worker_balance.js";
 import { regression_state, get_souls_for_kill, add_loop_souls, buy_upgrade, get_upgrade_bonuses, get_kept_material, close_loop, load_regression_state, build_regressed_save,
          wound_state, add_wound, heal_wounds, is_next_defeat_deadly, add_sleep_time, reset_sleep_streak, get_anchor_cost, set_anchor, release_anchor,
          get_anchor_slots, get_all_anchors, get_anchor_to_replace, release_spare_anchor, choose_destination,
@@ -150,7 +152,7 @@ import { get_tide } from "./tides.js";
 import { get_stir } from "./stir.js";
 import { quests, questManager, active_quests } from "./quests.js";
 import { is_location_type_active, get_active_types_key } from "./models/location.js";
-import { get_current_temperature_smoothed, is_raining, has_rained_recently, is_hero_in_rain, is_sandstorm, is_hero_in_sandstorm, is_ashfall, is_gale, is_gale_now } from "./weather.js";
+import { get_current_temperature_smoothed, get_place_temperature, is_raining, has_rained_recently, is_hero_in_rain, is_sandstorm, is_hero_in_sandstorm, is_ashfall, is_gale, is_gale_now } from "./weather.js";
 import { Pathfinder, speed_modifiers_from_skills, is_connection_open, get_connection_toll, is_passage_open } from "./pathfinding.js";
 import { passages, passage_kinds, get_week_minute, format_week_minute } from "./data/passages.js";
 import { waystones } from "./data/waystones.js";
@@ -168,6 +170,10 @@ import { property_upgrade_state, get_property_upgrade_effects, get_property_upgr
 import { property_upgrades } from "./data/property_upgrades.js";
 import { garden_state, is_garden_available, get_plant_obstacle, plant_crop, tick_garden, harvest_plot, dig_up_plot, load_garden_state } from "./garden.js";
 import { get_crop_by_seed } from "./data/garden.js";
+import { worker_state, get_hall_candidates, get_location_halls, get_worker_slots, create_worker, get_worker, get_send_obstacle, set_worker_walking,
+         dismiss_worker, tick_workers, take_stockpile, load_worker_state, get_stockpile_count, get_stockpile_capacity, count_workers_at } from "./workers.js";
+import { worker_halls } from "./data/workers.js";
+import { find_plain_route } from "./pathfinding.js";
 import { inn_state, is_bed_rented, extend_rent, take_expired_rents, load_inn_state } from "./inns.js";
 import { regions, get_location_region_id, is_night_at, is_timeless_place, get_place_school_bonus } from "./data/regions.js";
 import { exploration_sites, discoveries } from "./data/exploration.js";
@@ -259,6 +265,8 @@ const game_stats = {
     altar_offerings: 0, //offerings at the temple altar, in all lives (kept by a regression, like the other statistics)
     passages_taken: 0, //passages boarded, in all lives (docs/world.md, W3)
     waysteps: 0, //steps between waystones, in all lives (docs/world.md, W3)
+    worker_gathered: {}, //item_id: count found by hired workers, in all lives (docs/workers.md)
+    workers_hired: 0, //workers hired, in all lives (docs/workers.md)
 }
 
 
@@ -404,6 +412,7 @@ let message_log_filters = {
     loot: true,
     crafting: true,
     background: true,
+    workers: true,
 };
 
 //holds the stack of dialogues/textlines and actions/activities
@@ -516,6 +525,13 @@ function option_remember_filters(option) {
         } else {
             document.documentElement.style.setProperty('--message_background_display', 'none');
             document.getElementById("message_show_background").classList.remove("active_selection_button");
+        }
+
+        if(message_log_filters.workers) {
+            document.documentElement.style.setProperty('--message_workers_display', 'inline-block');
+        } else {
+            document.documentElement.style.setProperty('--message_workers_display', 'none');
+            document.getElementById("message_show_workers").classList.remove("active_selection_button");
         }
     }
 }
@@ -6773,6 +6789,8 @@ function create_save() {
         save_data.altar_offerings = game_stats.altar_offerings;
         save_data.passages_taken = game_stats.passages_taken;
         save_data.waysteps = game_stats.waysteps;
+        save_data.worker_gathered = game_stats.worker_gathered;
+        save_data.workers_hired = game_stats.workers_hired;
         save_data.global_flags = global_flags;
         save_data.claimed_item_count_rewards = Object.keys(claimed_item_count_rewards);
         save_data.claimed_reputation_tiers = Object.keys(claimed_reputation_tiers);
@@ -6781,6 +6799,7 @@ function create_save() {
         save_data.contracts = contract_state;
         save_data.property_upgrades = property_upgrade_state;
         save_data.garden = garden_state;
+        save_data.workers = worker_state; //hired workers (docs/workers.md)
         save_data.rented_beds = inn_state.rented;
         save_data.exploration = exploration_state;
         save_data.waystones = waystone_state;
@@ -7018,6 +7037,7 @@ function create_save() {
             loot: document.documentElement.style.getPropertyValue('--message_loot_display') !== "none",
             background: document.documentElement.style.getPropertyValue('--message_background_display') !== "none",
             crafting: document.documentElement.style.getPropertyValue('--message_crafting_display') !== "none",
+            workers: document.documentElement.style.getPropertyValue('--message_workers_display') !== "none",
         };
 
         save_data["skill_list_state"] = {};
@@ -7142,6 +7162,8 @@ function load(save_data) {
         game_stats.altar_offerings = save_data.altar_offerings || 0;
         game_stats.passages_taken = save_data.passages_taken || 0; //older saves: none (docs/world.md, W3)
         game_stats.waysteps = save_data.waysteps || 0;
+        game_stats.worker_gathered = save_data.worker_gathered || {}; //older saves: nothing (docs/workers.md)
+        game_stats.workers_hired = save_data.workers_hired || 0;
 
         (save_data.picked_textlines || []).forEach(key => {
             picked_textlines[key] = true;
@@ -7182,6 +7204,8 @@ function load(save_data) {
         load_property_upgrades(save_data.property_upgrades);
         //crops in the gardens (missing in older saves: none)
         load_garden_state(save_data.garden);
+        //hired workers (missing in older saves: none, docs/workers.md)
+        load_worker_state(save_data.workers);
         //beds rented at inns (missing in older saves: none)
         load_inn_state(save_data.rented_beds);
         load_exploration_state(save_data.exploration); //older saves: nothing explored yet
@@ -9069,6 +9093,7 @@ function update_timer(time_in_minutes) {
     update_displayed_time();
     tick_delayed_rewards(time_in_minutes);
     tick_gardens(passed_minutes);
+    tick_hired_workers(passed_minutes);
 }
 
 /**
@@ -9171,6 +9196,300 @@ function dig_up_garden_plot(plot_index) {
         update_displayed_garden(current_location);
     }
     return !!plot;
+}
+
+/*
+    hired workers (docs/workers.md, workers.js): hiring at halls, orders, the purse and the stockpiles; workers.js runs their work
+*/
+
+/**
+ * @param {Object} location 
+ * @param {Object} [base] get_context(), when it's already at hand
+ * @returns {Object} the context of conditions at a worker's site: the hero's, with the weather of that place
+ */
+function get_worksite_context(location, base = get_context()) {
+    return {
+        ...base,
+        weather: {
+            raining: is_raining(location),
+            rained_recently: has_rained_recently(location),
+            sandstorm: is_sandstorm(location),
+            ashfall: is_ashfall(location),
+            gale: is_gale(location),
+            temperature: get_place_temperature(location),
+        },
+    };
+}
+
+/**
+ * @param {String} location_id 
+ * @returns {String} the name of a place as the messages show it
+ */
+function get_worker_place_name(location_id) {
+    return locations[location_id]?.name || location_id;
+}
+
+/**
+ * @param {Object} event from tick_workers()
+ */
+function handle_worker_event(event) {
+    const {worker} = event;
+    if(event.type === "found") {
+        game_stats.worker_gathered[event.item_id] = (game_stats.worker_gathered[event.item_id] || 0) + event.count;
+        //not "gather": gather contracts and omens count only the hero's own finds
+        report_game_event("worker_gather", {amount: event.count, item_id: event.item_id});
+    } else if(event.type === "arrived") {
+        if(worker.site) {
+            log_message(`${worker.name} reached the ${get_worker_place_name(worker.site.location_id)} and starts work there`, "workers");
+        } else {
+            log_message(`${worker.name} is back at ${get_worker_place_name(worker.place)}`, "workers");
+        }
+    } else if(event.type === "full") {
+        log_message(`The stockpile at the ${get_worker_place_name(event.location_id)} is full: your workers there stopped`, "workers");
+    } else if(event.type === "unpaid") {
+        log_message(`${worker.name} stops working: the purse can't pay for what they find`, "workers");
+    } else if(event.type === "left") {
+        log_message(`${worker.name} left your service, unpaid for ${config.worker_unpaid_days} days`, "workers");
+    }
+}
+
+/**
+ * runs the hired workers (called from update_timer())
+ * @param {Number} minutes 
+ */
+let last_workers_redraw_minute = null;
+function tick_hired_workers(minutes) {
+    if(!worker_state.hired.length || regression_state.is_in_limbo) {
+        return;
+    }
+    let base_context = null;
+    const site_contexts = {};
+    let changed = false;
+    tick_workers({
+        minutes,
+        get_site_context: location => {
+            base_context ||= get_context();
+            return site_contexts[location.id] ||= get_worksite_context(location, base_context);
+        },
+        on_event: event => {
+            handle_worker_event(event);
+            if(event.type !== "worked") {
+                changed = true;
+            }
+        },
+    });
+    const stamp = Math.floor((current_game_time.hour * 60 + current_game_time.minute) / 10);
+    if(changed || stamp !== last_workers_redraw_minute) {
+        last_workers_redraw_minute = stamp;
+        update_displayed_workers();
+        refresh_location_worker_menus();
+    }
+}
+
+/**
+ * updates the "Your workers here" menu of the hero's place; when it should appear or go (a worker arrived or left), redraws the place,
+ * if nothing is shown on top of it
+ */
+function refresh_location_worker_menus() {
+    if(!current_location) {
+        return;
+    }
+    const should_show = get_stockpile_count(current_location.id) > 0 || count_workers_at(current_location.id) > 0;
+    const is_shown = update_displayed_stockpile(current_location);
+    if(should_show !== is_shown && current_location.tags.safe_zone && content_stack.length === 0 && !is_in_trade() && !is_sleeping && !is_reading) {
+        reload_normal_location();
+    }
+}
+
+/**
+ * @param {String} hall_id 
+ * @returns {Boolean} the hero is at that hall and can use it
+ */
+function can_use_hall(hall_id) {
+    return !!current_location && get_location_halls(current_location.id, get_context()).includes(hall_id);
+}
+
+/**
+ * hires a candidate of the hall the hero is at, on coin terms (the fee now, piecework from the purse)
+ * @param {String} hall_id 
+ * @param {Number} seed the candidate's
+ * @returns {Object|null} the new worker
+ */
+function hire_worker(hall_id, seed) {
+    if(!can_use_hall(hall_id)) {
+        return null;
+    }
+    const candidate = get_hall_candidates(hall_id, get_context()).find(entry => entry.seed === seed);
+    if(!candidate) {
+        return null;
+    }
+    if(candidate.hired) {
+        log_message(`${candidate.name} was hired already`, "workers");
+        return null;
+    }
+    if(worker_state.hired.length >= get_worker_slots()) {
+        log_message(`You can't employ more than ${get_worker_slots()} workers at once`, "workers");
+        return null;
+    }
+    if(character.money < candidate.fee) {
+        log_message(`You can't pay ${candidate.name}'s fee of ${format_money(candidate.fee)}`, "workers");
+        return null;
+    }
+    character.money -= candidate.fee;
+    update_displayed_money();
+    const worker = create_worker(candidate, "coin");
+    game_stats.workers_hired = (game_stats.workers_hired || 0) + 1;
+    log_message(`You hired ${worker.name} (${worker.skill_id} ${worker.level}) for ${format_money(candidate.fee)}. Send them to work from the journal's "Workers" tab`, "workers");
+    update_displayed_workers();
+    update_displayed_halls(current_location);
+    return worker;
+}
+
+/**
+ * sends a worker to a gathering activity: they walk there by the fastest open way (the purse pays the tolls and fares)
+ * @param {Number} worker_id 
+ * @param {String} location_id 
+ * @param {String} activity_id 
+ * @returns {Boolean} if they were sent
+ */
+function send_worker(worker_id, location_id, activity_id) {
+    const worker = get_worker(worker_id);
+    if(!worker) {
+        return false;
+    }
+    const context = get_context();
+    const obstacle = get_send_obstacle(worker, location_id, activity_id, context);
+    if(obstacle) {
+        log_message(`${worker.name} can't be sent there: ${translate(obstacle)}`, "workers");
+        return false;
+    }
+    if(!pathfinder) {
+        update_pathing();
+    }
+    const route = find_plain_route(worker.place, location_id, {locations, context});
+    if(!route) {
+        log_message(`${worker.name} can't be sent there: ${translate("workers obstacle no way")}`, "workers");
+        return false;
+    }
+    if(route.cost > worker_state.purse) {
+        log_message(`${worker.name} can't be sent there: ${translate("workers obstacle toll")} (${format_money(route.cost)})`, "workers");
+        return false;
+    }
+    set_worker_walking(worker, {location_id, activity_id, route});
+    if(route.time > 0) {
+        log_message(`${worker.name} sets out for the ${get_worker_place_name(location_id)} (${format_working_time(route.time)} away)`, "workers");
+    } else {
+        log_message(`${worker.name} starts work at the ${get_worker_place_name(location_id)}`, "workers");
+    }
+    update_displayed_workers();
+    refresh_location_worker_menus();
+    return true;
+}
+
+/**
+ * calls a worker back to their hall, where they wait for orders
+ * @param {Number} worker_id 
+ */
+function recall_worker(worker_id) {
+    const worker = get_worker(worker_id);
+    if(!worker) {
+        return false;
+    }
+    const hall_location = worker_halls[worker.hall].location;
+    if(!pathfinder) {
+        update_pathing();
+    }
+    //without an open way (a closed road behind them), they still find theirs home
+    const route = find_plain_route(worker.place, hall_location, {locations, context: get_context()}) || {time: 0, cost: 0};
+    set_worker_walking(worker, {location_id: hall_location, route: {...route, cost: Math.min(route.cost, worker_state.purse)}});
+    log_message(`${worker.name} heads back to ${get_worker_place_name(hall_location)}`, "workers");
+    update_displayed_workers();
+    refresh_location_worker_menus();
+    return true;
+}
+
+/**
+ * ends a worker's service (the fee isn't given back)
+ * @param {Number} worker_id 
+ * @param {Object} [param1]
+ * @param {Boolean} [param1.skip_confirmation]
+ */
+function dismiss_hired_worker(worker_id, {skip_confirmation = false} = {}) {
+    const worker = get_worker(worker_id);
+    if(!worker) {
+        return false;
+    }
+    if(!skip_confirmation && !window.confirm(`Dismiss ${worker.name}? They go home, and their fee isn't given back.`)) {
+        return false;
+    }
+    dismiss_worker(worker_id);
+    log_message(`${worker.name} leaves your service`, "workers");
+    update_displayed_workers();
+    refresh_location_worker_menus();
+    return true;
+}
+
+/**
+ * leaves coin with the hall the hero is at, for the workers' piecework
+ * @param {String} hall_id 
+ * @param {Number|String} amount a number, or "all"
+ */
+function deposit_to_purse(hall_id, amount) {
+    if(!can_use_hall(hall_id)) {
+        return 0;
+    }
+    const value = Math.floor(Math.min(character.money, amount === "all" ? character.money : Number(amount) || 0));
+    if(value <= 0) {
+        return 0;
+    }
+    character.money -= value;
+    worker_state.purse += value;
+    update_displayed_money();
+    log_message(`You leave ${format_money(value)} in the workers' purse`, "workers");
+    update_displayed_workers();
+    update_displayed_halls(current_location);
+    return value;
+}
+
+/**
+ * takes coin back from the workers' purse, at a hall
+ * @param {String} hall_id 
+ * @param {Number|String} amount a number, or "all"
+ */
+function withdraw_from_purse(hall_id, amount) {
+    if(!can_use_hall(hall_id)) {
+        return 0;
+    }
+    const value = Math.floor(Math.min(worker_state.purse, amount === "all" ? worker_state.purse : Number(amount) || 0));
+    if(value <= 0) {
+        return 0;
+    }
+    worker_state.purse -= value;
+    character.money += value; //not earned: no Greed xp
+    update_displayed_money();
+    log_message(`You take ${format_money(value)} back from the workers' purse`, "workers");
+    update_displayed_workers();
+    update_displayed_halls(current_location);
+    return value;
+}
+
+/**
+ * moves the stockpile of the site the hero is at into the inventory
+ * @returns {Number} units collected
+ */
+function collect_stockpile() {
+    const location_id = current_location?.id;
+    if(!location_id || !get_stockpile_count(location_id)) {
+        return 0;
+    }
+    const items = take_stockpile(location_id);
+    const count = items.reduce((sum, item) => sum + item.count, 0);
+    character.addToInventory(items);
+    update_displayed_character_inventory();
+    log_message(`You collect what your workers gathered here (${count})`, "workers");
+    refresh_location_worker_menus();
+    update_displayed_workers();
+    return count;
 }
 
 function progress_time({value = 0, source}) {
@@ -9776,6 +10095,13 @@ window.fuse_gems = fuse_gems;
 window.buy_property_upgrade = buy_property_upgrade;
 window.plant_seed = plant_seed;
 window.harvest_garden_plot = harvest_garden_plot;
+window.hire_worker = hire_worker;
+window.send_worker = send_worker;
+window.recall_worker = recall_worker;
+window.dismiss_hired_worker = dismiss_hired_worker;
+window.deposit_to_purse = deposit_to_purse;
+window.withdraw_from_purse = withdraw_from_purse;
+window.collect_stockpile = collect_stockpile;
 window.dig_up_garden_plot = dig_up_garden_plot;
 window.salvage_item = salvage_item;
 window.toggle_loop_challenge = toggle_loop_challenge;
@@ -9791,6 +10117,7 @@ window.waystep = waystep;
 window.descend_dungeon = descend_dungeon;
 window.toggle_dungeon_auto_descend = toggle_dungeon_auto_descend;
 window.update_displayed_atlas = update_displayed_atlas;
+window.update_displayed_workers = update_displayed_workers;
 window.take_contract = take_contract;
 window.cast_spell = cast_spell;
 window.set_spell_loadout_slot = set_spell_loadout_slot;
@@ -9946,6 +10273,67 @@ function get_bestiary_report_creatures() {
         defense: enemy.stats.defense * ((enemy.traits || []).includes("shell") ? enemy_traits.shell.defense_multiplier : 1),
         farmable: farmable.has(enemy.name),
     }));
+}
+
+/**
+ * @description the data of the workers' balance model (worker_balance.js, worker_balance_report() in the dev console): the gathering
+ *              activities workers can be sent to, the base values of what they give, the loot of a kill at each class's frontier (the
+ *              median of the farmable creatures' expected loot) and the market's saturation
+ * @returns {Object}
+ */
+function get_worker_balance_data() {
+    const values = {};
+    const activities_data = [];
+    Object.values(locations).forEach(location => {
+        Object.keys(location.activities || {}).forEach(activity_id => {
+            const location_activity = location.activities[activity_id];
+            const activity = activities[location_activity.activity_name];
+            if(activity?.type !== "GATHERING" || !location_activity.gained_resources || location_activity.workers === false) {
+                return;
+            }
+            const gathering = location_activity.gained_resources;
+            activities_data.push({
+                location: location.id,
+                id: activity_id,
+                skill: activity.base_skills_names[0],
+                time_period: gathering.time_period,
+                skill_required: gathering.skill_required || [0, 1],
+                resources: gathering.resources.map(resource => {
+                    values[resource.name] ??= item_templates[resource.name]?.value || 0;
+                    return {name: resource.name, chance: resource.chance, ammount: resource.ammount, workers: resource.workers,
+                            material_type: item_templates[resource.name]?.material_type || null};
+                }),
+            });
+        });
+    });
+
+    const zone_enemies = new Set();
+    Object.values(locations).forEach(location => (location.get_farmable_enemy_ids?.() || []).forEach(enemy_id => zone_enemies.add(enemy_id)));
+    const loot_by_class = {};
+    Object.values(enemy_templates).filter(enemy => enemy.add_to_bestiary && zone_enemies.has(enemy.name) && !enemy.tags.guardian).forEach(enemy => {
+        const loot = (enemy.loot_list || []).reduce((sum, drop) => {
+            const count = drop.count ? (drop.count.min + drop.count.max) / 2 : 1;
+            return sum + drop.chance * count * (item_templates[drop.item_name]?.value || 0);
+        }, 0);
+        const class_id = get_monster_class(enemy.rank).id;
+        (loot_by_class[class_id] ||= []).push(loot);
+    });
+    const income_per_kill = {};
+    Object.keys(loot_by_class).forEach(class_id => {
+        const list = loot_by_class[class_id].sort((a, b) => a - b);
+        income_per_kill[class_id] = list[Math.floor(list.length / 2)];
+    });
+
+    return {
+        activities: activities_data,
+        values,
+        income_per_kill,
+        saturation: {param: Math.round(capped_at / 9), trickle: config.market_saturation_trickle_rate, flat: config.trade_price_recovery_flat},
+        config: {
+            worker_grades: config.worker_grades, worker_grade_levels: config.worker_grade_levels, worker_hiring_fees: config.worker_hiring_fees,
+            worker_time_multiplier: config.worker_time_multiplier, worker_shift: config.worker_shift, worker_piece_share: config.worker_piece_share,
+        },
+    };
 }
 
 /**
@@ -10142,6 +10530,13 @@ function enable_dev_console() {
         magic_balance_report: (assumptions = {}) => {
             const result = simulate_combat_balance({data: get_combat_balance_data(), assumptions});
             console.log(format_combat_balance_report(result));
+            return result;
+        },
+        //hired workers (docs/workers.md): for each gathering activity, the grade that fits it, its speed against the hero at hire and at
+        //potential, a crew's days for a plate vest's ores, the money-machine flow and the fees; assumptions override default_worker_assumptions
+        worker_balance_report: (assumptions = {}) => {
+            const result = build_worker_balance_report(get_worker_balance_data(), assumptions);
+            console.log(result.lines.join("\n"));
             return result;
         },
         //per class and sub-tier: the bestiary's creatures (guardians left out), their soul value and their stats against the bands
@@ -10462,6 +10857,7 @@ export {
     kill_target, kill_player,
     process_current_loot, roll_gem_drop,
     socket_gem, fuse_gems, salvage_item, get_socket_obstacle, buy_property_upgrade, plant_seed, harvest_garden_plot, dig_up_garden_plot,
+    get_worksite_context, get_worker_balance_data,
     get_garden_condition_checker, get_exploration_rate, get_next_discovery_at, get_conditions_checker,
     get_best_travel, get_waystep_cost, get_waystone_shard_count,
     flag_unlock_texts,

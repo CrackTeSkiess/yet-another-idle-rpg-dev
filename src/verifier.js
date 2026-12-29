@@ -54,6 +54,8 @@ import { tide_states } from "./tides.js";
 import { stir_states } from "./stir.js";
 import { origins } from "./data/origins.js";
 import { region_overwrites } from "./data/regions/index.js";
+import { worker_halls, worker_names, worker_skills } from "./data/workers.js";
+import { regions as worker_check_regions } from "./data/regions.js";
 
 const trc = 1000000; //time rounding precision
 
@@ -3339,6 +3341,154 @@ function Verify_Game_Objects() {
             }
         });
     });
+
+    start_time = performance.now();
+    let worker_results = [0,0];
+    console.log("Began verifying hired workers.");
+    const worker_issue = (message) => {
+        console.error(message);
+        worker_results[1]++;
+        results[1]++;
+    };
+    {
+        //the config (docs/workers.md)
+        const grades = config.worker_grades;
+        if(!Array.isArray(grades) || grades.length !== monster_classes.length || grades.some((grade, index) => grade !== monster_classes[index].id)) {
+            worker_issue(`config.worker_grades should be the monster classes, in order (${monster_classes.map(monster_class => monster_class.id).join(", ")})`);
+        }
+        (grades || []).forEach(grade => {
+            const range = config.worker_grade_levels?.[grade];
+            if(!Array.isArray(range) || !(range[0] >= 1) || !(range[1] >= range[0])) {
+                worker_issue(`config.worker_grade_levels has no valid [lowest, highest] level for grade ${grade}`);
+            }
+            if(!(config.worker_hiring_fees?.[grade] >= 0)) {
+                worker_issue(`config.worker_hiring_fees has no fee for grade ${grade}`);
+            }
+        });
+        [["worker_hall_candidates", 1], ["worker_time_multiplier", 1], ["worker_unpaid_days", 1], ["worker_base_slots", 1],
+         ["workers_per_activity", 1], ["stockpile_capacity_per_worker", 1]].forEach(([key, minimum]) => {
+            if(!(config[key] >= minimum)) {
+                worker_issue(`config.${key} should be a number of at least ${minimum}`);
+            }
+        });
+        if(!(config.worker_piece_share >= 0 && config.worker_piece_share <= 1)) {
+            worker_issue(`config.worker_piece_share should be between 0 and 1`);
+        }
+        if(!(config.worker_shift?.from >= 0 && config.worker_shift?.to <= 24 && config.worker_shift.from < config.worker_shift.to)) {
+            worker_issue(`config.worker_shift should be {from, to}, hours with from < to`);
+        }
+        (config.worker_hazard_types || []).filter(type => !location_types[type]).forEach(type => {
+            worker_issue(`config.worker_hazard_types lists a non-existent location type "${type}"`);
+        });
+
+        //the halls
+        Object.keys(worker_halls).forEach(hall_id => {
+            worker_results[0]++;
+            results[0]++;
+            const hall = worker_halls[hall_id];
+            const where = `Worker hall "${hall_id}"`;
+            if(hall.id !== hall_id) {
+                worker_issue(`Id mismatch: worker hall "${hall_id}" - "${hall.id}"`);
+            }
+            if(!NPCRegistry.get(hall.npc)) {
+                worker_issue(`${where} is kept by a non-existent npc "${hall.npc}"`);
+            }
+            const location = locations[hall.location];
+            if(!location) {
+                worker_issue(`${where} is in a non-existent location "${hall.location}"`);
+            } else {
+                if(location.tags?.combat_zone || "parent_location" in location) {
+                    worker_issue(`${where} is in "${hall.location}", which is not a safe location`);
+                }
+                if(!location.npcs?.includes(hall.npc)) {
+                    worker_issue(`${where}: its npc "${hall.npc}" isn't in "${hall.location}"`);
+                }
+            }
+            if(!worker_check_regions[hall.region]) {
+                worker_issue(`${where} has a non-existent region "${hall.region}"`);
+            }
+            const from = grades.indexOf(hall.grades?.from);
+            const to = grades.indexOf(hall.grades?.to);
+            if(from === -1 || to === -1 || from > to) {
+                worker_issue(`${where} has invalid grades (needs {from, to} of ${grades.join(", ")}, from not above to)`);
+            }
+            if(hall.guild && !guilds[hall.guild]) {
+                worker_issue(`${where} follows the ranks of a non-existent guild "${hall.guild}"`);
+            }
+            if(!Array.isArray(hall.skills) || !hall.skills.length) {
+                worker_issue(`${where} needs a list of skills`);
+            } else {
+                hall.skills.filter(skill_id => !worker_skills.includes(skill_id) || !skills[skill_id]).forEach(skill_id => {
+                    worker_issue(`${where} offers the skill "${skill_id}", which isn't a gathering skill of worker_skills`);
+                });
+            }
+            if(!(hall.count >= 1)) {
+                worker_issue(`${where} needs at least 1 candidate a week`);
+            }
+            const names = hall.names || worker_names[hall.region]?.names || worker_names.default.names;
+            const family_names = hall.family_names || worker_names[hall.region]?.family_names || worker_names.default.family_names;
+            if(!Array.isArray(names) || names.length < 4 || !Array.isArray(family_names) || family_names.length < 2) {
+                worker_issue(`${where} needs at least 4 first names and 2 family names`);
+            }
+            verify_time_conditions([hall.conditions]).forEach(issue => worker_issue(`${where} has ${issue}`));
+            Object.keys(hall.grade_conditions || {}).forEach(grade => {
+                if(!grades.includes(grade)) {
+                    worker_issue(`${where} has grade conditions for a non-existent grade "${grade}"`);
+                }
+                verify_time_conditions([hall.grade_conditions[grade]]).forEach(issue => worker_issue(`${where} has, for grade ${grade}, ${issue}`));
+            });
+        });
+
+        //the names
+        Object.keys(worker_names).filter(key => key !== "default" && !worker_check_regions[key]).forEach(key => {
+            worker_issue(`worker_names has names for a non-existent region "${key}"`);
+        });
+
+        //the gathering activities: open to workers, or closed with a reason; resources read only the world
+        const world_condition_keys = ["hours", "season", "moon_phase", "day_of_week", "weather", "world_events", "flags", "stir", "tide"];
+        Object.keys(locations).forEach(location_id => {
+            const location = locations[location_id];
+            Object.keys(location.activities || {}).forEach(activity_id => {
+                const location_activity = location.activities[activity_id];
+                if(activities[location_activity.activity_name]?.type !== "GATHERING" || !location_activity.gained_resources) {
+                    return;
+                }
+                worker_results[0]++;
+                results[0]++;
+                const where = `Gathering "${activity_id}" in "${location_id}"`;
+                if(typeof location_activity.workers !== "boolean") {
+                    worker_issue(`${where}: workers should be true or false`);
+                }
+                if(location_activity.workers === false && (!location_activity.workers_text || !translations[language]?.[location_activity.workers_text])) {
+                    worker_issue(`${where} is closed to workers without a workers_text (a text key) saying why`);
+                }
+                if(location_activity.workers === false) {
+                    return;
+                }
+                (location_activity.gained_resources.resources || []).forEach(resource => {
+                    if(!resource.conditions || resource.workers === false) {
+                        return;
+                    }
+                    [resource.conditions].flat().flatMap(condition => Object.keys(condition || {})).filter(key => !world_condition_keys.includes(key)).forEach(key => {
+                        worker_issue(`${where}: the resource "${resource.name}" has the condition "${key}", which reads the hero: mark it workers: false (workers only read ${world_condition_keys.join(", ")})`);
+                    });
+                });
+            });
+        });
+
+        Object.keys(worker_check_regions).forEach(region_id => {
+            const key = worker_check_regions[region_id].closed_to_workers;
+            if(key && !translations[language]?.[key]) {
+                worker_issue(`Region "${region_id}" is closed to workers with a missing text "${key}"`);
+            }
+        });
+    }
+    end_time = performance.now();
+    if(worker_results[1] > 0) {
+        console.log(`Finished verifying hired workers in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound ${worker_results[1]} issues`);
+    } else {
+        console.log(`Finished verifying ${worker_results[0]} worker halls and gatherings in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
+    }
 
     let overall_end_time = performance.now();
     let result_message;
