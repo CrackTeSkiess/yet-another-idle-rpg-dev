@@ -3424,6 +3424,33 @@ function Verify_Game_Objects() {
         if(!Object.values(property_upgrades).some(upgrade => upgrade.effects?.worker_slots > 0)) {
             worker_issue(`no property upgrade gives worker slots (the Bunkhouse)`);
         }
+        //the world (H4)
+        [["worker_native_time_multiplier", 0, 1], ["worker_reputation_share_cut", 0, 0.5], ["worker_past_hand_xp_multiplier", 1, 5]].forEach(([key, from, to]) => {
+            if(!(config[key] > from && config[key] <= to)) {
+                worker_issue(`config.${key} should be above ${from} and at most ${to}`);
+            }
+        });
+        if(!(config.worker_reputation_grade_tier > 0) || !(config.worker_reputation_share_tier >= config.worker_reputation_grade_tier)) {
+            worker_issue(`config.worker_reputation_grade_tier should be above 0 and config.worker_reputation_share_tier at least as high`);
+        }
+        ["familiar_faces_days", "worker_past_hands_max", "crew_boss_workers", "many_hands_hires"].filter(key => !(Number.isInteger(config[key]) && config[key] >= 1)).forEach(key => {
+            worker_issue(`config.${key} should be a whole number, at least 1`);
+        });
+        if(!memories["Familiar faces"]) {
+            worker_issue(`the memory "Familiar faces" is missing`);
+        }
+        ["Employer", "Crew boss", "Many hands", "Steward"].filter(id => !achievements[id]).forEach(id => {
+            worker_issue(`the achievement "${id}" is missing`);
+        });
+        //raids on the stockpiles (rewards stockpile_raid, in world events' outcomes)
+        Object.values(world_events).forEach(event => {
+            [event.witness_rewards, ...(event.outcomes || []).map(outcome => outcome.rewards)].filter(rewards => rewards?.stockpile_raid).forEach(rewards => {
+                const {region, share} = rewards.stockpile_raid;
+                if(!worker_check_regions[region] || !(share > 0 && share <= 1)) {
+                    worker_issue(`World event "${event.id}" raids the stockpiles with an invalid stockpile_raid (needs {region, share}, a region and a share above 0, at most 1)`);
+                }
+            });
+        });
         Object.values(property_upgrades).filter(upgrade => upgrade.effects?.worker_slots !== undefined).forEach(upgrade => {
             if(!(Number.isInteger(upgrade.effects.worker_slots) && upgrade.effects.worker_slots > 0)) {
                 worker_issue(`Property upgrade "${upgrade.id}" should give a whole number of worker slots`);
@@ -3478,6 +3505,23 @@ function Verify_Game_Objects() {
             }
             if(!worker_check_regions[hall.region]) {
                 worker_issue(`${where} has a non-existent region "${hall.region}"`);
+            } else if(location && get_location_region_id(location) !== hall.region) {
+                worker_issue(`${where} has the region "${hall.region}", but its place "${hall.location}" is in "${get_location_region_id(location)}"`);
+            }
+            if(typeof hall.natives !== "boolean") {
+                worker_issue(`${where}: natives should be true or false`);
+            }
+            if(hall.reputation_region && character.reputation?.[hall.reputation_region] === undefined) {
+                worker_issue(`${where} heeds a non-existent reputation region "${hall.reputation_region}"`);
+            }
+            if(hall.natives && Array.isArray(hall.skills)) {
+                //natives work their own region: each skill of the hall should have an activity there that workers can take
+                hall.skills.filter(skill_id => !Object.values(locations).some(place => !place.tags?.combat_zone && get_location_region_id(place) === hall.region
+                        && Object.values(place.activities || {}).some(location_activity => location_activity.gained_resources && location_activity.workers !== false
+                            && activities[location_activity.activity_name]?.type === "GATHERING"
+                            && activities[location_activity.activity_name]?.base_skills_names?.[0] === skill_id))).forEach(skill_id => {
+                    worker_issue(`${where} offers natives of ${hall.region} with the skill "${skill_id}", but no gathering of the region needs it`);
+                });
             }
             const from = grades.indexOf(hall.grades?.from);
             const to = grades.indexOf(hall.grades?.to);

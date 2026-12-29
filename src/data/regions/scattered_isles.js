@@ -1323,8 +1323,27 @@ function recipes({recipes, ItemRecipe}) {
     });
 }
 
+function add_worker_halls({worker_halls, WorkerHall, worker_names}) {
+    //hired workers (docs/workers.md, H4): the isles' harbourmaster hires out fishers, reef miners and gatherers between the boats; natives of the region, faster there and heedless of its hazards
+    worker_names["Scattered isles"] = {
+        names: ["Ari", "Belo", "Coralie", "Dimi", "Eko", "Faro", "Gaia", "Hoku", "Isla", "Joa", "Kai", "Lani"],
+        family_names: ["Reefwalker", "Shellby", "Driftwood", "Pearlman", "Tidecaller", "Outrigger"],
+    };
+    worker_halls["Shellharbour hands"] = new WorkerHall({
+        id: "Shellharbour hands",
+        npc: "islesHarbourmaster",
+        location: "Shellharbour",
+        region: "Scattered isles",
+        grades: {from: "B", to: "A"},
+        skills: ["Fishing", "Mining", "Herbalism"],
+        natives: true,
+        reputation_region: "Scattered isles",
+    });
+}
+
 export default {
     id: "Scattered isles",
     region, reputation_tiers, market_neighbours, market_demand, memories, achievements, items, effects, spells, dialogues, inventory_templates,
     traders, npcs, locations, world_events, exploration, passages, contracts, property_upgrades, recipes,
+    worker_halls: add_worker_halls,
 };

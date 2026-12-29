@@ -251,7 +251,7 @@ const npcs = [
     {id: "cellarer", name: "cellarer", dialogue: "cellarer", trader: "cloister cellarer"},
 ];
 
-function locations({locations, SafeLocation, CombatZone, LocationHousing, LocationActivity, GameAction, config}) {
+function locations({locations, SafeLocation, CombatZone, LocationHousing, LocationActivity, LocationGatheringActivity, GameAction, config}) {
     locations["Stillpeak cloister"] = new SafeLocation({
         connected_locations: [{location: locations["Mountain path"], custom_text: "Take the pilgrims' road down to the [Mountain path]", travel_time: 960, travel_time_skills: ["Climbing"]}],
         description: "A cloister of grey stone on a shoulder of the mountain, above the clouds: a bell tower, a courtyard where monks sit in the "
@@ -401,6 +401,22 @@ function locations({locations, SafeLocation, CombatZone, LocationHousing, Locati
             availability_seasons: ["Spring", "Summer", "Autumn"],
             skill_xp_per_tick: 1,
         }),
+        "herb slopes": new LocationGatheringActivity({
+            //the slopes below the walls, where the cloister's lay hands gather (docs/workers.md, H4: the cellarer's hall)
+            activity_name: "herbalism",
+            starting_text: "Gather herbs on the slopes below the walls",
+            skill_xp_per_tick: 2,
+            gained_resources: {
+                resources: [
+                    {name: "Golmoon leaf", chance: [0.1, 0.6]},
+                    {name: "Belmart leaf", chance: [0.1, 0.6]},
+                    {name: "Oneberry", chance: [0.05, 0.35]},
+                ],
+                time_period: [120, 25],
+                skill_required: [2, 17],
+            },
+            require_tool: true,
+        }),
     };
 
     locations["Stillpeak cloister"].actions = {
@@ -447,7 +463,25 @@ function exploration({add_site}) {
     ]);
 }
 
+function add_worker_halls({worker_halls, WorkerHall, worker_names}) {
+    //hired workers (docs/workers.md, H4): the cellarer sends the cloister's lay brothers and sisters to the herb slopes (the cloister keeps no standing: the higher grade is open at once); natives of the region, faster there and heedless of its hazards
+    worker_names["Stillpeak"] = {
+        names: ["Aldous", "Benedetta", "Cuthbert", "Dunya", "Emeric", "Felicity", "Gerwin", "Hilde", "Ignatia", "Jerome", "Kunigunde", "Leofric"],
+        family_names: ["Stonecroft", "Highmoor", "Scree", "Larchwood", "Crag", "Fellbank"],
+    };
+    worker_halls["Cloister lay hands"] = new WorkerHall({
+        id: "Cloister lay hands",
+        npc: "cellarer",
+        location: "Stillpeak cloister",
+        region: "Stillpeak",
+        grades: {from: "F", to: "E"},
+        skills: ["Herbalism"],
+        natives: true,
+    });
+}
+
 export default {
     id: "Stillpeak",
     region, origin, market_neighbours, memories, achievements, items, dialogues, inventory_templates, traders, npcs, locations, exploration,
+    worker_halls: add_worker_halls,
 };

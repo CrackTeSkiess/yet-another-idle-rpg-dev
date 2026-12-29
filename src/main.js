@@ -129,7 +129,7 @@ import { soul_upgrades } from "./data/soul_upgrades.js";
 import { simulate_progression, format_progression_report } from "./balance_model.js";
 import { simulate_combat_balance, format_combat_balance_report } from "./combat_balance.js";
 import { build_worker_balance_report } from "./worker_balance.js";
-import { regression_state, get_souls_for_kill, add_loop_souls, buy_upgrade, get_upgrade_bonuses, get_kept_material, close_loop, load_regression_state, build_regressed_save,
+import { regression_state, remember_past_hand, get_souls_for_kill, add_loop_souls, buy_upgrade, get_upgrade_bonuses, get_kept_material, close_loop, load_regression_state, build_regressed_save,
          wound_state, add_wound, heal_wounds, is_next_defeat_deadly, add_sleep_time, reset_sleep_streak, get_anchor_cost, set_anchor, release_anchor,
          get_anchor_slots, get_all_anchors, get_anchor_to_replace, release_spare_anchor, choose_destination,
          record_character_level, record_guild_rank, register_zone_clear, register_region_visit, add_region_rumour, get_max_wounds,
@@ -175,7 +175,8 @@ import { worker_state, get_hall_candidates, get_location_halls, get_worker_slots
          dismiss_worker, tick_workers, take_stockpile, load_worker_state, get_stockpile_count, get_stockpile_capacity, count_workers_at,
          get_skill_tool_type, get_worker_unpaid_days, are_potentials_revealed, get_garden_obstacle, set_garden_availability_provider,
          set_garden_site_check, take_haul_hour, dispatch_haul, get_haul_fee, set_haul_order_state, set_extra_slots_provider,
-         get_worker_share, get_piece_share, get_base_value, get_worker_skill_level } from "./workers.js";
+         get_worker_share, get_piece_share, get_base_value, get_worker_skill_level, set_crew_knowledge_provider, set_past_hands_provider,
+         raid_region_stockpiles } from "./workers.js";
 import { worker_halls } from "./data/workers.js";
 import { find_plain_route } from "./pathfinding.js";
 import { inn_state, is_bed_rented, extend_rent, take_expired_rents, load_inn_state } from "./inns.js";
@@ -2634,6 +2635,19 @@ function process_rewards({rewards = {}, source_type, source_name, is_first_clear
         });
     }
 
+    if(rewards.stockpile_raid && !only_unlocks && !is_from_loading) {
+        //hired workers (H4): raiders take a share of the stockpiles of a region ("Raiders on the road" burned)
+        const {region, share} = rewards.stockpile_raid;
+        const taken = raid_region_stockpiles(region, share);
+        const sites = Object.keys(taken);
+        if(sites.length && inform_overall) {
+            const total = sites.reduce((sum, location_id) => sum + taken[location_id], 0);
+            log_message(`Raiders took ${total} thing${total === 1 ? "" : "s"} from your workers' stockpiles in ${translate(regions[region]?.name || region)}`
+                        + ` (${sites.map(location_id => get_worker_place_name(location_id)).join(", ")})`, "workers");
+            update_displayed_workers();
+        }
+    }
+
     if(rewards.awaken) {
         //the awakening (magic.js): kept by regressions, saved as "magic", so giving it again on load does nothing
         if(awaken()) {
@@ -3210,6 +3224,9 @@ set_work_context_provider(() => ({active_effects, is_dark: is_hero_in_the_dark()
 set_extra_slots_provider(() => get_bunkhouse_slots());
 set_garden_availability_provider((location_id, context) => is_garden_available(location_id, conditions => !!process_conditions([conditions || {}], context)));
 set_garden_site_check(location_id => !!gardens[location_id]);
+//the world (H4): the memory "Familiar faces" reveals the candidates' traits and potentials, and the candidates of earlier lives
+set_crew_knowledge_provider(() => regression_state.memories?.["Familiar faces"] !== undefined);
+set_past_hands_provider(() => regression_state.past_hands);
 
 //magic.js checks spells' required conditions and damage modifiers (the weather) against it; null before the game is ready
 set_magic_context_provider(() => {
@@ -9263,12 +9280,35 @@ function handle_worker_event(event) {
         return_worker_tool(worker);
     } else if(event.type === "delivered") {
         deliver_haul(event.haul);
+    } else if(event.type === "familiar") {
+        if(regression_state.memories?.["Familiar faces"] === undefined) {
+            process_rewards({rewards: {memories: ["Familiar faces"]}, source_type: "workers", source_name: "Familiar faces"});
+            log_message("You know the halls' people now, what each is good for and how far they can go: you will remember their faces", "workers");
+        }
     } else if(event.type === "level") {
         let text = `${worker.name} is now ${get_skill_display_name(worker.skill_id)} ${worker.level}`;
         if(event.at_potential) {
             text += are_potentials_revealed() ? ", as far as they can go" : ": they seem to have learned all they can";
         }
         log_message(text, "workers");
+    }
+}
+
+//the achievements of hired workers (H4): [id, check]
+const worker_achievement_checks = [
+    ["Employer", () => (game_stats.workers_hired || 0) >= 1 || worker_state.hired.length > 0],
+    ["Crew boss", () => worker_state.hired.length >= config.crew_boss_workers],
+    ["Many hands", () => (game_stats.workers_hired || 0) >= config.many_hands_hires],
+    ["Steward", () => (skills["Stewardship"]?.getCurrentLvl() || 0) >= (skills["Stewardship"]?.max_level || Infinity)],
+];
+
+/**
+ * grants the achievements of hired workers whose check holds (after a hire, a gain of Stewardship, and at startup)
+ */
+function grant_worker_achievements() {
+    const due = worker_achievement_checks.filter(([id, check]) => achievements[id] && !achievements[id].isFinished() && check()).map(([id]) => id);
+    if(due.length) {
+        process_rewards({rewards: {achievements: due}, source_type: "workers", source_name: "workers"});
     }
 }
 
@@ -9613,6 +9653,7 @@ function tick_hired_workers(minutes) {
         stewardship_minutes -= hours * 60;
         //a sum of per-minute gains: uncapped
         add_xp_to_skill({skill: skills["Stewardship"], xp_to_add: hours, cap_gained_xp: false});
+        grant_worker_achievements();
         if(get_worker_slots() !== slots_before) {
             log_message(`You can now employ ${get_worker_slots()} workers at once`, "workers");
             changed = true;
@@ -9683,8 +9724,15 @@ function hire_worker(hall_id, seed, terms = "coin") {
     update_displayed_money();
     const worker = create_worker(candidate, terms);
     game_stats.workers_hired = (game_stats.workers_hired || 0) + 1;
-    const how = terms === "coin" ? `for ${format_money(fee)}` : `for a share of what they find`;
+    remember_past_hand(candidate.seed);
+    let how = terms === "coin" ? `for ${format_money(fee)}` : `for a share of what they find`;
+    if(candidate.past_hand && terms === "coin") {
+        how = "without a fee: they knew you in another life";
+    } else if(candidate.past_hand) {
+        how += ": they knew you in another life";
+    }
     log_message(`You hired ${worker.name} (${get_skill_display_name(worker.skill_id)} ${worker.level}) ${how}. Send them to work from the journal's "Workers" tab`, "workers");
+    grant_worker_achievements();
     update_displayed_workers();
     update_displayed_halls(current_location);
     return worker;
@@ -10413,6 +10461,7 @@ function run() {
     update_displayed_spells();
     grant_regression_achievements();
     grant_bestiary_achievements();
+    grant_worker_achievements(); //hired workers (docs/workers.md, H4)
     check_charted_progress(); //exploration (docs/world.md, W2): for discoveries charted before their region's memory or the achievement existed
     if(regression_state.is_in_limbo) {
         open_limbo();
@@ -10644,6 +10693,7 @@ function get_worker_balance_data() {
             const gathering = location_activity.gained_resources;
             activities_data.push({
                 location: location.id,
+                region: get_location_region_id(location),
                 id: activity_id,
                 skill: activity.base_skills_names[0],
                 time_period: gathering.time_period,
@@ -10676,6 +10726,8 @@ function get_worker_balance_data() {
 
     return {
         activities: activities_data,
+        //the halls (H4): natives work their own region faster
+        halls: Object.values(worker_halls).map(hall => ({id: hall.id, region: hall.region, grades: hall.grades, skills: hall.skills, natives: hall.natives})),
         values,
         income_per_kill,
         saturation: {param: Math.round(capped_at / 9), trickle: config.market_saturation_trickle_rate, flat: config.trade_price_recovery_flat},
@@ -10684,6 +10736,7 @@ function get_worker_balance_data() {
             worker_time_multiplier: config.worker_time_multiplier, worker_shift: config.worker_shift, worker_piece_share: config.worker_piece_share,
             worker_grade_potentials: config.worker_grade_potentials, worker_level_minutes: config.worker_level_minutes,
             worker_level_growth: config.worker_level_growth, worker_kind_share: config.worker_kind_share, worker_max_level: config.worker_max_level,
+            worker_native_time_multiplier: config.worker_native_time_multiplier,
         },
     };
 }
@@ -11209,7 +11262,7 @@ export {
     kill_target, kill_player,
     process_current_loot, roll_gem_drop,
     socket_gem, fuse_gems, salvage_item, get_socket_obstacle, buy_property_upgrade, plant_seed, harvest_garden_plot, dig_up_garden_plot,
-    get_worksite_context, get_worker_balance_data, can_reach_worker, get_owned_home_ids,
+    get_worksite_context, get_worker_balance_data, can_reach_worker, get_owned_home_ids, grant_worker_achievements,
     get_garden_condition_checker, get_exploration_rate, get_next_discovery_at, get_conditions_checker,
     get_best_travel, get_waystep_cost, get_waystone_shard_count,
     flag_unlock_texts,

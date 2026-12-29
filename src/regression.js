@@ -98,6 +98,9 @@ const regression_state = {
     //other cradles (docs/world.md, W6, data/origins.js): where a life that starts on the very first day begins, chosen in the limbo
     //among the origins the hero remembers (null: the village); kept, so the next awakening begins there too
     origin: null,
+    //hired workers (docs/workers.md, H4): the seeds of the candidates employed in any life, the last config.worker_past_hands_max; in a later
+    //life the same candidate (same hall, week and slot) is hired without a fee and learns faster
+    past_hands: [],
 };
 
 //where the current life began (data/origins.js; null: the village); it belongs to the world of this life, so it's saved with it
@@ -782,8 +785,28 @@ function load_regression_state(saved) {
          loop_history: [], loop_end_counts: {hourglass: 0, death: 0}, best_loop: null, loop_start: null, loop_wounds: 0, memories: {},
          lingering_souls: null, faded_souls: null, omens: null, event_outcomes: {}, changed_fates: 0, limbo_imprints: [],
          nemesis: null, vengeances: 0, resonance: null, resonated_callings: {}, highest_guild_ranks: {},
-         visited_regions: {}, region_rumours: {}, charted: {}, dungeon_record: 0, origin: null}, 
+         visited_regions: {}, region_rumours: {}, charted: {}, dungeon_record: 0, origin: null, past_hands: []}, 
         saved || {});
+    if(!Array.isArray(regression_state.past_hands)) {
+        regression_state.past_hands = [];
+    }
+}
+
+/**
+ * remembers a candidate the hero employs (H4), for the lives that follow
+ * @param {Number} seed the candidate's
+ */
+function remember_past_hand(seed) {
+    if(!Array.isArray(regression_state.past_hands)) {
+        regression_state.past_hands = [];
+    }
+    if(typeof seed !== "number" || regression_state.past_hands.includes(seed)) {
+        return;
+    }
+    regression_state.past_hands.push(seed);
+    if(regression_state.past_hands.length > config.worker_past_hands_max) {
+        regression_state.past_hands.splice(0, regression_state.past_hands.length - config.worker_past_hands_max);
+    }
 }
 
 /**
@@ -1316,7 +1339,7 @@ function build_regressed_save({fresh, previous, hero_id, property_ids = [], path
 }
 
 export {
-    regression_state,
+    regression_state, remember_past_hand,
     get_souls_for_kill, add_loop_souls, get_soul_gain_multiplier,
     get_upgrade_level, get_upgrade_cost, buy_upgrade, get_upgrade_bonuses, get_kept_material,
     get_hero_soul_class, get_upgrade_max_level, get_upgrade_unlock_class,

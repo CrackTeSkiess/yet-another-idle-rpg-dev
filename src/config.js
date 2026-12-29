@@ -274,6 +274,20 @@ const config = {
     haul_fee_per_unit_hour: 0.5,
     worker_garden_grade: "E",
     workers_per_garden: 1,
+    //the world (H4): natives of a regional hall work at × worker_native_time_multiplier in its region and pay no heed to its hazards; a
+    //hall's highest grade waits for the region's reputation tier worker_reputation_grade_tier, and from worker_reputation_share_tier its
+    //people ask worker_reputation_share_cut less; after familiar_faces_days of days with workers in one life, the memory "Familiar faces"
+    //(their traits and potentials are known); a candidate employed in an earlier life (regression_state.past_hands, the last
+    //worker_past_hands_max) is hired without a fee and learns × worker_past_hand_xp_multiplier
+    worker_native_time_multiplier: 0.9,
+    worker_reputation_grade_tier: 300,
+    worker_reputation_share_tier: 600,
+    worker_reputation_share_cut: 0.05,
+    familiar_faces_days: 10,
+    worker_past_hands_max: 500,
+    worker_past_hand_xp_multiplier: 1.5,
+    crew_boss_workers: 6,
+    many_hands_hires: 100,
     //location types that stop a worker who isn't a native of the place's region (H4); scorching, frozen, ashfall and gale only while
     //they weigh on the place (the heat, the cold, the ash, a gale)
     worker_hazard_types: ["scorching", "frozen", "ashfall", "gale", "aquatic", "submerged", "miasma", "bewildering", "eldritch"],

@@ -3180,6 +3180,13 @@ function create_hall_choices(location) {
         const keeper = capitalize_first_letter(NPCRegistry.get(hall.npc)?.name || hall.npc);
         set_HTML(header, `${keeper}'s hands this week [your workers: ${worker_state.hired.length}/${get_worker_slots()}]`);
         choices.push(header);
+        const hall_notes = get_hall_notes(hall);
+        if(hall_notes) {
+            const notes = document.createElement("div");
+            notes.classList.add("hall_entry", "hall_notes");
+            set_HTML(notes, hall_notes);
+            choices.push(notes);
+        }
 
         const candidates = get_hall_candidates(hall_id, context);
         candidates.forEach(candidate => {
@@ -3190,8 +3197,11 @@ function create_hall_choices(location) {
             const trait = get_worker_trait_text(candidate);
             const potential = are_potentials_revealed() ? `, potential ${candidate.potential}` : "";
             set_HTML(text, `${get_worker_grade_badge(candidate.grade)} ${candidate.name}, ${get_worker_skill_name(candidate.skill_id)} ${candidate.level}${potential}${trait ? ` (${trait})` : ""}`
-                         + (candidate.hired ? " (hired)" : ` — fee ${format_money(candidate.fee)} `));
+                         + (candidate.hired ? " (hired)" : candidate.past_hand ? ` — knew you in another life, no fee ` : ` — fee ${format_money(candidate.fee)} `));
             entry.appendChild(text);
+            if(candidate.past_hand) {
+                entry.classList.add("hall_candidate_past");
+            }
             if(candidate.hired) {
                 entry.classList.add("hall_candidate_hired");
             } else {
@@ -3212,6 +3222,8 @@ function create_hall_choices(location) {
                             + (are_potentials_revealed() ? `, who could grow to level ${candidate.potential}` : `; they'll get better with work, up to a point`)
                             + `. They work from ${shift.from}:00 to ${shift.to}:00, a little slower than you would at the same level.`
                             + (trait_line ? `<br>${trait_line}.` : "")
+                            + (candidate.past_hand ? `<br>You employed them in another life. They don't remember it, but they trust you: no fee, and they learn `
+                                                     + `${Math.round(100 * (config.worker_past_hand_xp_multiplier - 1))}% faster.` : "")
                             + `<br><br>Hired for the fee, they're paid for each thing they find, from the purse. Hired for a share, they cost no coin but keep `
                             + `${share}% of what they find.<br><br>`
                             + (can_work.length ? `They could work, of what you've found:<br>${can_work.slice(0, 8).map(({location: site, activity}) => `${site.name}: ${activity.starting_text}`).join("<br>")}${can_work.length > 8 ? `<br>and ${can_work.length - 8} more` : ""}`
@@ -3227,6 +3239,32 @@ function create_hall_choices(location) {
         }
     });
     return choices;
+}
+
+/**
+ * @param {WorkerHall} hall
+ * @returns {String} what sets a regional hall apart (H4): its natives, the grade that waits for the hero's standing, the smaller share; "" if nothing
+ */
+function get_hall_notes(hall) {
+    const notes = [];
+    const region_name = regions[hall.region] ? translate(regions[hall.region].name) : hall.region;
+    if(hall.natives) {
+        notes.push(`Natives of ${region_name}: there, they work ${Math.round(100 * (1 / config.worker_native_time_multiplier - 1))}% faster and pay no heed to its dangers`);
+    }
+    if(hall.reputation_region) {
+        const standing = character.reputation?.[hall.reputation_region] || 0;
+        const rep_name = regions[hall.reputation_region] ? translate(regions[hall.reputation_region].name) : hall.reputation_region;
+        const gated = Object.keys(hall.grade_conditions || {}).filter(grade => hall.grade_conditions[grade]?.reputation?.[hall.reputation_region]);
+        gated.forEach(grade => {
+            const tier = hall.grade_conditions[grade].reputation[hall.reputation_region];
+            notes.push(standing >= tier ? `Grade ${grade} hands come to you for your standing in ${rep_name}`
+                                        : `Grade ${grade} hands wait for your standing in ${rep_name} (${standing}/${tier})`);
+        });
+        notes.push(standing >= config.worker_reputation_share_tier
+            ? `For your standing in ${rep_name}, they ask ${Math.round(100 * config.worker_reputation_share_cut)}% less of what they find`
+            : `With a standing of ${config.worker_reputation_share_tier} in ${rep_name}, they would ask ${Math.round(100 * config.worker_reputation_share_cut)}% less`);
+    }
+    return notes.join(". ") + (notes.length ? "." : "");
 }
 
 /**

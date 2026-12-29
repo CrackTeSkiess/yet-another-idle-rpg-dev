@@ -39,6 +39,8 @@
     recipes({recipes, ItemRecipe}) (crafting_recipes.js, W7): recipes[category][subcategory][id], registered (and their unlocks saved) with
         the others
     spells({spells, Spell, cast_conditions}) (data/spells.js, W8): spells taught in the region, before their ids are set
+    worker_halls({worker_halls, WorkerHall, worker_names, config}) (data/workers.js, docs/workers.md H4): the region's hall of hired workers
+        (natives: true; reputation_region: the reputation its highest grade and smaller share wait for) and worker_names[region] for its people
     region.climate (W7): the region's own weather (data/regions.js, weather.js): its temperature, how much the seasons and the hours move
         it, no rain, sandstorms; a place can have a climate of its own (W8: always_rains, Thunderhead isle's storm), which its zones share;
         W12: ashfalls ({cycle, days, hours}, like sandstorms) and ash_events (world events, the eruptions: ash falls all day while they last)

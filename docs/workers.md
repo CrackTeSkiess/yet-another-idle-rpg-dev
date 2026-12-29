@@ -262,7 +262,7 @@ Halls in the regions. Their workers are natives of the region: they work ×0.9 t
 | Crossroads inn | Kingsway | E–D | mining, fishing |
 | Harbour | Brinemouth | D–C | fishing, digging |
 | Gullhaven | Gullhaven | F–E | fishing |
-| Saltpans | Saltmarsh coast | C | digging, woodcutting, herbalism |
+| Saltpans | Saltmarsh coast | D–C (C in the plan) | digging, woodcutting, herbalism |
 | Stillpeak | Stillpeak | F–E | herbalism |
 | Mirage well | Duneveil | C–B | digging, herbalism |
 | Shellharbour | Scattered isles | B–A | fishing, mining, herbalism |
@@ -271,7 +271,7 @@ Halls in the regions. Their workers are natives of the region: they work ×0.9 t
 | Peat banks | Mirefen | A | digging, herbalism |
 | Glimmerhold | Underdeep | A–S | herbalism, mining |
 | Ember forge | Cinder reaches | A–S | herbalism, mining |
-| Windward abbey | Skyreach | A–S | herbalism |
+| Windward abbey | Skyreach | B–A (A–S in the plan) | herbalism |
 
 - **Reputation.** A hall's higher grade needs the region's reputation tier 300. Tier 600 lowers the piecework share there by
   0.05. Reputation isn't saved, and these are checked like any other condition, so nothing needs replaying.
@@ -493,6 +493,54 @@ H1 alone already removes most of the brake. H2 makes it a long-term system, kept
 - **Display**: the halls' carters entries ([order carters], [cancel carters]), the Workers tab's "Carters ordered" and "Loads on the road",
   "tending the garden" and its harvests, the send menu's gardens, the Bunkhouse's effect line.
 - **Verifier**: `config.haul_hours`, the fee, the garden grade and count, and that an upgrade gives whole worker slots.
+
+## Done (H4)
+
+- **The thirteen regional halls**, each added by its region module's `worker_halls` hook (`add_worker_halls({worker_halls, WorkerHall,
+  worker_names})`, documented in regions/index.js), with the region's own names in `worker_names`. The table above holds, except where
+  the balance pass or the content asked otherwise:
+  - the hall of the Gloamwood is the moonbark carver's at the Thorn court, and the one of Mirefen the peat cutter's at the Bog witch's house,
+    as a hall needs its NPC at a safe place; the others are where the table says (the innkeeper of the crossroads, the harbourmaster, the
+    net-mender, the salt-warden, the cellarer, the well-keeper, the isles' harbourmaster, the march-warden, the lantern-warden, the forgemaster,
+    the wind-prior);
+  - the Saltpans' rakers are D–C and the abbey's hands B–A: the Saltmarsh coast's gatherings fit grade D and E, Skyreach's grade B, so a
+    C-only or A–S hall had no work of its grades in its region (goal 6 below);
+  - Stillpeak had no gathering at all: the cloister got "herb slopes" (Herbalism 2–17, Golmoon and Belmart leaves, oneberries), the
+    cellarer's lay hands' work.
+- **Natives**: `WorkerHall.natives` (the thirteen; not the reeve nor the guild's hands). `is_native_at(worker, location)` (workers.js): a
+  worker of such a hall, at a place of their hall's region (`home_region`). There, `get_worker_efficiency()` multiplies their time by
+  `config.worker_native_time_multiplier` (0.9), and `get_active_hazard()` returns nothing, so the region's hazards (the always-on ones too:
+  aquatic, submerged, miasma, bewildering, eldritch) don't stop them.
+- **Reputation**: `WorkerHall.reputation_region` (a key of `character.reputation`; the Saltmarsh coast answers to Brinemouth; Gullhaven and
+  Stillpeak have none, so their higher grade is open at once). The constructor gives the hall's highest grade the grade condition
+  `{reputation: {[region]: config.worker_reputation_grade_tier}}` (300) unless `grade_conditions` has one. From
+  `config.worker_reputation_share_tier` (600), `get_hall_share_cut()` takes `config.worker_reputation_share_cut` (0.05) off the share of
+  that hall's workers, on both terms, in `get_worker_share()` (before Stewardship's coefficient). Nothing is saved: the conditions read the
+  reputation as it is.
+- **"Familiar faces"**: `worker_state.employed_minutes` (saved, reset by a regression with the rest) counts the minutes of the life with
+  at least one worker employed; at `config.familiar_faces_days` (10) days, `tick_workers()` sends a "familiar" event and main.js gives the
+  memory. `set_crew_knowledge_provider()` reads it, so `are_traits_revealed()` and `are_potentials_revealed()` hold without Stewardship.
+- **Past hands**: `regression_state.past_hands` (kept; older saves get `[]`), the seeds of the candidates hired in any life, the last
+  `config.worker_past_hands_max` (500), added by `remember_past_hand()` at each hire. A candidate's seed is the hall, week and slot, the same
+  in every loop, so in a later life the same candidate comes back: `get_hall_candidates()` marks them `past_hand` (fee 0), `create_worker()`
+  keeps the mark, and they learn × `config.worker_past_hand_xp_multiplier` (1.5, `get_worker_xp_multiplier()`). The hall shows them in green,
+  "knew you in another life, no fee", and the hire's message says so.
+- **World events**: a place or activity that an event closes already idles its workers, through `get_site_status()`'s conditions (checked:
+  the burnt flats). The reward `stockpile_raid: {region, share}` (`Rewards`, `process_rewards()`, not replayed on load) calls
+  `raid_region_stockpiles()`: each stack of the region's stockpiles loses a share, rounded down, at least one of a stack of several. The
+  outcome "burned" of "Raiders on the road" raids a third of the Kingsway's, and its text says so.
+- **Achievements**, with titles and small Stewardship bonuses: "Employer" (a first hire, "the Employer"), "Crew boss"
+  (`config.crew_boss_workers`, 6, at once, "the Foreman"), "Many hands" (`config.many_hands_hires`, 100, over all lives, "of Many Hands") and
+  "Steward" (Stewardship at its highest, "the Steward"), granted by `grant_worker_achievements()` (main.js) after a hire, after a gain of
+  Stewardship and at startup.
+- **Display**: each regional hall has a line under its header: its natives, the grade that waits for the hero's standing (with the
+  standing so far), the smaller share.
+- **Balance**: `get_worker_balance_data()` passes the halls and each activity's region. Where natives of a hall can work an activity of
+  their region, goals 1 and 2 count them at × 0.9 (the rows marked "(natives)"), and goal 6 checks that every hall of natives has some work
+  of its grades in its region, with a line per hall. All six goals hold: goal 1 has 3 misses of 67 at hire (Gullhaven's fishing, whose
+  natives of grade F gather 45–89% as fast as the hero, the blue seam and the old moonbark at 8–19%) and 3 at potential, within the 15%.
+- **Verifier**: the hall's region against its place's, `natives`, `reputation_region`, that each skill of a hall of natives has a
+  gathering of its region, the H4 config, the memory, the achievements and the `stockpile_raid`s of the world events.
 
 ## Open questions
 

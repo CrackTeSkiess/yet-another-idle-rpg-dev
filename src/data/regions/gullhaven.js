@@ -467,8 +467,26 @@ function passages({add_passage, Passage}) {
     }));
 }
 
+function add_worker_halls({worker_halls, WorkerHall, worker_names}) {
+    //hired workers (docs/workers.md, H4): the net-mender's cousins, nephews and neighbours, who all fish (Gullhaven has no standing to earn: the higher grade is open at once); natives of the region, faster there and heedless of its hazards
+    worker_names["Gullhaven"] = {
+        names: ["Ailsa", "Bram", "Cluny", "Dory", "Erik", "Finna", "Gunnar", "Hild", "Ivar", "Jenna", "Kirsty", "Lorne"],
+        family_names: ["Skerry", "Tidewell", "Shingle", "Strand", "Harle", "Selkirk"],
+    };
+    worker_halls["Gullhaven nets"] = new WorkerHall({
+        id: "Gullhaven nets",
+        npc: "netMender",
+        location: "Gullhaven",
+        region: "Gullhaven",
+        grades: {from: "F", to: "E"},
+        skills: ["Fishing"],
+        natives: true,
+    });
+}
+
 export default {
     id: "Gullhaven",
     region, origin, market_neighbours, market_demand, memories, achievements, items, dialogues, inventory_templates, traders,
     npcs, locations, exploration, passages,
+    worker_halls: add_worker_halls,
 };

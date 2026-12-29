@@ -27,6 +27,8 @@
 
     3. growth: a worker of each grade reaches their potential in 10 to 20 days of work on average (over the levels and potentials
        drawn in the bands), config.worker_level_minutes × config.worker_level_growth^(levels above the hire level) a level
+    6. halls (H4): every hall of natives has, in its region, some activity of its skills whose right grade it offers; where natives of
+       a hall can work an activity of their region, goals 1 and 2 count them, at × config.worker_native_time_multiplier
 
     runs in the browser (worker_balance_report() in the dev console, with get_worker_balance_data() in main.js) and in node, given the
     same data
@@ -92,8 +94,12 @@ function build_worker_balance_report(data, assumptions = {}) {
     const share = config.worker_piece_share;
     const target = (a.hire_ratio[0] + a.hire_ratio[1]) / 2;
 
+    const halls = data.halls || [];
     const rows = data.activities.map(activity => {
         const hero = get_gathering_rate(activity, 1);
+        //natives of the activity's region with its skill (H4) work it faster
+        const native = halls.some(hall => hall.natives && hall.region === activity.region && hall.skills.includes(activity.skill));
+        const time_multiplier = config.worker_time_multiplier * (native ? (config.worker_native_time_multiplier || 1) : 1);
         const main = Object.keys(hero.units).sort((x, y) => hero.units[y] - hero.units[x])[0];
         const options = grades.map(grade => {
             const [low, high] = config.worker_grade_levels[grade];
@@ -101,7 +107,7 @@ function build_worker_balance_report(data, assumptions = {}) {
                 return null;
             }
             const middle = (low + high) / 2;
-            const rate_at = level => get_gathering_rate(activity, get_range_modifier(level, activity.skill_required), config.worker_time_multiplier);
+            const rate_at = level => get_gathering_rate(activity, get_range_modifier(level, activity.skill_required), time_multiplier);
             const at_hire = rate_at(middle);
             //the potential: the middle of the grade's potential band, or the top of the hire band without one
             const potential_band = config.worker_grade_potentials?.[grade] || [high, high];
@@ -131,8 +137,8 @@ function build_worker_balance_report(data, assumptions = {}) {
             limit_hire: is_crystal ? Infinity : a.relief_days_at_hire,
             limit_potential: is_crystal ? a.crystal_days_at_potential : a.relief_days_at_potential,
         } : null;
-        return {location: activity.location, id: activity.id, skill: activity.skill, range: activity.skill_required, main, best, options, relief,
-                hero_per_day: hero.per_minute * shift_minutes};
+        return {location: activity.location, region: activity.region, id: activity.id, skill: activity.skill, range: activity.skill_required, main, best,
+                options, relief, native, hero_per_day: hero.per_minute * shift_minutes};
     });
 
     //goal 1: speed
@@ -178,6 +184,17 @@ function build_worker_balance_report(data, assumptions = {}) {
         return {grade, crew_fee, daily_income: income, days: income ? crew_fee / income : Infinity, ok: income > 0 && crew_fee <= a.fee_days * income};
     });
 
+    //goal 6: the halls of natives serve their region
+    const hall_rows = halls.filter(hall => hall.natives).map(hall => {
+        const from = grades.indexOf(hall.grades.from);
+        const to = grades.indexOf(hall.grades.to);
+        const top = config.worker_grade_levels[hall.grades.to][1];
+        const own = rows.filter(row => row.region === hall.region && hall.skills.includes(row.skill) && row.range[0] <= top);
+        const fitting = own.filter(row => row.best && grades.indexOf(row.best.grade) >= from && grades.indexOf(row.best.grade) <= to);
+        return {id: hall.id, grades: `${hall.grades.from}–${hall.grades.to}`, skills: hall.skills, workable: own.length, fitting: fitting.length, ok: fitting.length > 0,
+                activities: own.map(row => `${row.location}/${row.id} ${row.best?.grade || "-"}`)};
+    });
+
     const goals = {
         speed: {ok: speed_misses.length <= a.speed_miss_share * workable.length && median_hire_ratio >= a.hire_ratio[0] && median_hire_ratio <= a.hire_ratio[1],
                 misses: speed_misses.map(row => `${row.location}/${row.id} ${row.best.grade} ${Math.round(100 * row.best.lowest_ratio)}–${Math.round(100 * row.best.highest_ratio)}%`),
@@ -191,6 +208,7 @@ function build_worker_balance_report(data, assumptions = {}) {
                  checked: relief_rows.length},
         money_machine: {ok: break_even_flow < median_crew_output, break_even_flow, median_crew_output},
         fees: {ok: fees.every(fee => fee.ok), fees},
+        halls: {ok: hall_rows.every(row => row.ok), halls: hall_rows, misses: hall_rows.filter(row => !row.ok).map(row => row.id)},
     };
 
     const pct = value => `${Math.round(100 * value)}%`;
@@ -205,6 +223,11 @@ function build_worker_balance_report(data, assumptions = {}) {
     lines.push(`Goal 3, growth to the potential (${a.growth_days[0]}–${a.growth_days[1]} days of work): ${growth.map(entry => `${entry.grade} ${entry.days.toFixed(1)} d`).join(", ")}: ${goals.growth.ok ? "holds" : "fails"}`);
     lines.push(`Goal 4, no money machine: ${break_even_flow.toFixed(1)} units a day hold the price at the share; a crew's median output ${median_crew_output.toFixed(1)}: ${goals.money_machine.ok ? "holds" : "fails"}`);
     lines.push(`Goal 5, fees: ${fees.map(fee => `${fee.grade} ${fee.days.toFixed(2)} d`).join(", ")}: ${goals.fees.ok ? "holds" : "fails"}`);
+    lines.push(`Goal 6, halls of natives with work of their grades in their region: ${hall_rows.filter(row => row.ok).length} of ${hall_rows.length}`
+             + `${goals.halls.misses.length ? ` (misses: ${goals.halls.misses.join(", ")})` : ""}: ${goals.halls.ok ? "holds" : "fails"}`);
+    hall_rows.forEach(row => {
+        lines.push(`  ${row.id} (${row.grades}, ${row.skills.join(", ")}): ${row.workable} activities, ${row.fitting} of its grades: ${row.activities.join(", ")}`);
+    });
     lines.push("");
     lines.push("activity | range | grade | at hire (band) | at potential | crew days (hire/potential)");
     rows.forEach(row => {
@@ -212,10 +235,10 @@ function build_worker_balance_report(data, assumptions = {}) {
             lines.push(`${row.location}/${row.id} | ${row.range.join("–")} | none`);
             return;
         }
-        lines.push(`${row.location}/${row.id} | ${row.range.join("–")} | ${row.best.grade} | ${pct(row.best.hire_ratio)} (${pct(row.best.lowest_ratio)}–${pct(row.best.highest_ratio)}) | ${pct(row.best.potential_ratio)}`
+        lines.push(`${row.location}/${row.id}${row.native ? " (natives)" : ""} | ${row.range.join("–")} | ${row.best.grade} | ${pct(row.best.hire_ratio)} (${pct(row.best.lowest_ratio)}–${pct(row.best.highest_ratio)}) | ${pct(row.best.potential_ratio)}`
                  + (row.relief ? ` | ${row.relief.at_hire.toFixed(1)}/${row.relief.at_potential.toFixed(1)}` : ""));
     });
-    return {rows, goals, fees, lines, assumptions: a};
+    return {rows, goals, fees, halls: hall_rows, lines, assumptions: a};
 }
 
 export { default_worker_assumptions, build_worker_balance_report, get_gathering_rate, get_range_modifier };

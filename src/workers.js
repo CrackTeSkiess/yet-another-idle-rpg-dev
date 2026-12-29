@@ -43,6 +43,7 @@ const worker_state = {
     hauls: [], //loads on their way to the chest: [{id, from, to, minutes_left, items: [{item_key, count}]}]
     next_haul_id: 1,
     last_haul_stamp: null, //day_count * 24 + hour of the last haul hour handled, so that it's handled once
+    employed_minutes: 0, //minutes of this life with at least one worker employed (H4: "Familiar faces" after config.familiar_faces_days)
 };
 
 //not saved: the efficiency of each worker at their site, recomputed each in-game hour, on a level-up, on a change of tool or site
@@ -207,7 +208,10 @@ function get_hall_candidates(hall_id, context, week = get_worker_week()) {
     const candidates = [];
     for(let slot = 0; slot < hall.count; slot++) {
         const candidate = draw_candidate({hall_id, week, slot, max_grade_index});
-        candidates.push({...candidate, hired: hired_seeds.includes(candidate.seed)});
+        const hired = hired_seeds.includes(candidate.seed);
+        //a candidate employed in an earlier life remembers the hero: no fee (once hired in this life, the seed is in the list too)
+        const past_hand = !hired && is_past_hand(candidate.seed);
+        candidates.push({...candidate, hired, past_hand, fee: past_hand ? 0 : candidate.fee});
     }
     return candidates;
 }
@@ -258,6 +262,21 @@ function is_crew_known() {
     return !!crew_knowledge_provider();
 }
 
+//the seeds of the candidates the hero employed in earlier lives (H4, regression_state.past_hands); set by main.js
+let past_hands_provider = () => [];
+function set_past_hands_provider(provider) {
+    past_hands_provider = provider;
+}
+
+/**
+ * @param {Number} seed a candidate's
+ * @returns {Boolean} the hero employed that candidate in an earlier life (the same hall, the same week, the same slot)
+ */
+function is_past_hand(seed) {
+    const list = past_hands_provider();
+    return Array.isArray(list) && list.includes(seed);
+}
+
 //whether the hero has the garden of a place now (garden.js, through main.js): (location_id, context) => Boolean
 let garden_availability_provider = () => false;
 function set_garden_availability_provider(provider) {
@@ -298,6 +317,7 @@ function create_worker(candidate, terms = "coin") {
         xp: 0, //minutes of work towards the next level
         potential: candidate.potential ?? candidate.level,
         trait: candidate.trait || null,
+        past_hand: !!candidate.past_hand, //H4: employed in an earlier life, they learn faster
         home_region: hall.region,
         terms: terms === "share" ? "share" : "coin",
         tool: null, //the inventory key of the tool the hero handed them
@@ -388,7 +408,7 @@ function get_worker_xp_to_next_level(worker) {
  * @returns {Number} × the xp they gain (their trait)
  */
 function get_worker_xp_multiplier(worker) {
-    return get_worker_trait(worker)?.xp_multiplier || 1;
+    return (get_worker_trait(worker)?.xp_multiplier || 1) * (worker.past_hand ? config.worker_past_hand_xp_multiplier : 1);
 }
 
 /**
@@ -429,7 +449,7 @@ function get_region_worker_closure(location) {
  * @returns {String|null} the type (config.worker_hazard_types) of the place that stops the worker now, null if none
  */
 function get_active_hazard(location, worker) {
-    if(!location?.types?.length) {
+    if(!location?.types?.length || is_native_at(worker, location)) {
         return null;
     }
     for(const {type} of location.types) {
@@ -451,6 +471,15 @@ function get_active_hazard(location, worker) {
         return type;
     }
     return null;
+}
+
+/**
+ * @param {Object} worker
+ * @param {Object} location
+ * @returns {Boolean} the worker comes from a hall of natives (H4) of that place's region: faster there, and its hazards don't stop them
+ */
+function is_native_at(worker, location) {
+    return !!worker && !!location && !!worker_halls[worker.hall]?.natives && get_location_region_id(location) === worker.home_region;
 }
 
 /**
@@ -623,7 +652,8 @@ function get_worker_efficiency(worker, {fresh = false} = {}) {
     const efficiency = get_gathering_efficiency({
         location_activity,
         skill_modifier: get_skill_range_modifier(level, location_activity.gained_resources.skill_required),
-        time_multiplier: config.worker_time_multiplier * weather.rain * weather.sandstorm * (trait?.time_multiplier || 1),
+        time_multiplier: config.worker_time_multiplier * weather.rain * weather.sandstorm * (trait?.time_multiplier || 1)
+                         * (is_native_at(worker, location) ? config.worker_native_time_multiplier : 1),
         quality_level: level,
     });
     if(trait?.rare_chance_multiplier) {
@@ -663,8 +693,21 @@ function is_worker_shift(hour = current_game_time.hour, worker = null) {
  */
 function get_worker_share(worker) {
     const base = worker.terms === "share" ? config.worker_kind_share : config.worker_piece_share;
-    const reduction = get_worker_trait(worker)?.share_reduction || 0;
+    const reduction = (get_worker_trait(worker)?.share_reduction || 0) + get_hall_share_cut(worker.hall);
     return Math.max(config.worker_min_share, (base - reduction) * get_stewardship_coefficient());
+}
+
+/**
+ * @param {String} hall_id
+ * @returns {Number} what the hall's people take off their share for the hero's standing in its region (H4): config.worker_reputation_share_cut
+ *                   from the tier config.worker_reputation_share_tier, else 0
+ */
+function get_hall_share_cut(hall_id) {
+    const region = worker_halls[hall_id]?.reputation_region;
+    if(!region || !((character.reputation?.[region] || 0) >= config.worker_reputation_share_tier)) {
+        return 0;
+    }
+    return config.worker_reputation_share_cut;
 }
 
 /**
@@ -797,6 +840,38 @@ function get_site_status(worker, context) {
 }
 
 /**
+ * raiders take a share of every stockpile of a region (H4: the outcome "burned" of "Raiders on the road", reward stockpile_raid)
+ * @param {String} region_id
+ * @param {Number} share 0 to 1, of each stack (rounded down, at least one of a stack of several)
+ * @returns {Object} {location_id: units taken}, only the sites that lost something
+ */
+function raid_region_stockpiles(region_id, share) {
+    const taken = {};
+    Object.keys(worker_state.stockpiles).forEach(location_id => {
+        if(!locations[location_id] || get_location_region_id(locations[location_id]) !== region_id) {
+            return;
+        }
+        const stockpile = worker_state.stockpiles[location_id];
+        Object.keys(stockpile).forEach(item_key => {
+            const count = stockpile[item_key];
+            const amount = Math.min(count, Math.max(count > 1 ? 1 : 0, Math.floor(count * share)));
+            if(amount <= 0) {
+                return;
+            }
+            stockpile[item_key] -= amount;
+            if(stockpile[item_key] <= 0) {
+                delete stockpile[item_key];
+            }
+            taken[location_id] = (taken[location_id] || 0) + amount;
+        });
+        if(!Object.keys(stockpile).length) {
+            delete worker_state.stockpiles[location_id];
+        }
+    });
+    return taken;
+}
+
+/**
  * runs the workers for some minutes of game time (called from update_timer() in main.js)
  * @param {Object} param0
  * @param {Number} param0.minutes
@@ -805,6 +880,12 @@ function get_site_status(worker, context) {
  */
 function tick_workers({minutes, get_site_context, on_event, tend_garden = () => true}) {
     tick_hauls(minutes, on_event);
+    if(worker_state.hired.length) {
+        worker_state.employed_minutes += minutes;
+        if(worker_state.employed_minutes >= config.familiar_faces_days * 24 * 60 && !is_crew_known()) {
+            on_event({type: "familiar"}); //main.js gives the memory "Familiar faces" (H4)
+        }
+    }
     [...worker_state.hired].forEach(worker => {
         if(worker.found_day !== current_game_time.day_count) {
             worker.found_day = current_game_time.day_count;
@@ -1022,10 +1103,12 @@ function load_worker_state(data) {
     worker_state.hauls = [];
     worker_state.next_haul_id = 1;
     worker_state.last_haul_stamp = null;
+    worker_state.employed_minutes = 0;
     if(!data) {
         return;
     }
     worker_state.purse = Math.max(0, Number(data.purse) || 0);
+    worker_state.employed_minutes = Math.max(0, Number(data.employed_minutes) || 0);
     (data.hired || []).forEach(saved => {
         if(!worker_halls[saved.hall] || !saved.skill_id) {
             return;
@@ -1046,6 +1129,7 @@ function load_worker_state(data) {
         worker.xp = Math.max(0, Number(worker.xp) || 0);
         worker.trait = worker_traits[worker.trait] ? worker.trait : null;
         worker.terms = worker.terms === "share" ? "share" : "coin";
+        worker.past_hand = worker.past_hand === true; //H4: a candidate employed in an earlier life
         if(worker.tool) {
             let tool = null;
             try {
@@ -1144,4 +1228,5 @@ export {
     get_active_hazard, is_gathering_activity, count_workers_at, get_stockpile_capacity, get_stockpile_count, get_send_obstacle,
     set_worker_walking, dismiss_worker, get_worker_efficiency, is_worker_shift, get_piece_share, get_base_value, tick_workers,
     take_stockpile, get_expected_daily_output, load_worker_state, get_site_status,
+    is_native_at, get_hall_share_cut, set_past_hands_provider, is_past_hand, raid_region_stockpiles, is_crew_known,
 };

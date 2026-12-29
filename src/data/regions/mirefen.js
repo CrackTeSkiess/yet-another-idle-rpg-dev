@@ -789,8 +789,27 @@ function recipes({recipes, ItemRecipe}) {
     });
 }
 
+function add_worker_halls({worker_halls, WorkerHall, worker_names}) {
+    //hired workers (docs/workers.md, H4): the peat cutter's kin cut the banks and gather the fen's herbs for the witch; natives of the region, faster there and heedless of its hazards
+    worker_names["Mirefen"] = {
+        names: ["Agnes", "Bartle", "Cress", "Dorran", "Edda", "Fenella", "Gorse", "Hob", "Isa", "Jubal", "Kelda", "Lettice"],
+        family_names: ["Peatman", "Mirewell", "Sedge", "Reedley", "Turfwick", "Marshall"],
+    };
+    worker_halls["Peat cutters"] = new WorkerHall({
+        id: "Peat cutters",
+        npc: "peatCutter",
+        location: "Bog witch's house",
+        region: "Mirefen",
+        grades: {from: "A", to: "A"},
+        skills: ["Digging", "Herbalism"],
+        natives: true,
+        reputation_region: "Mirefen",
+    });
+}
+
 export default {
     id: "Mirefen",
     region, reputation_tiers, market_neighbours, market_demand, memories, achievements, items, effects, dialogues, inventory_templates, traders,
     npcs, locations, world_events, exploration, contracts, recipes,
+    worker_halls: add_worker_halls,
 };

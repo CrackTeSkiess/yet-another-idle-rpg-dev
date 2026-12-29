@@ -1043,6 +1043,14 @@ input[type=checkbox], input[type=radio] {
 	opacity: 0.6;
 	font-style: italic;
 }
+.hall_notes {
+	font-size: 14px;
+	font-style: italic;
+	padding-left: 6px;
+}
+.hall_candidate_past {
+	color: #3a9a6a;
+}
 .stockpile_item, .stockpile_worker {
 	padding-left: 12px;
 	font-size: 15px;

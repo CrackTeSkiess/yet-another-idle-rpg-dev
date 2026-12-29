@@ -24,7 +24,7 @@ import { region_modules, run_region_hooks } from "./regions/index.js";
 */
 class WorkerHall {
     constructor({id, npc, location, region, grades = {from: "F", to: "F"}, guild = null, skills = [], count = config.worker_hall_candidates,
-                 conditions = {}, grade_conditions = {}, names = null, family_names = null}) {
+                 conditions = {}, grade_conditions = {}, names = null, family_names = null, natives = false, reputation_region = null}) {
         this.id = id;
         this.npc = npc;
         this.location = location;
@@ -37,6 +37,15 @@ class WorkerHall {
         this.grade_conditions = grade_conditions;
         this.names = names;
         this.family_names = family_names;
+        //H4: the hall's people are natives of its region: they work faster there and pay no heed to its hazards
+        this.natives = natives;
+        //H4: the reputation region (character.reputation) whose tiers the hall heeds: its highest grade waits for
+        //config.worker_reputation_grade_tier unless grade_conditions says otherwise, and at config.worker_reputation_share_tier
+        //its people ask a smaller share
+        this.reputation_region = reputation_region;
+        if(reputation_region && grades.from !== grades.to && !this.grade_conditions[grades.to]) {
+            this.grade_conditions = {...this.grade_conditions, [grades.to]: {reputation: {[reputation_region]: config.worker_reputation_grade_tier}}};
+        }
     }
 }
 

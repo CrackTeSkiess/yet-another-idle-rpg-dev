@@ -166,6 +166,9 @@ class Rewards {
         //[String], skill keys (see data/skills.js) to unlock, such as Meditation, which starts locked; process_rewards gives a reward's
         //skill_xp before it unlocks its skills, so don't give xp to a skill in the reward that unlocks it
 
+        this.stockpile_raid = data.stockpile_raid;
+        //{region: String, share: Number} //hired workers (H4): raiders take that share (0 to 1) of every stockpile of the region; not replayed
+
         this.locks = data.locks;
         /*
         {
@@ -222,7 +225,7 @@ const reward_keys = [
     "housing", "items", "locations", "locks", "messages", "money", "move_to", "npcs",
     "quest_progress", "quests", "recipes", "reputation", "skill_xp", "skills", "stances",
     "textlines", "traders", "xp", "active_effects", "progress_timer", "achievements", "memories", "rumours", "chart",
-    "guilds", "guild_rank", "guild_reinstatement", "guild_xp", "blessing", "awaken", "spells",
+    "guilds", "guild_rank", "guild_reinstatement", "guild_xp", "blessing", "awaken", "spells", "stockpile_raid",
 ];
 const special_keys = ["required_clear_count", "chance"];
 const lock_keys = ["actions", "locations", "npcs", "quests", "textlines"];

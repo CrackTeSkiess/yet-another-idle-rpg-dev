@@ -823,6 +823,13 @@ src/
   owned property with a bed, `get_owned_home_ids()`, as a load in `worker_state.hauls` that `tick_hauls()` delivers to the chest), the "Bunkhouse"
   upgrade (effect `worker_slots`, on every property with a bed, read through `set_extra_slots_provider()`), and the garden hand (`send_worker_to_garden()`,
   a site with `garden: true`, tended by `tend_garden_as_worker()`: harvest into the chest, replant from it).
+  H4 ("Done (H4)"): thirteen regional halls, one per region module's `worker_halls` hook (with `worker_names[region]`); a hall's `natives`
+  work × `config.worker_native_time_multiplier` in its region and ignore its hazards (`is_native_at()`); its `reputation_region` gates its
+  highest grade at `config.worker_reputation_grade_tier` (a grade condition the constructor adds) and cuts the share at the 600 tier
+  (`get_hall_share_cut()`). `worker_state.employed_minutes` gives the memory "Familiar faces" (traits and potentials shown); the kept
+  `regression_state.past_hands` (seeds, `remember_past_hand()`) waives a returning candidate's fee and speeds their learning. The reward
+  `stockpile_raid: {region, share}` (the Kingsway's raiders) robs a region's stockpiles. Achievements "Employer", "Crew boss", "Many hands" and
+  "Steward" (`grant_worker_achievements()`); the model's goal 6 checks that each hall of natives has work of its grades in its region.
 - **Inline HTML handlers**: `index.html` and the generated HTML call functions through `window.*`
   assignments at the bottom of `main.js`. A function used from markup must be exported there.
 - **Save / load** (`create_save` / `load` in `main.js`): JSON in localStorage. The keys are
