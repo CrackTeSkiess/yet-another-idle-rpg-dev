@@ -2920,6 +2920,9 @@ const worker_texts = {
     "workers obstacle level": "they aren't skilled enough",
     "workers obstacle crowded": "enough workers are there already",
     "workers obstacle homesick": "they won't work so far from home",
+    "workers obstacle no garden": "you have no garden there",
+    "workers obstacle garden hand": "only a gardener of grade E or above, who knows herbs, tends a garden",
+    "workers obstacle garden taken": "someone already tends that garden",
     "workers trait strong_back": "strong back",
     "workers trait strong_back desc": "a little faster at every attempt",
     "workers trait keen_eyed": "keen-eyed",
@@ -2944,6 +2947,7 @@ const worker_texts = {
 
     "workers reason closed": "the work there is closed",
     "workers reason unpaid": "unpaid, the purse is empty",
+    "workers reason no garden": "you no longer have that garden",
     "workers reason hazard": "the place is too dangerous for them now",
     "workers reason full": "the stockpile is full",
 

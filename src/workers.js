@@ -39,7 +39,10 @@ const worker_state = {
     purse: 0, //coin left at the halls, which pays the piecework, tolls and fares
     stockpiles: {}, //location_id: {item_key: count}
     halls: {}, //hall_id: {week, hired_seeds: [seeds hired from it that week]}
-    haul_orders: {}, //location_id: true (H3)
+    haul_orders: {}, //location_id: true: carters take that site's stockpile to the chest at config.haul_hours (H3)
+    hauls: [], //loads on their way to the chest: [{id, from, to, minutes_left, items: [{item_key, count}]}]
+    next_haul_id: 1,
+    last_haul_stamp: null, //day_count * 24 + hour of the last haul hour handled, so that it's handled once
 };
 
 //not saved: the efficiency of each worker at their site, recomputed each in-game hour, on a level-up, on a change of tool or site
@@ -253,6 +256,12 @@ function set_crew_knowledge_provider(provider) {
 }
 function is_crew_known() {
     return !!crew_knowledge_provider();
+}
+
+//whether the hero has the garden of a place now (garden.js, through main.js): (location_id, context) => Boolean
+let garden_availability_provider = () => false;
+function set_garden_availability_provider(provider) {
+    garden_availability_provider = provider;
 }
 
 //workers slots that other sources give (H3: the homes' Bunkhouses); set by main.js
@@ -518,14 +527,34 @@ function get_send_obstacle(worker, location_id, activity_id, context) {
 
 /**
  * @param {Object} worker
+ * @param {String} location_id a garden's place
+ * @param {Boolean} is_available whether the hero has that garden now (garden.js, is_garden_available())
+ * @returns {String|null} a text key: why the worker can't tend that garden, null if they can
+ */
+function get_garden_obstacle(worker, location_id, is_available) {
+    if(!is_available) {
+        return "workers obstacle no garden";
+    }
+    if(worker.skill_id !== "Herbalism" || get_grade_index(worker.grade) < get_grade_index(config.worker_garden_grade)) {
+        return "workers obstacle garden hand";
+    }
+    if(worker_state.hired.filter(other => other.id !== worker.id && other.site?.garden && other.site.location_id === location_id).length >= config.workers_per_garden) {
+        return "workers obstacle garden taken";
+    }
+    return null;
+}
+
+/**
+ * @param {Object} worker
  * @param {Object} param1
  * @param {String} param1.location_id where they go
  * @param {Object} param1.route {time, cost} from find_plain_route()
  * @param {String} [param1.activity_id] the activity they're sent to, none when they go back to their hall
+ * @param {Boolean} [param1.garden] they're sent to tend the garden of that place (H3)
  */
-function set_worker_walking(worker, {location_id, activity_id = null, route}) {
+function set_worker_walking(worker, {location_id, activity_id = null, route, garden = false}) {
     worker_state.purse = Math.max(0, worker_state.purse - (route.cost || 0));
-    worker.site = activity_id ? {location_id, activity_id} : null;
+    worker.site = garden ? {location_id, activity_id: null, garden: true} : activity_id ? {location_id, activity_id} : null;
     worker.destination = location_id;
     worker.walking_minutes = route.time;
     worker.progress = 0;
@@ -535,7 +564,7 @@ function set_worker_walking(worker, {location_id, activity_id = null, route}) {
     if(route.time <= 0) {
         worker.place = location_id;
         worker.destination = null;
-        worker.status = activity_id ? "working" : "waiting";
+        worker.status = worker.site ? "working" : "waiting";
     } else {
         worker.status = "walking";
     }
@@ -732,6 +761,18 @@ function roll_worker_attempt({worker, efficiency, context, on_event}) {
  */
 function get_site_status(worker, context) {
     const location = locations[worker.site.location_id];
+    if(worker.site.garden) {
+        if(!location || !garden_availability_provider(worker.site.location_id, context)) {
+            return {status: "idle", reason: "workers reason no garden"};
+        }
+        if(worker.unpaid_cost > 0 && worker_state.purse < worker.unpaid_cost) {
+            return {status: "unpaid", reason: "workers reason unpaid"};
+        }
+        if(!is_worker_shift(current_game_time.hour, worker)) {
+            return {status: "resting", reason: null};
+        }
+        return {status: "working", reason: null};
+    }
     const location_activity = location?.activities?.[worker.site.activity_id];
     if(!location || !is_gathering_activity(location_activity)) {
         return {status: "idle", reason: "workers reason closed"};
@@ -762,7 +803,8 @@ function get_site_status(worker, context) {
  * @param {Function} param0.get_site_context (location) => the context of conditions at that place
  * @param {Function} param0.on_event (event) => {}: {type: "arrived" | "found" | "full" | "unpaid" | "left" | "worked", worker, ...}
  */
-function tick_workers({minutes, get_site_context, on_event}) {
+function tick_workers({minutes, get_site_context, on_event, tend_garden = () => true}) {
+    tick_hauls(minutes, on_event);
     [...worker_state.hired].forEach(worker => {
         if(worker.found_day !== current_game_time.day_count) {
             worker.found_day = current_game_time.day_count;
@@ -814,6 +856,15 @@ function tick_workers({minutes, get_site_context, on_event}) {
         }
         on_event({type: "worked", worker, minutes});
         add_worker_xp(worker, minutes, on_event);
+        if(worker.site.garden) {
+            //main.js harvests the ripe plots into the chest and replants them (H3); false when the purse couldn't pay
+            if(!tend_garden(worker)) {
+                worker.status = "unpaid";
+                worker.status_reason = "workers reason unpaid";
+                on_event({type: "unpaid", worker});
+            }
+            return;
+        }
         worker.progress += minutes;
         let efficiency = get_worker_efficiency(worker);
         while(efficiency && worker.progress >= efficiency.gathering_time_needed) {
@@ -834,6 +885,88 @@ function tick_workers({minutes, get_site_context, on_event}) {
 }
 
 /**
+ * moves the loads on the road; one that arrives is handed to main.js ("delivered"), which puts it in the chest
+ * @param {Number} minutes
+ * @param {Function} on_event
+ */
+function tick_hauls(minutes, on_event) {
+    if(!worker_state.hauls.length) {
+        return;
+    }
+    const arrived = [];
+    worker_state.hauls.forEach(haul => {
+        haul.minutes_left -= minutes;
+        if(haul.minutes_left <= 0) {
+            arrived.push(haul);
+        }
+    });
+    if(arrived.length) {
+        worker_state.hauls = worker_state.hauls.filter(haul => haul.minutes_left > 0);
+        arrived.forEach(haul => on_event({type: "delivered", haul}));
+    }
+}
+
+/**
+ * @param {Number} [day_count]
+ * @param {Number} [hour]
+ * @returns {Boolean} it's a haul hour that wasn't handled yet; marks it handled
+ */
+function take_haul_hour(day_count = current_game_time.day_count, hour = current_game_time.hour) {
+    if(!config.haul_hours.includes(hour)) {
+        return false;
+    }
+    const stamp = day_count * 24 + hour;
+    if(worker_state.last_haul_stamp === stamp) {
+        return false;
+    }
+    worker_state.last_haul_stamp = stamp;
+    return true;
+}
+
+/**
+ * @param {Number} units
+ * @param {Object} route {time, cost} from find_plain_route()
+ * @returns {Number} what carters ask to take that many units along that way
+ */
+function get_haul_fee(units, route) {
+    return Math.ceil(config.haul_fee_per_unit_hour * units * Math.max(1, route.time / 60)) + (route.cost || 0);
+}
+
+/**
+ * @param {Object} param0
+ * @param {String} param0.from the site
+ * @param {String} param0.to the home it goes to
+ * @param {Object} param0.route {time, cost}
+ * @returns {Object|null} the load now on the road, its fee paid from the purse; null if there's nothing, or the purse is short
+ */
+function dispatch_haul({from, to, route}) {
+    const units = get_stockpile_count(from);
+    if(!units) {
+        return null;
+    }
+    const fee = get_haul_fee(units, route);
+    if(worker_state.purse < fee) {
+        return null;
+    }
+    worker_state.purse -= fee;
+    const haul = {id: worker_state.next_haul_id++, from, to, minutes_left: Math.max(1, route.time), items: take_stockpile(from), fee};
+    worker_state.hauls.push(haul);
+    return haul;
+}
+
+/**
+ * @param {String} location_id
+ * @param {Boolean} is_on
+ */
+function set_haul_order_state(location_id, is_on) {
+    if(is_on) {
+        worker_state.haul_orders[location_id] = true;
+    } else {
+        delete worker_state.haul_orders[location_id];
+    }
+}
+
+/**
  * @param {String} location_id
  * @returns {Array} [{item_key, count}] what the stockpile held, now emptied
  */
@@ -850,6 +983,9 @@ function take_stockpile(location_id) {
  * @returns {Object} {units, piecework} expected per day at their site, at the current weather (0 without a site)
  */
 function get_expected_daily_output(worker) {
+    if(worker.site?.garden) {
+        return {units: 0, piecework: 0, garden: true};
+    }
     const efficiency = get_worker_efficiency(worker);
     if(!efficiency) {
         return {units: 0, piecework: 0};
@@ -883,6 +1019,9 @@ function load_worker_state(data) {
     worker_state.stockpiles = {};
     worker_state.halls = {};
     worker_state.haul_orders = {};
+    worker_state.hauls = [];
+    worker_state.next_haul_id = 1;
+    worker_state.last_haul_stamp = null;
     if(!data) {
         return;
     }
@@ -919,7 +1058,8 @@ function load_worker_state(data) {
             }
         }
         worker.place = locations[worker.place] ? worker.place : hall.location;
-        if(worker.site && !is_gathering_activity(locations[worker.site.location_id]?.activities?.[worker.site.activity_id])) {
+        const is_garden_site = worker.site?.garden && garden_site_check(worker.site.location_id);
+        if(worker.site && !is_garden_site && !is_gathering_activity(locations[worker.site.location_id]?.activities?.[worker.site.activity_id])) {
             //an activity that no longer exists: they go back to their hall
             worker.site = null;
             worker.place = hall.location;
@@ -964,6 +1104,33 @@ function load_worker_state(data) {
             worker_state.haul_orders[location_id] = true;
         }
     });
+    (Array.isArray(data.hauls) ? data.hauls : []).forEach(haul => {
+        if(!locations[haul?.to] || !Array.isArray(haul.items)) {
+            return;
+        }
+        const items = haul.items.filter(entry => {
+            if(!(entry?.count > 0)) {
+                return false;
+            }
+            try {
+                return !!getItemFromKey(entry.item_key);
+            } catch(error) {
+                return false;
+            }
+        });
+        if(items.length) {
+            worker_state.hauls.push({id: Number(haul.id) || worker_state.next_haul_id, from: haul.from, to: haul.to,
+                                     minutes_left: Math.max(1, Number(haul.minutes_left) || 1), items, fee: Number(haul.fee) || 0});
+        }
+    });
+    worker_state.next_haul_id = Math.max(Number(data.next_haul_id) || 1, ...worker_state.hauls.map(haul => haul.id + 1));
+    worker_state.last_haul_stamp = Number.isFinite(data.last_haul_stamp) ? data.last_haul_stamp : null;
+}
+
+//whether a place has a garden (data/garden.js, through main.js), for loading: (location_id) => Boolean
+let garden_site_check = () => false;
+function set_garden_site_check(check) {
+    garden_site_check = check;
 }
 
 export {
@@ -971,6 +1138,8 @@ export {
     draw_growth, get_growth_from_seed, get_stewardship_level, get_stewardship_coefficient, are_traits_revealed, are_potentials_revealed,
     set_crew_knowledge_provider, set_extra_slots_provider, get_tool_bonus, get_skill_tool_type, get_worker_trait, get_worker_xp_to_next_level,
     get_worker_xp_multiplier, add_worker_xp, get_worker_shift, get_worker_share, get_worker_unpaid_days,
+    get_garden_obstacle, set_garden_availability_provider, set_garden_site_check, tick_hauls, take_haul_hour, get_haul_fee, dispatch_haul,
+    set_haul_order_state,
     get_hall_candidates, get_location_halls, get_worker_slots, create_worker, get_worker, get_worker_skill_level, get_region_worker_closure,
     get_active_hazard, is_gathering_activity, count_workers_at, get_stockpile_capacity, get_stockpile_count, get_send_obstacle,
     set_worker_walking, dismiss_worker, get_worker_efficiency, is_worker_shift, get_piece_share, get_base_value, tick_workers,

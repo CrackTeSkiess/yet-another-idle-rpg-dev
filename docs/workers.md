@@ -465,6 +465,35 @@ H1 alone already removes most of the brake. H2 makes it a long-term system, kept
 - **Verifier**: the potentials (a band per grade reaching the highest hire level, within the max level), the growth numbers, the trait
   chance, the shares, Stewardship and its levels, and each trait's effects and texts.
 
+## Done (H3)
+
+- **Carters**: `set_haul_order(location_id, is_on)` (main.js, at any hall; `worker_state.haul_orders`), listed in the halls' "Carters" entries
+  for every site with a stockpile, workers or an order. At each of `config.haul_hours` (6:00 and 18:00, the end of both shifts, the night
+  owl's too), `take_haul_hour()` (once per hour, `worker_state.last_haul_stamp`, saved) lets `dispatch_carters()` send each ordered stockpile
+  to the nearest home: a property the hero owns with a bed of its own (`get_owned_home_ids()`; free beds and camps don't count, so it's a
+  reason to buy one), by `find_plain_route()`. The fee, `get_haul_fee()`: `config.haul_fee_per_unit_hour` (0.5) × units × hours of the way
+  (an hour at least), rounded up, plus the tolls, from the purse. With no home, no open way or a short purse, nothing leaves, and the reason is
+  told once until it changes. The load travels in `worker_state.hauls` (`{id, from, to, minutes_left, items, fee}`, saved; an unknown item is
+  dropped on load), not through delayed rewards, so a regression takes it with the rest of the workers' state; on arrival
+  (`tick_hauls()`, a "delivered" event) it goes into the chest, with a message. Measured over the 66 activities (scratch script, every place
+  open, the nearest of the seven homes): the fee is a median 14% of the goods' base value, more than it for the 10% of cheap goods far
+  from any home (sand, ratfish, peat).
+- **Bunkhouse** (`property_upgrades["Bunkhouse"]`: 15000, 30 `wood`, i.e. processed planks; effect `worker_slots: 1`), added at the end of
+  data/locations.js to every property with a bed of its own (six; the Townhouse workshop has none). `get_bunkhouse_slots()` (main.js) sums
+  the owned homes' through `set_extra_slots_provider()`; the effect lines and the verifier know `worker_slots`. "Soulbound deeds" keeps it
+  with the home.
+- **The garden hand**: a worker with Herbalism, of `config.worker_garden_grade` (E) or above, one per garden (`config.workers_per_garden`),
+  sent by `send_worker_to_garden(id, location_id)` (the send menu lists the gardens; `get_garden_obstacle()`), takes the site
+  `{location_id, activity_id: null, garden: true}`. Each minute of their shift, `tend_garden_as_worker()` (main.js, passed to
+  `tick_workers()` as `tend_garden`) harvests the ripe plots with the worker's Herbalism level (`roll_crop_yield(crop, share)`,
+  `harvest_plot(..., {count})`) into the chest, paid by the piece (or for a share, like other finds), clears the wilted ones, and plants
+  again the crop that grew in each plot (`site.replant`, saved with the site) when its seed is in the chest and it's in season. A garden the
+  hero no longer has makes them idle (`set_garden_availability_provider()`); a garden site is kept on load (`set_garden_site_check()`). The
+  hero's own Herbalism xp and the gather events are left out, as for other workers.
+- **Display**: the halls' carters entries ([order carters], [cancel carters]), the Workers tab's "Carters ordered" and "Loads on the road",
+  "tending the garden" and its harvests, the send menu's gardens, the Bunkhouse's effect line.
+- **Verifier**: `config.haul_hours`, the fee, the garden grade and count, and that an upgrade gives whole worker slots.
+
 ## Open questions
 
 1. **Pay.** Piecework in coin, plus share terms from H2 (recommended)? Or a daily wage, which costs even when nothing is

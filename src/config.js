@@ -268,6 +268,12 @@ const config = {
     stewardship_slot_levels: [10, 20, 30, 40], //Stewardship levels that each add a worker slot
     stewardship_trait_level: 10, //Stewardship level from which the halls and the tab show traits
     stewardship_potential_level: 20, //and potentials
+    //logistics (H3): carters take a site's stockpile to the chest at these hours, for haul_fee_per_unit_hour × units × hours of the way
+    //(at least an hour) and the tolls, from the purse; a garden hand (Herbalism, from grade worker_garden_grade) tends a garden
+    haul_hours: [6, 18],
+    haul_fee_per_unit_hour: 0.5,
+    worker_garden_grade: "E",
+    workers_per_garden: 1,
     //location types that stop a worker who isn't a native of the place's region (H4); scorching, frozen, ashfall and gale only while
     //they weigh on the place (the heat, the cold, the ash, a gale)
     worker_hazard_types: ["scorching", "frozen", "ashfall", "gale", "aquatic", "submerged", "miasma", "bewildering", "eldritch"],

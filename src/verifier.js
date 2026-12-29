@@ -1987,7 +1987,7 @@ function Verify_Game_Objects() {
     let upgrade_results = [0,0];
     console.log("Began verifying property upgrades.");
     {
-        const known_effects = ["sleep_multiplier", "wound_healing_minutes", "warm_sleep", "crafting_tiers"];
+        const known_effects = ["sleep_multiplier", "wound_healing_minutes", "warm_sleep", "crafting_tiers", "worker_slots"];
         const crafting_categories = Object.keys(recipes);
         const material_types = new Set(Object.values(item_templates).map(item => item.material_type).filter(type => type));
         Object.keys(property_upgrades).forEach(upgrade_id => {
@@ -2039,7 +2039,7 @@ function Verify_Game_Objects() {
                     return;
                 }
                 const effects = upgrade.effects;
-                const does_something = (location.housing && (effects.sleep_multiplier || effects.wound_healing_minutes || effects.warm_sleep))
+                const does_something = (location.housing && (effects.sleep_multiplier || effects.wound_healing_minutes || effects.warm_sleep || effects.worker_slots))
                                         || Object.keys(effects.crafting_tiers || {}).some(category => location.crafting?.tiers[category] > 0);
                 if(!does_something) {
                     has_issue = true;
@@ -3411,6 +3411,24 @@ function Verify_Game_Objects() {
                 }
             });
         }
+        //logistics (H3)
+        if(!Array.isArray(config.haul_hours) || !config.haul_hours.length || config.haul_hours.some(hour => !(Number.isInteger(hour) && hour >= 0 && hour < 24))) {
+            worker_issue(`config.haul_hours should be a list of hours (0 to 23)`);
+        }
+        if(!(config.haul_fee_per_unit_hour >= 0)) {
+            worker_issue(`config.haul_fee_per_unit_hour should be at least 0`);
+        }
+        if(!config.worker_grades.includes(config.worker_garden_grade) || !(config.workers_per_garden >= 1)) {
+            worker_issue(`config.worker_garden_grade should be a grade and config.workers_per_garden at least 1`);
+        }
+        if(!Object.values(property_upgrades).some(upgrade => upgrade.effects?.worker_slots > 0)) {
+            worker_issue(`no property upgrade gives worker slots (the Bunkhouse)`);
+        }
+        Object.values(property_upgrades).filter(upgrade => upgrade.effects?.worker_slots !== undefined).forEach(upgrade => {
+            if(!(Number.isInteger(upgrade.effects.worker_slots) && upgrade.effects.worker_slots > 0)) {
+                worker_issue(`Property upgrade "${upgrade.id}" should give a whole number of worker slots`);
+            }
+        });
         Object.keys(worker_traits).forEach(trait_id => {
             worker_results[0]++;
             results[0]++;

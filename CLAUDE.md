@@ -819,6 +819,10 @@ src/
   the efficiency, shift, share, xp or unpaid days; terms are `"coin"` or `"share"` (`get_worker_share()`, × Stewardship's coefficient); a tool the
   hero hands them (`give_tool_to_worker()`, `worker.tool` is an inventory key) adds its bonus levels and comes back on leaving. The habit skill
   "Stewardship" gains 1 xp per worker-hour (uncapped) and gives slots (`config.stewardship_slot_levels`) and the reveal of traits and potentials.
+  H3 ("Done (H3)"): carters (`set_haul_order()` at a hall; at `config.haul_hours` `dispatch_carters()` sends each ordered stockpile to the nearest
+  owned property with a bed, `get_owned_home_ids()`, as a load in `worker_state.hauls` that `tick_hauls()` delivers to the chest), the "Bunkhouse"
+  upgrade (effect `worker_slots`, on every property with a bed, read through `set_extra_slots_provider()`), and the garden hand (`send_worker_to_garden()`,
+  a site with `garden: true`, tended by `tend_garden_as_worker()`: harvest into the chest, replant from it).
 - **Inline HTML handlers**: `index.html` and the generated HTML call functions through `window.*`
   assignments at the bottom of `main.js`. A function used from markup must be exported there.
 - **Save / load** (`create_save` / `load` in `main.js`): JSON in localStorage. The keys are

@@ -43,11 +43,11 @@ function get_available_property_upgrades(location_id) {
 
 /**
  * @param {String} location_id
- * @returns {{sleep_multiplier: Number, wound_healing_minutes: Number|null, warm_sleep: Boolean, crafting_tiers: Object}}
+ * @returns {{sleep_multiplier: Number, wound_healing_minutes: Number|null, warm_sleep: Boolean, crafting_tiers: Object, worker_slots: Number}}
  *          the combined effects of the upgrades bought for that home
  */
 function get_property_upgrade_effects(location_id) {
-    const effects = {sleep_multiplier: 1, wound_healing_minutes: null, warm_sleep: false, crafting_tiers: {}};
+    const effects = {sleep_multiplier: 1, wound_healing_minutes: null, warm_sleep: false, crafting_tiers: {}, worker_slots: 0};
     get_property_upgrades(location_id).forEach(upgrade_id => {
         const upgrade_effects = property_upgrades[upgrade_id]?.effects;
         if(!upgrade_effects) {
@@ -61,6 +61,9 @@ function get_property_upgrade_effects(location_id) {
         }
         if(upgrade_effects.warm_sleep) {
             effects.warm_sleep = true;
+        }
+        if(upgrade_effects.worker_slots) {
+            effects.worker_slots += upgrade_effects.worker_slots;
         }
         Object.keys(upgrade_effects.crafting_tiers || {}).forEach(category => {
             effects.crafting_tiers[category] = (effects.crafting_tiers[category] || 0) + upgrade_effects.crafting_tiers[category];
