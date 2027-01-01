@@ -35,6 +35,8 @@ import { memories } from "./data/memories.js";
 import { omens, omen_events } from "./data/omens.js";
 import { world_events, world_event_notice_places } from "./data/world_events.js";
 import { gem_list, gem_tiers, gem_types, socket_categories, get_focus_id } from "./data/gems.js";
+import { affix_families, affix_slots, affix_kinds, affix_growths, affix_rarity_scalings } from "./data/affixes.js";
+import { get_affix_pool } from "./affixes.js";
 import { guilds } from "./data/guilds.js";
 import { contract_boards, contract_templates, contract_kinds } from "./data/contracts.js";
 import { stances, weapon_types } from "./combat_stances.js";
@@ -3024,6 +3026,102 @@ function Verify_Game_Objects() {
         console.log(`Finished verifying gems in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound ${gem_results[1]} issues`);
     } else {
         console.log(`Finished verifying ${gem_results[0]} gem types in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
+    }
+
+    //affixes (docs/affixes.md): the families, their stats and skills, the config, and enough families for every slot and tier
+    start_time = performance.now();
+    let affix_results = [0,0];
+    console.log("Began verifying affixes.");
+    const item_rarities = ["trash", "common", "uncommon", "rare", "epic", "legendary", "mythical"];
+    Object.keys(affix_families).forEach(family_id => {
+        const family = affix_families[family_id];
+        const issues = [];
+        if(family.id !== family_id) {
+            issues.push(`its id is "${family.id}"`);
+        }
+        if(!affix_kinds.includes(family.kind)) {
+            issues.push(`an invalid kind "${family.kind}" (should be one of: ${affix_kinds.join(", ")})`);
+        }
+        if(typeof family.name !== "string" || !family.name) {
+            issues.push(`no name`);
+        }
+        if(!Array.isArray(family.slots) || !family.slots.length || family.slots.some(slot => !affix_slots.includes(slot))) {
+            issues.push(`invalid slots (should be some of: ${affix_slots.join(", ")})`);
+        }
+        if(!(Number.isInteger(family.min_tier) && family.min_tier >= 1 && family.min_tier <= monster_classes.length)) {
+            issues.push(`an invalid min_tier "${family.min_tier}" (a whole number from 1 to ${monster_classes.length})`);
+        }
+        if(!(family.weight > 0)) {
+            issues.push(`a weight that isn't above 0`);
+        }
+        if(family.kind !== "major" || family.stat || family.skill) {
+            if(family.skill) {
+                if(!skills[family.skill]) {
+                    issues.push(`a non-existent skill "${family.skill}"`);
+                }
+            } else if(character.getBaseStats()[family.stat] === undefined) {
+                issues.push(`a non-existent stat "${family.stat}"`);
+            } else if(!stat_names[family.stat]) {
+                issues.push(`the stat "${family.stat}", which has no name in stat_names (misc.js)`);
+            } else if(!["flat", "percent"].includes(family.type)) {
+                issues.push(`an invalid type "${family.type}" (flat or percent)`);
+            }
+            if(!Array.isArray(family.range) || family.range.length !== 2 || !(family.range[0] >= 0) || !(family.range[1] >= family.range[0])) {
+                issues.push(`an invalid range (should be [min, max], 0 <= min <= max)`);
+            }
+            if(!affix_growths.includes(family.growth)) {
+                issues.push(`an invalid growth "${family.growth}" (should be one of: ${affix_growths.join(", ")})`);
+            }
+            if(!affix_rarity_scalings.includes(family.rarity_scaling)) {
+                issues.push(`an invalid rarity_scaling "${family.rarity_scaling}" (should be one of: ${affix_rarity_scalings.join(", ")})`);
+            }
+        }
+        if(issues.length) {
+            console.error(`Affix "${family_id}" has ${issues.join("; ")}`);
+        }
+        affix_results[0]++;
+        affix_results[1] += issues.length > 0;
+    });
+    item_rarities.forEach(rarity => {
+        ["affix_counts_by_rarity", "major_affixes_by_rarity"].forEach(config_key => {
+            if(!(Number.isInteger(config[config_key]?.[rarity]) && config[config_key][rarity] >= 0)) {
+                console.error(`config.${config_key}.${rarity} should be a whole number of at least 0`);
+                affix_results[1]++;
+            }
+        });
+    });
+    if(!(config.affix_roll_step > 0 && config.affix_roll_step <= 1) || !(config.affix_flat_tier_growth >= 1) || !(config.affix_percent_tier_growth >= 1)
+        || !(config.affix_skill_levels_per_tier >= 0) || !(config.affix_value_share >= 0) || !(config.major_affix_value_share >= 0)) {
+        console.error(`The affix config (affix_roll_step from 0 to 1, affix_flat_tier_growth and affix_percent_tier_growth at least 1, affix_skill_levels_per_tier, affix_value_share and major_affix_value_share at least 0) is invalid`);
+        affix_results[1]++;
+    }
+    //every slot of every tier has enough families of distinct groups for the most affixes an item can get
+    const most_ordinary = Math.max(...item_rarities.map(rarity => config.affix_counts_by_rarity?.[rarity] || 0));
+    affix_slots.forEach(slot => {
+        for(let tier = 1; tier <= monster_classes.length; tier++) {
+            const groups = new Set(get_affix_pool({slot, tier, context: {awakened: false}}).map(entry => entry.family.group));
+            if(groups.size < most_ordinary) {
+                console.error(`Affixes: a ${slot} of tier ${tier} can draw from ${groups.size} groups of affixes, fewer than the ${most_ordinary} a mythical item gets`);
+                affix_results[1]++;
+            }
+        }
+    });
+    //affix themes of materials, components and capes (A2): family ids
+    Object.keys(item_templates).forEach(item_id => {
+        Object.keys(item_templates[item_id].affix_themes || {}).forEach(family_id => {
+            if(!affix_families[family_id] || !(item_templates[item_id].affix_themes[family_id] >= 0)) {
+                console.error(`Item "${item_id}" has an affix theme for "${family_id}", which isn't an affix family or has a weight multiplier below 0`);
+                affix_results[1]++;
+            }
+        });
+    });
+    results[0] += affix_results[0];
+    results[1] += affix_results[1];
+    end_time = performance.now();
+    if(affix_results[1] > 0) {
+        console.log(`Finished verifying affixes in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound ${affix_results[1]} issues`);
+    } else {
+        console.log(`Finished verifying ${affix_results[0]} affix families in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
     }
 
     start_time = performance.now();

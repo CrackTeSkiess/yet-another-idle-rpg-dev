@@ -80,6 +80,8 @@ import { omens } from "./data/omens.js";
 import { monster_classes, monster_subtiers, get_monster_class, get_monster_subtier, get_monster_class_label, get_soul_value } from "./data/monster_classes.js";
 import { soul_upgrades } from "./data/soul_upgrades.js";
 import { gem_list, gem_tiers, socket_categories, get_gem_bonus, get_next_gem_id } from "./data/gems.js";
+import { affix_families } from "./data/affixes.js";
+import { can_have_affixes, get_affix_counts, get_affix_tier, get_affix_value } from "./affixes.js";
 import { get_salvage_obstacle } from "./salvage.js";
 import { get_available_property_upgrades, has_property_upgrade, get_property_upgrade_obstacle, format_upgrade_material } from "./properties.js";
 import { property_upgrades } from "./data/property_upgrades.js";
@@ -495,7 +497,7 @@ function create_gem_socket_menu(gem_key) {
 
         const name = document.createElement("span");
         name.classList.add("gem_socket_target_name");
-        let name_html = `${item.getName()}`;
+        let name_html = `${item.getDisplayName()}`;
         if(item.use_quality && item.quality) {
             name_html += ` [<b class="${rarity_outlines[item.getRarity()]}" style="color: ${rarity_colors[item.getRarity()]}">${item.quality}%</b>]`;
         }
@@ -635,6 +637,24 @@ function create_equipment_comparison(item, quality) {
         }
     }
 
+    //affixes: only the item's own, a preview at another quality has none
+    const my_affixes = (!quality || quality === item.quality) ? (item.getAffixEffects?.() || {stats: {}}) : {stats: {}};
+    const their_affixes = worn.getAffixEffects?.() || {stats: {}};
+    for(const stat_key of new Set([...Object.keys(my_affixes.stats), ...Object.keys(their_affixes.stats)])) {
+        const label = `Affixes: ${stat_names[stat_key] ?? stat_key.replaceAll("_", " ")}`;
+        const mine_stat = my_affixes.stats[stat_key];
+        const theirs_stat = their_affixes.stats[stat_key];
+        if(mine_stat?.flat || theirs_stat?.flat) {
+            flat_line(label, mine_stat?.flat, theirs_stat?.flat);
+        }
+        if(mine_stat?.bonus || theirs_stat?.bonus) {
+            const delta = Math.round(((mine_stat?.bonus || 0) - (theirs_stat?.bonus || 0)) * 1000) / 10;
+            if(delta) {
+                comparison += `<br><span class="${delta > 0 ? "comparison_better" : "comparison_worse"}">${label}: ${delta > 0 ? "+" : ""}${delta}%</span>`;
+            }
+        }
+    }
+
     if(!comparison) {
         return "";
     } else {
@@ -675,6 +695,60 @@ function create_sockets_tooltip(item, qualities) {
             html += `<br>${create_gem_mark(null)} empty`;
         }
     }
+    return html;
+}
+
+/**
+ * @param {Object} family an AffixFamily (data/affixes.js)
+ * @param {Number} value its value on an item (get_affix_value())
+ * @returns {String} e.g. "attack power +3.2%", "strength +2", "Swimming level +1"
+ */
+function format_affix_effect(family, value) {
+    if(family.type === "skill") {
+        return `${skills[family.skill]?.getName() ?? family.skill} level +${value}`;
+    }
+    const name = stat_names[family.stat] ?? family.stat.replaceAll("_", " ");
+    if(family.type === "percent") {
+        return `${name} +${Math.round(1000 * value) / 10}%`;
+    }
+    return `${name} +${Math.round(1000 * value) / 1000}`;
+}
+
+/**
+ * @param {Object} item an equippable
+ * @param {Array} [qualities] [low, high] for a crafting preview
+ * @returns {String} HTML of its affixes (each with its roll, as a share of the best one), empty if it has none
+ */
+function create_affixes_tooltip(item, qualities) {
+    if(!can_have_affixes(item)) {
+        return "";
+    }
+    if(qualities?.length) {
+        //a preview at other qualities: only how many affixes it would get
+        const low = get_affix_counts(item.getRarity(qualities[0]));
+        const high = get_affix_counts(item.getRarity(qualities[qualities.length - 1]));
+        const low_count = low.ordinary + low.major;
+        const high_count = high.ordinary + high.major;
+        if(!low_count && !high_count) {
+            return "";
+        }
+        return `<br><br>Affixes: ${low_count === high_count ? low_count : low_count + " - " + high_count}`;
+    }
+    if(!item.affixes?.length) {
+        return "";
+    }
+    const tier = get_affix_tier(item);
+    const rarity_multiplier = rarity_multipliers[item.getRarity()] || 1;
+    let html = `<br><br>Affixes:`;
+    item.affixes.forEach(([id, roll]) => {
+        const family = affix_families[id];
+        if(!family) {
+            return;
+        }
+        const value = get_affix_value({family, roll, tier, rarity_multiplier});
+        const label = family.kind === "major" ? `<b>${family.name}</b>` : family.name;
+        html += `<br><span class="item_affix item_affix_${family.kind}">${label}: ${format_affix_effect(family, value)}</span> <span class="affix_roll">(${Math.round(100 * roll)}%)</span>`;
+    });
     return html;
 }
 
@@ -741,7 +815,7 @@ function create_item_tooltip_content({item, options={}, is_trade = false}) {
     //different function used depending if its in trade (oh the horror...)
     const value_function = is_trade?"getValue":"getBaseValue";
     
-    item_tooltip = `<b>${item.getName()}</b>`;
+    item_tooltip = `<b>${item.getDisplayName?.() ?? item.getName()}</b>`;
     if(item.description) {
         item_tooltip += `<br>${item.description}`;
     }
@@ -874,6 +948,7 @@ function create_item_tooltip_content({item, options={}, is_trade = false}) {
             }
         });
 
+        item_tooltip += create_affixes_tooltip(item, show_quality ? options?.quality : null);
         item_tooltip += create_sockets_tooltip(item, show_quality ? options?.quality : null);
     }
 
@@ -2241,7 +2316,7 @@ function create_inventory_item_div({key, item_count, target, is_equipped, trade_
         if(target_item.tags.tool) {
             item_name_div_content = `<span class = "item_slot" >[tool]</span> <span class="item_name">${target_item.getName()}</span>`;
         } else {
-            item_name_div_content = `<span class = "item_slot" >[${target_item.equip_slot}]</span> <span class="item_name">${target_item.getName()}</span>`;
+            item_name_div_content = `<span class = "item_slot" >[${target_item.equip_slot}]</span> <span class="item_name">${target_item.getDisplayName()}</span>`;
         }
         item_name_div.classList.add(`${item_class}_name`);
         item_div.appendChild(item_name_div);
@@ -2280,7 +2355,7 @@ function create_inventory_item_div({key, item_count, target, is_equipped, trade_
         //
     } else {
         //
-        item_name_div_content = `<span class = "item_category"></span> <span class = "item_name">${target_item.getName()}</span>`;
+        item_name_div_content = `<span class = "item_category"></span> <span class = "item_name">${target_item.getDisplayName?.() ?? target_item.getName()}</span>`;
     }
 
     if (target_item.use_quality && target_item.quality) {
@@ -2443,7 +2518,7 @@ function update_displayed_equipment() {
             equipment_slots_divs[key].classList.add("equipment_slot_empty");
             set_HTML(eq_tooltip, `Your ${key.replace("_"," ")} slot`);
         } else {
-            set_HTML(equipment_slots_divs[key], equipment[key].getName() + create_socket_marks(equipment[key]));
+            set_HTML(equipment_slots_divs[key], equipment[key].getDisplayName() + create_socket_marks(equipment[key]));
             equipment_slots_divs[key].classList.remove("equipment_slot_empty");
             
             eq_tooltip = create_item_tooltip(equipment[key]);

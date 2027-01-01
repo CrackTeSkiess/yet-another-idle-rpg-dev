@@ -165,6 +165,7 @@ import { characterCreator } from "./character_creation.js";
 import { config } from "./config.js";
 import { gem_list, get_gem_bonus, get_next_gem_id, get_random_gem_id } from "./data/gems.js";
 import { get_salvage_obstacle, get_salvage_result, get_salvage_xp } from "./salvage.js";
+import { can_have_affixes, roll_affixes } from "./affixes.js";
 import { property_upgrade_state, get_property_upgrade_effects, get_property_upgrade_obstacle, apply_property_upgrade, load_property_upgrades,
     get_material_matcher, format_upgrade_material } from "./properties.js";
 import { property_upgrades } from "./data/property_upgrades.js";
@@ -4289,6 +4290,41 @@ function end_combat() {
     }
 }
 
+/**
+ * the inventory entries of what a recipe made: one per quality, and for equipment that can have affixes one per quality and affixes,
+ * each crafted item rolling its own (roll_affixes() in src/affixes.js)
+ * @param {Object} param0 
+ * @param {Item} param0.result the recipe's result (getResult())
+ * @param {Object} param0.all_crafted {quality: count}
+ * @returns {Array} [{item_key, count}]
+ */
+function get_crafted_item_entries({result, all_crafted}) {
+    const parsed_key = JSON.parse(result.getInventoryKey());
+    delete parsed_key.affixes;
+    const affixable = can_have_affixes(result);
+    const counts = {};
+    const canonical_keys = {};
+    Object.keys(all_crafted).map(x => Number(x)).forEach(quality => {
+        const plain_key = JSON.stringify({...parsed_key, quality});
+        if(!affixable) {
+            counts[plain_key] = (counts[plain_key] || 0) + all_crafted[quality];
+            return;
+        }
+        for(let i = 0; i < all_crafted[quality]; i++) {
+            const affixes = roll_affixes({item: result, quality, context: {awakened: magic_state.awakened}});
+            let item_key = plain_key;
+            if(affixes.length) {
+                const raw_key = JSON.stringify({...parsed_key, quality, affixes});
+                //the item's own key, so that it's found again under the same string
+                canonical_keys[raw_key] ??= getItemFromKey(raw_key).getInventoryKey();
+                item_key = canonical_keys[raw_key];
+            }
+            counts[item_key] = (counts[item_key] || 0) + 1;
+        }
+    });
+    return Object.keys(counts).map(item_key => ({item_key, count: counts[item_key]}));
+}
+
 function use_recipe(target, ammount_wanted_to_craft = 1) {
 
     const category = target.parentNode.parentNode.dataset.crafting_category;
@@ -4525,16 +4561,8 @@ function use_recipe(target, ammount_wanted_to_craft = 1) {
                         add_xp_to_skill({skill: recipe_skill, xp_to_add: accumulated_xp, cap_gained_xp: false, use_bonus: false});
                     }
 
-                    //grab key, modify it with proper quality value, add (together with count) to list for adding to inv
-                    const result_key = result.getInventoryKey();
-                    const parsed_key = JSON.parse(result_key);
-                    const crafted_qualities = Object.keys(all_crafted).map(x => Number(x));
-                    const to_add = [];
-                    for(let i = 0; i < crafted_qualities.length; i++ ) {
-                        const new_key = JSON.stringify({...parsed_key, quality: crafted_qualities[i]});
-                        to_add.push({item_key: new_key, count: all_crafted[crafted_qualities[i]]});
-                    }
-                    character.addToInventory(to_add);
+                    //keys of the crafted items, by quality and affixes, added (together with count) to the inventory
+                    character.addToInventory(get_crafted_item_entries({result, all_crafted}));
 
                     //remove used mats
                     character.removeFromInventory([{item_key: material_1_key, item_count: recipe_material.count*ammount_that_can_be_crafted},
@@ -4643,16 +4671,8 @@ function use_recipe(target, ammount_wanted_to_craft = 1) {
                 add_xp_to_skill({skill: recipe_skill, xp_to_add: accumulated_xp, use_bonus: false, cap_gained_xp: false});
             }
 
-            //grab key, modify it with proper quality value, add (together with count) to list for adding to inv
-            const result_key = result.getInventoryKey();
-            const parsed_key = JSON.parse(result_key);
-            const crafted_qualities = Object.keys(all_crafted).map(x => Number(x));
-            const to_add = [];
-            for(let i = 0; i < crafted_qualities.length; i++ ) {
-                const new_key = JSON.stringify({...parsed_key, quality: crafted_qualities[i]});
-                to_add.push({item_key: new_key, count: all_crafted[crafted_qualities[i]]});
-            }
-            character.addToInventory(to_add);
+            //keys of the crafted items, by quality and affixes, added (together with count) to the inventory
+            character.addToInventory(get_crafted_item_entries({result, all_crafted}));
 
             //remove used mats
             for (let i in comp) {
@@ -7574,7 +7594,7 @@ function load(save_data) {
                         console.warn(`Skipped item: weapon handle component "${components.handle}" couldn't be found!`);
                         any_warnings = true;
                     } else {
-                        const item = getItem({components, quality:quality*quality_mult, equip_slot, item_type: "EQUIPPABLE", gems: save_data.character.equipment[key].gems});
+                        const item = getItem({components, quality:quality*quality_mult, equip_slot, item_type: "EQUIPPABLE", gems: save_data.character.equipment[key].gems, affixes: save_data.character.equipment[key].affixes});
                         character._equipItem(item, true);
                     }
                 } else if(key === "off-hand") {
@@ -7596,7 +7616,7 @@ function load(save_data) {
                         console.warn(`Skipped item: shield handle "${components.handle}" couldn't be found!`);
                         any_warnings = true;
                     } else {
-                        const item = getItem({components, quality:quality*quality_mult, equip_slot, item_type: "EQUIPPABLE", gems: save_data.character.equipment[key].gems});
+                        const item = getItem({components, quality:quality*quality_mult, equip_slot, item_type: "EQUIPPABLE", gems: save_data.character.equipment[key].gems, affixes: save_data.character.equipment[key].affixes});
                         character._equipItem(item, true);
                     }
                 } else if(save_data.character.equipment[key].equip_slot === "artifact" || save_data.character.equipment[key].tags?.tool) {
@@ -7622,11 +7642,11 @@ function load(save_data) {
                             console.warn(`Skipped item: external armor component "${components.external}" couldn't be found!`);
                             any_warnings = true;
                         } else {
-                            const item = getItem({components, quality:quality*quality_mult, equip_slot, item_type: "EQUIPPABLE", gems: save_data.character.equipment[key].gems});
+                            const item = getItem({components, quality:quality*quality_mult, equip_slot, item_type: "EQUIPPABLE", gems: save_data.character.equipment[key].gems, affixes: save_data.character.equipment[key].affixes});
                             character._equipItem(item, true);
                         }
                     } else {
-                        const item = getItem({...item_templates[save_data.character.equipment[key].name], quality:quality*quality_mult, gems: save_data.character.equipment[key].gems});
+                        const item = getItem({...item_templates[save_data.character.equipment[key].name], quality:quality*quality_mult, gems: save_data.character.equipment[key].gems, affixes: save_data.character.equipment[key].affixes});
                         character._equipItem(item, true);
                     }
 
@@ -7842,7 +7862,7 @@ function load(save_data) {
                     }
 
                     Object.keys(saved_inventory).forEach(key => {
-                        let {id, components, quality, gems} = JSON.parse(key);
+                        let {id, components, quality, gems, affixes} = JSON.parse(key);
                         if(id && !quality) { 
                             //id is just a key of item_templates
                             //if it's present, item is "simple" (no components)
@@ -7876,7 +7896,7 @@ function load(save_data) {
                                     any_warnings = true;
                                     return;
                                 } else {
-                                    const item = getItem({components, quality, equip_slot: "weapon", item_type: "EQUIPPABLE", gems});
+                                    const item = getItem({components, quality, equip_slot: "weapon", item_type: "EQUIPPABLE", gems, affixes});
                                     item_list.push({item_key: item.getInventoryKey(), count: saved_inventory[key].count, quality: quality});
                                 }
                             } else if(shield_base){ //shield
@@ -7889,7 +7909,7 @@ function load(save_data) {
                                     any_warnings = true;
                                     return;
                                 } else {
-                                    const item = getItem({components, quality, equip_slot: "off-hand", item_type: "EQUIPPABLE", gems});
+                                    const item = getItem({components, quality, equip_slot: "off-hand", item_type: "EQUIPPABLE", gems, affixes});
                                     item_list.push({item_key: item.getInventoryKey(), count: saved_inventory[key].count, quality: quality});
                                 }
                             } else if(internal) { //armor
@@ -7906,7 +7926,7 @@ function load(save_data) {
                                     if(!equip_slot) {
                                         return;
                                     }
-                                    const item = getItem({components, quality, equip_slot:  getArmorSlot(internal), item_type: "EQUIPPABLE", gems});
+                                    const item = getItem({components, quality, equip_slot:  getArmorSlot(internal), item_type: "EQUIPPABLE", gems, affixes});
                                     item_list.push({item_key: item.getInventoryKey(), count: saved_inventory[key].count, quality: quality});
                                 }
                             } else {
@@ -7915,9 +7935,9 @@ function load(save_data) {
                         } else if(quality) { //no comps but quality (clothing / artifact /)
                             const item_id = get_component_name(id);
                             //const new_item_key = item_templates[item_id].getInventoryKey();
-                            if(gems?.length && item_templates[item_id]) {
-                                //socketed (capes, clothing): the gems are part of the key
-                                const item = getItem({...item_templates[item_id], quality, gems});
+                            if((gems?.length || affixes?.length) && item_templates[item_id]) {
+                                //socketed or affixed (capes, clothing): the gems and affixes are part of the key
+                                const item = getItem({...item_templates[item_id], quality, gems, affixes});
                                 item_list.push({item_key: item.getInventoryKey(), count: saved_inventory[key].count, quality: quality});
                             } else {
                                 item_list.push({item_id: item_id, count: saved_inventory[key].count, quality: quality});

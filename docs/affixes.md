@@ -189,14 +189,13 @@ best ("92%").
 - **Key**: `affixes: [[id, roll], ...]` sorted by id, then `reforged` and `reforges` when set. They are added only when there are
   some, so the keys of other items don't change and no migration is needed. `getItemFromKey()` passes them on, as it does the gems.
   Saves from before keep their items, without affixes.
-- **Stats**: `getAffixStats()` is kept apart from `getStats()`. `Person.addAllEquipmentBonus()` sums the affixes of the worn items
+- **Stats**: `getAffixEffects()` is kept apart from `getStats()`. `Person.addAllEquipmentBonus()` sums the affixes of the worn items
   into the `affixes` stat source. The majors are read by the combat and by the places that apply them.
 - **Value**: the value grows by `config.affix_value_share` per affix, more for a major.
 - **Regression**: `get_saved_item_key()` adds the affixes, so imprints, kept equipment and the pocket keep them. The Enchanting
   skill is kept like every skill, and the essences are materials that the rules of the carried inventory and the chest govern.
-- **Penalties** (A1): in `calculateStats()`, every multiplier below 1 follows the attack speed rule: it shrinks with rarity, is gone
-  at legendary and never becomes a bonus. A weapon's own attack speed keeps scaling as upstream wants. Stats are computed, not
-  saved, so items already made follow the new rule.
+- **Penalties** (A1): in `calculateStats()`, every multiplier below 1 shrinks with rarity and never becomes a bonus. A weapon's own
+  attack speed keeps scaling as upstream wants. Stats are computed, not saved, so items already made follow the new rule.
 - **Verifier**: the families (ids, slots, tiers, weights, texts, stats that exist, skills that exist), the themes (family ids), the
   majors' parameters, the essences, the config, and that every slot of every tier has enough families for a mythical item.
 
@@ -221,6 +220,38 @@ best ("92%").
 | A3 | The majors: the elemental edges, banes, leech, thorns, second wind, soul hunger, gem finder, tireless, wayfarer, and their hooks in combat, travel and drops. |
 | A4 | Essences and rerolls: the seven essences, salvaging, [reforge] at stations, the seeded offers, the Enchanting skill. |
 | A5 | Balance: the combat model with affixes, tuning the ranges and costs, then the help page, the docs and the changelog. |
+
+## Done (A1)
+
+- **Engine** (`src/affixes.js`): `get_affix_slot()` (weapon, shield, cape, head, torso, arms, legs, feet; tools, jewelry, artifacts
+  and components have none), `roll_affixes({item, quality, rng, context})` (`config.affix_counts_by_rarity` ordinary affixes, then
+  `config.major_affixes_by_rarity` majors, drawn by weight among the families of the slot and tier, one per group, rolls rounded to
+  `config.affix_roll_step`), `normalize_affixes()` (known ids, one of each, clamped, rounded, sorted by id), `get_affix_value()`
+  (`range` at the roll, × `config.affix_flat_tier_growth` or `config.affix_percent_tier_growth` per tier above the first, or
+  `config.affix_skill_levels_per_tier` more levels, then × the rarity multiplier or its square root), `get_affix_effects()`,
+  `get_affixed_name()` (the best prefix, lower-casing the name after it, and the best suffix) and `get_affix_value_multiplier()`.
+  It doesn't import items.js: the rarity multiplier is a parameter.
+- **Families** (`src/data/affixes.js`): `AffixFamily` (`id`, `group`, `kind`, `name`, `slots`, `min_tier`, `weight`, `stat` + `type`
+  or `skill`, `range`, `growth`, `rarity_scaling`, `requires_awakening`). A first pool of fourteen: six for weapons (attack power,
+  hit, crit multiplier, armor penetration, crit rate, attack speed), four for armor, shields and capes (defense, evasion, health,
+  magic resistance), four attributes everywhere.
+- **Items**: `Equippable.affixes` (`[[id, roll], ...]`), in the key when there are some (`createInventoryKey()`), passed on by
+  `getItemFromKey()` in every branch. `getAffixEffects()` is cached in a private field, so the worn equipment's save doesn't hold it.
+  `Item.getDisplayName()` is `getName()`, `Equippable`'s adds the affixes; the inventory, the equipment slots, the tooltip and the
+  gem socket menu show it. `getBaseValue()` adds `config.affix_value_share` per affix (`config.major_affix_value_share` a major).
+- **Crafting**: `get_crafted_item_entries({result, all_crafted})` (main.js) makes the inventory entries of both crafting branches that
+  make equipment (components and componentless, and equipment): each item that can have affixes rolls its own, and the keys are the
+  items' own (`getItemFromKey(key).getInventoryKey()`), so identical rolls stack.
+- **Stats**: `Person.addAllEquipmentBonus()` sums the affixes of the worn items into the `affixes` source (flat and `1 + bonus`, declared in
+  `StatHaver`), and their skill levels into the equipment's. The stats window lists the source, and the comparison tooltip too.
+- **Saves**: the worn equipment is saved whole, with `affixes`; `load()` passes them in the four equipment branches and the inventory's
+  three component branches, and rebuilds clothing and capes from the template when they have gems or affixes. `get_saved_item_key()`
+  adds them. Older saves need nothing: their items have none.
+- **Penalties**: `scale_multiplier_by_rarity()` (items.js) keeps upstream's × cube root of the rarity multiplier and caps a penalty at
+  1. The Boar hide cape's agility: 0.9, 0.93, 0.98, then 1 from epic on (it was 1.05, 1.13 and 1.22); no equipment template has a
+  penalty that turns into a bonus. A weapon's own attack speed still grows (0.88 to 1.2 on a spear). A penalty that reaches 1 is dropped.
+- **Verifier**: the families (id, kind, name, slots, min tier, weight, stat or skill that exists and has a name, type, range, growth, rarity
+  scaling), the config, that each slot of each tier can draw as many groups as a mythical item gets, and the items' `affix_themes`.
 
 ## Open questions
 

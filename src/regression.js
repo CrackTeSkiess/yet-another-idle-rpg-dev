@@ -1049,6 +1049,9 @@ function get_saved_item_key(saved_item) {
     if(saved_item.gems?.length) {
         key.gems = [...saved_item.gems];
     }
+    if(saved_item.affixes?.length) {
+        key.affixes = saved_item.affixes.map(affix => [...affix]);
+    }
     return JSON.stringify(key);
 }
 

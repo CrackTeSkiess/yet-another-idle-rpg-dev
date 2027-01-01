@@ -107,7 +107,8 @@ src/
                     inns.js (rented beds), exploration.js (what was explored, charted discoveries),
                     waystones.js (the attuned waystones), dungeon.js (the descent of the Undercroft, floors' pools),
                     tides.js (the tide table of the coast), stir.js (the Stir of the Underdeep), work.js (effects that help work, M7),
-                    workers.js (hired workers, H1 of docs/workers.md), worker_balance.js (their balance model)
+                    workers.js (hired workers, H1 of docs/workers.md), worker_balance.js (their balance model),
+                    affixes.js (affixes of crafted equipment, docs/affixes.md)
   data/             content definitions and registries: locations, dialogues, skills, npcs,
                     traders, inventory_templates, interactables, achievements, guilds,
                     storage, character, component_references, soul_upgrades, monster_classes,
@@ -470,6 +471,20 @@ src/
   combat.js next to `get_loot()`). In the inventory, gems have [socket] (a menu of the worn and carried items that can hold it,
   `create_gem_socket_menu()` in display.js) and [fuse]; items show their sockets (◆ a gem, ◇ empty) and list them in the tooltip.
   The verifier checks the types, stats, tiers (as many as monster classes) and the gem config.
+- **Affixes** (`src/affixes.js`, families in `src/data/affixes.js`, plan and "Done (A1)" in `docs/affixes.md`): crafted weapons, armor,
+  clothing, shields and capes roll extra effects, as many as their rarity gives (`config.affix_counts_by_rarity`: 0 up to common, 1
+  uncommon, 2 rare, 3 epic and legendary, 4 mythical, plus `config.major_affixes_by_rarity`). Tools, jewelry, artifacts and components
+  have none (`get_affix_slot()`). An `Equippable` keeps `affixes` (`[[family_id, roll], ...]`, sorted by id, `normalize_affixes()`): a
+  roll from 0 to 1, not a value, so a change of the numbers applies to items already made. The key gets `affixes` only when there are
+  some (like gems), `getItemFromKey()` passes them on, the load passes them in every equipment branch, and `get_saved_item_key()` adds
+  them. `get_affix_value()` is the family's `range` at the roll, grown with the item's tier (`get_affix_tier()`: `getItemTier()`, or a
+  cape's `item_tier`) and × the rarity multiplier (its square root for `rarity_scaling: "sqrt"`). `getAffixEffects()` (cached in a
+  private field, not saved) is summed over the worn items into the `affixes` stat source (`Person.addAllEquipmentBonus()`), percents
+  additively. `getName()` stays the item's name (some items' id is their name), `getDisplayName()` adds the best prefix and suffix: use
+  it wherever a player reads an item's name. Crafting rolls them per item in `get_crafted_item_entries()` (main.js), for both branches
+  that make equipment. A family needs a `name` (plain text in the data, like item names), valid slots, a stat of `stat_names` or a skill, and the verifier checks that
+  every slot of every tier has enough groups for a mythical item. **Penalties**: `scale_multiplier_by_rarity()` (items.js) caps a
+  multiplier below 1 at 1 (it used to turn into a bonus at high rarity), except a weapon's own attack speed.
 - **Materials by class** (`docs/materials.md`): one material tier per monster class (F = 1 … S = 7), the `tier` of the material's
   entry in `material_properties` (`src/crafting_component_filling.js`). `crafting_component_manager.fill_components()` generates
   the components of each entry (named from the key, or `name`, unless `custom_names` says otherwise) but never recipes. The new

@@ -105,6 +105,16 @@ const config = {
     gem_tier_multiplier: 1.45, //bonus of a gem compared to the same gem of the tier below
     gem_fuse_count: 3, //gems of the same kind fused into one of the next tier
 
+    //affixes (docs/affixes.md, src/affixes.js, data/affixes.js): rolled on crafted equipment, more of them with rarity
+    affix_counts_by_rarity: {trash: 0, common: 0, uncommon: 1, rare: 2, epic: 3, legendary: 3, mythical: 4},
+    major_affixes_by_rarity: {trash: 0, common: 0, uncommon: 0, rare: 0, epic: 0, legendary: 1, mythical: 1},
+    affix_roll_step: 0.05, //rolls are rounded to this step, so that identical items still share a key
+    affix_flat_tier_growth: 1.45, //a flat affix compared to the same affix on an item of the tier below (like gems)
+    affix_percent_tier_growth: 1.2, //a percent affix compared to the tier below (the stats it multiplies already grow)
+    affix_skill_levels_per_tier: 0.5, //a skill affix gains this many levels per tier above the first
+    affix_value_share: 0.15, //value of an item: +15% per ordinary affix
+    major_affix_value_share: 0.5, //and +50% for a major one
+
     //salvaging (src/salvage.js): parts come back at a share of the item's quality, from min to max with the Salvaging level
     salvage_quality_min: 0.4,
     salvage_quality_max: 0.8,
