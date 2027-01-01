@@ -16,6 +16,8 @@
       or work: a gathering activity (activities.js) whose time it shortens by the value (0.04: 4% faster)
     - flag: a stat that works once it's above 0 (water breathing, fey sight...): the tooltip shows no number
     - weapon_types: only on weapons of these types (Weapon.weapon_type)
+    - major + text: a major affix's effect (major_effects below) and what the tooltip says, "{value}" replaced by its value as a percent;
+      element (edges) or family (banes): what it's about
     - range: [min, max] at tier 1 (F) and common rarity
     - growth: how the range grows with the tier: "flat" (config.affix_flat_tier_growth per tier), "percent"
       (config.affix_percent_tier_growth), "skill" (+config.affix_skill_levels_per_tier levels per tier) or "none"
@@ -31,7 +33,7 @@ const affix_rarity_scalings = ["full", "sqrt"];
 
 class AffixFamily {
     constructor({id, group, kind, name, slots, min_tier = 1, weight = 1, stat, type, skill, work, range, growth, rarity_scaling = "full",
-                 requires_awakening = false, flag = false, weapon_types, description}) {
+                 requires_awakening = false, flag = false, weapon_types, major, text, element, family, description}) {
         this.id = id;
         this.group = group || id;
         this.kind = kind;
@@ -45,6 +47,10 @@ class AffixFamily {
         this.work = work;
         this.flag = flag;
         this.weapon_types = weapon_types;
+        this.major = major;
+        this.text = text;
+        this.element = element;
+        this.family = family;
         this.range = range;
         this.growth = growth || (skill ? "skill" : work ? "percent" : type === "flat" ? "flat" : "percent");
         this.rarity_scaling = rarity_scaling;
@@ -142,6 +148,47 @@ add_family({id: "of sure footing", group: "protection", kind: "suffix", name: "o
 });
 
 /*
+    majors (docs/affixes.md, A3): one on a legendary or mythical item (config.major_affixes_by_rarity). Their value is a share, grown a little
+    with the tier and by the square root of the rarity; the worn ones are summed per effect (and per element or family), up to
+    config.major_affix_caps. Where each works:
+    - edge (element): a landed blow of the hero (not a spell, not a wand's or a staff's) adds a magic hit of the element, the value × the
+      blow's damage, with the element's weakness instead of the weapon's; fire sears (models/combat.js)
+    - bane (family): the hero's hits deal 1 + value × damage to creatures of that family (models/combat.js)
+    - leech: the hero heals the value × the damage their blows deal (models/combat.js)
+    - thorns: a blow that isn't magic, landed on the hero, deals the value × its damage back to the one who struck (models/combat.js)
+    - second_wind: once per fight, when the hero's health falls below a quarter, they heal the value × their max health (models/combat.js)
+    - soul_hunger: souls × 1 + value (get_soul_gain_multiplier(), regression.js)
+    - gem_finder: the chance of a gem drop × 1 + value (roll_gem_drop(), main.js)
+    - tireless: the stamina spent × 1 − value (use_stamina(), main.js)
+    - wayfarer: every travel time × 1 − value (get_global_travel_modifier(), pathfinding.js)
+*/
+const major_effects = ["edge", "bane", "leech", "thorns", "second_wind", "soul_hunger", "gem_finder", "tireless", "wayfarer"];
+const edge_weapon_types = ["sword", "spear", "axe", "hammer", "dagger"];
+[["flame edge", "Flame edge", "fire"], ["frost edge", "Frost edge", "frost"], ["storm edge", "Storm edge", "lightning"]].forEach(([id, name, element]) => {
+    add_family({id, group: "edge", kind: "major", name, slots: ["weapon"], weapon_types: edge_weapon_types, major: "edge", element,
+                text: `each landed blow adds a ${element} hit of {value} of its damage`, range: [0.1, 0.2], growth: "percent", rarity_scaling: "sqrt"});
+});
+[["beast", "beasts"], ["bird", "birds"], ["reptile", "reptiles"], ["insect", "insects"], ["aquatic", "the deep"], ["fabled", "the fabled"],
+ ["dragon", "dragons"], ["human", "men"], ["eldritch", "the eldritch"], ["construct", "constructs"], ["spirit", "spirits"], ["undead", "the dead"]].forEach(([family, plural]) => {
+    add_family({id: `bane of ${plural}`, group: "bane", kind: "major", name: `Bane of ${plural}`, slots: ["weapon"], major: "bane", family,
+                text: `+{value} damage to ${plural}`, range: [0.15, 0.3], growth: "percent", rarity_scaling: "sqrt", weight: 1 / 8});
+});
+add_family({id: "leech", kind: "major", name: "Leech", slots: ["weapon"], major: "leech", text: "heals {value} of the damage your blows deal",
+            range: [0.03, 0.06], growth: "percent", rarity_scaling: "sqrt"});
+add_family({id: "thorns", kind: "major", name: "Thorns", slots: ["torso", "shield"], major: "thorns", text: "a blow that lands deals {value} of its damage back",
+            range: [0.1, 0.2], growth: "percent", rarity_scaling: "sqrt"});
+add_family({id: "second wind", kind: "major", name: "Second wind", slots: ["torso", "cape"], major: "second_wind",
+            text: "once per fight, heals {value} of your health when it falls below a quarter", range: [0.15, 0.3], growth: "percent", rarity_scaling: "sqrt"});
+add_family({id: "soul hunger", kind: "major", name: "Soul hunger", slots: affix_slots, major: "soul_hunger", text: "+{value} souls",
+            range: [0.02, 0.04], growth: "percent", rarity_scaling: "sqrt", weight: 0.6});
+add_family({id: "gem finder", kind: "major", name: "Gem finder", slots: affix_slots, major: "gem_finder", text: "+{value} chance of a gem drop",
+            range: [0.1, 0.2], growth: "percent", rarity_scaling: "sqrt", weight: 0.6});
+add_family({id: "tireless", kind: "major", name: "Tireless", slots: ["legs", "feet"], major: "tireless", text: "{value} less stamina spent",
+            range: [0.05, 0.1], growth: "percent", rarity_scaling: "sqrt"});
+add_family({id: "wayfarer", kind: "major", name: "Wayfarer", slots: ["feet", "cape"], major: "wayfarer", text: "travels take {value} less time",
+            range: [0.03, 0.06], growth: "percent", rarity_scaling: "sqrt"});
+
+/*
     themes: what a material makes likelier (docs/affixes.md, "Materials steer the roll"), {family_id: weight multiplier}
     - affix_themes_by_group: the defaults of each group of material_properties (crafting_component_filling.js), given to its components
     - a material_properties entry, a cape or a piece of clothing can take its own affix_themes, on top of its group's
@@ -157,4 +204,4 @@ const affix_themes_by_group = {
     "wood": {"of the gust": 1.5, unerring: 1.4, "of steady hands": 1.3},
 };
 
-export { affix_families, affix_slots, armor_slots, affix_kinds, affix_growths, affix_rarity_scalings, AffixFamily, affix_themes_by_group };
+export { affix_families, affix_slots, armor_slots, affix_kinds, affix_growths, affix_rarity_scalings, AffixFamily, affix_themes_by_group, major_effects };

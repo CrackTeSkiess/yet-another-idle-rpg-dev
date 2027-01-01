@@ -165,7 +165,7 @@ import { characterCreator } from "./character_creation.js";
 import { config } from "./config.js";
 import { gem_list, get_gem_bonus, get_next_gem_id, get_random_gem_id } from "./data/gems.js";
 import { get_salvage_obstacle, get_salvage_result, get_salvage_xp } from "./salvage.js";
-import { get_equipment_work_multipliers, can_have_affixes, roll_affixes } from "./affixes.js";
+import { get_equipment_work_multipliers, can_have_affixes, roll_affixes, get_worn_major } from "./affixes.js";
 import { property_upgrade_state, get_property_upgrade_effects, get_property_upgrade_obstacle, apply_property_upgrade, load_property_upgrades,
     get_material_matcher, format_upgrade_material } from "./properties.js";
 import { property_upgrades } from "./data/property_upgrades.js";
@@ -2019,6 +2019,16 @@ function add_money_to_character(money_num) {
  * @param {Number} params.xp_to_add skippable
  * @returns 
  */
+/**
+ * heals the hero in a fight by a major affix (leech, second wind; docs/affixes.md), without xp
+ * @param {Number} ammount
+ */
+function heal_hero_in_combat(ammount) {
+    if(ammount > 0) {
+        update_health({ammount_to_restore: Math.round(10 * ammount) / 10, add_xp: false});
+    }
+}
+
 function update_health({ammount_to_restore = 0, ammount_to_loose = 0, add_xp = true} = {}) {
 
     if(!ammount_to_restore && !ammount_to_loose) {
@@ -3872,7 +3882,8 @@ function use_stamina({stamina_to_use = 1, skip_persistence_xp_for_stance_change 
 
     //todo: move to hero?
     
-    full_stats.stamina -= stamina_to_use/(full_stats.stamina_efficiency || 1);
+    //tireless (a major affix of the legs and feet, docs/affixes.md) spends less
+    full_stats.stamina -= stamina_to_use * (1 - get_worn_major("tireless"))/(full_stats.stamina_efficiency || 1);
 
     if(full_stats.stamina < 0)  {
         full_stats.stamina = 0;
@@ -5022,7 +5033,8 @@ function salvage_item(item_key, {all = false, skip_confirmation = false} = {}) {
  * @returns {String|null} id of the gem dropped
  */
 function roll_gem_drop({rank, drop_chance_modifier = 1}) {
-    if(!(Math.random() < config.gem_drop_chance * drop_chance_modifier)) {
+    //gem finder (a major affix, docs/affixes.md) makes it likelier
+    if(!(Math.random() < config.gem_drop_chance * drop_chance_modifier * (1 + get_worn_major("gem_finder")))) {
         return null;
     }
     return get_random_gem_id(get_monster_class(rank).index);
@@ -11279,6 +11291,7 @@ export {
     run,
     tickrate,
     finish_combat_round, use_stamina,
+    heal_hero_in_combat,
     game_stats, 
     kill_target, kill_player,
     process_current_loot, roll_gem_drop,

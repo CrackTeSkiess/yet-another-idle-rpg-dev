@@ -35,7 +35,7 @@ import { memories } from "./data/memories.js";
 import { omens, omen_events } from "./data/omens.js";
 import { world_events, world_event_notice_places } from "./data/world_events.js";
 import { gem_list, gem_tiers, gem_types, socket_categories, get_focus_id } from "./data/gems.js";
-import { affix_families, affix_slots, affix_kinds, affix_growths, affix_rarity_scalings, affix_themes_by_group } from "./data/affixes.js";
+import { affix_families, affix_slots, affix_kinds, affix_growths, affix_rarity_scalings, affix_themes_by_group, major_effects } from "./data/affixes.js";
 import { get_affix_pool } from "./affixes.js";
 import { material_properties } from "./crafting_component_filling.js";
 import { guilds } from "./data/guilds.js";
@@ -3084,6 +3084,30 @@ function Verify_Game_Objects() {
                 issues.push(`a flag that isn't flat with the growth "none"`);
             }
         }
+        if(family.kind === "major") {
+            //majors (A3): an effect, a text with its value, an element or a family where it needs one, a range and a growth
+            if(!major_effects.includes(family.major)) {
+                issues.push(`an invalid major "${family.major}" (should be one of: ${major_effects.join(", ")})`);
+            }
+            if(typeof family.text !== "string" || !family.text.includes("{value}")) {
+                issues.push(`no text with "{value}"`);
+            }
+            if(family.major === "edge" && !["fire", "frost", "lightning"].includes(family.element)) {
+                issues.push(`an edge without an element (fire, frost or lightning)`);
+            }
+            if(family.major === "bane" && !enemy_families[family.family]) {
+                issues.push(`a bane of "${family.family}", which isn't a family of enemies`);
+            }
+            if(!Array.isArray(family.range) || family.range.length !== 2 || !(family.range[0] >= 0) || !(family.range[1] >= family.range[0])) {
+                issues.push(`an invalid range (should be [min, max], 0 <= min <= max)`);
+            }
+            if(!affix_growths.includes(family.growth) || !affix_rarity_scalings.includes(family.rarity_scaling)) {
+                issues.push(`an invalid growth or rarity_scaling`);
+            }
+            if(config.major_affix_caps?.[family.major] === undefined) {
+                issues.push(`no cap in config.major_affix_caps.${family.major}`);
+            }
+        }
         if(family.weapon_types !== undefined && (!Array.isArray(family.weapon_types) || !family.weapon_types.length
            || family.weapon_types.some(type => !weapon_type_to_skill[type]) || family.slots.some(slot => slot !== "weapon"))) {
             issues.push(`invalid weapon_types (some of: ${Object.keys(weapon_type_to_skill).join(", ")}, on a family of weapons only)`);
@@ -3114,6 +3138,16 @@ function Verify_Game_Objects() {
             const groups = new Set(get_affix_pool({slot, tier, context: {awakened: false}}).map(entry => entry.family.group));
             if(groups.size < most_ordinary) {
                 console.error(`Affixes: a ${slot} of tier ${tier} can draw from ${groups.size} groups of affixes, fewer than the ${most_ordinary} a mythical item gets`);
+                affix_results[1]++;
+            }
+        }
+    });
+    //every slot of every tier has a major, for the legendary and mythical items
+    const most_majors = Math.max(...item_rarities.map(rarity => config.major_affixes_by_rarity?.[rarity] || 0));
+    affix_slots.forEach(slot => {
+        for(let tier = 1; tier <= monster_classes.length && most_majors > 0; tier++) {
+            if(!get_affix_pool({slot, tier, major: true, context: {awakened: false}}).length) {
+                console.error(`Affixes: a ${slot} of tier ${tier} has no major to draw`);
                 affix_results[1]++;
             }
         }

@@ -9,6 +9,7 @@ import { skill_categories, skills, weapon_type_to_skill, skill_stat_multipliers 
 import EquipmentComponent, { equipments } from "../components/equipment_component.js";
 import { getItemFromKey } from "../items.js";
 import { levels, talkables } from "../data/component_references.js";
+import { set_worn_majors } from "../affixes.js";
 
 inventories["person"] = {};
 equipments["person"] = {};
@@ -340,6 +341,11 @@ class Person{
                 });
             }
         });
+
+        //the hero's majors (docs/affixes.md, A3), read where they work (combat, souls, gems, stamina, travel)
+        if(this.tags?.main_character) {
+            set_worn_majors(Object.values(equipment));
+        }
 
         levelable.stats.flat.gems = {};
         levelable.stats.multiplier.gems = {};

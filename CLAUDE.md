@@ -488,7 +488,11 @@ src/
   `equipment_work`, so `getActivityEfficiency()` counts it) or `flag` (water breathing, fey sight, ash ward, gale footing: no number, rare, from the
   tier of their region). `affix_themes` (`{family_id: weight multiplier}`) steer the draw: `affix_themes_by_group` per material group and a
   material's own, put on its components by `fill_components()`, and a cape's or a piece of clothing's in its template; the crafting preview lists
-  the likeliest (`get_likely_affixes()`). **Penalties**: `scale_multiplier_by_rarity()` (items.js) caps a
+  the likeliest (`get_likely_affixes()`). A3 ("Done (A3)"): **majors** (`kind: "major"`, `major` of `major_effects`, one on legendary and
+  mythical items): edges, banes, leech, thorns, second wind (in `Combat.doCombatAction()`), soul hunger (`get_soul_gain_multiplier()`), gem finder
+  (`roll_gem_drop()`), tireless (`use_stamina()`) and wayfarer (`get_global_travel_modifier()`). They read `get_worn_major(key)` (the hero's, set by
+  `Person.addAllEquipmentBonus()` through `set_worn_majors()`, capped by `config.major_affix_caps`). An enemy that falls to the hero goes through
+  `Combat.defeatEnemy()`, thorns too. **Penalties**: `scale_multiplier_by_rarity()` (items.js) caps a
   multiplier below 1 at 1 (it used to turn into a bonus at high rarity), except a weapon's own attack speed.
 - **Materials by class** (`docs/materials.md`): one material tier per monster class (F = 1 … S = 7), the `tier` of the material's
   entry in `material_properties` (`src/crafting_component_filling.js`). `crafting_component_manager.fill_components()` generates

@@ -1371,6 +1371,10 @@ input[type=checkbox], input[type=radio] {
 .item_affix_major {
     color: #e0b35a;
 }
+.item_major_title {
+    font-weight: bold;
+    font-style: italic;
+}
 .affix_roll, .affix_likely {
     color: #999;
     font-size: 0.9em;

@@ -212,20 +212,24 @@ function get_affix_value({family, roll, tier = 1, rarity_multiplier = 1}) {
  * @param {Array} param0.affixes [[id, roll], ...]
  * @param {Number} param0.tier
  * @param {Number} param0.rarity_multiplier
- * @returns {{stats: Object, skills: Object, work: Object}} stats: {stat: {flat, bonus}} (bonus 0.03 for +3%), skills: {skill_id: levels},
- *          work: {activity_id: share of the time saved}
+ * @returns {{stats: Object, skills: Object, work: Object, majors: Object}} stats: {stat: {flat, bonus}} (bonus 0.03 for +3%), skills: {skill_id: levels},
+ *          work: {activity_id: share of the time saved}, majors: {major key: value} (get_major_key())
  */
 function get_affix_effects({affixes, tier, rarity_multiplier}) {
     const stats = {};
     const skills = {};
     const work = {};
+    const majors = {};
     (affixes || []).forEach(([id, roll]) => {
         const family = affix_families[id];
-        if(!family || family.kind === "major" && !family.stat && !family.skill) {
+        if(!family) {
             return;
         }
         const value = get_affix_value({family, roll, tier, rarity_multiplier});
-        if(family.type === "skill") {
+        if(family.major) {
+            const key = get_major_key(family);
+            majors[key] = (majors[key] || 0) + value;
+        } else if(family.type === "skill") {
             skills[family.skill] = (skills[family.skill] || 0) + value;
         } else if(family.type === "work") {
             work[family.work] = (work[family.work] || 0) + value;
@@ -238,7 +242,57 @@ function get_affix_effects({affixes, tier, rarity_multiplier}) {
             }
         }
     });
-    return {stats, skills, work};
+    return {stats, skills, work, majors};
+}
+
+/**
+ * @param {Object} family a major AffixFamily
+ * @returns {String} what its value adds to: its effect, with its element or family ("edge:fire", "bane:beast", "leech")
+ */
+function get_major_key(family) {
+    const about = family.element || family.family;
+    return about ? `${family.major}:${about}` : family.major;
+}
+
+//the majors of the hero's worn equipment, {major key: value}, set by Person.addAllEquipmentBonus() through set_worn_majors()
+let worn_majors = {};
+
+/**
+ * @param {Array} items the hero's worn equipment
+ */
+function set_worn_majors(items) {
+    const majors = {};
+    (items || []).forEach(item => {
+        if(!item?.affixes?.length || !item.getAffixEffects) {
+            return;
+        }
+        const item_majors = item.getAffixEffects().majors || {};
+        Object.keys(item_majors).forEach(key => {
+            majors[key] = (majors[key] || 0) + item_majors[key];
+        });
+    });
+    worn_majors = majors;
+}
+
+/**
+ * @param {String} key a major key ("leech", "bane:beast", "edge:fire")
+ * @returns {Number} the summed value of the worn majors of that key, up to config.major_affix_caps of its effect (0 without any)
+ */
+function get_worn_major(key) {
+    const value = worn_majors[key] || 0;
+    if(!value) {
+        return 0;
+    }
+    const cap = config.major_affix_caps?.[key.split(":")[0]];
+    return cap === undefined ? value : Math.min(cap, value);
+}
+
+/**
+ * @returns {Array} [{element, share}] the worn edges (a weapon has at most one, but a share is capped all the same)
+ */
+function get_worn_edges() {
+    return Object.keys(worn_majors).filter(key => key.startsWith("edge:"))
+        .map(key => ({element: key.split(":")[1], share: get_worn_major(key)}));
 }
 
 /**
@@ -325,4 +379,4 @@ function get_affix_value_multiplier(affixes) {
 
 export { get_affix_slot, can_have_affixes, get_affix_tier, get_affix_counts, round_affix_roll, normalize_affixes, get_affix_pool,
          get_item_affix_themes, roll_affixes, get_affix_value, get_affix_effects, get_affixed_name, get_affix_value_multiplier,
-         get_likely_affixes, get_equipment_work_multipliers };
+         get_likely_affixes, get_equipment_work_multipliers, get_major_key, set_worn_majors, get_worn_major, get_worn_edges };

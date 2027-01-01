@@ -1,6 +1,7 @@
 "use strict";
 
 import { config } from "./config.js";
+import { get_worn_major } from "./affixes.js";
 import { soul_upgrades } from "./data/soul_upgrades.js";
 import { monster_classes, get_soul_class, get_soul_value, get_soul_pressure_gap } from "./data/monster_classes.js";
 import { loop_challenges } from "./data/loop_challenges.js";
@@ -139,7 +140,8 @@ function get_soul_gain_multiplier() {
     Object.keys(regression_state.upgrades).forEach(upgrade_id => {
         multiplier *= soul_upgrades[upgrade_id]?.getBonus(get_upgrade_level(upgrade_id)).soul_gain || 1;
     });
-    return multiplier * get_challenge_soul_multiplier() * get_mastery_soul_multiplier();
+    //soul hunger (a major affix, docs/affixes.md)
+    return multiplier * get_challenge_soul_multiplier() * get_mastery_soul_multiplier() * (1 + get_worn_major("soul_hunger"));
 }
 
 /**

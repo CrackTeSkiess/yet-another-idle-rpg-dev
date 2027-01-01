@@ -115,6 +115,8 @@ const config = {
     affix_value_share: 0.15, //value of an item: +15% per ordinary affix
     major_affix_value_share: 0.5, //and +50% for a major one
     affix_work_max_share: 0.5, //the work affixes of all worn items make a gathering at most 50% faster
+    //the most the worn majors of one effect give together (data/affixes.js, docs/affixes.md A3)
+    major_affix_caps: {edge: 0.5, bane: 0.6, leech: 0.15, thorns: 0.5, second_wind: 0.5, soul_hunger: 0.2, gem_finder: 1, tireless: 0.5, wayfarer: 0.3},
 
     //salvaging (src/salvage.js): parts come back at a share of the item's quality, from min to max with the Salvaging level
     salvage_quality_min: 0.4,

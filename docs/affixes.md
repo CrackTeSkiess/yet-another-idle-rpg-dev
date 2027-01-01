@@ -282,6 +282,29 @@ best ("92%").
 - **Verifier**: a work affix names a gathering activity, a flag is flat without growth, `weapon_types` are weapon types on a weapon-only
   family, and `affix_themes_by_group` and the materials' `affix_themes` name known groups and families.
 
+## Done (A3)
+
+- **Majors** (`src/data/affixes.js`, `kind: "major"`, `major`: one of `major_effects`, a `text` with `{value}`): Flame, Frost and Storm edge
+  (`element`; swords, spears, axes, hammers and daggers, not wands and staffs, whose blows are already magic), twelve banes (`family`, one per
+  family of `enemy_families`, weight 1/8 each), Leech (weapons), Thorns (torso, shield), Second wind (torso, cape), Soul hunger and Gem finder
+  (every slot, weight 0.6), Tireless (legs, feet) and Wayfarer (feet, cape). Their value is a share: `range` × `affix_percent_tier_growth` per
+  tier × the square root of the rarity multiplier. A legendary item gets 3 ordinary affixes and one major, a mythical one 4 and one.
+- **Worn majors**: `get_affix_effects()` returns `majors` (`{key: value}`, `get_major_key()`: `"edge:fire"`, `"bane:beast"`, `"leech"`);
+  `Person.addAllEquipmentBonus()` calls `set_worn_majors()` for the hero, and `get_worn_major(key)` sums them up to
+  `config.major_affix_caps` of their effect; `get_worn_edges()` lists the edges. Nothing is saved: the equipment is.
+- **Hooks**: in `Combat.doCombatAction()` (models/combat.js), a bane multiplies the hero's hits on its family, story fights too, next to the
+  weaknesses; an edge adds, after a landed blow that isn't a spell nor magic, a magic hit of the share × the blow's damage with the element's
+  weakness instead of the weapon's (fire sears), like a brand but without mana; leech heals the share of what the blow, brand and edges dealt
+  (`heal_hero_in_combat()`, main.js, no xp); when an enemy's blow lands, the second wind heals once per fight (`Combat.second_wind_used`)
+  below a quarter of the health, and thorns deal the share of the damage taken back to the one who struck, unless its blow was magic,
+  with no defense against it. A thorns kill goes through `Combat.defeatEnemy()` (the death message, xp, loot, gem, `kill_target()`; the
+  hero's own kills use it too), ends the round when it was the last one, and the fallen enemy doesn't act again. Outside fights:
+  `get_soul_gain_multiplier()` (regression.js) × 1 + soul hunger, `roll_gem_drop()` × 1 + gem finder, `use_stamina()` × 1 − tireless,
+  `get_global_travel_modifier()` (pathfinding.js) × 1 − wayfarer.
+- **Display**: a major gives the tooltip a title ("~ Flame edge ~") and its line reads its text with the value; the name keeps the best
+  prefix and suffix.
+- **Verifier**: a major's effect, text, element or family, range, growth and cap, and a major for every slot at every tier.
+
 ## Open questions
 
 - Should the crafting skill bias the roll (a higher roll for a master smith), or only quality? The plan leaves it to quality and

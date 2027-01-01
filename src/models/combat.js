@@ -6,7 +6,7 @@ import { skills, weapon_type_to_skill } from "../data/skills.js";
 import { log_message, update_displayed_health, update_stance_tooltip } from "../display.js";
 import { enemy_tag_to_skill_mapping } from "../enemies.js";
 import { item_templates } from "../items.js";
-import { active_effects, add_xp_to_character, add_xp_to_skill, change_stance, current_stance, get_active_stance, finish_combat_round, game_options, game_stats, kill_target, kill_player, process_current_loot, resolve_spell_cast, roll_gem_drop, selected_stance, tickrate, translate, use_stamina, use_brand_on_blow } from "../main.js";
+import { active_effects, add_xp_to_character, add_xp_to_skill, change_stance, current_stance, get_active_stance, finish_combat_round, game_options, game_stats, kill_target, kill_player, process_current_loot, resolve_spell_cast, roll_gem_drop, selected_stance, tickrate, translate, use_stamina, use_brand_on_blow, heal_hero_in_combat } from "../main.js";
 import { get_hit_chance } from "../misc.js";
 import { do_onhit_animation, do_onstart_animation, do_effect_animation, fill_fighter_divs, remove_onhit_animation, update_attack_bar, update_displayed_health_of_fighter } from "../ui/combat_display.js";
 import { get_nemesis_damage_multiplier } from "../regression.js";
@@ -15,6 +15,7 @@ import { enemy_traits, has_trait, get_pack_multiplier, is_enraged, get_extra_hea
          get_unnatural_intuition_multiplier, get_illusion_miss_chance } from "../enemy_traits.js";
 import { get_knowledge_damage_multiplier, get_knowledge_damage_taken_multiplier } from "../bestiary_knowledge.js";
 import { get_weakness_multiplier } from "../enemy_weaknesses.js";
+import { get_worn_major, get_worn_edges } from "../affixes.js";
 
 let maximum_time_correction = 10;
 
@@ -56,6 +57,8 @@ class Combat {
         this.fighter_modifiers = new Map();
         //fighters whose ambush (a trait, enemy_traits.js) was used in this fight
         this.ambushes_used = new Set();
+        //whether the hero's second wind (a major affix, docs/affixes.md) was used in this fight
+        this.second_wind_used = false;
         //fighters whose regeneration a hit of fire stopped (enemy_weaknesses.js): fighter => actions left without healing
         this.seared_actions = new Map();
     }
@@ -354,6 +357,9 @@ class Combat {
                 if(fighter.tags?.main_character && !this.is_special_combat) {
                     tick_spell_cooldowns(); //after every action of the hero, spell or attack
                 }
+                if(!fighter.tags?.main_character && fighter.is_alive === false) {
+                    return; //it fell during its own action (the thorns of the hero's gear): kill_target() ended its part
+                }
 
                 if((is_attacker ? this.defenders : this.attackers).filter(enemy => enemy.is_alive).length != 0) { //set next loop if there's still an enemy left;
                     this.setAttackLoop({fighter_index, base_cooldown, is_attacker});
@@ -526,6 +532,8 @@ class Combat {
             const damage_kind = spell ? spell.element : (is_magic_blow ? null : blow_weapon_type);
             kind_multiplier = get_weakness_multiplier(target, damage_kind);
             damage_modifier *= kind_multiplier;
+            //a bane (a major affix of the weapon, docs/affixes.md): more damage to one family
+            damage_modifier *= 1 + get_worn_major(`bane:${target.family}`);
             if(damage_kind === "fire") {
                 this.searTarget({target, opponents, is_attacker});
             }
@@ -665,6 +673,33 @@ class Combat {
             }
         }
 
+        //edges (majors of the weapon, docs/affixes.md): like a brand, without mana, a share of the blow's damage as a hit of the element
+        const edge_hits = [];
+        if(fighter.tags.main_character && !target.tags.main_character && !spell && !is_magic_blow && !fainted && damage_taken > 0) {
+            const blow_damage = damages_dealt.reduce((sum, value) => sum + value, 0);
+            get_worn_edges().forEach(({element, share}) => {
+                if(fainted || !(share > 0)) {
+                    return;
+                }
+                const edge_damage = Math.round(10 * blow_damage * share / kind_multiplier * get_weakness_multiplier(target, element)) / 10;
+                const result = target.takeDamage({damage_values: [edge_damage], damage_type: "magic", give_skill_xp: false});
+                fainted = result.fainted;
+                edge_hits.push({element, damage_taken: result.damage_taken});
+                if(element === "fire") {
+                    this.searTarget({target, opponents, is_attacker});
+                }
+            });
+        }
+        //leech (a major of the weapon): the hero heals a share of what their blow dealt
+        if(fighter.tags.main_character && !target.tags.main_character) {
+            const leech = get_worn_major("leech");
+            const dealt = damage_taken + (brand_hit?.damage_taken || 0) + edge_hits.reduce((sum, hit) => sum + hit.damage_taken, 0);
+            if(leech > 0 && dealt > 0) {
+                heal_hero_in_combat(leech * dealt);
+                update_displayed_health_of_fighter({fighter_index, is_attacker});
+            }
+        }
+
         //a draining creature heals by a share of the damage it dealt
         if(!fighter.tags.main_character && has_trait(fighter, "drains") && damage_taken > 0) {
             if(heal_enemy(fighter, enemy_traits.drains.heal_share * damage_taken) > 0) {
@@ -725,6 +760,9 @@ class Combat {
         if(brand_hit) {
             log_message(`${target.name} was hit by ${translate(brand_hit.spell.name)} for ${Math.ceil(10 * brand_hit.damage_taken) / 10} dmg`, "enemy_attacked");
         }
+        edge_hits.forEach(hit => {
+            log_message(`${target.name} was hit by your weapon's ${hit.element} for ${Math.ceil(10 * hit.damage_taken) / 10} dmg`, "enemy_attacked");
+        });
 
         if(game_options.do_enemy_onhit_animations) {
             do_onhit_animation({fighter_index: (is_attacker ? this.defenders : this.attackers).findIndex(x => x === target), is_attacker: !is_attacker});
@@ -732,42 +770,44 @@ class Combat {
 
         const target_index = (is_attacker ? this.defenders : this.attackers).findIndex(x => x === target);
 
+        if(target.tags.main_character && !fainted && damage_taken > 0) {
+            //second wind (a major of the torso or the cape, docs/affixes.md): once per fight, below a quarter of the health
+            const second_wind = get_worn_major("second_wind");
+            if(second_wind > 0 && !this.second_wind_used && target.getFullStats().health < target.getFullStats().max_health / 4) {
+                this.second_wind_used = true;
+                heal_hero_in_combat(second_wind * target.getFullStats().max_health);
+                do_effect_animation({fighter_index: target_index, is_attacker: !is_attacker, message: "Second wind!"});
+                log_message(`${target.name} caught a second wind`, "hero_blocked");
+            }
+            //thorns (a major of the torso or the shield): a blow that isn't magic comes back, as damage no defense stops
+            const thorns = get_worn_major("thorns");
+            if(thorns > 0 && !is_magic_blow && fighter.is_alive !== false) {
+                const result = fighter.takeDamage({damage_values: [Math.round(10 * thorns * damage_taken) / 10], damage_type: "magic", ignore_resistance: true, give_skill_xp: false});
+                log_message(`${fighter.name} was hurt by thorns for ${Math.ceil(10 * result.damage_taken) / 10} dmg`, "enemy_attacked");
+                if(result.fainted) {
+                    this.defeatEnemy({killer: target, killer_index: target_index, killer_is_attacker: !is_attacker, victim: fighter, victim_index: fighter_index,
+                                      xp_modifier: 1, drop_chance_modifier: 1});
+                    if(fighters.filter(x => x.is_alive).length === 0) {
+                        if(this.is_special_combat) {
+                            this.clearAllAttackLoops();
+                        } else {
+                            finish_combat_round(this.is_special_combat);
+                        }
+                        return;
+                    }
+                } else {
+                    update_displayed_health_of_fighter({fighter_index, is_attacker});
+                }
+            }
+        }
+
         if(fainted) {
             if(target.tags.main_character) {
                 kill_player({is_combat: true, killer: this.is_special_combat ? null : fighter.name});
                 return;
             } else {
-                if(fighter.tags.main_character) {
-                    msg = target.on_death(fighter);
-                    if (msg) {
-                        do_effect_animation({fighter_index: (is_attacker ? this.defenders : this.attackers).findIndex(x => x === target), is_attacker: !is_attacker, message: msg});
-                        log_message(msg, "hero_attacked");
-                    }
-                }
-
-                log_message(target.name + " was defeated", "enemy_defeated");
-
-                if(!this.is_special_combat && fighter.tags.main_character && target.get_loot) {
-                    add_xp_to_character(target.xp_value * target_count_xp_modifier, true);
-
-                    let loot = target.get_loot({drop_chance_modifier: 1/target_count**0.6667});
-                    //a gem of the enemy's class, now and then (see data/gems.js)
-                    const gem_id = roll_gem_drop({rank: target.rank, drop_chance_modifier: 1/target_count**0.6667});
-                    if(gem_id) {
-                        loot.push({item_id: gem_id, count: 1});
-                    }
-                    if(loot.length > 0) {
-                        process_current_loot({loot_list: loot, is_combat: true});
-                        loot = loot.map(x => {return {item_key: item_templates[x.item_id].getInventoryKey(), count: x.count}});
-                        character.addToInventory(loot);
-                    }
-                }
-                
-                kill_target({fighter_index, target_index, is_target_an_attacker: !is_attacker, by_spell: spell?.id});
-                this.clearAttackLoop({fighter_index: target_index, is_attacker: !is_attacker});
-                if(has_trait(target, "unnatural")) {
-                    this.updateUnnaturalPresence();
-                }
+                this.defeatEnemy({killer: fighter, killer_index: fighter_index, killer_is_attacker: is_attacker, victim: target, victim_index: target_index,
+                                  xp_modifier: target_count_xp_modifier, drop_chance_modifier: 1/target_count**0.6667, spell});
             }
         } else {
             if(!this.is_special_combat && target.tags.main_character) {
@@ -776,6 +816,52 @@ class Combat {
             } else {
                 update_displayed_health_of_fighter({fighter_index: target_index, is_attacker: !is_attacker});
             }
+        }
+    }
+
+    /**
+     * @description an enemy falls to the hero (their hit, or the thorns of their gear): its death message, the xp and loot, kill_target()
+     * @param {Object} data
+     * @param {Object} data.killer the one whose hit made it fall
+     * @param {Number} data.killer_index
+     * @param {Boolean} data.killer_is_attacker
+     * @param {Object} data.victim
+     * @param {Number} data.victim_index
+     * @param {Number} data.xp_modifier
+     * @param {Number} data.drop_chance_modifier
+     * @param {Object} [data.spell] the spell that made it fall
+     */
+    defeatEnemy({killer, killer_index, killer_is_attacker, victim, victim_index, xp_modifier, drop_chance_modifier, spell = null}) {
+        if(killer.tags.main_character) {
+            const msg = victim.on_death(killer);
+            if (msg) {
+                do_effect_animation({fighter_index: victim_index, is_attacker: !killer_is_attacker, message: msg});
+                log_message(msg, "hero_attacked");
+            }
+        }
+
+        log_message(victim.name + " was defeated", "enemy_defeated");
+
+        if(!this.is_special_combat && killer.tags.main_character && victim.get_loot) {
+            add_xp_to_character(victim.xp_value * xp_modifier, true);
+
+            let loot = victim.get_loot({drop_chance_modifier});
+            //a gem of the enemy's class, now and then (see data/gems.js)
+            const gem_id = roll_gem_drop({rank: victim.rank, drop_chance_modifier});
+            if(gem_id) {
+                loot.push({item_id: gem_id, count: 1});
+            }
+            if(loot.length > 0) {
+                process_current_loot({loot_list: loot, is_combat: true});
+                loot = loot.map(x => {return {item_key: item_templates[x.item_id].getInventoryKey(), count: x.count}});
+                character.addToInventory(loot);
+            }
+        }
+
+        kill_target({fighter_index: killer_index, target_index: victim_index, is_target_an_attacker: !killer_is_attacker, by_spell: spell?.id});
+        this.clearAttackLoop({fighter_index: victim_index, is_attacker: !killer_is_attacker});
+        if(has_trait(victim, "unnatural")) {
+            this.updateUnnaturalPresence();
         }
     }
 

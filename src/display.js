@@ -704,6 +704,9 @@ function create_sockets_tooltip(item, qualities) {
  * @returns {String} e.g. "attack power +3.2%", "strength +2", "Swimming level +1"
  */
 function format_affix_effect(family, value) {
+    if(family.major) {
+        return (family.text || "").replace("{value}", `${Math.round(1000 * value) / 10}%`);
+    }
     if(family.type === "skill") {
         return `${skills[family.skill]?.getName() ?? family.skill} level +${value}`;
     }
@@ -749,7 +752,10 @@ function create_affixes_tooltip(item, qualities) {
     }
     const tier = get_affix_tier(item);
     const rarity_multiplier = rarity_multipliers[item.getRarity()] || 1;
-    let html = `<br><br>Affixes:`;
+    //a major gives the item a title of its own (docs/affixes.md)
+    const major = item.affixes.map(([id]) => affix_families[id]).find(family => family?.kind === "major");
+    let html = major ? `<br><br><span class="item_affix_major item_major_title">~ ${major.name} ~</span>` : "";
+    html += `<br><br>Affixes:`;
     item.affixes.forEach(([id, roll]) => {
         const family = affix_families[id];
         if(!family) {
