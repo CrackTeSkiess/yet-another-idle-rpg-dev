@@ -1,6 +1,11 @@
 # yet another idle rpg
 ###### by Miktaew
 
+> **This is a fork** of Miktaew's dev repository (https://github.com/miktaew/yet-another-idle-rpg-dev), not the official
+> game. On top of v0.6 it adds regression through lives, monster classes up to S, magic, a much larger world, guild
+> contracts, hired workers and more: see `changelog.html`. Please report its bugs in this fork, not to the original
+> repository.
+
 
 ### Still in development.
 
