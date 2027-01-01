@@ -165,7 +165,8 @@ import { characterCreator } from "./character_creation.js";
 import { config } from "./config.js";
 import { gem_list, get_gem_bonus, get_next_gem_id, get_random_gem_id } from "./data/gems.js";
 import { get_salvage_obstacle, get_salvage_result, get_salvage_xp } from "./salvage.js";
-import { get_equipment_work_multipliers, can_have_affixes, roll_affixes, get_worn_major } from "./affixes.js";
+import { get_equipment_work_multipliers, can_have_affixes, roll_affixes, get_worn_major, get_affix_tier, get_reforge_state, get_reforge_offers } from "./affixes.js";
+import { affix_essences, affix_families } from "./data/affixes.js";
 import { property_upgrade_state, get_property_upgrade_effects, get_property_upgrade_obstacle, apply_property_upgrade, load_property_upgrades,
     get_material_matcher, format_upgrade_material } from "./properties.js";
 import { property_upgrades } from "./data/property_upgrades.js";
@@ -5023,6 +5024,167 @@ function salvage_item(item_key, {all = false, skip_confirmation = false} = {}) {
     const parts_text = parts_list.map(part => `${part.item_id}${part.quality ? ` [${part.quality}%]` : ""} x${part.count}`).join(", ");
     log_message(`You take apart ${name}${salvaged > 1 ? ` x${salvaged}` : ""}: ${parts_text || "nothing worth keeping"}`, "crafting");
     return salvaged;
+}
+
+/**
+ * @returns {Number} the highest tier of the station where the hero is, effects counted (get_effective_station_tier()), 0 without an open one
+ */
+function get_reforge_station_tier() {
+    const crafting = current_location?.crafting;
+    if(!crafting || (crafting.isUnlocked && !crafting.isUnlocked())) {
+        return 0;
+    }
+    return Math.max(0, ...Object.keys(crafting.tiers || {}).map(category => get_effective_station_tier(current_location, category) || 0));
+}
+
+/**
+ * @param {Object} item an equippable with affixes
+ * @param {String} affix_id
+ * @returns {{essence_id: String, essences: Number, money: Number}} what one reforge of that affix costs (docs/affixes.md, A4)
+ */
+function get_reforge_cost(item, affix_id) {
+    const essence = affix_essences.find(entry => entry.tier === get_affix_tier(item));
+    const is_major = affix_families[affix_id]?.kind === "major";
+    return {essence_id: essence?.id, essences: is_major ? config.reforge_major_essences : config.reforge_essences,
+            money: Math.max(1, Math.round(config.reforge_money_share * item.getValue({})))};
+}
+
+/**
+ * @returns {{share: Number, offer_count: Number}} what the hero's Enchanting gives the offers
+ */
+function get_enchanting_bonus() {
+    const level = Math.min(skills["Enchanting"].max_level, character.getTotalSkillLevel("Enchanting"));
+    return {share: level / skills["Enchanting"].max_level, offer_count: config.reforge_offers + (level >= config.enchanting_third_offer_level ? 1 : 0)};
+}
+
+/**
+ * @param {Object} item
+ * @param {String} affix_id
+ * @param {Object} [options]
+ * @param {Boolean} [options.paying] to start one (the cost counts), or to choose among offers already paid for
+ * @returns {String|null} why that affix of the item can't be reforged now
+ */
+function get_reforge_obstacle(item, affix_id, {paying = true} = {}) {
+    if(!item?.affixes?.length || !item.affixes.some(affix => affix[0] === affix_id)) {
+        return "It has no such affix";
+    }
+    const state = get_reforge_state(item.affixes);
+    if(state && state.id !== affix_id) {
+        return `Only its ${affix_families[state.id].name} can be reforged now`;
+    }
+    const tier = get_affix_tier(item);
+    if(get_reforge_station_tier() < tier) {
+        return `It needs a crafting station of tier ${tier} or more`;
+    }
+    if(paying) {
+        if(state?.pending) {
+            return "Choose among the offers first";
+        }
+        const cost = get_reforge_cost(item, affix_id);
+        if((character.getItems()[item_templates[cost.essence_id]?.getInventoryKey()]?.count || 0) < cost.essences) {
+            return `It takes ${cost.essences} ${cost.essence_id?.toLowerCase()}`;
+        }
+        if(character.money < cost.money) {
+            return `It takes ${format_money(cost.money)}`;
+        }
+    }
+    return null;
+}
+
+/**
+ * replaces one of an inventory stack by the same item with other affixes
+ * @returns {String} the new key
+ */
+function replace_item_affixes(item_key, affixes) {
+    const key_data = JSON.parse(item_key);
+    key_data.affixes = affixes;
+    const new_item = getItemFromKey(JSON.stringify(key_data));
+    const new_key = new_item.getInventoryKey();
+    if(favourite_items[item_key]) {
+        add_item_to_favourites(new_key);
+    }
+    character.removeFromInventory([{item_key, item_count: 1}]);
+    character.addToInventory([{item_key: new_key, count: 1}], true);
+    if(favourite_items[item_key] && !character.getItems()[item_key]) {
+        remove_item_from_favourites(item_key);
+    }
+    return new_key;
+}
+
+/**
+ * pays for a reforge of one affix of a carried item (docs/affixes.md, A4): from then on only that affix can be reforged on it; the
+ * offers (get_reforge_offers()) wait for the hero's choice (finish_reforge())
+ * @param {String} item_key
+ * @param {String} affix_id
+ * @returns {String|null} the item's new key
+ */
+function begin_reforge(item_key, affix_id) {
+    const item = character.getItems()[item_key]?.item;
+    const obstacle = get_reforge_obstacle(item, affix_id);
+    if(obstacle) {
+        log_message(obstacle);
+        return null;
+    }
+    const cost = get_reforge_cost(item, affix_id);
+    const state = get_reforge_state(item.affixes);
+    character.removeFromInventory([{item_key: item_templates[cost.essence_id].getInventoryKey(), item_count: cost.essences}]);
+    character.money -= cost.money;
+    update_displayed_money();
+    const affixes = item.affixes.map(([id, roll]) => id === affix_id ? [id, roll, (state?.reforges || 0) + 1, 1] : [id, roll]);
+    const new_key = replace_item_affixes(item_key, affixes);
+    add_xp_to_skill({skill: skills["Enchanting"], xp_to_add: config.enchanting_xp_per_tier * get_affix_tier(item) ** 1.2});
+    log_message(`You reforge the ${affix_families[affix_id].name} of ${item.getDisplayName()}`, "crafting");
+    update_displayed_character_inventory();
+    return new_key;
+}
+
+/**
+ * @param {String} item_key a carried item whose reforge waits for a choice
+ * @returns {Array} [[id, roll], ...] its offers
+ */
+function get_pending_reforge_offers(item_key) {
+    const item = character.getItems()[item_key]?.item;
+    const state = get_reforge_state(item?.affixes);
+    if(!state?.pending) {
+        return [];
+    }
+    const {share, offer_count} = get_enchanting_bonus();
+    return get_reforge_offers({item, affix_id: state.id, reforges: state.reforges, enchanting_share: share, offer_count,
+                               context: {awakened: magic_state.awakened}});
+}
+
+/**
+ * takes one of the offers of a paid reforge, or keeps the old affix
+ * @param {String} item_key
+ * @param {Number} choice an index of the offers, or -1 to keep the old affix
+ * @returns {String|null} the item's new key
+ */
+function finish_reforge(item_key, choice) {
+    const item = character.getItems()[item_key]?.item;
+    const state = get_reforge_state(item?.affixes);
+    if(!state?.pending) {
+        return null;
+    }
+    if(get_reforge_obstacle(item, state.id, {paying: false})) {
+        log_message(get_reforge_obstacle(item, state.id, {paying: false}));
+        return null;
+    }
+    const offers = get_pending_reforge_offers(item_key);
+    const offer = Number.isInteger(choice) && choice >= 0 ? offers[choice] : null;
+    const affixes = item.affixes.map(([id, roll]) => {
+        if(id !== state.id) {
+            return [id, roll];
+        }
+        return offer ? [offer[0], offer[1], state.reforges, 0] : [id, roll, state.reforges, 0];
+    });
+    const new_key = replace_item_affixes(item_key, affixes);
+    if(offer) {
+        log_message(`The ${affix_families[state.id].name} becomes ${affix_families[offer[0]].name}`, "crafting");
+    } else {
+        log_message(`You keep the ${affix_families[state.id].name}`, "crafting");
+    }
+    update_displayed_character_inventory();
+    return new_key;
 }
 
 /**
@@ -10519,6 +10681,8 @@ window.release_limbo_anchor = release_limbo_anchor;
 window.imprint_item = imprint_item;
 window.resonate_with_past_life = resonate_with_past_life;
 window.socket_gem = socket_gem;
+window.begin_reforge = begin_reforge;
+window.finish_reforge = finish_reforge;
 window.fuse_gems = fuse_gems;
 window.buy_property_upgrade = buy_property_upgrade;
 window.plant_seed = plant_seed;
@@ -11295,7 +11459,7 @@ export {
     game_stats, 
     kill_target, kill_player,
     process_current_loot, roll_gem_drop,
-    socket_gem, fuse_gems, salvage_item, get_socket_obstacle, buy_property_upgrade, plant_seed, harvest_garden_plot, dig_up_garden_plot,
+    socket_gem, fuse_gems, salvage_item, begin_reforge, finish_reforge, get_reforge_obstacle, get_reforge_cost, get_pending_reforge_offers, get_enchanting_bonus, get_socket_obstacle, buy_property_upgrade, plant_seed, harvest_garden_plot, dig_up_garden_plot,
     get_worksite_context, get_worker_balance_data, can_reach_worker, get_owned_home_ids, grant_worker_achievements,
     get_garden_condition_checker, get_exploration_rate, get_next_discovery_at, get_conditions_checker,
     get_best_travel, get_waystep_cost, get_waystone_shard_count,

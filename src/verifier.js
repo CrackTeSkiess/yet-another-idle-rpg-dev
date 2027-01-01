@@ -35,7 +35,7 @@ import { memories } from "./data/memories.js";
 import { omens, omen_events } from "./data/omens.js";
 import { world_events, world_event_notice_places } from "./data/world_events.js";
 import { gem_list, gem_tiers, gem_types, socket_categories, get_focus_id } from "./data/gems.js";
-import { affix_families, affix_slots, affix_kinds, affix_growths, affix_rarity_scalings, affix_themes_by_group, major_effects } from "./data/affixes.js";
+import { affix_essences, affix_families, affix_slots, affix_kinds, affix_growths, affix_rarity_scalings, affix_themes_by_group, major_effects } from "./data/affixes.js";
 import { get_affix_pool } from "./affixes.js";
 import { material_properties } from "./crafting_component_filling.js";
 import { guilds } from "./data/guilds.js";
@@ -3129,6 +3129,30 @@ function Verify_Game_Objects() {
     if(!(config.affix_roll_step > 0 && config.affix_roll_step <= 1) || !(config.affix_flat_tier_growth >= 1) || !(config.affix_percent_tier_growth >= 1)
         || !(config.affix_skill_levels_per_tier >= 0) || !(config.affix_value_share >= 0) || !(config.major_affix_value_share >= 0)) {
         console.error(`The affix config (affix_roll_step from 0 to 1, affix_flat_tier_growth and affix_percent_tier_growth at least 1, affix_skill_levels_per_tier, affix_value_share and major_affix_value_share at least 0) is invalid`);
+        affix_results[1]++;
+    }
+    //essences and reforging (A4): one essence per tier, an item of each, and the reforge config
+    const essence_tiers = affix_essences.map(essence => essence.tier).sort((a, b) => a - b);
+    if(essence_tiers.length !== monster_classes.length || essence_tiers.some((tier, index) => tier !== index + 1)) {
+        console.error(`The essences should be one per tier, from 1 to ${monster_classes.length}; they are of the tiers ${essence_tiers.join(", ")}`);
+        affix_results[1]++;
+    }
+    affix_essences.forEach(essence => {
+        const item = item_templates[essence.id];
+        if(!item?.tags?.essence || item.essence_tier !== essence.tier || !(item.getBaseValue() > 0)) {
+            console.error(`The essence "${essence.id}" has no item with the tag essence, its tier and a value`);
+            affix_results[1]++;
+        }
+    });
+    if(!(config.reforge_essences >= 1) || !(config.reforge_major_essences >= config.reforge_essences) || !(config.reforge_money_share >= 0)
+        || !(Number.isInteger(config.reforge_offers) && config.reforge_offers >= 1) || !(config.enchanting_min_roll >= 0 && config.enchanting_min_roll < 1)
+        || !(config.enchanting_third_offer_level >= 1) || !(config.enchanting_xp_per_tier > 0)
+        || !(config.essence_base_value > 0) || !(config.essence_value_growth >= 1)) {
+        console.error(`The reforge config (reforge_essences at least 1, reforge_major_essences at least that, reforge_money_share at least 0, reforge_offers a whole number from 1, enchanting_min_roll from 0 to under 1, enchanting_third_offer_level and enchanting_xp_per_tier above 0, essence_base_value above 0, essence_value_growth at least 1) is invalid`);
+        affix_results[1]++;
+    }
+    if(!skills["Enchanting"]) {
+        console.error(`The skill "Enchanting" (reforging) is missing`);
         affix_results[1]++;
     }
     //every slot of every tier has enough families of distinct groups for the most affixes an item can get

@@ -52,6 +52,7 @@ import { get_market_demand } from "./data/market_demand.js";
 import { gem_list, gem_tiers, get_gem_value, get_socket_category, get_socket_count, get_gem_bonus, add_gem_bonus, sort_gems,
          focus_affinities, focus_settings, get_focus_id } from "./data/gems.js";
 import { config } from "./config.js";
+import { affix_essences } from "./data/affixes.js";
 import { normalize_affixes, get_affix_effects, get_affix_tier, get_affixed_name, get_affix_value_multiplier } from "./affixes.js";
 
 availabilities["item"] = {};
@@ -5655,6 +5656,21 @@ function add_gems() {
 }
 
 /**
+ * the seven essences (data/affixes.js, docs/affixes.md A4): what salvaging an item with affixes leaves, spent on reforging
+ */
+function add_essences() {
+    affix_essences.forEach(({id, tier, description}) => {
+        item_templates[id] = new OtherItem({
+            name: id,
+            description: `${description}. Salvaging an item of tier ${tier} with affixes leaves it, and reforging one takes it.`,
+            value: Math.round(config.essence_base_value * config.essence_value_growth ** (tier - 1)),
+            tags: {essence: true},
+        });
+        item_templates[id].essence_tier = tier;
+    });
+}
+
+/**
  * one focus per gem (data/gems.js focus_affinities, focus_settings; docs/magic.md): a weapon head that makes a wand or a staff
  * its tier is the gem's; its attack is config.focus_attack_share of a long blade of that tier, its focus power config.focus_power_by_tier
  */
@@ -5706,6 +5722,7 @@ add_gear_components();
 crafting_component_manager.fill_components();
 add_gear();
 add_gems();
+add_essences();
 add_foci();
 setup_ids();
 

@@ -23,6 +23,7 @@ import { game_options,
     get_exploration_rate, get_next_discovery_at, get_conditions_checker,
     get_best_travel, get_waystep_cost, get_waystone_shard_count,
     can_reach_worker, get_owned_home_ids,
+    get_reforge_obstacle, get_reforge_cost, get_pending_reforge_offers,
     translate} from "./main.js";
 import { contract_boards, contract_templates } from "./data/contracts.js";
 import { contract_state, get_board_offers, get_board_contracts, get_guild_contracts, get_contract_slots, get_contract_progress,
@@ -81,7 +82,7 @@ import { monster_classes, monster_subtiers, get_monster_class, get_monster_subti
 import { soul_upgrades } from "./data/soul_upgrades.js";
 import { gem_list, gem_tiers, socket_categories, get_gem_bonus, get_next_gem_id } from "./data/gems.js";
 import { affix_families } from "./data/affixes.js";
-import { can_have_affixes, get_affix_counts, get_affix_tier, get_affix_value, get_likely_affixes } from "./affixes.js";
+import { can_have_affixes, get_affix_counts, get_affix_tier, get_affix_value, get_likely_affixes, get_reforge_state } from "./affixes.js";
 import { get_salvage_obstacle } from "./salvage.js";
 import { get_available_property_upgrades, has_property_upgrade, get_property_upgrade_obstacle, format_upgrade_material } from "./properties.js";
 import { property_upgrades } from "./data/property_upgrades.js";
@@ -121,6 +122,7 @@ let background_animation_particles = [];
 const inventory_div = document.getElementById("inventory_content_div");
 let item_divs = {};
 let open_gem_socket_menu = null; //inventory key of the gem whose socket menu is open, see create_gem_socket_menu()
+let open_reforge_menu = null; //inventory key of the item whose reforge menu is open, see create_reforge_menu()
 let trader_item_divs = {};
 let storage_item_divs = {};
 let item_buying_divs = {};
@@ -551,6 +553,115 @@ function toggle_gem_socket_menu(gem_key) {
     refresh_gem_socket_menu();
 }
 
+/**
+ * @param {Object} item
+ * @param {Array} affix [id, roll]
+ * @returns {String} HTML of the affix as it would be on the item
+ */
+function format_item_affix(item, [id, roll]) {
+    const family = affix_families[id];
+    const value = get_affix_value({family, roll, tier: get_affix_tier(item), rarity_multiplier: rarity_multipliers[item.getRarity()] || 1});
+    const label = family.kind === "major" ? `<b>${family.name}</b>` : family.name;
+    return `<span class="item_affix item_affix_${family.kind}">${label}: ${format_affix_effect(family, value)}</span> <span class="affix_roll">(${Math.round(100 * roll)}%)</span>`;
+}
+
+/**
+ * the reforge menu of a carried item with affixes (docs/affixes.md, A4): its affixes that can be reforged with the cost, or, once one is
+ * paid for, its offers and the old affix to keep
+ * @param {String} item_key
+ * @returns {HTMLDivElement}
+ */
+function create_reforge_menu(item_key) {
+    const menu = document.createElement("div");
+    menu.classList.add("reforge_menu");
+    const item = character.getItems()[item_key]?.item;
+    if(!item?.affixes?.length) {
+        return menu;
+    }
+    const state = get_reforge_state(item.affixes);
+    const add_row = (html, {button, title, on_click, disabled = false}) => {
+        const row = document.createElement("div");
+        row.classList.add("reforge_row");
+        if(button) {
+            const control = document.createElement("span");
+            control.classList.add("reforge_button", "item_controls");
+            if(disabled) {
+                control.classList.add("reforge_disabled");
+            }
+            control.innerText = button;
+            if(title) {
+                control.title = title;
+            }
+            control.addEventListener("click", (event) => {
+                event.stopPropagation();
+                if(!disabled) {
+                    on_click();
+                }
+            });
+            row.appendChild(control);
+        }
+        const text = document.createElement("span");
+        insert_HTML(text, html);
+        row.appendChild(text);
+        menu.appendChild(row);
+    };
+
+    if(state?.pending) {
+        const obstacle = get_reforge_obstacle(item, state.id, {paying: false});
+        add_row(`Reforging the ${affix_families[state.id].name}: choose what it becomes${obstacle ? ` <i>(${obstacle})</i>` : ""}`, {});
+        get_pending_reforge_offers(item_key).forEach((offer, index) => {
+            add_row(format_item_affix(item, offer), {button: "[take]", disabled: !!obstacle, title: obstacle || "Put it in place of the old affix",
+                on_click: () => {
+                    open_reforge_menu = window.finish_reforge(item_key, index) || null;
+                    refresh_reforge_menu();
+                }});
+        });
+        const old = item.affixes.find(affix => affix[0] === state.id);
+        add_row(format_item_affix(item, old), {button: "[keep]", disabled: !!obstacle, title: obstacle || "Keep the old affix",
+            on_click: () => {
+                open_reforge_menu = window.finish_reforge(item_key, -1) || null;
+                refresh_reforge_menu();
+            }});
+        return menu;
+    }
+
+    item.affixes.filter(affix => !state || affix[0] === state.id).forEach(affix => {
+        const cost = get_reforge_cost(item, affix[0]);
+        const obstacle = get_reforge_obstacle(item, affix[0]);
+        const cost_text = `${cost.essences} ${cost.essence_id?.toLowerCase()} and ${format_money(cost.money)}`;
+        add_row(`${format_item_affix(item, affix)} <span class="reforge_cost">(${cost_text})</span>`, {button: "[reforge]", disabled: !!obstacle,
+            title: obstacle || `Pay ${cost_text} for new offers` + (state ? "" : "; from then on, only this affix can be reforged on it"),
+            on_click: () => {
+                open_reforge_menu = window.begin_reforge(item_key, affix[0]) || item_key;
+                refresh_reforge_menu();
+            }});
+    });
+    if(state) {
+        add_row(`<i>Reforged ${state.reforges} time${state.reforges > 1 ? "s" : ""}: only the ${affix_families[state.id].name} can be reforged</i>`, {});
+    }
+    return menu;
+}
+
+/**
+ * redraws the open reforge menu (or forgets it if its item is gone)
+ */
+function refresh_reforge_menu() {
+    inventory_div.querySelectorAll(".reforge_menu").forEach(menu => menu.remove());
+    if(!open_reforge_menu) {
+        return;
+    }
+    if(!character.getItems()[open_reforge_menu] || !item_divs[open_reforge_menu]) {
+        open_reforge_menu = null;
+        return;
+    }
+    item_divs[open_reforge_menu].appendChild(create_reforge_menu(open_reforge_menu));
+}
+
+function toggle_reforge_menu(item_key) {
+    open_reforge_menu = open_reforge_menu === item_key ? null : item_key;
+    refresh_reforge_menu();
+}
+
 function create_item_tooltip(item, options = {}, is_trade = false) {
     let item_tooltip = document.createElement("span");
     item_tooltip.classList.add(options?.class_name || "item_tooltip");
@@ -765,6 +876,12 @@ function create_affixes_tooltip(item, qualities) {
         const label = family.kind === "major" ? `<b>${family.name}</b>` : family.name;
         html += `<br><span class="item_affix item_affix_${family.kind}">${label}: ${format_affix_effect(family, value)}</span> <span class="affix_roll">(${Math.round(100 * roll)}%)</span>`;
     });
+    //reforging (A4)
+    const reforge = get_reforge_state(item.affixes);
+    if(reforge) {
+        html += `<br><span class="affix_roll">${affix_families[reforge.id]?.name}: reforged ${reforge.reforges} time${reforge.reforges > 1 ? "s" : ""}`
+              + `${reforge.pending ? ", offers waiting" : ""}</span>`;
+    }
     return html;
 }
 
@@ -2488,6 +2605,18 @@ function create_inventory_item_div({key, item_count, target, is_equipped, trade_
                     });
                     item_additional.appendChild(salvage_button);
                 }
+                //reforging an affix (docs/affixes.md, A4)
+                if(target === "character" && target_item.affixes?.length) {
+                    const reforge_button = document.createElement("span");
+                    reforge_button.classList.add("reforge_item_button", "item_controls");
+                    reforge_button.innerText = get_reforge_state(target_item.affixes)?.pending ? "[reforge: choose]" : "[reforge]";
+                    reforge_button.title = "Reforge one of its affixes with essences, at a crafting station of its tier";
+                    reforge_button.addEventListener("click", (event) => {
+                        event.stopPropagation();
+                        toggle_reforge_menu(key);
+                    });
+                    item_additional.appendChild(reforge_button);
+                }
             } else {
                 let item_unequip_div = document.createElement("div");
                 insert_HTML(item_unequip_div, "[take off]")
@@ -2513,6 +2642,9 @@ function create_inventory_item_div({key, item_count, target, is_equipped, trade_
 
     if(target === "character" && typeof trade_index === "undefined" && target_item.tags.gem && open_gem_socket_menu === key) {
         item_control_div.appendChild(create_gem_socket_menu(key));
+    }
+    if(target === "character" && typeof trade_index === "undefined" && open_reforge_menu === key) {
+        item_control_div.appendChild(create_reforge_menu(key));
     }
 
     if(typeof trade_index !== "undefined") {

@@ -168,7 +168,7 @@ best ("92%").
 - **Essences** are seven items, one per tier, with original names. Salvaging an item with affixes gives one essence of the item's
   tier per affix, and two per major, on top of what salvaging gives now.
 - **Rerolling**: at a crafting station whose effective tier reaches the item's, an item with affixes that isn't worn shows
-  [reforge]. The hero picks one affix. From then on only that affix can be rerolled on the item (`reforged`, its index).
+  [reforge]. The hero picks one affix. From then on only that affix can be rerolled on the item (its reforge state, see "Done (A4)").
 - A reroll costs `config.reforge_essences` essences of the item's tier and `config.reforge_money_share` × the item's value. It
   offers two new affixes of the same kind (ordinary or major), and the hero keeps one of them or the old one.
 - The offers come from a seed: the item's key and its number of rerolls (`reforges`). Closing the window and opening it again
@@ -186,7 +186,7 @@ best ("92%").
 
 ## Saves, regression, verifier
 
-- **Key**: `affixes: [[id, roll], ...]` sorted by id, then `reforged` and `reforges` when set. They are added only when there are
+- **Key**: `affixes: [[id, roll], ...]` sorted by id; the reforged affix carries its state (`[id, roll, reforges, pending]`). They are added only when there are
   some, so the keys of other items don't change and no migration is needed. `getItemFromKey()` passes them on, as it does the gems.
   Saves from before keep their items, without affixes.
 - **Stats**: `getAffixEffects()` is kept apart from `getStats()`. `Person.addAllEquipmentBonus()` sums the affixes of the worn items
@@ -304,6 +304,31 @@ best ("92%").
 - **Display**: a major gives the tooltip a title ("~ Flame edge ~") and its line reads its text with the value; the name keeps the best
   prefix and suffix.
 - **Verifier**: a major's effect, text, element or family, range, growth and cap, and a major for every slot at every tier.
+
+## Done (A4)
+
+- **Essences** (`affix_essences` in `src/data/affixes.js`, items made by `add_essences()` in items.js, tag `essence`, `essence_tier`): Faint,
+  Dim, Clear, Bright, Vivid, Radiant and Timeless essence, tiers 1 to 7, worth `config.essence_base_value` × `config.essence_value_growth` per
+  tier above the first. `get_salvage_result()` (salvage.js) adds one of the item's tier (`get_affix_tier()`) per ordinary affix and two per major.
+- **Reforge state**: the affix chosen for reforging carries it, `[id, roll, reforges, pending]` (`normalize_affixes()` keeps it on the first such
+  affix only; `get_reforge_state()` reads it). It is part of the key like the rest of the affixes, so keys, saves, `get_saved_item_key()` and the
+  load need nothing more; an item without it keeps its old key. The value and the effects ignore it.
+- **Offers** (`get_reforge_offers()`, affixes.js): drawn from a seed of the item (id, components, quality, affixes without their state), the
+  affix and the number of the reforge, so they stay the same while the hero chooses, and the next reforge draws others. They are of the same
+  kind (ordinary or major), never the old affix nor a group of the item's other affixes, with the themes of the item; `config.reforge_offers`
+  (2), one more from `config.enchanting_third_offer_level` (20) of Enchanting, rolled from `config.enchanting_min_roll` × the Enchanting level's
+  share of its highest (0.5 at 40) up to 1.
+- **Reforging** (main.js): `begin_reforge(item_key, affix_id)` takes one of the stack, `config.reforge_essences` essences of its tier
+  (`config.reforge_major_essences` for a major) and `config.reforge_money_share` × its value, gives Enchanting xp (`config.enchanting_xp_per_tier`
+  × tier^1.2), and marks the affix reforged and waiting; `finish_reforge(item_key, index | -1)` puts the chosen offer in its place (reforged, not
+  waiting) or keeps the old one. `get_reforge_obstacle()` says why not: another affix was reforged before, offers wait, no station of the item's
+  tier where the hero is (`get_reforge_station_tier()`: the highest effective tier of the place's open station), too few essences or coins.
+  Only carried items: a worn one has to be taken off first.
+- **Enchanting** (data/skills.js): a crafting skill under Crafting mastery, like Salvaging; its description gives the offers and the lowest roll.
+- **Display**: [reforge] on carried items with affixes ("[reforge: choose]" while offers wait) opens a menu under the item
+  (`create_reforge_menu()`): the affixes that can be reforged with their cost, or the offers with [take] and the old affix with [keep]. The tooltip
+  says how many times the affix was reforged.
+- **Verifier**: one essence per tier and its item, the reforge config, and the Enchanting skill.
 
 ## Open questions
 

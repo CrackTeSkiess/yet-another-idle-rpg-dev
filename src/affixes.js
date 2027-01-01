@@ -10,6 +10,8 @@
     - a value is the family's range at the roll, grown with the item's tier, then multiplied by the rarity (get_affix_value())
     - the stats of the affixes of all worn items are summed, percents too, into the "affixes" stat source
       (Person.addAllEquipmentBonus()); skill levels go with the equipment's
+    - reforging (A4): the affix chosen for it carries its state, [id, roll, reforges, pending]: how many times it was reforged, and 1
+      while offers paid for wait for the hero's choice; it's the only one of the item that can be reforged from then on
 
     this module reads items through their fields and methods only (tags, equip_slot, use_quality, getRarity, getItemTier), and takes
     the rarity multiplier as a parameter, so it doesn't import items.js
@@ -79,8 +81,9 @@ function round_affix_roll(roll) {
 }
 
 /**
- * @param {Array} list affixes as saved ([[id, roll], ...], or [{id, roll}, ...])
- * @returns {Array} [[id, roll], ...]: known families only, one of each, rolls rounded, sorted by id
+ * @param {Array} list affixes as saved ([[id, roll], ...], or [{id, roll}, ...]); the reforged one as [id, roll, reforges, pending]
+ * @returns {Array} [[id, roll], ...]: known families only, one of each, rolls rounded, sorted by id; the first reforged one keeps
+ *                  its state (reforges a whole number from 1, pending 0 or 1)
  */
 function normalize_affixes(list) {
     if(!Array.isArray(list)) {
@@ -88,15 +91,94 @@ function normalize_affixes(list) {
     }
     const seen = new Set();
     const normalized = [];
+    let has_reforged = false;
     list.forEach(entry => {
-        const [id, roll] = Array.isArray(entry) ? entry : [entry?.id, entry?.roll];
+        const [id, roll, reforges, pending] = Array.isArray(entry) ? entry : [entry?.id, entry?.roll, entry?.reforges, entry?.pending];
         if(!affix_families[id] || seen.has(id)) {
             return;
         }
         seen.add(id);
-        normalized.push([id, round_affix_roll(roll)]);
+        const affix = [id, round_affix_roll(roll)];
+        if(!has_reforged && Number.isInteger(reforges) && reforges >= 1) {
+            has_reforged = true;
+            affix.push(reforges, pending === 1 ? 1 : 0);
+        }
+        normalized.push(affix);
     });
     return normalized.sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
+}
+
+/**
+ * @param {Array} affixes an item's
+ * @returns {{id: String, roll: Number, reforges: Number, pending: Boolean}|null} its reforged affix, if one was chosen
+ */
+function get_reforge_state(affixes) {
+    const entry = (affixes || []).find(affix => affix.length > 2);
+    return entry ? {id: entry[0], roll: entry[1], reforges: entry[2], pending: entry[3] === 1} : null;
+}
+
+/**
+ * @param {String} text
+ * @returns {Number} a 32 bit hash (FNV-1a, then mixed)
+ */
+function hash_affix_text(text) {
+    let hash = 0x811c9dc5;
+    for(let i = 0; i < text.length; i++) {
+        hash ^= text.charCodeAt(i);
+        hash = Math.imul(hash, 0x01000193) >>> 0;
+    }
+    hash ^= hash >>> 13;
+    hash = Math.imul(hash, 0xc2b2ae35) >>> 0;
+    hash ^= hash >>> 16;
+    return hash >>> 0;
+}
+
+/**
+ * @param {Number} seed
+ * @returns {Function} () => a number in [0, 1), the same sequence for the same seed
+ */
+function seeded_affix_random(seed) {
+    let state = seed >>> 0;
+    return () => {
+        state = (state + 0x6d2b79f5) >>> 0;
+        let t = state;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+}
+
+/**
+ * the offers of a reforge (docs/affixes.md, A4): seeded by the item (what it is, its quality, its affixes) and the number of the reforge,
+ * so the same offers come back until the hero chooses
+ * @param {Object} param0
+ * @param {Object} param0.item an equippable with affixes
+ * @param {String} param0.affix_id the affix being reforged
+ * @param {Number} param0.reforges the number of this reforge (1 for the first)
+ * @param {Number} [param0.enchanting_share] the Enchanting level / its highest: raises the lowest roll, up to config.enchanting_min_roll
+ * @param {Number} [param0.offer_count] config.reforge_offers, or one more from config.enchanting_third_offer_level
+ * @param {Object} [param0.context] {awakened}
+ * @returns {Array} [[id, roll], ...] families of the same kind (ordinary or major), none of the item's other groups, not the affix itself
+ */
+function get_reforge_offers({item, affix_id, reforges, enchanting_share = 0, offer_count = config.reforge_offers, context = {}}) {
+    const family = affix_families[affix_id];
+    const slot = get_affix_slot(item);
+    if(!family || !slot) {
+        return [];
+    }
+    const base = {id: item.id, components: item.components, quality: item.quality, affixes: (item.affixes || []).map(affix => [affix[0], affix[1]])};
+    const rng = seeded_affix_random(hash_affix_text(JSON.stringify(base) + "|" + affix_id + "|" + reforges));
+    const others = (item.affixes || []).map(affix => affix[0]).filter(id => id !== affix_id);
+    const pool = get_affix_pool({slot, tier: get_affix_tier(item), major: family.kind === "major", taken: others, themes: get_item_affix_themes(item), context, item})
+        .filter(entry => entry.family.id !== affix_id);
+    const min_roll = Math.min(1, Math.max(0, enchanting_share)) * config.enchanting_min_roll;
+    const offers = [];
+    for(let i = 0; i < offer_count && pool.length; i++) {
+        const drawn = draw_weighted(pool, rng);
+        pool.splice(pool.findIndex(entry => entry.family === drawn), 1);
+        offers.push([drawn.id, round_affix_roll(min_roll + (1 - min_roll) * rng())]);
+    }
+    return offers;
 }
 
 /**
@@ -379,4 +461,5 @@ function get_affix_value_multiplier(affixes) {
 
 export { get_affix_slot, can_have_affixes, get_affix_tier, get_affix_counts, round_affix_roll, normalize_affixes, get_affix_pool,
          get_item_affix_themes, roll_affixes, get_affix_value, get_affix_effects, get_affixed_name, get_affix_value_multiplier,
-         get_likely_affixes, get_equipment_work_multipliers, get_major_key, set_worn_majors, get_worn_major, get_worn_edges };
+         get_likely_affixes, get_equipment_work_multipliers, get_major_key, set_worn_majors, get_worn_major, get_worn_edges, get_reforge_state,
+         get_reforge_offers };

@@ -1392,6 +1392,33 @@ input[type=checkbox], input[type=radio] {
 	padding: 1px 0;
 }
 
+/* reforging an affix (docs/affixes.md, A4) */
+.reforge_menu {
+	clear: both;
+	margin: 2px 0 4px 16px;
+	padding-left: 6px;
+	border-left: 2px solid #8fb4e0;
+	font-size: 13px;
+}
+
+.reforge_row {
+	padding: 1px 0;
+}
+
+.reforge_button {
+	cursor: pointer;
+	margin-right: 4px;
+}
+
+.reforge_disabled {
+	cursor: default;
+	opacity: 0.5;
+}
+
+.reforge_cost {
+	color: #999;
+}
+
 .gem_socket_target_name {
 	margin-right: 4px;
 }

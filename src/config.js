@@ -116,6 +116,16 @@ const config = {
     major_affix_value_share: 0.5, //and +50% for a major one
     affix_work_max_share: 0.5, //the work affixes of all worn items make a gathering at most 50% faster
     //the most the worn majors of one effect give together (data/affixes.js, docs/affixes.md A3)
+    //essences and reforging (docs/affixes.md, A4)
+    essence_base_value: 60, //a faint essence (tier 1)
+    essence_value_growth: 2.5, //each tier above
+    reforge_essences: 2, //essences of the item's tier for one reforge of an ordinary affix
+    reforge_major_essences: 4, //of a major
+    reforge_money_share: 0.1, //and that share of the item's value
+    reforge_offers: 2, //offers to choose from (or keep the old affix)
+    enchanting_third_offer_level: 20, //a third offer from that Enchanting level
+    enchanting_min_roll: 0.5, //the lowest roll of the offers at the highest Enchanting level (raised in proportion below it)
+    enchanting_xp_per_tier: 30, //Enchanting xp of a reforge, × the item's tier ^ 1.2
     major_affix_caps: {edge: 0.5, bane: 0.6, leech: 0.15, thorns: 0.5, second_wind: 0.5, soul_hunger: 0.2, gem_finder: 1, tireless: 0.5, wayfarer: 0.3},
 
     //salvaging (src/salvage.js): parts come back at a share of the item's quality, from min to max with the Salvaging level

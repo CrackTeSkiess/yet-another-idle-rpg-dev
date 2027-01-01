@@ -2611,6 +2611,24 @@ One more spell slot at level ${config.spell_slots_spellcasting_level}`;
         },
     });
 
+    skills["Enchanting"] = new Skill({
+        //reforging an affix of equipment (docs/affixes.md, A4; reforge_item() in main.js): better offers with the level, a third one at 20
+        skill_id: "Enchanting",
+        names: {0: "Enchanting"},
+        description: "Coaxing what makes a piece of equipment more than its metal and leather into a new shape",
+        category: skill_category_crafting,
+        parent_skill: "Crafting mastery",
+        base_xp_cost: 40,
+        xp_scaling: 1.5,
+        max_level: 40,
+        get_effect_description: () => {
+            const level = Math.min(skills["Enchanting"].max_level, character.getTotalSkillLevel("Enchanting"));
+            const lowest = Math.round(100 * config.enchanting_min_roll * level / skills["Enchanting"].max_level);
+            const offers = config.reforge_offers + (level >= config.enchanting_third_offer_level ? 1 : 0);
+            return `A reforge offers ${offers} affixes, rolled at ${lowest}% or more`;
+        },
+    });
+
     skills["Woodworking"] = new Skill({
         skill_id: "Woodworking", 
         names: {0: "Woodworking"}, 

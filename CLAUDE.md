@@ -493,7 +493,11 @@ src/
   (`roll_gem_drop()`), tireless (`use_stamina()`) and wayfarer (`get_global_travel_modifier()`). They read `get_worn_major(key)` (the hero's, set by
   `Person.addAllEquipmentBonus()` through `set_worn_majors()`, capped by `config.major_affix_caps`). An enemy that falls to the hero goes through
   `Combat.defeatEnemy()`, thorns too. **Penalties**: `scale_multiplier_by_rarity()` (items.js) caps a
-  multiplier below 1 at 1 (it used to turn into a bonus at high rarity), except a weapon's own attack speed.
+  multiplier below 1 at 1 (it used to turn into a bonus at high rarity), except a weapon's own attack speed. A4 ("Done (A4)"): **essences** (`affix_essences`, one per tier, tag
+  `essence`) come from salvaging affixed items (one per affix, two per major); `begin_reforge(item_key, affix_id)` / `finish_reforge(item_key,
+  index | -1)` (main.js, carried items, at a station of the item's tier) reroll one affix per item into seeded offers (`get_reforge_offers()`). The
+  reforged affix carries its state in the key, `[id, roll, reforges, pending]` (`get_reforge_state()`). The skill "Enchanting" raises the offers'
+  lowest roll and adds a third at 20.
 - **Materials by class** (`docs/materials.md`): one material tier per monster class (F = 1 … S = 7), the `tier` of the material's
   entry in `material_properties` (`src/crafting_component_filling.js`). `crafting_component_manager.fill_components()` generates
   the components of each entry (named from the key, or `name`, unless `custom_names` says otherwise) but never recipes. The new

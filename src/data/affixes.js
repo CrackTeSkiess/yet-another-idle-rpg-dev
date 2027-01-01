@@ -204,4 +204,18 @@ const affix_themes_by_group = {
     "wood": {"of the gust": 1.5, unerring: 1.4, "of steady hands": 1.3},
 };
 
-export { affix_families, affix_slots, armor_slots, affix_kinds, affix_growths, affix_rarity_scalings, AffixFamily, affix_themes_by_group, major_effects };
+/*
+    essences (docs/affixes.md, A4): one per tier (F = 1 to S = 7). Salvaging an item with affixes gives one of its tier per affix, two per
+    major (salvage.js); reforging takes config.reforge_essences of them (config.reforge_major_essences for a major)
+*/
+const affix_essences = [
+    {id: "Faint essence", tier: 1, description: "A pinch of pale dust that glitters when the light catches it, all that was left of what made a trinket more than it was"},
+    {id: "Dim essence", tier: 2, description: "A grey dust that is never quite still in its pouch"},
+    {id: "Clear essence", tier: 3, description: "A fine clear grit, cold to the touch, that rings faintly when poured"},
+    {id: "Bright essence", tier: 4, description: "Golden motes that drift upwards when the pouch is opened, and have to be coaxed back"},
+    {id: "Vivid essence", tier: 5, description: "A heavy dust of changing colours, warm in the hand, that smiths pay for without haggling"},
+    {id: "Radiant essence", tier: 6, description: "A glowing sand that lights the inside of its pouch and the face of whoever looks in"},
+    {id: "Timeless essence", tier: 7, description: "Grains that fall a little too slowly, as if the moment they are in were longer than the others"},
+];
+
+export { affix_essences, affix_families, affix_slots, armor_slots, affix_kinds, affix_growths, affix_rarity_scalings, AffixFamily, affix_themes_by_group, major_effects };
