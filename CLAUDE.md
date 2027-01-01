@@ -35,8 +35,23 @@ rewrites the `?version=` cache-busting query strings for `dist/bundle.js` and `s
 npm i --no-save esbuild && node build.js
 ```
 
-`dist/` is committed. It was rebuilt for v0.6 (R3), but it goes stale again with every change to `src/`, so rebuild it before a release
-(`index.html` loads `src/main.js` meanwhile). esbuild warns about one `??` in `display.js` whose left side is never null; it is harmless.
+`dist/` is committed. It was rebuilt for the v0.6 release (after the hired workers, H4), but it goes stale again with every change to
+`src/`, so rebuild it before a release (`index.html` loads `src/main.js` meanwhile). esbuild warns about one `??` in `display.js` whose
+left side is never null; it is harmless.
+
+### Publishing
+
+GitHub Pages serves the `gh-pages` branch. `master` keeps loading `src/main.js`, for development and the headless tests (they import
+`/src/...` modules, which must be the page's own instances). The published version loads the bundle instead, as upstream's releases do:
+
+1. On `master`: rebuild `dist/` (`node build.js`), date the version's entry in `changelog.html`, and check the bundle: serve a copy whose
+   `index.html` loads `dist/bundle.js`, start a new game and load a save of the live version (v0.5.5.30 is commit `e335643`), and call
+   `Verify_Game_Objects()` after Play (a v0.5.5 save first goes through the hero creation, new in v0.6).
+2. Make `gh-pages` that tree with the `dist/bundle.js` script tag active in `index.html` and the `src/main.js` one commented out, and
+   push it. The repository's Settings → Pages must deploy from that branch.
+
+Saves live in each site's own localStorage. `is_on_dev()` and `is_on_main()` (main.js) only recognise Miktaew's two addresses, so a fork's
+site uses the main save keys and a dummy hit counter.
 
 ## Validating changes
 
