@@ -52,6 +52,8 @@ import { get_market_demand } from "./data/market_demand.js";
 import { gem_list, gem_tiers, get_gem_value, get_socket_category, get_socket_count, get_gem_bonus, add_gem_bonus, sort_gems,
          focus_affinities, focus_settings, get_focus_id } from "./data/gems.js";
 import { config } from "./config.js";
+import { affix_essences } from "./data/affixes.js";
+import { normalize_affixes, get_affix_effects, get_affix_tier, get_affixed_name, get_affix_value_multiplier } from "./affixes.js";
 
 availabilities["item"] = {};
 
@@ -141,6 +143,24 @@ function getArmorSlot(internal) {
     return equip_slot;
 }
 
+/**
+ * a stat multiplier of equipment at a rarity: × the cube root of the rarity multiplier; a penalty (below 1) shrinks the same way
+ * but never becomes a bonus (A1 of docs/affixes.md: a Boar hide cape's agility ×0.9 used to be ×1.22 at mythical),
+ * except a weapon's own attack speed, which keeps scaling as upstream wants
+ * @param {Object} param0 
+ * @param {Number} param0.multiplier
+ * @param {Number} param0.rarity_multiplier
+ * @param {Boolean} [param0.keeps_penalty_scaling]
+ * @returns {Number}
+ */
+function scale_multiplier_by_rarity({multiplier, rarity_multiplier, keeps_penalty_scaling = false}) {
+    const scaled = Math.round(100 * (multiplier * rarity_multiplier**0.33))/100;
+    if(multiplier < 1 && !keeps_penalty_scaling) {
+        return Math.min(1, scaled);
+    }
+    return scaled;
+}
+
 function getItemRarity(quality) {
     let rarity;
     if(quality < 50) rarity =  "trash";
@@ -226,6 +246,13 @@ class Item {
         return this.market_saturation_group || {group_key: this.id, group_tier: 0};
     }
 
+    /**
+     * @returns {String} the name shown to the player: getName(), with the affixes of equipment (getName() stays the id of some items)
+     */
+    getDisplayName() {
+        return this.getName();
+    }
+
     getInventoryKey() {
         if(!this.inventory_key) {
             this.inventory_key = this.createInventoryKey();
@@ -249,6 +276,9 @@ class Item {
         }
         if(this.gems?.length) {
             key.gems = [...this.gems];
+        }
+        if(this.affixes?.length) {
+            key.affixes = this.affixes.map(affix => [...affix]);
         }
         return JSON.stringify(key);
     }
@@ -541,6 +571,8 @@ class UsableItem extends Item {
 }
 
 class Equippable extends Item {
+    #affix_effects = null;
+
     constructor(item_data) {
         super(item_data);
         this.item_type = "EQUIPPABLE";
@@ -551,6 +583,12 @@ class Equippable extends Item {
 
         //ids of the gems set into it (see data/gems.js), sorted; only the known ones are kept
         this.gems = sort_gems(item_data.gems).filter(gem_id => item_templates[gem_id]?.tags.gem);
+        //its affixes, [[family_id, roll], ...] sorted by id (src/affixes.js, data/affixes.js); only crafted equipment has some
+        this.affixes = normalize_affixes(item_data.affixes);
+        //what its own material makes likelier ({family_id: weight multiplier}): capes and clothing; components carry their own
+        if(item_data.affix_themes) {
+            this.affix_themes = item_data.affix_themes;
+        }
 
         this.tags["equippable"] = true;
     }
@@ -595,7 +633,36 @@ class Equippable extends Item {
     }
 
     getBaseValue(args) {
-        return super.getBaseValue(args) + (this.gems?.length ? this.getGemsValue() : 0);
+        const own = super.getBaseValue(args);
+        return (this.affixes?.length ? round_item_price(own * get_affix_value_multiplier(this.affixes)) : own)
+               + (this.gems?.length ? this.getGemsValue() : 0);
+    }
+
+    /**
+     * what its affixes give (src/affixes.js), kept apart from getStats(): those of all worn items are summed (Person.addAllEquipmentBonus())
+     * @returns {{stats: Object, skills: Object}} stats: {stat: {flat, bonus}} (bonus 0.03 for +3%), skills: {skill_id: levels}
+     */
+    getAffixEffects() {
+        //cached in a private field, so that it isn't saved with the worn equipment
+        if(!this.#affix_effects) {
+            this.#affix_effects = get_affix_effects({affixes: this.affixes, tier: get_affix_tier(this),
+                                                     rarity_multiplier: rarity_multipliers[this.getRarity()] || 1});
+        }
+        return this.#affix_effects;
+    }
+
+    getDisplayName() {
+        return this.affixes?.length ? get_affixed_name(this.getName(), this.affixes) : this.getName();
+    }
+
+    /**
+     * @returns {Array} the affix themes of its components ({family_id: weight multiplier}, see get_item_affix_themes() in src/affixes.js)
+     */
+    getAffixThemeSources() {
+        if(!this.components) {
+            return [];
+        }
+        return Object.values(this.components).map(component => item_templates[component]?.affix_themes).filter(themes => themes);
     }
 
     getItemTier() {
@@ -701,7 +768,13 @@ class Equippable extends Item {
                                 }
                             }
                         } else {
-                            stats[stat].multiplier = Math.round(100 * (stats[stat].multiplier * rarity_multipliers[this.getRarity(quality)]**0.33))/100;
+                            const scaled = scale_multiplier_by_rarity({multiplier: stats[stat].multiplier, rarity_multiplier: rarity_multipliers[this.getRarity(quality)],
+                                                                       keeps_penalty_scaling: this.tags["weapon"] && stat === "attack_speed"});
+                            if(scaled === 1) {
+                                delete stats[stat].multiplier;
+                            } else {
+                                stats[stat].multiplier = scaled;
+                            }
                         }
                     }
                 }
@@ -747,7 +820,11 @@ class Equippable extends Item {
                     }
                 } else {
                     if(used_stats[stat].multiplier) {
-                        stats[stat].multiplier = Math.round(100 * (used_stats[stat].multiplier * rarity_multipliers[this.getRarity(quality)]**0.33))/100;
+                        const scaled = scale_multiplier_by_rarity({multiplier: used_stats[stat].multiplier, rarity_multiplier: rarity_multipliers[this.getRarity(quality)],
+                                                                   keeps_penalty_scaling: this.tags["weapon"] && stat === "attack_speed"});
+                        if(scaled !== 1) {
+                            stats[stat].multiplier = scaled;
+                        }
                     }
                 }
 
@@ -1404,11 +1481,11 @@ function getItem(item_data) {
  * @returns {Item} item of proper type, created based on item_key
  */
 function getItemFromKey(key) {
-    let {id, components, quality, gems} = JSON.parse(key);
+    let {id, components, quality, gems, affixes} = JSON.parse(key);
     if(id && !quality) {
         if(item_templates[id]) {
-            if(gems?.length) {
-                return getItem({...item_templates[id], gems});
+            if(gems?.length || affixes?.length) {
+                return getItem({...item_templates[id], gems, affixes});
             }
             return getItem(item_templates[id]);
         } else {
@@ -1422,7 +1499,7 @@ function getItemFromKey(key) {
             } else if(!item_templates[handle]) {
                 throw new Error(`Weapon handle component "${handle}" couldn't be found!`);
             } else {
-                return getItem({components, quality, equip_slot: "weapon", item_type: "EQUIPPABLE", gems});
+                return getItem({components, quality, equip_slot: "weapon", item_type: "EQUIPPABLE", gems, affixes});
             }
         } else if(shield_base){ //shield
             if(!item_templates[shield_base]){
@@ -1430,7 +1507,7 @@ function getItemFromKey(key) {
             } else if(!item_templates[handle]) {
                 throw new Error(`Shield handle component "${handle}" couldn't be found!`);
             } else {
-                return getItem({components, quality, equip_slot: "off-hand", item_type: "EQUIPPABLE", gems});
+                return getItem({components, quality, equip_slot: "off-hand", item_type: "EQUIPPABLE", gems, affixes});
             }
         } else if(internal) { //armor
             if(!item_templates[internal]){
@@ -1442,13 +1519,13 @@ function getItemFromKey(key) {
                 if(!equip_slot) {
                     return;
                 }
-                return getItem({components, quality, equip_slot, item_type: "EQUIPPABLE", gems});
+                return getItem({components, quality, equip_slot, item_type: "EQUIPPABLE", gems, affixes});
             }
         } else {
             throw new Error(`Inventory key "${key}" seems to refer to non-existing item type!`);
         }
     } else if(quality) { //no comps but quality (clothing / artifact?)
-        return getItem({...item_templates[id], quality, gems});
+        return getItem({...item_templates[id], quality, gems, affixes});
     } else {
         throw new Error(`Inventory key "${key}" is incorrect!`);
     }
@@ -3226,6 +3303,7 @@ function add_gear_components() {
         });*/
 
         item_templates["Rat pelt cape"] = new Cape({
+            affix_themes: {"of the hare": 1.3}, //what its hide makes likelier (docs/affixes.md)
             name: "Rat pelt cape",
             item_tier: 1,
             description: "It's a cape... made of wolf rat pelts. Only for poor or insane",
@@ -3237,6 +3315,7 @@ function add_gear_components() {
             }
         });
         item_templates["Wolf pelt cape"] = new Cape({
+            affix_themes: {"of the hare": 1.4, elusive: 1.3}, //what its hide makes likelier (docs/affixes.md)
             name: "Wolf pelt cape",
             description: "An elegant cape made from wolf pelts. Doesn't provide much protection, but is light enough to not hinder your movements",
             value: 400,
@@ -3249,6 +3328,7 @@ function add_gear_components() {
             },
         });
         item_templates["Boar hide cape"] = new Cape({
+            affix_themes: {"of the oak": 1.4, "of endurance": 1.3}, //what its hide makes likelier (docs/affixes.md)
             name: "Boar hide cape",
             description: "A rough cape made from boar hides. Offers a nice protection, but is heavy and stiff",
             value: 700,
@@ -3267,6 +3347,7 @@ function add_gear_components() {
             }
         });
         item_templates["Goat hide cape"] = new Cape({
+            affix_themes: {"of the hearth": 1.5, "of endurance": 1.3}, //what its hide makes likelier (docs/affixes.md)
             name: "Goat hide cape",
             description: "A rough cape made from goat hides",
             value: 700,
@@ -3285,6 +3366,7 @@ function add_gear_components() {
             }
         });
         item_templates["Bear hide cape"] = new Cape({
+            affix_themes: {"of the hearth": 1.5, "of the ox": 1.4, "of the oak": 1.3}, //what its hide makes likelier (docs/affixes.md)
             name: "Bear hide cape",
             description: "A thick, heavy, and warm furry cape, made from a bear hide",
             value: 1000,
@@ -3305,6 +3387,7 @@ function add_gear_components() {
 
 
         item_templates["Batrachian cape"] = new Cape({
+            affix_themes: {elusive: 1.4, "of mending": 1.3}, //what its hide makes likelier (docs/affixes.md)
             name: "Batrachian cape", 
             description: "A slippery cape made from frogskin. Technically waterproof, but doesn't cover your entire body",
             value: 1000,
@@ -3321,6 +3404,7 @@ function add_gear_components() {
         });
 
         item_templates["Gryphonfeather cape"] = new Cape({
+            affix_themes: {elusive: 1.4, "of sure footing": 2}, //what its hide makes likelier (docs/affixes.md)
             name: "Gryphonfeather cape", 
             description: "A dazzling cape of gryphon feathers, light and aerodynamic",
             value: 1500,
@@ -3337,6 +3421,7 @@ function add_gear_components() {
         });
 
         item_templates["Almiraj fur cape"] = new Cape({
+            affix_themes: {"of the hare": 1.5, "of the hearth": 1.5}, //what its hide makes likelier (docs/affixes.md)
             name: "Almiraj fur cape",
             description: "A soft, snow-white cape of almiraj fur. Warm, light, and it doesn't get in the way of your movements",
             value: 1200,
@@ -3353,6 +3438,7 @@ function add_gear_components() {
         });
 
         item_templates["Nightmane cape"] = new Cape({
+            affix_themes: {"of insight": 1.5, "of the ward": 1.4}, //what its hide makes likelier (docs/affixes.md)
             name: "Nightmane cape",
             description: "A cape of dark, smoky pelt that seems to swallow the light. Wrapped in it, you are as warm as you are hard to see",
             value: 6000,
@@ -5570,6 +5656,21 @@ function add_gems() {
 }
 
 /**
+ * the seven essences (data/affixes.js, docs/affixes.md A4): what salvaging an item with affixes leaves, spent on reforging
+ */
+function add_essences() {
+    affix_essences.forEach(({id, tier, description}) => {
+        item_templates[id] = new OtherItem({
+            name: id,
+            description: `${description}. Salvaging an item of tier ${tier} with affixes leaves it, and reforging one takes it.`,
+            value: Math.round(config.essence_base_value * config.essence_value_growth ** (tier - 1)),
+            tags: {essence: true},
+        });
+        item_templates[id].essence_tier = tier;
+    });
+}
+
+/**
  * one focus per gem (data/gems.js focus_affinities, focus_settings; docs/magic.md): a weapon head that makes a wand or a staff
  * its tier is the gem's; its attack is config.focus_attack_share of a long blade of that tier, its focus power config.focus_power_by_tier
  */
@@ -5621,6 +5722,7 @@ add_gear_components();
 crafting_component_manager.fill_components();
 add_gear();
 add_gems();
+add_essences();
 add_foci();
 setup_ids();
 

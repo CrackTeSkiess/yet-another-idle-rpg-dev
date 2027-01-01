@@ -549,4 +549,5 @@ function format_combat_balance_report(result) {
 }
 
 export { default_combat_assumptions, simulate_combat_balance, format_combat_balance_report, get_skill_coefficient, get_stat, get_expected_hit, simulate_casting,
-         get_blow_defense, get_effective_health };
+         get_blow_defense, get_effective_health, get_build, find_frontier_share, get_median, get_geometric_mean, get_levels, get_level_gains,
+         get_enemy_magic_resistance };

@@ -128,6 +128,7 @@ import { enemy_traits } from "./enemy_traits.js";
 import { soul_upgrades } from "./data/soul_upgrades.js";
 import { simulate_progression, format_progression_report } from "./balance_model.js";
 import { simulate_combat_balance, format_combat_balance_report } from "./combat_balance.js";
+import { simulate_affix_balance, format_affix_balance_report } from "./affix_balance.js";
 import { build_worker_balance_report } from "./worker_balance.js";
 import { regression_state, remember_past_hand, get_souls_for_kill, add_loop_souls, buy_upgrade, get_upgrade_bonuses, get_kept_material, close_loop, load_regression_state, build_regressed_save,
          wound_state, add_wound, heal_wounds, is_next_defeat_deadly, add_sleep_time, reset_sleep_streak, get_anchor_cost, set_anchor, release_anchor,
@@ -165,6 +166,8 @@ import { characterCreator } from "./character_creation.js";
 import { config } from "./config.js";
 import { gem_list, get_gem_bonus, get_next_gem_id, get_random_gem_id } from "./data/gems.js";
 import { get_salvage_obstacle, get_salvage_result, get_salvage_xp } from "./salvage.js";
+import { get_equipment_work_multipliers, can_have_affixes, roll_affixes, get_worn_major, get_affix_tier, get_reforge_state, get_reforge_offers } from "./affixes.js";
+import { affix_essences, affix_families } from "./data/affixes.js";
 import { property_upgrade_state, get_property_upgrade_effects, get_property_upgrade_obstacle, apply_property_upgrade, load_property_upgrades,
     get_material_matcher, format_upgrade_material } from "./properties.js";
 import { property_upgrades } from "./data/property_upgrades.js";
@@ -2018,6 +2021,16 @@ function add_money_to_character(money_num) {
  * @param {Number} params.xp_to_add skippable
  * @returns 
  */
+/**
+ * heals the hero in a fight by a major affix (leech, second wind; docs/affixes.md), without xp
+ * @param {Number} ammount
+ */
+function heal_hero_in_combat(ammount) {
+    if(ammount > 0) {
+        update_health({ammount_to_restore: Math.round(10 * ammount) / 10, add_xp: false});
+    }
+}
+
 function update_health({ammount_to_restore = 0, ammount_to_loose = 0, add_xp = true} = {}) {
 
     if(!ammount_to_restore && !ammount_to_loose) {
@@ -3218,7 +3231,8 @@ function is_hero_in_the_dark() {
 }
 
 //magic at work (M7, src/work.js): the effects that help gathering, crafting and the garden
-set_work_context_provider(() => ({active_effects, is_dark: is_hero_in_the_dark()}));
+set_work_context_provider(() => ({active_effects, is_dark: is_hero_in_the_dark(),
+                                  equipment_work: get_equipment_work_multipliers(Object.values(character.getEquipment?.() || {}))}));
 
 //hired workers' logistics (H3): the Bunkhouses' slots, and the gardens a garden hand can tend
 set_extra_slots_provider(() => get_bunkhouse_slots());
@@ -3870,7 +3884,8 @@ function use_stamina({stamina_to_use = 1, skip_persistence_xp_for_stance_change 
 
     //todo: move to hero?
     
-    full_stats.stamina -= stamina_to_use/(full_stats.stamina_efficiency || 1);
+    //tireless (a major affix of the legs and feet, docs/affixes.md) spends less
+    full_stats.stamina -= stamina_to_use * (1 - get_worn_major("tireless"))/(full_stats.stamina_efficiency || 1);
 
     if(full_stats.stamina < 0)  {
         full_stats.stamina = 0;
@@ -4289,6 +4304,41 @@ function end_combat() {
     }
 }
 
+/**
+ * the inventory entries of what a recipe made: one per quality, and for equipment that can have affixes one per quality and affixes,
+ * each crafted item rolling its own (roll_affixes() in src/affixes.js)
+ * @param {Object} param0 
+ * @param {Item} param0.result the recipe's result (getResult())
+ * @param {Object} param0.all_crafted {quality: count}
+ * @returns {Array} [{item_key, count}]
+ */
+function get_crafted_item_entries({result, all_crafted}) {
+    const parsed_key = JSON.parse(result.getInventoryKey());
+    delete parsed_key.affixes;
+    const affixable = can_have_affixes(result);
+    const counts = {};
+    const canonical_keys = {};
+    Object.keys(all_crafted).map(x => Number(x)).forEach(quality => {
+        const plain_key = JSON.stringify({...parsed_key, quality});
+        if(!affixable) {
+            counts[plain_key] = (counts[plain_key] || 0) + all_crafted[quality];
+            return;
+        }
+        for(let i = 0; i < all_crafted[quality]; i++) {
+            const affixes = roll_affixes({item: result, quality, context: {awakened: magic_state.awakened}});
+            let item_key = plain_key;
+            if(affixes.length) {
+                const raw_key = JSON.stringify({...parsed_key, quality, affixes});
+                //the item's own key, so that it's found again under the same string
+                canonical_keys[raw_key] ??= getItemFromKey(raw_key).getInventoryKey();
+                item_key = canonical_keys[raw_key];
+            }
+            counts[item_key] = (counts[item_key] || 0) + 1;
+        }
+    });
+    return Object.keys(counts).map(item_key => ({item_key, count: counts[item_key]}));
+}
+
 function use_recipe(target, ammount_wanted_to_craft = 1) {
 
     const category = target.parentNode.parentNode.dataset.crafting_category;
@@ -4525,16 +4575,8 @@ function use_recipe(target, ammount_wanted_to_craft = 1) {
                         add_xp_to_skill({skill: recipe_skill, xp_to_add: accumulated_xp, cap_gained_xp: false, use_bonus: false});
                     }
 
-                    //grab key, modify it with proper quality value, add (together with count) to list for adding to inv
-                    const result_key = result.getInventoryKey();
-                    const parsed_key = JSON.parse(result_key);
-                    const crafted_qualities = Object.keys(all_crafted).map(x => Number(x));
-                    const to_add = [];
-                    for(let i = 0; i < crafted_qualities.length; i++ ) {
-                        const new_key = JSON.stringify({...parsed_key, quality: crafted_qualities[i]});
-                        to_add.push({item_key: new_key, count: all_crafted[crafted_qualities[i]]});
-                    }
-                    character.addToInventory(to_add);
+                    //keys of the crafted items, by quality and affixes, added (together with count) to the inventory
+                    character.addToInventory(get_crafted_item_entries({result, all_crafted}));
 
                     //remove used mats
                     character.removeFromInventory([{item_key: material_1_key, item_count: recipe_material.count*ammount_that_can_be_crafted},
@@ -4643,16 +4685,8 @@ function use_recipe(target, ammount_wanted_to_craft = 1) {
                 add_xp_to_skill({skill: recipe_skill, xp_to_add: accumulated_xp, use_bonus: false, cap_gained_xp: false});
             }
 
-            //grab key, modify it with proper quality value, add (together with count) to list for adding to inv
-            const result_key = result.getInventoryKey();
-            const parsed_key = JSON.parse(result_key);
-            const crafted_qualities = Object.keys(all_crafted).map(x => Number(x));
-            const to_add = [];
-            for(let i = 0; i < crafted_qualities.length; i++ ) {
-                const new_key = JSON.stringify({...parsed_key, quality: crafted_qualities[i]});
-                to_add.push({item_key: new_key, count: all_crafted[crafted_qualities[i]]});
-            }
-            character.addToInventory(to_add);
+            //keys of the crafted items, by quality and affixes, added (together with count) to the inventory
+            character.addToInventory(get_crafted_item_entries({result, all_crafted}));
 
             //remove used mats
             for (let i in comp) {
@@ -4994,6 +5028,167 @@ function salvage_item(item_key, {all = false, skip_confirmation = false} = {}) {
 }
 
 /**
+ * @returns {Number} the highest tier of the station where the hero is, effects counted (get_effective_station_tier()), 0 without an open one
+ */
+function get_reforge_station_tier() {
+    const crafting = current_location?.crafting;
+    if(!crafting || (crafting.isUnlocked && !crafting.isUnlocked())) {
+        return 0;
+    }
+    return Math.max(0, ...Object.keys(crafting.tiers || {}).map(category => get_effective_station_tier(current_location, category) || 0));
+}
+
+/**
+ * @param {Object} item an equippable with affixes
+ * @param {String} affix_id
+ * @returns {{essence_id: String, essences: Number, money: Number}} what one reforge of that affix costs (docs/affixes.md, A4)
+ */
+function get_reforge_cost(item, affix_id) {
+    const essence = affix_essences.find(entry => entry.tier === get_affix_tier(item));
+    const is_major = affix_families[affix_id]?.kind === "major";
+    return {essence_id: essence?.id, essences: is_major ? config.reforge_major_essences : config.reforge_essences,
+            money: Math.max(1, Math.round(config.reforge_money_share * item.getValue({})))};
+}
+
+/**
+ * @returns {{share: Number, offer_count: Number}} what the hero's Enchanting gives the offers
+ */
+function get_enchanting_bonus() {
+    const level = Math.min(skills["Enchanting"].max_level, character.getTotalSkillLevel("Enchanting"));
+    return {share: level / skills["Enchanting"].max_level, offer_count: config.reforge_offers + (level >= config.enchanting_third_offer_level ? 1 : 0)};
+}
+
+/**
+ * @param {Object} item
+ * @param {String} affix_id
+ * @param {Object} [options]
+ * @param {Boolean} [options.paying] to start one (the cost counts), or to choose among offers already paid for
+ * @returns {String|null} why that affix of the item can't be reforged now
+ */
+function get_reforge_obstacle(item, affix_id, {paying = true} = {}) {
+    if(!item?.affixes?.length || !item.affixes.some(affix => affix[0] === affix_id)) {
+        return "It has no such affix";
+    }
+    const state = get_reforge_state(item.affixes);
+    if(state && state.id !== affix_id) {
+        return `Only its ${affix_families[state.id].name} can be reforged now`;
+    }
+    const tier = get_affix_tier(item);
+    if(get_reforge_station_tier() < tier) {
+        return `It needs a crafting station of tier ${tier} or more`;
+    }
+    if(paying) {
+        if(state?.pending) {
+            return "Choose among the offers first";
+        }
+        const cost = get_reforge_cost(item, affix_id);
+        if((character.getItems()[item_templates[cost.essence_id]?.getInventoryKey()]?.count || 0) < cost.essences) {
+            return `It takes ${cost.essences} ${cost.essence_id?.toLowerCase()}`;
+        }
+        if(character.money < cost.money) {
+            return `It takes ${format_money(cost.money)}`;
+        }
+    }
+    return null;
+}
+
+/**
+ * replaces one of an inventory stack by the same item with other affixes
+ * @returns {String} the new key
+ */
+function replace_item_affixes(item_key, affixes) {
+    const key_data = JSON.parse(item_key);
+    key_data.affixes = affixes;
+    const new_item = getItemFromKey(JSON.stringify(key_data));
+    const new_key = new_item.getInventoryKey();
+    if(favourite_items[item_key]) {
+        add_item_to_favourites(new_key);
+    }
+    character.removeFromInventory([{item_key, item_count: 1}]);
+    character.addToInventory([{item_key: new_key, count: 1}], true);
+    if(favourite_items[item_key] && !character.getItems()[item_key]) {
+        remove_item_from_favourites(item_key);
+    }
+    return new_key;
+}
+
+/**
+ * pays for a reforge of one affix of a carried item (docs/affixes.md, A4): from then on only that affix can be reforged on it; the
+ * offers (get_reforge_offers()) wait for the hero's choice (finish_reforge())
+ * @param {String} item_key
+ * @param {String} affix_id
+ * @returns {String|null} the item's new key
+ */
+function begin_reforge(item_key, affix_id) {
+    const item = character.getItems()[item_key]?.item;
+    const obstacle = get_reforge_obstacle(item, affix_id);
+    if(obstacle) {
+        log_message(obstacle);
+        return null;
+    }
+    const cost = get_reforge_cost(item, affix_id);
+    const state = get_reforge_state(item.affixes);
+    character.removeFromInventory([{item_key: item_templates[cost.essence_id].getInventoryKey(), item_count: cost.essences}]);
+    character.money -= cost.money;
+    update_displayed_money();
+    const affixes = item.affixes.map(([id, roll]) => id === affix_id ? [id, roll, (state?.reforges || 0) + 1, 1] : [id, roll]);
+    const new_key = replace_item_affixes(item_key, affixes);
+    add_xp_to_skill({skill: skills["Enchanting"], xp_to_add: config.enchanting_xp_per_tier * get_affix_tier(item) ** 1.2});
+    log_message(`You reforge the ${affix_families[affix_id].name} of ${item.getDisplayName()}`, "crafting");
+    update_displayed_character_inventory();
+    return new_key;
+}
+
+/**
+ * @param {String} item_key a carried item whose reforge waits for a choice
+ * @returns {Array} [[id, roll], ...] its offers
+ */
+function get_pending_reforge_offers(item_key) {
+    const item = character.getItems()[item_key]?.item;
+    const state = get_reforge_state(item?.affixes);
+    if(!state?.pending) {
+        return [];
+    }
+    const {share, offer_count} = get_enchanting_bonus();
+    return get_reforge_offers({item, affix_id: state.id, reforges: state.reforges, enchanting_share: share, offer_count,
+                               context: {awakened: magic_state.awakened}});
+}
+
+/**
+ * takes one of the offers of a paid reforge, or keeps the old affix
+ * @param {String} item_key
+ * @param {Number} choice an index of the offers, or -1 to keep the old affix
+ * @returns {String|null} the item's new key
+ */
+function finish_reforge(item_key, choice) {
+    const item = character.getItems()[item_key]?.item;
+    const state = get_reforge_state(item?.affixes);
+    if(!state?.pending) {
+        return null;
+    }
+    if(get_reforge_obstacle(item, state.id, {paying: false})) {
+        log_message(get_reforge_obstacle(item, state.id, {paying: false}));
+        return null;
+    }
+    const offers = get_pending_reforge_offers(item_key);
+    const offer = Number.isInteger(choice) && choice >= 0 ? offers[choice] : null;
+    const affixes = item.affixes.map(([id, roll]) => {
+        if(id !== state.id) {
+            return [id, roll];
+        }
+        return offer ? [offer[0], offer[1], state.reforges, 0] : [id, roll, state.reforges, 0];
+    });
+    const new_key = replace_item_affixes(item_key, affixes);
+    if(offer) {
+        log_message(`The ${affix_families[state.id].name} becomes ${affix_families[offer[0]].name}`, "crafting");
+    } else {
+        log_message(`You keep the ${affix_families[state.id].name}`, "crafting");
+    }
+    update_displayed_character_inventory();
+    return new_key;
+}
+
+/**
  * a kill by the hero can drop a gem of the enemy's class
  * @param {Object} param0
  * @param {Number} param0.rank enemy rank
@@ -5001,7 +5196,8 @@ function salvage_item(item_key, {all = false, skip_confirmation = false} = {}) {
  * @returns {String|null} id of the gem dropped
  */
 function roll_gem_drop({rank, drop_chance_modifier = 1}) {
-    if(!(Math.random() < config.gem_drop_chance * drop_chance_modifier)) {
+    //gem finder (a major affix, docs/affixes.md) makes it likelier
+    if(!(Math.random() < config.gem_drop_chance * drop_chance_modifier * (1 + get_worn_major("gem_finder")))) {
         return null;
     }
     return get_random_gem_id(get_monster_class(rank).index);
@@ -7574,7 +7770,7 @@ function load(save_data) {
                         console.warn(`Skipped item: weapon handle component "${components.handle}" couldn't be found!`);
                         any_warnings = true;
                     } else {
-                        const item = getItem({components, quality:quality*quality_mult, equip_slot, item_type: "EQUIPPABLE", gems: save_data.character.equipment[key].gems});
+                        const item = getItem({components, quality:quality*quality_mult, equip_slot, item_type: "EQUIPPABLE", gems: save_data.character.equipment[key].gems, affixes: save_data.character.equipment[key].affixes});
                         character._equipItem(item, true);
                     }
                 } else if(key === "off-hand") {
@@ -7596,7 +7792,7 @@ function load(save_data) {
                         console.warn(`Skipped item: shield handle "${components.handle}" couldn't be found!`);
                         any_warnings = true;
                     } else {
-                        const item = getItem({components, quality:quality*quality_mult, equip_slot, item_type: "EQUIPPABLE", gems: save_data.character.equipment[key].gems});
+                        const item = getItem({components, quality:quality*quality_mult, equip_slot, item_type: "EQUIPPABLE", gems: save_data.character.equipment[key].gems, affixes: save_data.character.equipment[key].affixes});
                         character._equipItem(item, true);
                     }
                 } else if(save_data.character.equipment[key].equip_slot === "artifact" || save_data.character.equipment[key].tags?.tool) {
@@ -7622,11 +7818,11 @@ function load(save_data) {
                             console.warn(`Skipped item: external armor component "${components.external}" couldn't be found!`);
                             any_warnings = true;
                         } else {
-                            const item = getItem({components, quality:quality*quality_mult, equip_slot, item_type: "EQUIPPABLE", gems: save_data.character.equipment[key].gems});
+                            const item = getItem({components, quality:quality*quality_mult, equip_slot, item_type: "EQUIPPABLE", gems: save_data.character.equipment[key].gems, affixes: save_data.character.equipment[key].affixes});
                             character._equipItem(item, true);
                         }
                     } else {
-                        const item = getItem({...item_templates[save_data.character.equipment[key].name], quality:quality*quality_mult, gems: save_data.character.equipment[key].gems});
+                        const item = getItem({...item_templates[save_data.character.equipment[key].name], quality:quality*quality_mult, gems: save_data.character.equipment[key].gems, affixes: save_data.character.equipment[key].affixes});
                         character._equipItem(item, true);
                     }
 
@@ -7842,7 +8038,7 @@ function load(save_data) {
                     }
 
                     Object.keys(saved_inventory).forEach(key => {
-                        let {id, components, quality, gems} = JSON.parse(key);
+                        let {id, components, quality, gems, affixes} = JSON.parse(key);
                         if(id && !quality) { 
                             //id is just a key of item_templates
                             //if it's present, item is "simple" (no components)
@@ -7876,7 +8072,7 @@ function load(save_data) {
                                     any_warnings = true;
                                     return;
                                 } else {
-                                    const item = getItem({components, quality, equip_slot: "weapon", item_type: "EQUIPPABLE", gems});
+                                    const item = getItem({components, quality, equip_slot: "weapon", item_type: "EQUIPPABLE", gems, affixes});
                                     item_list.push({item_key: item.getInventoryKey(), count: saved_inventory[key].count, quality: quality});
                                 }
                             } else if(shield_base){ //shield
@@ -7889,7 +8085,7 @@ function load(save_data) {
                                     any_warnings = true;
                                     return;
                                 } else {
-                                    const item = getItem({components, quality, equip_slot: "off-hand", item_type: "EQUIPPABLE", gems});
+                                    const item = getItem({components, quality, equip_slot: "off-hand", item_type: "EQUIPPABLE", gems, affixes});
                                     item_list.push({item_key: item.getInventoryKey(), count: saved_inventory[key].count, quality: quality});
                                 }
                             } else if(internal) { //armor
@@ -7906,7 +8102,7 @@ function load(save_data) {
                                     if(!equip_slot) {
                                         return;
                                     }
-                                    const item = getItem({components, quality, equip_slot:  getArmorSlot(internal), item_type: "EQUIPPABLE", gems});
+                                    const item = getItem({components, quality, equip_slot:  getArmorSlot(internal), item_type: "EQUIPPABLE", gems, affixes});
                                     item_list.push({item_key: item.getInventoryKey(), count: saved_inventory[key].count, quality: quality});
                                 }
                             } else {
@@ -7915,9 +8111,9 @@ function load(save_data) {
                         } else if(quality) { //no comps but quality (clothing / artifact /)
                             const item_id = get_component_name(id);
                             //const new_item_key = item_templates[item_id].getInventoryKey();
-                            if(gems?.length && item_templates[item_id]) {
-                                //socketed (capes, clothing): the gems are part of the key
-                                const item = getItem({...item_templates[item_id], quality, gems});
+                            if((gems?.length || affixes?.length) && item_templates[item_id]) {
+                                //socketed or affixed (capes, clothing): the gems and affixes are part of the key
+                                const item = getItem({...item_templates[item_id], quality, gems, affixes});
                                 item_list.push({item_key: item.getInventoryKey(), count: saved_inventory[key].count, quality: quality});
                             } else {
                                 item_list.push({item_id: item_id, count: saved_inventory[key].count, quality: quality});
@@ -10486,6 +10682,8 @@ window.release_limbo_anchor = release_limbo_anchor;
 window.imprint_item = imprint_item;
 window.resonate_with_past_life = resonate_with_past_life;
 window.socket_gem = socket_gem;
+window.begin_reforge = begin_reforge;
+window.finish_reforge = finish_reforge;
 window.fuse_gems = fuse_gems;
 window.buy_property_upgrade = buy_property_upgrade;
 window.plant_seed = plant_seed;
@@ -10764,6 +10962,7 @@ function get_combat_balance_data() {
         traits: [...(enemy.traits || [])], //shell, regenerates, rises again (enemy_traits.js) change the fight in the model
         guardian: !!enemy.tags.guardian,
         weaknesses: get_enemy_weaknesses(enemy), //{damage kind: "weak" | "resists"} (enemy_weaknesses.js, B7)
+        family: enemy.family, //for the banes of the affix model (affix_balance.js)
     }));
 
     //the average of every head of that type and tier on every handle of that type and tier, at 100% quality
@@ -10845,6 +11044,32 @@ function get_combat_balance_data() {
         damage_kinds: Object.keys(damage_kinds),
         weakness_multipliers: {weak: config.weakness_damage_multiplier, resists: config.resistance_damage_multiplier},
     };
+}
+
+/**
+ * @description the data of the affix balance model (affix_balance.js, affix_balance_report() in the dev console): the combat model's, the
+ * mean defense of the armour parts of each tier by slot (an interior and an exterior of that tier, or the best tier below when there is none),
+ * and the rarity multipliers
+ */
+function get_affix_balance_data() {
+    const armor_types = {head: "helmet", torso: "chestplate", arms: "glove", legs: "leg armor", feet: "shoes"};
+    const mean_defense = (component_type, tier) => {
+        const parts = Object.values(item_templates).filter(item => item.component_type === component_type && item.component_tier <= tier && item.defense_value > 0);
+        if(!parts.length) {
+            return 0;
+        }
+        const best_tier = Math.max(...parts.map(part => part.component_tier));
+        const of_tier = parts.filter(part => part.component_tier === best_tier);
+        return of_tier.reduce((sum, part) => sum + part.defense_value, 0) / of_tier.length;
+    };
+    const armor_defense = monster_classes.map((monster_class, index) => {
+        const by_slot = {};
+        Object.keys(armor_types).forEach(slot => {
+            by_slot[slot] = mean_defense(`${armor_types[slot]} interior`, index + 1) + mean_defense(`${armor_types[slot]} exterior`, index + 1);
+        });
+        return by_slot;
+    });
+    return {combat: get_combat_balance_data(), armor_defense, rarity_multipliers: {...rarity_multipliers}};
 }
 
 /**
@@ -10937,6 +11162,14 @@ function enable_dev_console() {
             console.log(format_combat_balance_report(result));
             return result;
         },
+        //what affixes add to a sword user's power at the frontier of each class: an epic set at mean rolls, a mythical one with the best
+        //families at perfect rolls, against the goals of docs/affixes.md (A5); assumptions override default_affix_assumptions of affix_balance.js
+        affix_balance_report: (assumptions = {}) => {
+            const result = simulate_affix_balance({data: get_affix_balance_data(), assumptions});
+            console.log(format_affix_balance_report(result));
+            return result;
+        },
+        affix_balance_data: () => get_affix_balance_data(),
         //hired workers (docs/workers.md): for each gathering activity, the grade that fits it, its speed against the hero at hire and at
         //potential, a crew's days for a plate vest's ores, the money-machine flow and the fees; assumptions override default_worker_assumptions
         worker_balance_report: (assumptions = {}) => {
@@ -11258,10 +11491,11 @@ export {
     run,
     tickrate,
     finish_combat_round, use_stamina,
+    heal_hero_in_combat,
     game_stats, 
     kill_target, kill_player,
     process_current_loot, roll_gem_drop,
-    socket_gem, fuse_gems, salvage_item, get_socket_obstacle, buy_property_upgrade, plant_seed, harvest_garden_plot, dig_up_garden_plot,
+    socket_gem, fuse_gems, salvage_item, begin_reforge, finish_reforge, get_reforge_obstacle, get_reforge_cost, get_pending_reforge_offers, get_enchanting_bonus, get_socket_obstacle, buy_property_upgrade, plant_seed, harvest_garden_plot, dig_up_garden_plot,
     get_worksite_context, get_worker_balance_data, can_reach_worker, get_owned_home_ids, grant_worker_achievements,
     get_garden_condition_checker, get_exploration_rate, get_next_discovery_at, get_conditions_checker,
     get_best_travel, get_waystep_cost, get_waystone_shard_count,

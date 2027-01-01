@@ -1364,6 +1364,22 @@ input[type=checkbox], input[type=radio] {
 	color: #c27dff;
 }
 
+/* affixes of crafted equipment (docs/affixes.md) */
+.item_affix_prefix, .item_affix_suffix {
+    color: #8fb4e0;
+}
+.item_affix_major {
+    color: #e0b35a;
+}
+.item_major_title {
+    font-weight: bold;
+    font-style: italic;
+}
+.affix_roll, .affix_likely {
+    color: #999;
+    font-size: 0.9em;
+}
+
 .gem_socket_menu {
 	clear: both;
 	margin: 2px 0 4px 16px;
@@ -1374,6 +1390,33 @@ input[type=checkbox], input[type=radio] {
 
 .gem_socket_target {
 	padding: 1px 0;
+}
+
+/* reforging an affix (docs/affixes.md, A4) */
+.reforge_menu {
+	clear: both;
+	margin: 2px 0 4px 16px;
+	padding-left: 6px;
+	border-left: 2px solid #8fb4e0;
+	font-size: 13px;
+}
+
+.reforge_row {
+	padding: 1px 0;
+}
+
+.reforge_button {
+	cursor: pointer;
+	margin-right: 4px;
+}
+
+.reforge_disabled {
+	cursor: default;
+	opacity: 0.5;
+}
+
+.reforge_cost {
+	color: #999;
 }
 
 .gem_socket_target_name {

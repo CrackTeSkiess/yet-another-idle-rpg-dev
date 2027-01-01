@@ -5,6 +5,8 @@ import { recipes } from "./crafting_recipes.js";
 import { character } from "./data/character.js";
 import { skills } from "./data/skills.js";
 import { config } from "./config.js";
+import { affix_essences, affix_families } from "./data/affixes.js";
+import { get_affix_tier } from "./affixes.js";
 
 /*
     salvaging (docs/gameplay.md item 11): equipment in the inventory that isn't a favourite, unique or an artifact can be taken apart
@@ -121,6 +123,15 @@ function get_salvage_result(item) {
     }
 
     (item.gems || []).forEach(gem_id => items.push({item_id: gem_id, count: 1}));
+
+    //essences of the item's tier (docs/affixes.md, A4): one per affix, two per major
+    if(item.affixes?.length) {
+        const essence = affix_essences.find(entry => entry.tier === get_affix_tier(item));
+        const count = item.affixes.reduce((sum, [id]) => sum + (affix_families[id]?.kind === "major" ? 2 : 1), 0);
+        if(essence && count > 0) {
+            items.push({item_id: essence.id, count});
+        }
+    }
 
     //tools have no tier of their own: theirs is that of their parts
     const tier = Math.max(item.getItemTier?.() || 1, item.item_tier || 1,

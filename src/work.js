@@ -8,12 +8,13 @@
       config.max_station_tier, and only for a category the station has;
     - garden_growth: a multiplier of the garden's growth (garden.js).
     Spells give them (Light, Forge heart, Deep sight, Verdant touch, Quickened hands, in data/spells.js), and so can potions and food.
-    The effects come from main.js through set_work_context_provider() ({active_effects, is_dark}), so this module imports nothing of it.
+    The effects come from main.js through set_work_context_provider() ({active_effects, is_dark, equipment_work}), so this module imports
+    nothing of it. equipment_work ({activity_id: time multiplier}) is what the work affixes of the worn equipment give (docs/affixes.md).
 */
 
 import { config } from "./config.js";
 
-let work_context_provider = () => ({active_effects: {}, is_dark: false});
+let work_context_provider = () => ({active_effects: {}, is_dark: false, equipment_work: {}});
 
 /**
  * @param {Function} provider returns {active_effects, is_dark}: the hero's active effects and whether their place is dark now
@@ -37,13 +38,22 @@ function get_active_work() {
  * @returns {Number} the multiplier of the gathering time from the active effects (1: none)
  */
 function get_gathering_work_multiplier(activity_id) {
-    const {is_dark = false} = work_context_provider() || {};
+    const {is_dark = false, equipment_work = {}} = work_context_provider() || {};
     return get_active_work().reduce((multiplier, {work}) => {
         if(!work.gathering || (work.in_the_dark && !is_dark)) {
             return multiplier;
         }
         return multiplier * (work.gathering[activity_id] ?? 1) * (work.gathering.all ?? 1);
-    }, 1);
+    }, equipment_work[activity_id] ?? 1);
+}
+
+/**
+ * @param {String} activity_id
+ * @returns {Boolean} whether the worn equipment's affixes speed up this gathering
+ */
+function is_gathering_quickened_by_equipment(activity_id) {
+    const {equipment_work = {}} = work_context_provider() || {};
+    return (equipment_work[activity_id] ?? 1) < 1;
 }
 
 /**
@@ -89,4 +99,4 @@ function get_garden_work_multiplier() {
 const work_keys = ["gathering", "in_the_dark", "station_tiers", "garden_growth"];
 
 export { set_work_context_provider, get_gathering_work_multiplier, get_gathering_work_effects, get_station_tier_bonus,
-         get_effective_station_tier, get_garden_work_multiplier, work_keys };
+         get_effective_station_tier, get_garden_work_multiplier, work_keys, is_gathering_quickened_by_equipment };

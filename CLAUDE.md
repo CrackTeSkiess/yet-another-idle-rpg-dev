@@ -35,7 +35,7 @@ rewrites the `?version=` cache-busting query strings for `dist/bundle.js` and `s
 npm i --no-save esbuild && node build.js
 ```
 
-`dist/` is committed. It was rebuilt for the v0.6 release (after the hired workers, H4), but it goes stale again with every change to
+`dist/` is committed. It was rebuilt for the v0.6 release (after the hired workers, H4), then again after the affixes (A5), but it goes stale again with every change to
 `src/`, so rebuild it before a release (`index.html` loads `src/main.js` meanwhile). esbuild warns about one `??` in `display.js` whose
 left side is never null; it is harmless.
 
@@ -83,7 +83,8 @@ docs/               design notes (materials.md: materials by monster class and t
                     bestiary.md: the plan of the bestiary: sub-tiers, families, traits, spawn tables, knowledge, 45 new creatures, phases B1 to B7;
                     world.md: the plan of a far larger world: regions and the atlas, exploration, ways of travel, the Undercroft,
                     other cradles, 14 new regions, phases W1 to W14, and what each did;
-                    workers.md: the plan of hired workers who gather while the hero does something else, phases H1 to H4)
+                    workers.md: the plan of hired workers who gather while the hero does something else, phases H1 to H4;
+                    affixes.md: the plan of affixes rolled on crafted equipment, more and stronger with rarity, phases A1 to A5)
 build.js            esbuild bundling + version string rewrite in index.html
 locales/english.js  all translatable text (dialogues, UI, skills, locations, achievements...)
 resources/          fonts, images, HackTimer (keeps timers running in background tabs)
@@ -106,7 +107,8 @@ src/
                     inns.js (rented beds), exploration.js (what was explored, charted discoveries),
                     waystones.js (the attuned waystones), dungeon.js (the descent of the Undercroft, floors' pools),
                     tides.js (the tide table of the coast), stir.js (the Stir of the Underdeep), work.js (effects that help work, M7),
-                    workers.js (hired workers, H1 of docs/workers.md), worker_balance.js (their balance model)
+                    workers.js (hired workers, H1 of docs/workers.md), worker_balance.js (their balance model),
+                    affixes.js (affixes of crafted equipment, docs/affixes.md)
   data/             content definitions and registries: locations, dialogues, skills, npcs,
                     traders, inventory_templates, interactables, achievements, guilds,
                     storage, character, component_references, soul_upgrades, monster_classes,
@@ -469,6 +471,38 @@ src/
   combat.js next to `get_loot()`). In the inventory, gems have [socket] (a menu of the worn and carried items that can hold it,
   `create_gem_socket_menu()` in display.js) and [fuse]; items show their sockets (◆ a gem, ◇ empty) and list them in the tooltip.
   The verifier checks the types, stats, tiers (as many as monster classes) and the gem config.
+- **Affixes** (`src/affixes.js`, families in `src/data/affixes.js`, plan and "Done (A1)" in `docs/affixes.md`): crafted weapons, armor,
+  clothing, shields and capes roll extra effects, as many as their rarity gives (`config.affix_counts_by_rarity`: 0 up to common, 1
+  uncommon, 2 rare, 3 epic and legendary, 4 mythical, plus `config.major_affixes_by_rarity`). Tools, jewelry, artifacts and components
+  have none (`get_affix_slot()`). An `Equippable` keeps `affixes` (`[[family_id, roll], ...]`, sorted by id, `normalize_affixes()`): a
+  roll from 0 to 1, not a value, so a change of the numbers applies to items already made. The key gets `affixes` only when there are
+  some (like gems), `getItemFromKey()` passes them on, the load passes them in every equipment branch, and `get_saved_item_key()` adds
+  them. `get_affix_value()` is the family's `range` at the roll, grown with the item's tier (`get_affix_tier()`: `getItemTier()`, or a
+  cape's `item_tier`) and × the rarity multiplier (its square root for `rarity_scaling: "sqrt"`). `getAffixEffects()` (cached in a
+  private field, not saved) is summed over the worn items into the `affixes` stat source (`Person.addAllEquipmentBonus()`), percents
+  additively. `getName()` stays the item's name (some items' id is their name), `getDisplayName()` adds the best prefix and suffix: use
+  it wherever a player reads an item's name. Crafting rolls them per item in `get_crafted_item_entries()` (main.js), for both branches
+  that make equipment. A family needs a `name` (plain text in the data, like item names), valid slots, a stat of `stat_names` or a skill, and the verifier checks that
+  every slot of every tier has enough groups for a mythical item. A2 ("Done (A2)"): 48 families; a family takes `weapon_types` (a weapon's own
+  skill), `work: activity_id` (gathering time, summed over the worn items by `get_equipment_work_multipliers()` and passed to work.js as
+  `equipment_work`, so `getActivityEfficiency()` counts it) or `flag` (water breathing, fey sight, ash ward, gale footing: no number, rare, from the
+  tier of their region). `affix_themes` (`{family_id: weight multiplier}`) steer the draw: `affix_themes_by_group` per material group and a
+  material's own, put on its components by `fill_components()`, and a cape's or a piece of clothing's in its template; the crafting preview lists
+  the likeliest (`get_likely_affixes()`). A3 ("Done (A3)"): **majors** (`kind: "major"`, `major` of `major_effects`, one on legendary and
+  mythical items): edges, banes, leech, thorns, second wind (in `Combat.doCombatAction()`), soul hunger (`get_soul_gain_multiplier()`), gem finder
+  (`roll_gem_drop()`), tireless (`use_stamina()`) and wayfarer (`get_global_travel_modifier()`). They read `get_worn_major(key)` (the hero's, set by
+  `Person.addAllEquipmentBonus()` through `set_worn_majors()`, capped by `config.major_affix_caps`). An enemy that falls to the hero goes through
+  `Combat.defeatEnemy()`, thorns too. **Penalties**: `scale_multiplier_by_rarity()` (items.js) caps a
+  multiplier below 1 at 1 (it used to turn into a bonus at high rarity), except a weapon's own attack speed. A4 ("Done (A4)"): **essences** (`affix_essences`, one per tier, tag
+  `essence`) come from salvaging affixed items (one per affix, two per major); `begin_reforge(item_key, affix_id)` / `finish_reforge(item_key,
+  index | -1)` (main.js, carried items, at a station of the item's tier) reroll one affix per item into seeded offers (`get_reforge_offers()`). The
+  reforged affix carries its state in the key, `[id, roll, reforges, pending]` (`get_reforge_state()`). The skill "Enchanting" raises the offers'
+  lowest roll and adds a third at 20. A5 ("Done (A5)"): the affix model, `src/affix_balance.js` (pure; `affix_balance_report(assumptions)` in the dev
+  console, data from `get_affix_balance_data()`): a sword user at the combat model's frontier of each class, with a set of the class's tier, against
+  a calibrated threat; goals: an epic set at mean rolls +15–25%, a mythical one at perfect rolls (families as they come) at most +60%, the best
+  families under a class's step, a flat defense affix under its part's defense, perfecting an S affix 40+ essences. Each combat family adds about
+  the same (≈1% on an epic item), so values are small; attributes are percents on a few slots; a family can take its own `tier_growth` (Rending 1.9);
+  leech heals a share of the max health per blow. Re-run the model after changing a range, a slot, a growth, a major's cap or the combat model.
 - **Materials by class** (`docs/materials.md`): one material tier per monster class (F = 1 … S = 7), the `tier` of the material's
   entry in `material_properties` (`src/crafting_component_filling.js`). `crafting_component_manager.fill_components()` generates
   the components of each entry (named from the key, or `name`, unless `custom_names` says otherwise) but never recipes. The new
@@ -936,6 +970,13 @@ src/
 - **Combat effect popups**: `do_effect_animation()` (`src/ui/combat_display.js`) shows the message of an enemy's `on_hit` (or a
   fighter's `on_damaged`) in the `.combat_effect_popup` of the target's fighter div, so every fighter div needs one. The hero's had
   none, so every `on_hit` message on the hero (frogs, dragonflies, basilisk) threw and cut the attack short. This is fixed now.
+- **The hero's dodging ignored their evasion points** (upstream, since the "combat rewrite", c5de678): `Combat.doCombatAction()` met an enemy's
+  blow with agility × √intuition for every target, so the Evasion skill's coefficient, the stances' and the light's multipliers and evasion bonuses
+  (the Elusive affix, the emerald) did nothing in combat, while the dodge chance next to the hero's health (`combat_display.js`) counted them. The
+  hero's `evasion_points` count now (enemies keep agility × √intuition); a dark place lowers them, as it lowers the hero's attack points.
+- **Armour penetration was never applied** (upstream): items showed it (the wolf and bandersnatch trophies, the matriarch's tooth, the frumious
+  blade and beak hammer head, the diamond in a weapon), but no code read the stat. A physical blow of a fighter now takes it off the target's
+  defense, at most `config.armor_penetration_max_share` (0.5) of it (`doCombatAction()`, before `takeDamage()`); spells and magic blows ignore it.
 - **There's no `hit_chance` stat.** Hit chance comes from `attack_points` (dexterity × √intuition). Berserk had `hit_chance: 1.2` in its
   multipliers, which did nothing; it's `attack_points` now, and the verifier checks that stance multipliers are real stats.
 - **Deliveries**: the availability keeps its start conditions as `[conditions]`, and `finish_game_action()` read `items_by_id` on the

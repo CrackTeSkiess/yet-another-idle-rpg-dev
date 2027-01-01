@@ -233,6 +233,7 @@ function items({item_templates, OtherItem, Material, UsableItem, Artifact, Amule
     });
     //the furrier's coat and the smith's torc
     item_templates["Frostfur coat"] = new Cape({
+        affix_themes: {"of the hearth": 3}, //what its hide makes likelier (docs/affixes.md)
         //the Cape recipe's frostfur row (recipes below): the warmest cape there is
         name: "Frostfur coat",
         description: "A long coat of white frostfur with a deep hood, that the people of the march wear in the worst of the winter. Inside it, the cold is a rumour",
