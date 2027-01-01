@@ -109,13 +109,13 @@ const config = {
     affix_counts_by_rarity: {trash: 0, common: 0, uncommon: 1, rare: 2, epic: 3, legendary: 3, mythical: 4},
     major_affixes_by_rarity: {trash: 0, common: 0, uncommon: 0, rare: 0, epic: 0, legendary: 1, mythical: 1},
     affix_roll_step: 0.05, //rolls are rounded to this step, so that identical items still share a key
-    affix_flat_tier_growth: 1.45, //a flat affix compared to the same affix on an item of the tier below (like gems)
+    affix_flat_tier_growth: 1.4, //a flat affix compared to the same affix on an item of the tier below (like gems)
     affix_percent_tier_growth: 1.05, //a percent affix compared to the tier below (the stats it multiplies already grow with the tier)
-    affix_skill_levels_per_tier: 0.5, //a skill affix gains this many levels per tier above the first
+    affix_skill_levels_per_tier: 0.2, //a skill affix gains this many levels per tier above the first
     affix_value_share: 0.15, //value of an item: +15% per ordinary affix
     major_affix_value_share: 0.5, //and +50% for a major one
     affix_work_max_share: 0.5, //the work affixes of all worn items make a gathering at most 50% faster
-    //the most the worn majors of one effect give together (data/affixes.js, docs/affixes.md A3)
+    armor_penetration_max_share: 0.5, //armor penetration takes at most this share of the target's defense (models/combat.js)
     //essences and reforging (docs/affixes.md, A4)
     essence_base_value: 60, //a faint essence (tier 1)
     essence_value_growth: 2.5, //each tier above
@@ -126,7 +126,8 @@ const config = {
     enchanting_third_offer_level: 20, //a third offer from that Enchanting level
     enchanting_min_roll: 0.5, //the lowest roll of the offers at the highest Enchanting level (raised in proportion below it)
     enchanting_xp_per_tier: 30, //Enchanting xp of a reforge, × the item's tier ^ 1.2
-    major_affix_caps: {edge: 0.5, bane: 0.6, leech: 0.15, thorns: 0.5, second_wind: 0.5, soul_hunger: 0.2, gem_finder: 1, tireless: 0.5, wayfarer: 0.3},
+    //the most the worn majors of one effect give together (data/affixes.js, docs/affixes.md A3)
+    major_affix_caps: {edge: 0.3, bane: 0.6, leech: 0.015, thorns: 0.5, second_wind: 0.15, soul_hunger: 0.2, gem_finder: 1, tireless: 0.5, wayfarer: 0.3},
 
     //salvaging (src/salvage.js): parts come back at a share of the item's quality, from min to max with the Salvaging level
     salvage_quality_min: 0.4,

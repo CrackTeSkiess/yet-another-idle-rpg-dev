@@ -598,8 +598,11 @@ class Combat {
                 add_xp_to_skill({skill: skills["Shield blocking"], xp_to_add: fighter.xp_value*fighter_count_xp_modifier/2});
             }
         } else { // HAS NO SHIELD
-            const hit_chance = 
-                get_hit_chance(fighter.getFullStats().attack_points * hit_chance_modifier, target.getFullStats().agility * evasion_chance_modifier * Math.sqrt(target.getFullStats().intuition ?? 1));
+            //the hero's evasion points carry the Evasion skill, the stances, the light and the affixes (Person); the combat rewrite had
+            //replaced them by agility × √intuition, as for enemies, so none of those counted (the displayed dodge chance did)
+            const evasion_points = target.tags.main_character ? target.getFullStats().evasion_points
+                                                                : target.getFullStats().agility * Math.sqrt(target.getFullStats().intuition ?? 1);
+            const hit_chance = get_hit_chance(fighter.getFullStats().attack_points * hit_chance_modifier, evasion_points * evasion_chance_modifier);
 
             const xp_to_add = target.isWearingArmor() ? fighter.xp_value : fighter.xp_value * 1.5;
 
@@ -649,6 +652,16 @@ class Combat {
             game_stats.strongest_hit = damages_dealt[0];
         }
 
+        //armor penetration (weapon parts, trophies, a gem, the Rending affix) lowers the target's defense against a physical blow, up to
+        //config.armor_penetration_max_share of it; the stat was shown on items but never applied
+        if(!spell && !is_magic_blow) {
+            const penetration = fighter.getFullStats().armor_penetration || 0;
+            if(penetration > 0) {
+                const defense = Math.max(0, (target.getFullStats().defense || 0) + defense_modifier);
+                defense_modifier -= Math.min(penetration, defense * config.armor_penetration_max_share);
+            }
+        }
+
         let {damage_taken, fainted} = target.takeDamage({damage_values: damages_dealt, defense_modifier, give_skill_xp: (!this.is_special_combat && target.tags.main_character),
                                                          damage_type: (spell || is_magic_blow) ? "magic" : "physical", ignore_resistance: !!spell?.damage?.ignores_resistance});
 
@@ -690,12 +703,13 @@ class Combat {
                 }
             });
         }
-        //leech (a major of the weapon): the hero heals a share of what their blow dealt
+        //leech (a major of the weapon): each blow of the hero that deals damage heals a share of their max health (A5: a share of the damage
+        //grew with the enemies' health, far above the hero's at the higher classes)
         if(fighter.tags.main_character && !target.tags.main_character) {
             const leech = get_worn_major("leech");
             const dealt = damage_taken + (brand_hit?.damage_taken || 0) + edge_hits.reduce((sum, hit) => sum + hit.damage_taken, 0);
             if(leech > 0 && dealt > 0) {
-                heal_hero_in_combat(leech * dealt);
+                heal_hero_in_combat(leech * fighter.getFullStats().max_health);
                 update_displayed_health_of_fighter({fighter_index, is_attacker});
             }
         }

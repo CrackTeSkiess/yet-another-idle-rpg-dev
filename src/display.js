@@ -816,7 +816,8 @@ function create_sockets_tooltip(item, qualities) {
  */
 function format_affix_effect(family, value) {
     if(family.major) {
-        return (family.text || "").replace("{value}", `${Math.round(1000 * value) / 10}%`);
+        //small shares (leech) with two decimals
+        return (family.text || "").replace("{value}", value < 0.05 ? `${Math.round(10000 * value) / 100}%` : `${Math.round(1000 * value) / 10}%`);
     }
     if(family.type === "skill") {
         return `${skills[family.skill]?.getName() ?? family.skill} level +${value}`;
@@ -829,9 +830,10 @@ function format_affix_effect(family, value) {
         return name;
     }
     if(family.type === "percent") {
-        return `${name} +${Math.round(1000 * value) / 10}%`;
+        //most are below a percent (A5), so two decimals there
+        return `${name} +${value < 0.01 ? Math.round(10000 * value) / 100 : Math.round(1000 * value) / 10}%`;
     }
-    return `${name} +${Math.round(1000 * value) / 1000}`;
+    return `${name} +${value < 1 ? Math.round(1000 * value) / 1000 : value < 10 ? Math.round(100 * value) / 100 : Math.round(10 * value) / 10}`;
 }
 
 /**

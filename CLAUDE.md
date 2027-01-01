@@ -497,7 +497,12 @@ src/
   `essence`) come from salvaging affixed items (one per affix, two per major); `begin_reforge(item_key, affix_id)` / `finish_reforge(item_key,
   index | -1)` (main.js, carried items, at a station of the item's tier) reroll one affix per item into seeded offers (`get_reforge_offers()`). The
   reforged affix carries its state in the key, `[id, roll, reforges, pending]` (`get_reforge_state()`). The skill "Enchanting" raises the offers'
-  lowest roll and adds a third at 20.
+  lowest roll and adds a third at 20. A5 ("Done (A5)"): the affix model, `src/affix_balance.js` (pure; `affix_balance_report(assumptions)` in the dev
+  console, data from `get_affix_balance_data()`): a sword user at the combat model's frontier of each class, with a set of the class's tier, against
+  a calibrated threat; goals: an epic set at mean rolls +15–25%, a mythical one at perfect rolls (families as they come) at most +60%, the best
+  families under a class's step, a flat defense affix under its part's defense, perfecting an S affix 40+ essences. Each combat family adds about
+  the same (≈1% on an epic item), so values are small; attributes are percents on a few slots; a family can take its own `tier_growth` (Rending 1.9);
+  leech heals a share of the max health per blow. Re-run the model after changing a range, a slot, a growth, a major's cap or the combat model.
 - **Materials by class** (`docs/materials.md`): one material tier per monster class (F = 1 … S = 7), the `tier` of the material's
   entry in `material_properties` (`src/crafting_component_filling.js`). `crafting_component_manager.fill_components()` generates
   the components of each entry (named from the key, or `name`, unless `custom_names` says otherwise) but never recipes. The new
@@ -965,6 +970,13 @@ src/
 - **Combat effect popups**: `do_effect_animation()` (`src/ui/combat_display.js`) shows the message of an enemy's `on_hit` (or a
   fighter's `on_damaged`) in the `.combat_effect_popup` of the target's fighter div, so every fighter div needs one. The hero's had
   none, so every `on_hit` message on the hero (frogs, dragonflies, basilisk) threw and cut the attack short. This is fixed now.
+- **The hero's dodging ignored their evasion points** (upstream, since the "combat rewrite", c5de678): `Combat.doCombatAction()` met an enemy's
+  blow with agility × √intuition for every target, so the Evasion skill's coefficient, the stances' and the light's multipliers and evasion bonuses
+  (the Elusive affix, the emerald) did nothing in combat, while the dodge chance next to the hero's health (`combat_display.js`) counted them. The
+  hero's `evasion_points` count now (enemies keep agility × √intuition); a dark place lowers them, as it lowers the hero's attack points.
+- **Armour penetration was never applied** (upstream): items showed it (the wolf and bandersnatch trophies, the matriarch's tooth, the frumious
+  blade and beak hammer head, the diamond in a weapon), but no code read the stat. A physical blow of a fighter now takes it off the target's
+  defense, at most `config.armor_penetration_max_share` (0.5) of it (`doCombatAction()`, before `takeDamage()`); spells and magic blows ignore it.
 - **There's no `hit_chance` stat.** Hit chance comes from `attack_points` (dexterity × √intuition). Berserk had `hit_chance: 1.2` in its
   multipliers, which did nothing; it's `attack_points` now, and the verifier checks that stance multipliers are real stats.
 - **Deliveries**: the availability keeps its start conditions as `[conditions]`, and `finish_game_action()` read `items_by_id` on the

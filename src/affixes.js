@@ -276,7 +276,7 @@ function get_affix_value({family, roll, tier = 1, rarity_multiplier = 1}) {
     const [min, max] = family.range;
     let value = min + (max - min) * roll;
     if(family.growth === "flat") {
-        value *= config.affix_flat_tier_growth ** (tier - 1);
+        value *= (family.tier_growth ?? config.affix_flat_tier_growth) ** (tier - 1);
     } else if(family.growth === "percent") {
         value *= config.affix_percent_tier_growth ** (tier - 1);
     } else if(family.growth === "skill") {

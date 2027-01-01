@@ -33,7 +33,7 @@ const affix_rarity_scalings = ["full", "sqrt"];
 
 class AffixFamily {
     constructor({id, group, kind, name, slots, min_tier = 1, weight = 1, stat, type, skill, work, range, growth, rarity_scaling = "full",
-                 requires_awakening = false, flag = false, weapon_types, major, text, element, family, description}) {
+                 requires_awakening = false, flag = false, weapon_types, major, text, element, family, description, tier_growth}) {
         this.id = id;
         this.group = group || id;
         this.kind = kind;
@@ -53,6 +53,7 @@ class AffixFamily {
         this.family = family;
         this.range = range;
         this.growth = growth || (skill ? "skill" : work ? "percent" : type === "flat" ? "flat" : "percent");
+        this.tier_growth = tier_growth; //a flat one's own growth per tier (armour penetration follows the enemies' defense), else config.affix_flat_tier_growth
         this.rarity_scaling = rarity_scaling;
         this.requires_awakening = requires_awakening; //only rolled for an awakened hero (magic, mana)
         this.description = description; //majors (A3): what it does
@@ -79,31 +80,39 @@ function add_family(data) {
     affix_families[data.id] = new AffixFamily(data);
 }
 
+/*
+    the ranges of the combat families are set by the affix model (src/affix_balance.js, affix_balance_report() in the dev console, A5): each
+    adds about the same power to a sword user at the frontier (about 1% on an epic item at a mean roll), so that a full epic set at mean rolls
+    adds 15–25%, a full mythical set at perfect rolls at most 60%, and the best families at perfect rolls stay under a class's step.
+    A set holds up to 28 ordinary affixes, so each is small; attributes are percents, as a point of strength already weighs about 4% at class E.
+    Re-run the model after changing a range, a slot or a growth
+*/
 //weapons
-add_family({id: "keen", kind: "prefix", name: "Keen", slots: ["weapon"], stat: "attack_power", type: "percent", range: [0.02, 0.04]});
-add_family({id: "unerring", kind: "prefix", name: "Unerring", slots: ["weapon"], stat: "attack_points", type: "percent", range: [0.02, 0.04]});
-add_family({id: "cruel", kind: "prefix", name: "Cruel", slots: ["weapon"], stat: "crit_multiplier", type: "flat", range: [0.03, 0.06], growth: "percent"});
-add_family({id: "rending", kind: "prefix", name: "Rending", slots: ["weapon"], stat: "armor_penetration", type: "flat", range: [3, 6]});
-add_family({id: "of the needle", kind: "suffix", name: "of the needle", slots: ["weapon"], stat: "crit_rate", type: "flat", range: [0.005, 0.01],
+add_family({id: "keen", kind: "prefix", name: "Keen", slots: ["weapon"], stat: "attack_power", type: "percent", range: [0.004, 0.006]});
+add_family({id: "unerring", kind: "prefix", name: "Unerring", slots: ["weapon"], stat: "attack_points", type: "percent", range: [0.013, 0.02]});
+add_family({id: "cruel", kind: "prefix", name: "Cruel", slots: ["weapon"], stat: "crit_multiplier", type: "flat", range: [0.075, 0.11], growth: "percent"});
+//armour penetration grows like the enemies' defense (about ×1.9 a class)
+add_family({id: "rending", kind: "prefix", name: "Rending", slots: ["weapon"], stat: "armor_penetration", type: "flat", range: [0.5, 0.75], tier_growth: 1.9});
+add_family({id: "of the needle", kind: "suffix", name: "of the needle", slots: ["weapon"], stat: "crit_rate", type: "flat", range: [0.016, 0.024],
             growth: "percent", rarity_scaling: "sqrt"});
-add_family({id: "of the gust", kind: "suffix", name: "of the gust", slots: ["weapon"], stat: "attack_speed", type: "percent", range: [0.01, 0.02]});
+add_family({id: "of the gust", kind: "suffix", name: "of the gust", slots: ["weapon"], stat: "attack_speed", type: "percent", range: [0.0045, 0.0065]});
 
 //armor, shields and capes
 const worn_slots = [...armor_slots, "shield", "cape"];
-add_family({id: "sturdy", group: "defense", kind: "prefix", name: "Sturdy", slots: worn_slots, stat: "defense", type: "flat", range: [1, 2]});
-add_family({id: "tempered", group: "defense", kind: "prefix", name: "Tempered", slots: worn_slots, stat: "defense", type: "percent", range: [0.01, 0.02]});
-add_family({id: "elusive", kind: "prefix", name: "Elusive", slots: worn_slots, stat: "evasion_points", type: "percent", range: [0.01, 0.02]});
+add_family({id: "sturdy", group: "defense", kind: "prefix", name: "Sturdy", slots: worn_slots, stat: "defense", type: "flat", range: [0.18, 0.27]});
+add_family({id: "tempered", group: "defense", kind: "prefix", name: "Tempered", slots: worn_slots, stat: "defense", type: "percent", range: [0.0045, 0.0065]});
+add_family({id: "elusive", kind: "prefix", name: "Elusive", slots: worn_slots, stat: "evasion_points", type: "percent", range: [0.0085, 0.013]});
 add_family({id: "bulwark", kind: "prefix", name: "Bulwark", slots: ["shield"], stat: "block_strength", type: "percent", range: [0.03, 0.06]});
-add_family({id: "of the oak", kind: "suffix", name: "of the oak", slots: worn_slots, stat: "max_health", type: "flat", range: [4, 8]});
-add_family({id: "of mending", kind: "suffix", name: "of mending", slots: worn_slots, stat: "health_regeneration_flat", type: "flat", range: [0.05, 0.1]});
+add_family({id: "of the oak", kind: "suffix", name: "of the oak", slots: ["head", "torso", "legs", "shield"], stat: "max_health", type: "flat", range: [0.47, 0.7]});
+add_family({id: "of mending", kind: "suffix", name: "of mending", slots: worn_slots, stat: "health_regeneration_flat", type: "flat", range: [0.05, 0.075]});
 add_family({id: "of the ward", kind: "suffix", name: "of the ward", slots: worn_slots, stat: "magic_resistance", type: "flat", range: [1, 2]});
 
-//attributes, everywhere
-add_family({id: "of the ox", kind: "suffix", name: "of the ox", slots: all_slots, stat: "strength", type: "flat", range: [1, 2]});
-add_family({id: "of the hare", kind: "suffix", name: "of the hare", slots: all_slots, stat: "agility", type: "flat", range: [1, 2]});
-add_family({id: "of steady hands", kind: "suffix", name: "of steady hands", slots: all_slots, stat: "dexterity", type: "flat", range: [1, 2]});
-add_family({id: "of insight", kind: "suffix", name: "of insight", slots: all_slots, stat: "intuition", type: "flat", range: [1, 2]});
-add_family({id: "of the arcane", kind: "suffix", name: "of the arcane", slots: all_slots, stat: "magic", type: "flat", range: [1, 2], requires_awakening: true});
+//attributes, each on a few slots (A5: on all seven, a set stacked one attribute seven times), as percents
+add_family({id: "of the ox", kind: "suffix", name: "of the ox", slots: ["weapon", "torso", "arms", "shield"], stat: "strength", type: "percent", range: [0.004, 0.006]});
+add_family({id: "of the hare", kind: "suffix", name: "of the hare", slots: ["legs", "feet", "cape"], stat: "agility", type: "percent", range: [0.0085, 0.013]});
+add_family({id: "of steady hands", kind: "suffix", name: "of steady hands", slots: ["weapon", "arms", "head"], stat: "dexterity", type: "percent", range: [0.012, 0.018]});
+add_family({id: "of insight", kind: "suffix", name: "of insight", slots: ["weapon", "head", "cape"], stat: "intuition", type: "percent", range: [0.01, 0.015]});
+add_family({id: "of the arcane", kind: "suffix", name: "of the arcane", slots: ["weapon", "head", "cape"], stat: "magic", type: "percent", range: [0.01, 0.015], requires_awakening: true});
 
 //stamina and mana
 add_family({id: "of endurance", kind: "suffix", name: "of endurance", slots: worn_slots, stat: "max_stamina", type: "flat", range: [3, 6]});
@@ -120,7 +129,7 @@ Object.keys(weapon_skill_affixes).forEach(weapon_type => {
     add_family({id, group: "weapon skill", kind: "suffix", name: id, slots: ["weapon"], weapon_types: [weapon_type], skill, range: [1, 1],
                 rarity_scaling: "sqrt", weight: 0.8});
 });
-add_family({id: "of the dancer", group: "defense skill", kind: "suffix", name: "of the dancer", slots: ["torso", "legs", "feet", "cape"], skill: "Evasion",
+add_family({id: "of the dancer", group: "defense skill", kind: "suffix", name: "of the dancer", slots: ["feet", "cape"], skill: "Evasion",
             range: [1, 1], rarity_scaling: "sqrt", weight: 0.6});
 add_family({id: "of the wall", group: "defense skill", kind: "suffix", name: "of the wall", slots: ["shield"], skill: "Shield blocking",
             range: [1, 1], rarity_scaling: "sqrt", weight: 0.8});
@@ -154,7 +163,7 @@ add_family({id: "of sure footing", group: "protection", kind: "suffix", name: "o
     - edge (element): a landed blow of the hero (not a spell, not a wand's or a staff's) adds a magic hit of the element, the value × the
       blow's damage, with the element's weakness instead of the weapon's; fire sears (models/combat.js)
     - bane (family): the hero's hits deal 1 + value × damage to creatures of that family (models/combat.js)
-    - leech: the hero heals the value × the damage their blows deal (models/combat.js)
+    - leech: each blow of the hero that deals damage heals the value × their max health (models/combat.js)
     - thorns: a blow that isn't magic, landed on the hero, deals the value × its damage back to the one who struck (models/combat.js)
     - second_wind: once per fight, when the hero's health falls below a quarter, they heal the value × their max health (models/combat.js)
     - soul_hunger: souls × 1 + value (get_soul_gain_multiplier(), regression.js)
@@ -166,19 +175,19 @@ const major_effects = ["edge", "bane", "leech", "thorns", "second_wind", "soul_h
 const edge_weapon_types = ["sword", "spear", "axe", "hammer", "dagger"];
 [["flame edge", "Flame edge", "fire"], ["frost edge", "Frost edge", "frost"], ["storm edge", "Storm edge", "lightning"]].forEach(([id, name, element]) => {
     add_family({id, group: "edge", kind: "major", name, slots: ["weapon"], weapon_types: edge_weapon_types, major: "edge", element,
-                text: `each landed blow adds a ${element} hit of {value} of its damage`, range: [0.1, 0.2], growth: "percent", rarity_scaling: "sqrt"});
+                text: `each landed blow adds a ${element} hit of {value} of its damage`, range: [0.03, 0.06], growth: "percent", rarity_scaling: "sqrt"});
 });
 [["beast", "beasts"], ["bird", "birds"], ["reptile", "reptiles"], ["insect", "insects"], ["aquatic", "the deep"], ["fabled", "the fabled"],
  ["dragon", "dragons"], ["human", "men"], ["eldritch", "the eldritch"], ["construct", "constructs"], ["spirit", "spirits"], ["undead", "the dead"]].forEach(([family, plural]) => {
     add_family({id: `bane of ${plural}`, group: "bane", kind: "major", name: `Bane of ${plural}`, slots: ["weapon"], major: "bane", family,
                 text: `+{value} damage to ${plural}`, range: [0.15, 0.3], growth: "percent", rarity_scaling: "sqrt", weight: 1 / 8});
 });
-add_family({id: "leech", kind: "major", name: "Leech", slots: ["weapon"], major: "leech", text: "heals {value} of the damage your blows deal",
-            range: [0.03, 0.06], growth: "percent", rarity_scaling: "sqrt"});
+add_family({id: "leech", kind: "major", name: "Leech", slots: ["weapon"], major: "leech", text: "each blow that deals damage heals {value} of your health",
+            range: [0.0025, 0.005], growth: "percent", rarity_scaling: "sqrt"});
 add_family({id: "thorns", kind: "major", name: "Thorns", slots: ["torso", "shield"], major: "thorns", text: "a blow that lands deals {value} of its damage back",
             range: [0.1, 0.2], growth: "percent", rarity_scaling: "sqrt"});
 add_family({id: "second wind", kind: "major", name: "Second wind", slots: ["torso", "cape"], major: "second_wind",
-            text: "once per fight, heals {value} of your health when it falls below a quarter", range: [0.15, 0.3], growth: "percent", rarity_scaling: "sqrt"});
+            text: "once per fight, heals {value} of your health when it falls below a quarter", range: [0.04, 0.08], growth: "percent", rarity_scaling: "sqrt"});
 add_family({id: "soul hunger", kind: "major", name: "Soul hunger", slots: affix_slots, major: "soul_hunger", text: "+{value} souls",
             range: [0.02, 0.04], growth: "percent", rarity_scaling: "sqrt", weight: 0.6});
 add_family({id: "gem finder", kind: "major", name: "Gem finder", slots: affix_slots, major: "gem_finder", text: "+{value} chance of a gem drop",

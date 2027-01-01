@@ -3083,6 +3083,10 @@ function Verify_Game_Objects() {
             if(family.flag && (family.type !== "flat" || family.growth !== "none")) {
                 issues.push(`a flag that isn't flat with the growth "none"`);
             }
+            //a family's own growth per tier (A5, Rending) replaces config.affix_flat_tier_growth, so only a flat one with the flat growth takes it
+            if(family.tier_growth !== undefined && (!(family.tier_growth >= 1) || family.type !== "flat" || family.growth !== "flat")) {
+                issues.push(`an invalid tier_growth ${family.tier_growth} (a number of at least 1, on a flat family with the growth "flat")`);
+            }
         }
         if(family.kind === "major") {
             //majors (A3): an effect, a text with its value, an element or a family where it needs one, a range and a growth
@@ -3127,8 +3131,9 @@ function Verify_Game_Objects() {
         });
     });
     if(!(config.affix_roll_step > 0 && config.affix_roll_step <= 1) || !(config.affix_flat_tier_growth >= 1) || !(config.affix_percent_tier_growth >= 1)
-        || !(config.affix_skill_levels_per_tier >= 0) || !(config.affix_value_share >= 0) || !(config.major_affix_value_share >= 0)) {
-        console.error(`The affix config (affix_roll_step from 0 to 1, affix_flat_tier_growth and affix_percent_tier_growth at least 1, affix_skill_levels_per_tier, affix_value_share and major_affix_value_share at least 0) is invalid`);
+        || !(config.affix_skill_levels_per_tier >= 0) || !(config.affix_value_share >= 0) || !(config.major_affix_value_share >= 0)
+        || !(config.armor_penetration_max_share >= 0 && config.armor_penetration_max_share <= 1)) {
+        console.error(`The affix config (affix_roll_step from 0 to 1, affix_flat_tier_growth and affix_percent_tier_growth at least 1, affix_skill_levels_per_tier, affix_value_share and major_affix_value_share at least 0, armor_penetration_max_share from 0 to 1) is invalid`);
         affix_results[1]++;
     }
     //essences and reforging (A4): one essence per tier, an item of each, and the reforge config

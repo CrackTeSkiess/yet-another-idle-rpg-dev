@@ -330,6 +330,43 @@ best ("92%").
   says how many times the affix was reforged.
 - **Verifier**: one essence per tier and its item, the reforge config, and the Enchanting skill.
 
+## Done (A5)
+
+- **The model** (`src/affix_balance.js`, pure, also runs in node; `affix_balance_report(assumptions)` in the dev console, data from
+  `get_affix_balance_data()` in main.js: the combat model's data with the enemies' families, the mean defense of each tier's armour parts by slot,
+  the rarity multipliers). For each class from E, it takes the combat model's frontier (`find_frontier_share()`, `get_build()` "weapon") and
+  compares the power of a sword user with a set of the class's tier and a rarity to the same set without affixes. Power against an enemy is the
+  damage dealt per attack time × how long the hero lasts; the gain over a class is the geometric mean over its farmable enemies. Hits land at
+  the calibrated chances (0.85 for the hero, 0.75 for the enemies) and move along `get_hit_chance()` with the attack and evasion points. The
+  enemies' blows are a calibrated threat: blows that the set's defense halves, as many as take `fight_health_share` (0.3) of the hero's health in
+  a fight without affixes. (The real attacks would make defense a cliff: near an enemy's attack, a little more makes the hero untouchable.)
+  Three sets: an epic one at mean rolls (the power of the average of 200 drawn sets, not the average power, which a few lucky sets would sway), a
+  mythical one at perfect rolls (the families as they come, since reforging changes one affix per item), and the ceiling, a mythical one whose
+  families are chosen slot after slot for the most power, at perfect rolls. Non-combat affixes, stamina, mana, magic resistance and the majors
+  outside fights count for nothing.
+- **Goals and results**: epic at mean rolls +15–25% (the model: +15.5% to +17.8% from E to S), mythical at perfect rolls at most +60% (+53.5% to
+  +58.6%), the ceiling under a class's step, ×4 (+137% to +190%), the best flat defense affix at most its armour part's defense (5–8%), and
+  perfecting Keen at 0.95 on a mythical S sword about 35 reforges, 69 Timeless essences (at least 40). The plan's "a full mythical set with perfect
+  rolls" meant the families as they come; with the families chosen, no ranges can keep both the epic goal and +60%: a set holds up to 28 ordinary
+  affixes and 7 majors, so the ceiling's gain is about the epic set's to the sixth power.
+- **What changed to get there**:
+  - Each combat family adds about the same power (about 1% on an epic item at a mean roll): the ranges are set from the model, so each is small.
+    The widest gap was the attributes: a point of strength already weighs about 4% at class E, so they are percents now (`of the ox`, `of the hare`,
+    `of steady hands`, `of insight`, `of the arcane`).
+  - Attributes on a few slots (strength on weapon, torso, arms, shield; agility on legs, feet, cape; dexterity on weapon, arms, head; intuition and
+    magic on weapon, head, cape), life on head, torso, legs and shields, Evasion levels on feet and capes: on every slot, a set stacked one seven times.
+  - Growth: `config.affix_flat_tier_growth` 1.4 (the hero's health and armour grow about that much a class), a family's own `tier_growth` (Rending:
+    1.9, like the enemies' defense), `config.affix_skill_levels_per_tier` 0.2. Ranges are narrower (the highest 1.5 × the lowest), so a perfect
+    roll is a fifth above a mean one.
+  - Majors: edges 3–6%, second wind 4–8% (cap 15%), leech a share of the **max health** per blow that deals damage (0.25–0.5%, cap 1.5%: a share
+    of the damage grew with the enemies' health, which is far above the hero's at the higher classes, so nothing could bound it), edge cap 30%.
+  - Display: percents below 1% and majors below 5% with two decimals, flat values below 1 with three.
+- **Two combat fixes found on the way** (see CLAUDE.md, known issues): the enemies' blows met the hero's agility × √intuition instead of their
+  evasion points, so the Evasion skill, the stances, the light and the Elusive affix did nothing for dodging; and armour penetration was applied
+  nowhere. Both count now, penetration up to `config.armor_penetration_max_share` (half) of the target's defense.
+- The soul thresholds don't move: the model's sets change the frontier by less than a sub-tier (epic) and well under a class (the ceiling), and the
+  soul model doesn't simulate combat.
+
 ## Open questions
 
 - Should the crafting skill bias the roll (a higher roll for a master smith), or only quality? The plan leaves it to quality and

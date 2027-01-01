@@ -128,6 +128,7 @@ import { enemy_traits } from "./enemy_traits.js";
 import { soul_upgrades } from "./data/soul_upgrades.js";
 import { simulate_progression, format_progression_report } from "./balance_model.js";
 import { simulate_combat_balance, format_combat_balance_report } from "./combat_balance.js";
+import { simulate_affix_balance, format_affix_balance_report } from "./affix_balance.js";
 import { build_worker_balance_report } from "./worker_balance.js";
 import { regression_state, remember_past_hand, get_souls_for_kill, add_loop_souls, buy_upgrade, get_upgrade_bonuses, get_kept_material, close_loop, load_regression_state, build_regressed_save,
          wound_state, add_wound, heal_wounds, is_next_defeat_deadly, add_sleep_time, reset_sleep_streak, get_anchor_cost, set_anchor, release_anchor,
@@ -10961,6 +10962,7 @@ function get_combat_balance_data() {
         traits: [...(enemy.traits || [])], //shell, regenerates, rises again (enemy_traits.js) change the fight in the model
         guardian: !!enemy.tags.guardian,
         weaknesses: get_enemy_weaknesses(enemy), //{damage kind: "weak" | "resists"} (enemy_weaknesses.js, B7)
+        family: enemy.family, //for the banes of the affix model (affix_balance.js)
     }));
 
     //the average of every head of that type and tier on every handle of that type and tier, at 100% quality
@@ -11042,6 +11044,32 @@ function get_combat_balance_data() {
         damage_kinds: Object.keys(damage_kinds),
         weakness_multipliers: {weak: config.weakness_damage_multiplier, resists: config.resistance_damage_multiplier},
     };
+}
+
+/**
+ * @description the data of the affix balance model (affix_balance.js, affix_balance_report() in the dev console): the combat model's, the
+ * mean defense of the armour parts of each tier by slot (an interior and an exterior of that tier, or the best tier below when there is none),
+ * and the rarity multipliers
+ */
+function get_affix_balance_data() {
+    const armor_types = {head: "helmet", torso: "chestplate", arms: "glove", legs: "leg armor", feet: "shoes"};
+    const mean_defense = (component_type, tier) => {
+        const parts = Object.values(item_templates).filter(item => item.component_type === component_type && item.component_tier <= tier && item.defense_value > 0);
+        if(!parts.length) {
+            return 0;
+        }
+        const best_tier = Math.max(...parts.map(part => part.component_tier));
+        const of_tier = parts.filter(part => part.component_tier === best_tier);
+        return of_tier.reduce((sum, part) => sum + part.defense_value, 0) / of_tier.length;
+    };
+    const armor_defense = monster_classes.map((monster_class, index) => {
+        const by_slot = {};
+        Object.keys(armor_types).forEach(slot => {
+            by_slot[slot] = mean_defense(`${armor_types[slot]} interior`, index + 1) + mean_defense(`${armor_types[slot]} exterior`, index + 1);
+        });
+        return by_slot;
+    });
+    return {combat: get_combat_balance_data(), armor_defense, rarity_multipliers: {...rarity_multipliers}};
 }
 
 /**
@@ -11134,6 +11162,14 @@ function enable_dev_console() {
             console.log(format_combat_balance_report(result));
             return result;
         },
+        //what affixes add to a sword user's power at the frontier of each class: an epic set at mean rolls, a mythical one with the best
+        //families at perfect rolls, against the goals of docs/affixes.md (A5); assumptions override default_affix_assumptions of affix_balance.js
+        affix_balance_report: (assumptions = {}) => {
+            const result = simulate_affix_balance({data: get_affix_balance_data(), assumptions});
+            console.log(format_affix_balance_report(result));
+            return result;
+        },
+        affix_balance_data: () => get_affix_balance_data(),
         //hired workers (docs/workers.md): for each gathering activity, the grade that fits it, its speed against the hero at hire and at
         //potential, a crew's days for a plate vest's ores, the money-machine flow and the fees; assumptions override default_worker_assumptions
         worker_balance_report: (assumptions = {}) => {
