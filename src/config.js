@@ -110,10 +110,11 @@ const config = {
     major_affixes_by_rarity: {trash: 0, common: 0, uncommon: 0, rare: 0, epic: 0, legendary: 1, mythical: 1},
     affix_roll_step: 0.05, //rolls are rounded to this step, so that identical items still share a key
     affix_flat_tier_growth: 1.45, //a flat affix compared to the same affix on an item of the tier below (like gems)
-    affix_percent_tier_growth: 1.2, //a percent affix compared to the tier below (the stats it multiplies already grow)
+    affix_percent_tier_growth: 1.05, //a percent affix compared to the tier below (the stats it multiplies already grow with the tier)
     affix_skill_levels_per_tier: 0.5, //a skill affix gains this many levels per tier above the first
     affix_value_share: 0.15, //value of an item: +15% per ordinary affix
     major_affix_value_share: 0.5, //and +50% for a major one
+    affix_work_max_share: 0.5, //the work affixes of all worn items make a gathering at most 50% faster
 
     //salvaging (src/salvage.js): parts come back at a share of the item's quality, from min to max with the Salvaging level
     salvage_quality_min: 0.4,

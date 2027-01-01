@@ -165,7 +165,7 @@ import { characterCreator } from "./character_creation.js";
 import { config } from "./config.js";
 import { gem_list, get_gem_bonus, get_next_gem_id, get_random_gem_id } from "./data/gems.js";
 import { get_salvage_obstacle, get_salvage_result, get_salvage_xp } from "./salvage.js";
-import { can_have_affixes, roll_affixes } from "./affixes.js";
+import { get_equipment_work_multipliers, can_have_affixes, roll_affixes } from "./affixes.js";
 import { property_upgrade_state, get_property_upgrade_effects, get_property_upgrade_obstacle, apply_property_upgrade, load_property_upgrades,
     get_material_matcher, format_upgrade_material } from "./properties.js";
 import { property_upgrades } from "./data/property_upgrades.js";
@@ -3219,7 +3219,8 @@ function is_hero_in_the_dark() {
 }
 
 //magic at work (M7, src/work.js): the effects that help gathering, crafting and the garden
-set_work_context_provider(() => ({active_effects, is_dark: is_hero_in_the_dark()}));
+set_work_context_provider(() => ({active_effects, is_dark: is_hero_in_the_dark(),
+                                  equipment_work: get_equipment_work_multipliers(Object.values(character.getEquipment?.() || {}))}));
 
 //hired workers' logistics (H3): the Bunkhouses' slots, and the gardens a garden hand can tend
 set_extra_slots_provider(() => get_bunkhouse_slots());

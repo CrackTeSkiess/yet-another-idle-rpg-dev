@@ -35,8 +35,9 @@ import { memories } from "./data/memories.js";
 import { omens, omen_events } from "./data/omens.js";
 import { world_events, world_event_notice_places } from "./data/world_events.js";
 import { gem_list, gem_tiers, gem_types, socket_categories, get_focus_id } from "./data/gems.js";
-import { affix_families, affix_slots, affix_kinds, affix_growths, affix_rarity_scalings } from "./data/affixes.js";
+import { affix_families, affix_slots, affix_kinds, affix_growths, affix_rarity_scalings, affix_themes_by_group } from "./data/affixes.js";
 import { get_affix_pool } from "./affixes.js";
+import { material_properties } from "./crafting_component_filling.js";
 import { guilds } from "./data/guilds.js";
 import { contract_boards, contract_templates, contract_kinds } from "./data/contracts.js";
 import { stances, weapon_types } from "./combat_stances.js";
@@ -3059,6 +3060,10 @@ function Verify_Game_Objects() {
                 if(!skills[family.skill]) {
                     issues.push(`a non-existent skill "${family.skill}"`);
                 }
+            } else if(family.work) {
+                if(activities[family.work]?.type !== "GATHERING") {
+                    issues.push(`the work "${family.work}", which isn't a gathering activity`);
+                }
             } else if(character.getBaseStats()[family.stat] === undefined) {
                 issues.push(`a non-existent stat "${family.stat}"`);
             } else if(!stat_names[family.stat]) {
@@ -3075,6 +3080,13 @@ function Verify_Game_Objects() {
             if(!affix_rarity_scalings.includes(family.rarity_scaling)) {
                 issues.push(`an invalid rarity_scaling "${family.rarity_scaling}" (should be one of: ${affix_rarity_scalings.join(", ")})`);
             }
+            if(family.flag && (family.type !== "flat" || family.growth !== "none")) {
+                issues.push(`a flag that isn't flat with the growth "none"`);
+            }
+        }
+        if(family.weapon_types !== undefined && (!Array.isArray(family.weapon_types) || !family.weapon_types.length
+           || family.weapon_types.some(type => !weapon_type_to_skill[type]) || family.slots.some(slot => slot !== "weapon"))) {
+            issues.push(`invalid weapon_types (some of: ${Object.keys(weapon_type_to_skill).join(", ")}, on a family of weapons only)`);
         }
         if(issues.length) {
             console.error(`Affix "${family_id}" has ${issues.join("; ")}`);
@@ -3107,6 +3119,27 @@ function Verify_Game_Objects() {
         }
     });
     //affix themes of materials, components and capes (A2): family ids
+    const material_groups = new Set(Object.values(material_properties).map(material => material.group));
+    Object.keys(affix_themes_by_group).forEach(group => {
+        if(!material_groups.has(group)) {
+            console.error(`affix_themes_by_group has the group "${group}", which no material of material_properties has`);
+            affix_results[1]++;
+        }
+        Object.keys(affix_themes_by_group[group]).forEach(family_id => {
+            if(!affix_families[family_id] || !(affix_themes_by_group[group][family_id] >= 0)) {
+                console.error(`The affix themes of the group "${group}" have "${family_id}", which isn't an affix family or has a weight multiplier below 0`);
+                affix_results[1]++;
+            }
+        });
+    });
+    Object.keys(material_properties).forEach(material_key => {
+        Object.keys(material_properties[material_key].affix_themes || {}).forEach(family_id => {
+            if(!affix_families[family_id] || !(material_properties[material_key].affix_themes[family_id] >= 0)) {
+                console.error(`The material "${material_key}" has an affix theme for "${family_id}", which isn't an affix family or has a weight multiplier below 0`);
+                affix_results[1]++;
+            }
+        });
+    });
     Object.keys(item_templates).forEach(item_id => {
         Object.keys(item_templates[item_id].affix_themes || {}).forEach(family_id => {
             if(!affix_families[family_id] || !(item_templates[item_id].affix_themes[family_id] >= 0)) {

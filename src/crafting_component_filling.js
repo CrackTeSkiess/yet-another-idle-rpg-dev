@@ -1,6 +1,7 @@
 "use strict";
 import { Armor, ArmorComponent, item_templates, ShieldComponent, WeaponComponent } from "./items.js";
 import { capitalize_first_letter } from "./display.js";
+import { affix_themes_by_group } from "./data/affixes.js";
 
 /*
     GENERATES CRAFTING COMPONENTS BASED ON PROVIDED PROPERTIES AND PARAMETERS
@@ -23,6 +24,7 @@ import { capitalize_first_letter } from "./display.js";
         strength - affects weapon dmg and shield block
         handling - affects dexterity on clothing
         warmth - affects cold resistance
+        affix_themes - {affix family id: weight multiplier}, on top of its group's (affix_themes_by_group in data/affixes.js)
 
     "name": {
         tier: Number,
@@ -283,6 +285,7 @@ const material_properties = {
         ]
     },
     "turtleshell": {
+        affix_themes: {sturdy: 1.5, "of the tide": 3},
         tier: 6,
         weight: 80,
         strength: 80,
@@ -307,6 +310,7 @@ const material_properties = {
         name: "turtleshell"
     },
     "turtle shellplate": {
+        affix_themes: {sturdy: 1.5, "of the tide": 3},
         tier: 6,
         weight: 100,
         strength: 140,
@@ -317,6 +321,7 @@ const material_properties = {
         ]
     },
     "gryphonfeather": {
+        affix_themes: {elusive: 1.5, "of the gust": 1.5, "of sure footing": 3},
         tier: 6,
         weight: 80,
         strength: 100,
@@ -411,6 +416,7 @@ const material_properties = {
         value: 1280,
     },
     "bear leather": {
+        affix_themes: {"of the ox": 1.5, "of the oak": 1.5, "of the hearth": 1.5},
         tier: 5,
         weight: 60,
         strength: 60,
@@ -432,6 +438,7 @@ const material_properties = {
         ],
     },
     "silk": {
+        affix_themes: {"of insight": 1.3, "of the well": 1.3},
         tier: 5,
         weight: 40,
         strength: 40,
@@ -443,6 +450,7 @@ const material_properties = {
         ],
     },
     "alchemical wood": {
+        affix_themes: {"of the arcane": 1.8, "of the spring": 1.5},
         tier: 5,
         weight: 60,
         strength: 60,
@@ -535,6 +543,7 @@ const material_properties = {
         ]
     },
     "snakeskin": {
+        affix_themes: {elusive: 1.4, "of steady hands": 1.3},
         tier: 6,
         weight: 60, //a bit heavier than usual but with separate atk spd bonus
         strength: 100,
@@ -574,6 +583,7 @@ const material_properties = {
         ],
     },
     "almiraj fur": {
+        affix_themes: {"of the hare": 1.5, "of the hearth": 1.5},
         tier: 4,
         weight: 50,
         strength: 80,
@@ -595,6 +605,7 @@ const material_properties = {
         ],
     },
     "chitin": {
+        affix_themes: {sturdy: 1.3, "of the needle": 1.3},
         tier: 4,
         weight: 70,
         strength: 90,
@@ -614,6 +625,7 @@ const material_properties = {
         ],
     },
     "ironwood": {
+        affix_themes: {sturdy: 1.4, "of the gust": 1.2},
         tier: 6,
         weight: 70,
         strength: 70,
@@ -624,6 +636,7 @@ const material_properties = {
         ],
     },
     "golden silk": {
+        affix_themes: {"of the ward": 1.5, "of the well": 1.5, "of clear sight": 2},
         tier: 6,
         weight: 40,
         strength: 50,
@@ -635,6 +648,7 @@ const material_properties = {
         ],
     },
     "meteoric iron": {
+        affix_themes: {"of the ward": 1.5, keen: 1.2},
         tier: 6,
         weight: 100,
         strength: 140,
@@ -705,6 +719,7 @@ const material_properties = {
         value: 16000,
     },
     "heartwood": {
+        affix_themes: {"of the arcane": 1.5, "of the oak": 1.5, "of clear sight": 2},
         tier: 7,
         weight: 60,
         strength: 75,
@@ -715,6 +730,7 @@ const material_properties = {
         ],
     },
     "nightmane": {
+        affix_themes: {"of insight": 1.5, elusive: 1.3},
         tier: 7,
         weight: 45,
         strength: 100,
@@ -736,6 +752,7 @@ const material_properties = {
         ],
     },
     "aeon silk": {
+        affix_themes: {"of the arcane": 2, "of the well": 1.5, "of the spring": 1.5},
         tier: 7,
         weight: 35,
         strength: 60,
@@ -747,6 +764,7 @@ const material_properties = {
         ],
     },
     "ancient bone": {
+        affix_themes: {cruel: 2, "of the needle": 1.5},
         tier: 7,
         weight: 80,
         strength: 100,
@@ -1181,6 +1199,15 @@ const crafting_component_manager = {
                             defense_value: Math.floor(material.tier * material_count * material.strength/100),
                             component_stats,
                         });
+                }
+
+                //affix themes (docs/affixes.md): the group's, then the material's own
+                const affix_themes = {...(affix_themes_by_group[material.group] || {})};
+                Object.keys(material.affix_themes || {}).forEach(family_id => {
+                    affix_themes[family_id] = (affix_themes[family_id] ?? 1) * material.affix_themes[family_id];
+                });
+                if(item && Object.keys(affix_themes).length) {
+                    item.affix_themes = affix_themes;
                 }
 
                 if(!item_templates[item_id]) {

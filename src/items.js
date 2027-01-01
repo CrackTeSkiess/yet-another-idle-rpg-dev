@@ -584,6 +584,10 @@ class Equippable extends Item {
         this.gems = sort_gems(item_data.gems).filter(gem_id => item_templates[gem_id]?.tags.gem);
         //its affixes, [[family_id, roll], ...] sorted by id (src/affixes.js, data/affixes.js); only crafted equipment has some
         this.affixes = normalize_affixes(item_data.affixes);
+        //what its own material makes likelier ({family_id: weight multiplier}): capes and clothing; components carry their own
+        if(item_data.affix_themes) {
+            this.affix_themes = item_data.affix_themes;
+        }
 
         this.tags["equippable"] = true;
     }
@@ -3298,6 +3302,7 @@ function add_gear_components() {
         });*/
 
         item_templates["Rat pelt cape"] = new Cape({
+            affix_themes: {"of the hare": 1.3}, //what its hide makes likelier (docs/affixes.md)
             name: "Rat pelt cape",
             item_tier: 1,
             description: "It's a cape... made of wolf rat pelts. Only for poor or insane",
@@ -3309,6 +3314,7 @@ function add_gear_components() {
             }
         });
         item_templates["Wolf pelt cape"] = new Cape({
+            affix_themes: {"of the hare": 1.4, elusive: 1.3}, //what its hide makes likelier (docs/affixes.md)
             name: "Wolf pelt cape",
             description: "An elegant cape made from wolf pelts. Doesn't provide much protection, but is light enough to not hinder your movements",
             value: 400,
@@ -3321,6 +3327,7 @@ function add_gear_components() {
             },
         });
         item_templates["Boar hide cape"] = new Cape({
+            affix_themes: {"of the oak": 1.4, "of endurance": 1.3}, //what its hide makes likelier (docs/affixes.md)
             name: "Boar hide cape",
             description: "A rough cape made from boar hides. Offers a nice protection, but is heavy and stiff",
             value: 700,
@@ -3339,6 +3346,7 @@ function add_gear_components() {
             }
         });
         item_templates["Goat hide cape"] = new Cape({
+            affix_themes: {"of the hearth": 1.5, "of endurance": 1.3}, //what its hide makes likelier (docs/affixes.md)
             name: "Goat hide cape",
             description: "A rough cape made from goat hides",
             value: 700,
@@ -3357,6 +3365,7 @@ function add_gear_components() {
             }
         });
         item_templates["Bear hide cape"] = new Cape({
+            affix_themes: {"of the hearth": 1.5, "of the ox": 1.4, "of the oak": 1.3}, //what its hide makes likelier (docs/affixes.md)
             name: "Bear hide cape",
             description: "A thick, heavy, and warm furry cape, made from a bear hide",
             value: 1000,
@@ -3377,6 +3386,7 @@ function add_gear_components() {
 
 
         item_templates["Batrachian cape"] = new Cape({
+            affix_themes: {elusive: 1.4, "of mending": 1.3}, //what its hide makes likelier (docs/affixes.md)
             name: "Batrachian cape", 
             description: "A slippery cape made from frogskin. Technically waterproof, but doesn't cover your entire body",
             value: 1000,
@@ -3393,6 +3403,7 @@ function add_gear_components() {
         });
 
         item_templates["Gryphonfeather cape"] = new Cape({
+            affix_themes: {elusive: 1.4, "of sure footing": 2}, //what its hide makes likelier (docs/affixes.md)
             name: "Gryphonfeather cape", 
             description: "A dazzling cape of gryphon feathers, light and aerodynamic",
             value: 1500,
@@ -3409,6 +3420,7 @@ function add_gear_components() {
         });
 
         item_templates["Almiraj fur cape"] = new Cape({
+            affix_themes: {"of the hare": 1.5, "of the hearth": 1.5}, //what its hide makes likelier (docs/affixes.md)
             name: "Almiraj fur cape",
             description: "A soft, snow-white cape of almiraj fur. Warm, light, and it doesn't get in the way of your movements",
             value: 1200,
@@ -3425,6 +3437,7 @@ function add_gear_components() {
         });
 
         item_templates["Nightmane cape"] = new Cape({
+            affix_themes: {"of insight": 1.5, "of the ward": 1.4}, //what its hide makes likelier (docs/affixes.md)
             name: "Nightmane cape",
             description: "A cape of dark, smoky pelt that seems to swallow the light. Wrapped in it, you are as warm as you are hard to see",
             value: 6000,

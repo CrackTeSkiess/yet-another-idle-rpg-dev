@@ -12,7 +12,10 @@
     - name: the word it adds to the item's name ("Keen", "of the ox"); majors have a title instead
     - slots: where it can be rolled, among affix_slots
     - min_tier: the lowest tier of item it can be rolled on; weight: its chance among the others
-    - stat + type: "flat" adds to the stat, "percent" multiplies it by 1 + the value (0.03: +3%); or skill: levels of a skill
+    - stat + type: "flat" adds to the stat, "percent" multiplies it by 1 + the value (0.03: +3%); or skill: levels of a skill;
+      or work: a gathering activity (activities.js) whose time it shortens by the value (0.04: 4% faster)
+    - flag: a stat that works once it's above 0 (water breathing, fey sight...): the tooltip shows no number
+    - weapon_types: only on weapons of these types (Weapon.weapon_type)
     - range: [min, max] at tier 1 (F) and common rarity
     - growth: how the range grows with the tier: "flat" (config.affix_flat_tier_growth per tier), "percent"
       (config.affix_percent_tier_growth), "skill" (+config.affix_skill_levels_per_tier levels per tier) or "none"
@@ -27,8 +30,8 @@ const affix_growths = ["flat", "percent", "skill", "none"];
 const affix_rarity_scalings = ["full", "sqrt"];
 
 class AffixFamily {
-    constructor({id, group, kind, name, slots, min_tier = 1, weight = 1, stat, type, skill, range, growth, rarity_scaling = "full",
-                 requires_awakening = false, description}) {
+    constructor({id, group, kind, name, slots, min_tier = 1, weight = 1, stat, type, skill, work, range, growth, rarity_scaling = "full",
+                 requires_awakening = false, flag = false, weapon_types, description}) {
         this.id = id;
         this.group = group || id;
         this.kind = kind;
@@ -37,10 +40,13 @@ class AffixFamily {
         this.min_tier = min_tier;
         this.weight = weight;
         this.stat = stat;
-        this.type = skill ? "skill" : type;
+        this.type = skill ? "skill" : work ? "work" : type;
         this.skill = skill;
+        this.work = work;
+        this.flag = flag;
+        this.weapon_types = weapon_types;
         this.range = range;
-        this.growth = growth || (skill ? "skill" : type === "flat" ? "flat" : "percent");
+        this.growth = growth || (skill ? "skill" : work ? "percent" : type === "flat" ? "flat" : "percent");
         this.rarity_scaling = rarity_scaling;
         this.requires_awakening = requires_awakening; //only rolled for an awakened hero (magic, mana)
         this.description = description; //majors (A3): what it does
@@ -50,8 +56,11 @@ class AffixFamily {
      * @param {Object} context {awakened}
      * @returns {Boolean} whether it can be rolled now
      */
-    isAvailable(context = {}) {
+    isAvailable(context = {}, item) {
         if(this.requires_awakening && !context.awakened) {
+            return false;
+        }
+        if(this.weapon_types && !this.weapon_types.includes(item?.weapon_type)) {
             return false;
         }
         return true;
@@ -74,15 +83,78 @@ add_family({id: "of the needle", kind: "suffix", name: "of the needle", slots: [
 add_family({id: "of the gust", kind: "suffix", name: "of the gust", slots: ["weapon"], stat: "attack_speed", type: "percent", range: [0.01, 0.02]});
 
 //armor, shields and capes
-add_family({id: "sturdy", kind: "prefix", name: "Sturdy", slots: [...armor_slots, "shield", "cape"], stat: "defense", type: "flat", range: [1, 2]});
-add_family({id: "elusive", kind: "prefix", name: "Elusive", slots: [...armor_slots, "shield", "cape"], stat: "evasion_points", type: "percent", range: [0.01, 0.02]});
-add_family({id: "of the oak", kind: "suffix", name: "of the oak", slots: [...armor_slots, "shield", "cape"], stat: "max_health", type: "flat", range: [4, 8]});
-add_family({id: "of the ward", kind: "suffix", name: "of the ward", slots: [...armor_slots, "shield", "cape"], stat: "magic_resistance", type: "flat", range: [1, 2]});
+const worn_slots = [...armor_slots, "shield", "cape"];
+add_family({id: "sturdy", group: "defense", kind: "prefix", name: "Sturdy", slots: worn_slots, stat: "defense", type: "flat", range: [1, 2]});
+add_family({id: "tempered", group: "defense", kind: "prefix", name: "Tempered", slots: worn_slots, stat: "defense", type: "percent", range: [0.01, 0.02]});
+add_family({id: "elusive", kind: "prefix", name: "Elusive", slots: worn_slots, stat: "evasion_points", type: "percent", range: [0.01, 0.02]});
+add_family({id: "bulwark", kind: "prefix", name: "Bulwark", slots: ["shield"], stat: "block_strength", type: "percent", range: [0.03, 0.06]});
+add_family({id: "of the oak", kind: "suffix", name: "of the oak", slots: worn_slots, stat: "max_health", type: "flat", range: [4, 8]});
+add_family({id: "of mending", kind: "suffix", name: "of mending", slots: worn_slots, stat: "health_regeneration_flat", type: "flat", range: [0.05, 0.1]});
+add_family({id: "of the ward", kind: "suffix", name: "of the ward", slots: worn_slots, stat: "magic_resistance", type: "flat", range: [1, 2]});
 
 //attributes, everywhere
 add_family({id: "of the ox", kind: "suffix", name: "of the ox", slots: all_slots, stat: "strength", type: "flat", range: [1, 2]});
 add_family({id: "of the hare", kind: "suffix", name: "of the hare", slots: all_slots, stat: "agility", type: "flat", range: [1, 2]});
 add_family({id: "of steady hands", kind: "suffix", name: "of steady hands", slots: all_slots, stat: "dexterity", type: "flat", range: [1, 2]});
 add_family({id: "of insight", kind: "suffix", name: "of insight", slots: all_slots, stat: "intuition", type: "flat", range: [1, 2]});
+add_family({id: "of the arcane", kind: "suffix", name: "of the arcane", slots: all_slots, stat: "magic", type: "flat", range: [1, 2], requires_awakening: true});
 
-export { affix_families, affix_slots, armor_slots, affix_kinds, affix_growths, affix_rarity_scalings, AffixFamily };
+//stamina and mana
+add_family({id: "of endurance", kind: "suffix", name: "of endurance", slots: worn_slots, stat: "max_stamina", type: "flat", range: [3, 6]});
+add_family({id: "of the second breath", kind: "suffix", name: "of the second breath", slots: worn_slots, stat: "stamina_regeneration_flat", type: "flat", range: [0.05, 0.1]});
+add_family({id: "of the well", kind: "suffix", name: "of the well", slots: all_slots, stat: "max_mana", type: "flat", range: [3, 6], requires_awakening: true});
+add_family({id: "of the spring", kind: "suffix", name: "of the spring", slots: all_slots, stat: "mana_regeneration_flat", type: "flat", range: [0.025, 0.05], requires_awakening: true});
+
+//skills: a weapon's own weapon skill, Evasion on what's worn, Shield blocking on shields, a crafting skill on the arms
+const weapon_skill_affixes = {sword: ["of the duelist", "Swords"], spear: ["of the pikeman", "Spears"], axe: ["of the cleaver", "Axes"],
+                              hammer: ["of the anvil", "Hammers"], dagger: ["of the cutpurse", "Daggers"], wand: ["of the adept", "Wands"],
+                              staff: ["of the sage", "Staffs"]};
+Object.keys(weapon_skill_affixes).forEach(weapon_type => {
+    const [id, skill] = weapon_skill_affixes[weapon_type];
+    add_family({id, group: "weapon skill", kind: "suffix", name: id, slots: ["weapon"], weapon_types: [weapon_type], skill, range: [1, 1],
+                rarity_scaling: "sqrt", weight: 0.8});
+});
+add_family({id: "of the dancer", group: "defense skill", kind: "suffix", name: "of the dancer", slots: ["torso", "legs", "feet", "cape"], skill: "Evasion",
+            range: [1, 1], rarity_scaling: "sqrt", weight: 0.6});
+add_family({id: "of the wall", group: "defense skill", kind: "suffix", name: "of the wall", slots: ["shield"], skill: "Shield blocking",
+            range: [1, 1], rarity_scaling: "sqrt", weight: 0.8});
+[["of the smith", "Forging"], ["of the crafter", "Crafting"], ["of the smelter", "Smelting"], ["of the cook", "Cooking"],
+ ["of the alchemist", "Alchemy"], ["of the joiner", "Woodworking"]].forEach(([id, skill]) => {
+    add_family({id, group: "craft skill", kind: "suffix", name: id, slots: ["arms"], skill, range: [1, 1], rarity_scaling: "sqrt", weight: 0.25});
+});
+
+//protections: tolerances are ordinary; the others lift their hazard whole, so they are rare and come from the tier of their region
+add_family({id: "of the hearth", kind: "suffix", name: "of the hearth", slots: worn_slots, stat: "cold_tolerance", type: "flat", range: [1, 3], growth: "percent"}); //degrees
+add_family({id: "of the oasis", kind: "suffix", name: "of the oasis", slots: worn_slots, stat: "heat_tolerance", type: "flat", range: [1, 3], growth: "percent"}); //degrees
+add_family({id: "of the tide", group: "protection", kind: "suffix", name: "of the tide", slots: ["head"], stat: "water_breathing", type: "flat",
+            range: [1, 1], growth: "none", flag: true, min_tier: 5, weight: 0.2});
+add_family({id: "of clear sight", group: "protection", kind: "suffix", name: "of clear sight", slots: ["head"], stat: "fey_sight", type: "flat",
+            range: [1, 1], growth: "none", flag: true, min_tier: 5, weight: 0.2});
+add_family({id: "of the ashen veil", group: "protection", kind: "suffix", name: "of the ashen veil", slots: ["head", "torso", "cape"], stat: "ash_ward",
+            type: "flat", range: [1, 1], growth: "none", flag: true, min_tier: 6, weight: 0.2});
+add_family({id: "of sure footing", group: "protection", kind: "suffix", name: "of sure footing", slots: ["feet", "cape"], stat: "gale_footing",
+            type: "flat", range: [1, 1], growth: "none", flag: true, min_tier: 6, weight: 0.2});
+
+//work, on the head and arms: one gathering is faster
+[["delving", "Delving", "mining"], ["felling", "Felling", "woodcutting"], ["gleaning", "Gleaning", "herbalism"],
+ ["angling", "Angling", "fishing"], ["digging", "Digging", "digging"]].forEach(([id, name, activity]) => {
+    add_family({id, group: "work", kind: "prefix", name, slots: ["head", "arms"], work: activity, range: [0.03, 0.06], weight: 0.3});
+});
+
+/*
+    themes: what a material makes likelier (docs/affixes.md, "Materials steer the roll"), {family_id: weight multiplier}
+    - affix_themes_by_group: the defaults of each group of material_properties (crafting_component_filling.js), given to its components
+    - a material_properties entry, a cape or a piece of clothing can take its own affix_themes, on top of its group's
+*/
+const affix_themes_by_group = {
+    "metal": {keen: 1.5, rending: 1.5, sturdy: 1.5, tempered: 1.5, "of the ox": 1.3},
+    "mail": {sturdy: 1.5, tempered: 1.3, "of the oak": 1.3, "of endurance": 1.3},
+    "plate": {sturdy: 1.6, tempered: 1.6, "of the oak": 1.4, bulwark: 1.3},
+    "leather": {elusive: 1.6, "of the hare": 1.5, "of the dancer": 1.3, "of the second breath": 1.2},
+    "hard leather": {elusive: 1.3, sturdy: 1.3, "of the hare": 1.2, "of the oak": 1.2},
+    "cloth": {"of the ward": 1.6, "of insight": 1.4, "of the arcane": 1.6, "of the well": 1.5, "of the spring": 1.5, "of the hearth": 1.3},
+    "bone": {cruel: 1.6, "of the needle": 1.6, rending: 1.2},
+    "wood": {"of the gust": 1.5, unerring: 1.4, "of steady hands": 1.3},
+};
+
+export { affix_families, affix_slots, armor_slots, affix_kinds, affix_growths, affix_rarity_scalings, AffixFamily, affix_themes_by_group };

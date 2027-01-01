@@ -81,7 +81,7 @@ import { monster_classes, monster_subtiers, get_monster_class, get_monster_subti
 import { soul_upgrades } from "./data/soul_upgrades.js";
 import { gem_list, gem_tiers, socket_categories, get_gem_bonus, get_next_gem_id } from "./data/gems.js";
 import { affix_families } from "./data/affixes.js";
-import { can_have_affixes, get_affix_counts, get_affix_tier, get_affix_value } from "./affixes.js";
+import { can_have_affixes, get_affix_counts, get_affix_tier, get_affix_value, get_likely_affixes } from "./affixes.js";
 import { get_salvage_obstacle } from "./salvage.js";
 import { get_available_property_upgrades, has_property_upgrade, get_property_upgrade_obstacle, format_upgrade_material } from "./properties.js";
 import { property_upgrades } from "./data/property_upgrades.js";
@@ -96,7 +96,7 @@ import { get_market_demand, get_market_rush, is_item_in_market_rush, get_next_ma
 import { magic_state, is_awakened, knows_spell, get_spell_slots, get_spell_power, get_spell_mana_cost, get_school_place_bonus, get_spell_effect_duration, get_mana_regen_multiplier,
     get_meditation_mana_regen, get_focus_power, get_school_multiplier, get_spell_damage, get_active_spell_modifiers, are_spell_requirements_met, get_spell_combat_effect_actions,
     get_brand_damage, get_brand_mana_cost } from "./magic.js";
-import { get_effective_station_tier, get_station_tier_bonus, get_gathering_work_effects } from "./work.js";
+import { get_effective_station_tier, get_station_tier_bonus, get_gathering_work_effects, is_gathering_quickened_by_equipment } from "./work.js";
 import { spells } from "./data/spells.js";
 let activity_anim; //for the activity and gameAction animation interval
 
@@ -707,7 +707,13 @@ function format_affix_effect(family, value) {
     if(family.type === "skill") {
         return `${skills[family.skill]?.getName() ?? family.skill} level +${value}`;
     }
+    if(family.type === "work") {
+        return `${family.work} ${Math.round(1000 * value) / 10}% faster`;
+    }
     const name = stat_names[family.stat] ?? family.stat.replaceAll("_", " ");
+    if(family.flag) {
+        return name;
+    }
     if(family.type === "percent") {
         return `${name} +${Math.round(1000 * value) / 10}%`;
     }
@@ -732,7 +738,11 @@ function create_affixes_tooltip(item, qualities) {
         if(!low_count && !high_count) {
             return "";
         }
-        return `<br><br>Affixes: ${low_count === high_count ? low_count : low_count + " - " + high_count}`;
+        //and the likeliest ones, which its materials steer (docs/affixes.md)
+        const likely = get_likely_affixes({item, context: {awakened: is_awakened()}})
+            .map(({family, share}) => `${family.name} ${Math.round(100 * share)}%`);
+        return `<br><br>Affixes: ${low_count === high_count ? low_count : low_count + " - " + high_count}`
+               + (likely.length ? `<br><span class="affix_likely">Likeliest: ${likely.join(", ")}</span>` : "");
     }
     if(!item.affixes?.length) {
         return "";
@@ -1218,6 +1228,9 @@ function describe_effect_work(work) {
  */
 function get_gathering_work_text(activity_id) {
     const names = get_gathering_work_effects(activity_id).map(effect_id => effect_templates[effect_id]?.name || effect_id);
+    if(is_gathering_quickened_by_equipment(activity_id)) {
+        names.push("your gear");
+    }
     return names.length ? ` (quickened by ${names.join(", ")})` : "";
 }
 

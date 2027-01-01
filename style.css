@@ -1364,6 +1364,18 @@ input[type=checkbox], input[type=radio] {
 	color: #c27dff;
 }
 
+/* affixes of crafted equipment (docs/affixes.md) */
+.item_affix_prefix, .item_affix_suffix {
+    color: #8fb4e0;
+}
+.item_affix_major {
+    color: #e0b35a;
+}
+.affix_roll, .affix_likely {
+    color: #999;
+    font-size: 0.9em;
+}
+
 .gem_socket_menu {
 	clear: both;
 	margin: 2px 0 4px 16px;

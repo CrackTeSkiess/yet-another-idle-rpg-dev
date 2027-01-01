@@ -253,6 +253,35 @@ best ("92%").
 - **Verifier**: the families (id, kind, name, slots, min tier, weight, stat or skill that exists and has a name, type, range, growth, rarity
   scaling), the config, that each slot of each tier can draw as many groups as a mythical item gets, and the items' `affix_themes`.
 
+## Done (A2)
+
+- **Pools** (`src/data/affixes.js`, 48 families in 28 groups): on weapons, attack power, hit, crit multiplier, armor penetration, crit
+  rate, attack speed and the weapon's own skill (`weapon_types`: "of the duelist" only on swords, "of the pikeman" on spears...); on what's
+  worn (armor, clothing, shields, capes), defense flat ("Sturdy") and % ("Tempered", one group), evasion, block strength (shields), max
+  health, health regeneration, magic resistance, max stamina, stamina regeneration, cold and heat tolerance (in degrees, growth "percent"),
+  Evasion (torso, legs, feet, cape) and Shield blocking (shields); everywhere, the five attributes (magic only for an awakened hero, like
+  max mana and mana regeneration); on the arms, a crafting skill (Forging, Crafting, Smelting, Cooking, Alchemy, Woodworking; weight 0.25);
+  on the head and arms, **work** affixes (`work: activity_id`, "Delving" for mining, "Felling", "Gleaning", "Angling", "Digging"; weight 0.3).
+- **Protections**: "of the tide" (water breathing, head), "of clear sight" (fey sight, head), from tier 5, "of the ashen veil" (ash ward;
+  head, torso, cape) and "of sure footing" (gale footing; feet, cape), from tier 6, weight 0.2. They are `flag`s: growth "none", and the
+  tooltip shows no number (they only need to be above 0).
+- **Work**: `get_affix_effects()` returns `work` (`{activity_id: share of the time saved}`); `get_equipment_work_multipliers()` sums the worn
+  items' shares, at most `config.affix_work_max_share` (0.5), into time multipliers. main.js passes them to work.js as `equipment_work`
+  (`set_work_context_provider()`), and `get_gathering_work_multiplier()` starts from them, so `getActivityEfficiency()` counts them. The
+  gathering tooltip says "quickened by your gear" (`is_gathering_quickened_by_equipment()`). Workers don't wear the hero's gear.
+- **Themes**: `affix_themes_by_group` (data/affixes.js) gives each group of `material_properties` its defaults (metal: Keen, Rending,
+  Sturdy, Tempered, strength; mail and plate: defense and health; leather: evasion, agility, Evasion; hard leather: between; cloth: magic
+  resistance, intuition, magic and mana, cold; bone: crit; wood: attack speed and hit). `fill_components()` merges them with the
+  material's own `affix_themes` (turtleshell: water breathing, gryphonfeather: gale footing, golden silk and heartwood: fey sight, bear
+  leather and almiraj fur: cold, alchemical wood and aeon silk: magic...) onto every component it makes. Capes take theirs in their
+  template (`Equippable` keeps `item_data.affix_themes`): the Frostfur coat cold ×3, the Stormfeather cloak gale footing ×4, the Ashcloth
+  mantle ash ward ×4. A frostfur coat rolls cold tolerance about half the time, a rat pelt cape a fifth.
+- **Preview**: a crafting preview lists, after the count, the four likeliest families of the first affix with their chance
+  (`get_likely_affixes()`), so the player sees what the materials steer.
+- **Strength**: `config.affix_percent_tier_growth` is 1.05 (1.34 at S): what a percent multiplies already grows with the tier.
+- **Verifier**: a work affix names a gathering activity, a flag is flat without growth, `weapon_types` are weapon types on a weapon-only
+  family, and `affix_themes_by_group` and the materials' `affix_themes` name known groups and families.
+
 ## Open questions
 
 - Should the crafting skill bias the roll (a higher roll for a master smith), or only quality? The plan leaves it to quality and

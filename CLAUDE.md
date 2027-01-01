@@ -483,7 +483,12 @@ src/
   additively. `getName()` stays the item's name (some items' id is their name), `getDisplayName()` adds the best prefix and suffix: use
   it wherever a player reads an item's name. Crafting rolls them per item in `get_crafted_item_entries()` (main.js), for both branches
   that make equipment. A family needs a `name` (plain text in the data, like item names), valid slots, a stat of `stat_names` or a skill, and the verifier checks that
-  every slot of every tier has enough groups for a mythical item. **Penalties**: `scale_multiplier_by_rarity()` (items.js) caps a
+  every slot of every tier has enough groups for a mythical item. A2 ("Done (A2)"): 48 families; a family takes `weapon_types` (a weapon's own
+  skill), `work: activity_id` (gathering time, summed over the worn items by `get_equipment_work_multipliers()` and passed to work.js as
+  `equipment_work`, so `getActivityEfficiency()` counts it) or `flag` (water breathing, fey sight, ash ward, gale footing: no number, rare, from the
+  tier of their region). `affix_themes` (`{family_id: weight multiplier}`) steer the draw: `affix_themes_by_group` per material group and a
+  material's own, put on its components by `fill_components()`, and a cape's or a piece of clothing's in its template; the crafting preview lists
+  the likeliest (`get_likely_affixes()`). **Penalties**: `scale_multiplier_by_rarity()` (items.js) caps a
   multiplier below 1 at 1 (it used to turn into a bonus at high rarity), except a weapon's own attack speed.
 - **Materials by class** (`docs/materials.md`): one material tier per monster class (F = 1 … S = 7), the `tier` of the material's
   entry in `material_properties` (`src/crafting_component_filling.js`). `crafting_component_manager.fill_components()` generates

@@ -107,13 +107,14 @@ function normalize_affixes(list) {
  * @param {Array} [param0.taken] ids already on the item: their groups are left out
  * @param {Object} [param0.themes] {family_id: weight multiplier} (materials, A2)
  * @param {Object} [param0.context] {awakened}
+ * @param {Object} [param0.item] the item, for the families limited to some weapon types
  * @returns {Array} [{family, weight}] the families that can be drawn
  */
-function get_affix_pool({slot, tier, major = false, taken = [], themes = {}, context = {}}) {
+function get_affix_pool({slot, tier, major = false, taken = [], themes = {}, context = {}, item}) {
     const taken_groups = new Set(taken.map(id => affix_families[id]?.group));
     return Object.values(affix_families)
         .filter(family => (family.kind === "major") === major && family.slots.includes(slot) && tier >= family.min_tier
-                          && !taken_groups.has(family.group) && family.isAvailable(context))
+                          && !taken_groups.has(family.group) && family.isAvailable(context, item))
         .map(family => ({family, weight: family.weight * (themes[family.id] ?? 1)}))
         .filter(entry => entry.weight > 0);
 }
@@ -169,7 +170,7 @@ function roll_affixes({item, quality, rng = Math.random, context = {}}) {
     const chosen = [];
     const draw = (major, count) => {
         for(let i = 0; i < count; i++) {
-            const pool = get_affix_pool({slot, tier, major, taken: chosen.map(entry => entry[0]), themes, context});
+            const pool = get_affix_pool({slot, tier, major, taken: chosen.map(entry => entry[0]), themes, context, item});
             if(!pool.length) {
                 return;
             }
@@ -211,11 +212,13 @@ function get_affix_value({family, roll, tier = 1, rarity_multiplier = 1}) {
  * @param {Array} param0.affixes [[id, roll], ...]
  * @param {Number} param0.tier
  * @param {Number} param0.rarity_multiplier
- * @returns {{stats: Object, skills: Object}} stats: {stat: {flat, bonus}} (bonus 0.03 for +3%), skills: {skill_id: levels}
+ * @returns {{stats: Object, skills: Object, work: Object}} stats: {stat: {flat, bonus}} (bonus 0.03 for +3%), skills: {skill_id: levels},
+ *          work: {activity_id: share of the time saved}
  */
 function get_affix_effects({affixes, tier, rarity_multiplier}) {
     const stats = {};
     const skills = {};
+    const work = {};
     (affixes || []).forEach(([id, roll]) => {
         const family = affix_families[id];
         if(!family || family.kind === "major" && !family.stat && !family.skill) {
@@ -224,6 +227,8 @@ function get_affix_effects({affixes, tier, rarity_multiplier}) {
         const value = get_affix_value({family, roll, tier, rarity_multiplier});
         if(family.type === "skill") {
             skills[family.skill] = (skills[family.skill] || 0) + value;
+        } else if(family.type === "work") {
+            work[family.work] = (work[family.work] || 0) + value;
         } else if(family.stat) {
             stats[family.stat] ||= {flat: 0, bonus: 0};
             if(family.type === "percent") {
@@ -233,7 +238,46 @@ function get_affix_effects({affixes, tier, rarity_multiplier}) {
             }
         }
     });
-    return {stats, skills};
+    return {stats, skills, work};
+}
+
+/**
+ * @param {Object} param0 
+ * @param {Object} param0.item an equippable (a crafting preview's result)
+ * @param {Number} [param0.count] how many to list
+ * @param {Object} [param0.context] {awakened}
+ * @returns {Array} [{family, share}] the likeliest families of its first affix, with their chance, themes counted
+ */
+function get_likely_affixes({item, count = 4, context = {}}) {
+    const slot = get_affix_slot(item);
+    if(!slot) {
+        return [];
+    }
+    const pool = get_affix_pool({slot, tier: get_affix_tier(item), themes: get_item_affix_themes(item), context, item});
+    const total = pool.reduce((sum, entry) => sum + entry.weight, 0);
+    return pool.sort((a, b) => b.weight - a.weight).slice(0, count).map(entry => ({family: entry.family, share: entry.weight / total}));
+}
+
+/**
+ * @param {Array} items the worn equipment
+ * @returns {Object} {activity_id: time multiplier} of their work affixes, at most config.affix_work_max_share faster
+ */
+function get_equipment_work_multipliers(items) {
+    const shares = {};
+    (items || []).forEach(item => {
+        if(!item?.affixes?.length) {
+            return;
+        }
+        const {work} = item.getAffixEffects();
+        Object.keys(work || {}).forEach(activity_id => {
+            shares[activity_id] = (shares[activity_id] || 0) + work[activity_id];
+        });
+    });
+    const multipliers = {};
+    Object.keys(shares).forEach(activity_id => {
+        multipliers[activity_id] = 1 - Math.min(config.affix_work_max_share, shares[activity_id]);
+    });
+    return multipliers;
 }
 
 /**
@@ -280,4 +324,5 @@ function get_affix_value_multiplier(affixes) {
 }
 
 export { get_affix_slot, can_have_affixes, get_affix_tier, get_affix_counts, round_affix_roll, normalize_affixes, get_affix_pool,
-         get_item_affix_themes, roll_affixes, get_affix_value, get_affix_effects, get_affixed_name, get_affix_value_multiplier };
+         get_item_affix_themes, roll_affixes, get_affix_value, get_affix_effects, get_affixed_name, get_affix_value_multiplier,
+         get_likely_affixes, get_equipment_work_multipliers };
