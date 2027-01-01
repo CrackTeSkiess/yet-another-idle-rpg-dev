@@ -35,7 +35,7 @@ rewrites the `?version=` cache-busting query strings for `dist/bundle.js` and `s
 npm i --no-save esbuild && node build.js
 ```
 
-`dist/` is committed. It was rebuilt for the v0.6 release (after the hired workers, H4), but it goes stale again with every change to
+`dist/` is committed. It was rebuilt for the v0.6 release (after the hired workers, H4), then again after the affixes (A5), but it goes stale again with every change to
 `src/`, so rebuild it before a release (`index.html` loads `src/main.js` meanwhile). esbuild warns about one `??` in `display.js` whose
 left side is never null; it is harmless.
 
