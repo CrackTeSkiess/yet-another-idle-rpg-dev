@@ -35,6 +35,9 @@ import { memories } from "./data/memories.js";
 import { omens, omen_events } from "./data/omens.js";
 import { world_events, world_event_notice_places } from "./data/world_events.js";
 import { gem_list, gem_tiers, gem_types, socket_categories, get_focus_id } from "./data/gems.js";
+import { affix_essences, affix_families, affix_slots, affix_kinds, affix_growths, affix_rarity_scalings, affix_themes_by_group, major_effects } from "./data/affixes.js";
+import { get_affix_pool } from "./affixes.js";
+import { material_properties } from "./crafting_component_filling.js";
 import { guilds } from "./data/guilds.js";
 import { contract_boards, contract_templates, contract_kinds } from "./data/contracts.js";
 import { stances, weapon_types } from "./combat_stances.js";
@@ -3024,6 +3027,197 @@ function Verify_Game_Objects() {
         console.log(`Finished verifying gems in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound ${gem_results[1]} issues`);
     } else {
         console.log(`Finished verifying ${gem_results[0]} gem types in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
+    }
+
+    //affixes (docs/affixes.md): the families, their stats and skills, the config, and enough families for every slot and tier
+    start_time = performance.now();
+    let affix_results = [0,0];
+    console.log("Began verifying affixes.");
+    const item_rarities = ["trash", "common", "uncommon", "rare", "epic", "legendary", "mythical"];
+    Object.keys(affix_families).forEach(family_id => {
+        const family = affix_families[family_id];
+        const issues = [];
+        if(family.id !== family_id) {
+            issues.push(`its id is "${family.id}"`);
+        }
+        if(!affix_kinds.includes(family.kind)) {
+            issues.push(`an invalid kind "${family.kind}" (should be one of: ${affix_kinds.join(", ")})`);
+        }
+        if(typeof family.name !== "string" || !family.name) {
+            issues.push(`no name`);
+        }
+        if(!Array.isArray(family.slots) || !family.slots.length || family.slots.some(slot => !affix_slots.includes(slot))) {
+            issues.push(`invalid slots (should be some of: ${affix_slots.join(", ")})`);
+        }
+        if(!(Number.isInteger(family.min_tier) && family.min_tier >= 1 && family.min_tier <= monster_classes.length)) {
+            issues.push(`an invalid min_tier "${family.min_tier}" (a whole number from 1 to ${monster_classes.length})`);
+        }
+        if(!(family.weight > 0)) {
+            issues.push(`a weight that isn't above 0`);
+        }
+        if(family.kind !== "major" || family.stat || family.skill) {
+            if(family.skill) {
+                if(!skills[family.skill]) {
+                    issues.push(`a non-existent skill "${family.skill}"`);
+                }
+            } else if(family.work) {
+                if(activities[family.work]?.type !== "GATHERING") {
+                    issues.push(`the work "${family.work}", which isn't a gathering activity`);
+                }
+            } else if(character.getBaseStats()[family.stat] === undefined) {
+                issues.push(`a non-existent stat "${family.stat}"`);
+            } else if(!stat_names[family.stat]) {
+                issues.push(`the stat "${family.stat}", which has no name in stat_names (misc.js)`);
+            } else if(!["flat", "percent"].includes(family.type)) {
+                issues.push(`an invalid type "${family.type}" (flat or percent)`);
+            }
+            if(!Array.isArray(family.range) || family.range.length !== 2 || !(family.range[0] >= 0) || !(family.range[1] >= family.range[0])) {
+                issues.push(`an invalid range (should be [min, max], 0 <= min <= max)`);
+            }
+            if(!affix_growths.includes(family.growth)) {
+                issues.push(`an invalid growth "${family.growth}" (should be one of: ${affix_growths.join(", ")})`);
+            }
+            if(!affix_rarity_scalings.includes(family.rarity_scaling)) {
+                issues.push(`an invalid rarity_scaling "${family.rarity_scaling}" (should be one of: ${affix_rarity_scalings.join(", ")})`);
+            }
+            if(family.flag && (family.type !== "flat" || family.growth !== "none")) {
+                issues.push(`a flag that isn't flat with the growth "none"`);
+            }
+            //a family's own growth per tier (A5, Rending) replaces config.affix_flat_tier_growth, so only a flat one with the flat growth takes it
+            if(family.tier_growth !== undefined && (!(family.tier_growth >= 1) || family.type !== "flat" || family.growth !== "flat")) {
+                issues.push(`an invalid tier_growth ${family.tier_growth} (a number of at least 1, on a flat family with the growth "flat")`);
+            }
+        }
+        if(family.kind === "major") {
+            //majors (A3): an effect, a text with its value, an element or a family where it needs one, a range and a growth
+            if(!major_effects.includes(family.major)) {
+                issues.push(`an invalid major "${family.major}" (should be one of: ${major_effects.join(", ")})`);
+            }
+            if(typeof family.text !== "string" || !family.text.includes("{value}")) {
+                issues.push(`no text with "{value}"`);
+            }
+            if(family.major === "edge" && !["fire", "frost", "lightning"].includes(family.element)) {
+                issues.push(`an edge without an element (fire, frost or lightning)`);
+            }
+            if(family.major === "bane" && !enemy_families[family.family]) {
+                issues.push(`a bane of "${family.family}", which isn't a family of enemies`);
+            }
+            if(!Array.isArray(family.range) || family.range.length !== 2 || !(family.range[0] >= 0) || !(family.range[1] >= family.range[0])) {
+                issues.push(`an invalid range (should be [min, max], 0 <= min <= max)`);
+            }
+            if(!affix_growths.includes(family.growth) || !affix_rarity_scalings.includes(family.rarity_scaling)) {
+                issues.push(`an invalid growth or rarity_scaling`);
+            }
+            if(config.major_affix_caps?.[family.major] === undefined) {
+                issues.push(`no cap in config.major_affix_caps.${family.major}`);
+            }
+        }
+        if(family.weapon_types !== undefined && (!Array.isArray(family.weapon_types) || !family.weapon_types.length
+           || family.weapon_types.some(type => !weapon_type_to_skill[type]) || family.slots.some(slot => slot !== "weapon"))) {
+            issues.push(`invalid weapon_types (some of: ${Object.keys(weapon_type_to_skill).join(", ")}, on a family of weapons only)`);
+        }
+        if(issues.length) {
+            console.error(`Affix "${family_id}" has ${issues.join("; ")}`);
+        }
+        affix_results[0]++;
+        affix_results[1] += issues.length > 0;
+    });
+    item_rarities.forEach(rarity => {
+        ["affix_counts_by_rarity", "major_affixes_by_rarity"].forEach(config_key => {
+            if(!(Number.isInteger(config[config_key]?.[rarity]) && config[config_key][rarity] >= 0)) {
+                console.error(`config.${config_key}.${rarity} should be a whole number of at least 0`);
+                affix_results[1]++;
+            }
+        });
+    });
+    if(!(config.affix_roll_step > 0 && config.affix_roll_step <= 1) || !(config.affix_flat_tier_growth >= 1) || !(config.affix_percent_tier_growth >= 1)
+        || !(config.affix_skill_levels_per_tier >= 0) || !(config.affix_value_share >= 0) || !(config.major_affix_value_share >= 0)
+        || !(config.armor_penetration_max_share >= 0 && config.armor_penetration_max_share <= 1)) {
+        console.error(`The affix config (affix_roll_step from 0 to 1, affix_flat_tier_growth and affix_percent_tier_growth at least 1, affix_skill_levels_per_tier, affix_value_share and major_affix_value_share at least 0, armor_penetration_max_share from 0 to 1) is invalid`);
+        affix_results[1]++;
+    }
+    //essences and reforging (A4): one essence per tier, an item of each, and the reforge config
+    const essence_tiers = affix_essences.map(essence => essence.tier).sort((a, b) => a - b);
+    if(essence_tiers.length !== monster_classes.length || essence_tiers.some((tier, index) => tier !== index + 1)) {
+        console.error(`The essences should be one per tier, from 1 to ${monster_classes.length}; they are of the tiers ${essence_tiers.join(", ")}`);
+        affix_results[1]++;
+    }
+    affix_essences.forEach(essence => {
+        const item = item_templates[essence.id];
+        if(!item?.tags?.essence || item.essence_tier !== essence.tier || !(item.getBaseValue() > 0)) {
+            console.error(`The essence "${essence.id}" has no item with the tag essence, its tier and a value`);
+            affix_results[1]++;
+        }
+    });
+    if(!(config.reforge_essences >= 1) || !(config.reforge_major_essences >= config.reforge_essences) || !(config.reforge_money_share >= 0)
+        || !(Number.isInteger(config.reforge_offers) && config.reforge_offers >= 1) || !(config.enchanting_min_roll >= 0 && config.enchanting_min_roll < 1)
+        || !(config.enchanting_third_offer_level >= 1) || !(config.enchanting_xp_per_tier > 0)
+        || !(config.essence_base_value > 0) || !(config.essence_value_growth >= 1)) {
+        console.error(`The reforge config (reforge_essences at least 1, reforge_major_essences at least that, reforge_money_share at least 0, reforge_offers a whole number from 1, enchanting_min_roll from 0 to under 1, enchanting_third_offer_level and enchanting_xp_per_tier above 0, essence_base_value above 0, essence_value_growth at least 1) is invalid`);
+        affix_results[1]++;
+    }
+    if(!skills["Enchanting"]) {
+        console.error(`The skill "Enchanting" (reforging) is missing`);
+        affix_results[1]++;
+    }
+    //every slot of every tier has enough families of distinct groups for the most affixes an item can get
+    const most_ordinary = Math.max(...item_rarities.map(rarity => config.affix_counts_by_rarity?.[rarity] || 0));
+    affix_slots.forEach(slot => {
+        for(let tier = 1; tier <= monster_classes.length; tier++) {
+            const groups = new Set(get_affix_pool({slot, tier, context: {awakened: false}}).map(entry => entry.family.group));
+            if(groups.size < most_ordinary) {
+                console.error(`Affixes: a ${slot} of tier ${tier} can draw from ${groups.size} groups of affixes, fewer than the ${most_ordinary} a mythical item gets`);
+                affix_results[1]++;
+            }
+        }
+    });
+    //every slot of every tier has a major, for the legendary and mythical items
+    const most_majors = Math.max(...item_rarities.map(rarity => config.major_affixes_by_rarity?.[rarity] || 0));
+    affix_slots.forEach(slot => {
+        for(let tier = 1; tier <= monster_classes.length && most_majors > 0; tier++) {
+            if(!get_affix_pool({slot, tier, major: true, context: {awakened: false}}).length) {
+                console.error(`Affixes: a ${slot} of tier ${tier} has no major to draw`);
+                affix_results[1]++;
+            }
+        }
+    });
+    //affix themes of materials, components and capes (A2): family ids
+    const material_groups = new Set(Object.values(material_properties).map(material => material.group));
+    Object.keys(affix_themes_by_group).forEach(group => {
+        if(!material_groups.has(group)) {
+            console.error(`affix_themes_by_group has the group "${group}", which no material of material_properties has`);
+            affix_results[1]++;
+        }
+        Object.keys(affix_themes_by_group[group]).forEach(family_id => {
+            if(!affix_families[family_id] || !(affix_themes_by_group[group][family_id] >= 0)) {
+                console.error(`The affix themes of the group "${group}" have "${family_id}", which isn't an affix family or has a weight multiplier below 0`);
+                affix_results[1]++;
+            }
+        });
+    });
+    Object.keys(material_properties).forEach(material_key => {
+        Object.keys(material_properties[material_key].affix_themes || {}).forEach(family_id => {
+            if(!affix_families[family_id] || !(material_properties[material_key].affix_themes[family_id] >= 0)) {
+                console.error(`The material "${material_key}" has an affix theme for "${family_id}", which isn't an affix family or has a weight multiplier below 0`);
+                affix_results[1]++;
+            }
+        });
+    });
+    Object.keys(item_templates).forEach(item_id => {
+        Object.keys(item_templates[item_id].affix_themes || {}).forEach(family_id => {
+            if(!affix_families[family_id] || !(item_templates[item_id].affix_themes[family_id] >= 0)) {
+                console.error(`Item "${item_id}" has an affix theme for "${family_id}", which isn't an affix family or has a weight multiplier below 0`);
+                affix_results[1]++;
+            }
+        });
+    });
+    results[0] += affix_results[0];
+    results[1] += affix_results[1];
+    end_time = performance.now();
+    if(affix_results[1] > 0) {
+        console.log(`Finished verifying affixes in: ${Math.round(trc*(end_time-start_time))/trc}s\nFound ${affix_results[1]} issues`);
+    } else {
+        console.log(`Finished verifying ${affix_results[0]} affix families in: ${Math.round(trc*(end_time-start_time))/trc}s\nNo issues were found.`);
     }
 
     start_time = performance.now();

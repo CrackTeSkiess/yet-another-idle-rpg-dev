@@ -228,6 +228,7 @@ function items({item_templates, OtherItem, Material, UsableItem, Artifact, Cape,
         effects: [{effect: "Gale grip", duration: 60}],
     });
     item_templates["Stormfeather cloak"] = new Cape({
+        affix_themes: {"of sure footing": 4, elusive: 1.3}, //what its hide makes likelier (docs/affixes.md)
         //the Cape recipe's stormfeather weave row (recipes below)
         name: "Stormfeather cloak",
         description: "A long grey cloak of stormfeather weave with a hood, that the sky-monks wear on the ropes. The wind slides off it, and it doesn't pull you off your feet",

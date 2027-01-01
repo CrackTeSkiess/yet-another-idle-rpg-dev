@@ -1,5 +1,6 @@
 "use strict";
 
+import { get_worn_major } from "./affixes.js";
 import { skills } from "./data/skills.js";
 import { character } from "./data/character.js";
 import { get_context, current_location } from "./main.js";
@@ -155,7 +156,8 @@ class Pathfinder {
      * @returns modifier applied to every travel time, from the global travel skills
      */
     get_global_travel_modifier() {
-        return global_travel_skills.reduce((modifier, skill_id) => modifier * speed_modifiers_from_skills[skill_id], 1);
+        //and wayfarer (a major affix of the feet and the cape, docs/affixes.md)
+        return global_travel_skills.reduce((modifier, skill_id) => modifier * speed_modifiers_from_skills[skill_id], 1 - get_worn_major("wayfarer"));
     }
 
     /**

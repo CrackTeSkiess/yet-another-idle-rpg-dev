@@ -9,6 +9,7 @@ import { skill_categories, skills, weapon_type_to_skill, skill_stat_multipliers 
 import EquipmentComponent, { equipments } from "../components/equipment_component.js";
 import { getItemFromKey } from "../items.js";
 import { levels, talkables } from "../data/component_references.js";
+import { set_worn_majors } from "../affixes.js";
 
 inventories["person"] = {};
 equipments["person"] = {};
@@ -289,8 +290,9 @@ class Person{
         levelable.stats.flat.equipment = {};
         levelable.stats.multiplier.equipment = {};
         levelable.bonus_skill_levels.flat.equipment = {};
-        //gems of all worn items are summed, bonuses too (see data/gems.js)
+        //gems of all worn items are summed, bonuses too (see data/gems.js), and so are affixes (src/affixes.js)
         const gem_stats = {};
+        const affix_stats = {};
 
         //iterate over slots
         Object.keys(equipment).forEach(slot => {
@@ -326,7 +328,24 @@ class Person{
                 gem_stats[stat].flat += item_gem_stats[stat].flat || 0;
                 gem_stats[stat].bonus += item_gem_stats[stat].bonus || 0;
             });
+
+            if(equipment[slot].affixes?.length) {
+                const affix_effects = equipment[slot].getAffixEffects();
+                Object.keys(affix_effects.stats).forEach(stat => {
+                    affix_stats[stat] ||= {flat: 0, bonus: 0};
+                    affix_stats[stat].flat += affix_effects.stats[stat].flat || 0;
+                    affix_stats[stat].bonus += affix_effects.stats[stat].bonus || 0;
+                });
+                Object.keys(affix_effects.skills).forEach(skill_id => {
+                    levelable.bonus_skill_levels.flat.equipment[skill_id] = (levelable.bonus_skill_levels.flat.equipment[skill_id] || 0) + affix_effects.skills[skill_id];
+                });
+            }
         });
+
+        //the hero's majors (docs/affixes.md, A3), read where they work (combat, souls, gems, stamina, travel)
+        if(this.tags?.main_character) {
+            set_worn_majors(Object.values(equipment));
+        }
 
         levelable.stats.flat.gems = {};
         levelable.stats.multiplier.gems = {};
@@ -336,6 +355,17 @@ class Person{
             }
             if(gem_stats[stat].bonus) {
                 levelable.stats.multiplier.gems[stat] = 1 + gem_stats[stat].bonus;
+            }
+        });
+
+        levelable.stats.flat.affixes = {};
+        levelable.stats.multiplier.affixes = {};
+        Object.keys(affix_stats).forEach(stat => {
+            if(affix_stats[stat].flat) {
+                levelable.stats.flat.affixes[stat] = Math.round(affix_stats[stat].flat * 10000) / 10000;
+            }
+            if(affix_stats[stat].bonus) {
+                levelable.stats.multiplier.affixes[stat] = 1 + Math.round(affix_stats[stat].bonus * 10000) / 10000;
             }
         });
     }

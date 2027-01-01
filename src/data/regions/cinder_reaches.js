@@ -235,6 +235,7 @@ function items({item_templates, OtherItem, UsableItem, Artifact, Amulet, Cape, B
         effects: [{effect: "Clear lungs", duration: 60}],
     });
     item_templates["Ashcloth mantle"] = new Cape({
+        affix_themes: {"of the ashen veil": 4, "of the oasis": 2}, //what its hide makes likelier (docs/affixes.md)
         //sold by the obsidian trader: the cloth the smiths wear on the plain, woven with ash hound wool
         name: "Ashcloth mantle",
         description: "A long grey mantle with a hood and a veil, of a cloth woven from ash hound wool that the ash doesn't go through. The smiths wear them out on the plain",

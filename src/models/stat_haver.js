@@ -65,6 +65,7 @@ class StatHaver {
                 achievements: {},
                 soul_upgrades: {},
                 gems: {},
+                affixes: {}, //the affixes of the worn equipment (src/affixes.js)
                 magic: {}, //the awakening and the Meditation bonus once awakened (magic.js)
             },
             multiplier: {
@@ -80,6 +81,7 @@ class StatHaver {
                 achievements: {},
                 soul_upgrades: {},
                 gems: {},
+                affixes: {},
                 magic: {},
             },
         };
