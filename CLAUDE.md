@@ -84,7 +84,10 @@ docs/               design notes (materials.md: materials by monster class and t
                     world.md: the plan of a far larger world: regions and the atlas, exploration, ways of travel, the Undercroft,
                     other cradles, 14 new regions, phases W1 to W14, and what each did;
                     workers.md: the plan of hired workers who gather while the hero does something else, phases H1 to H4;
-                    affixes.md: the plan of affixes rolled on crafted equipment, more and stronger with rarity, phases A1 to A5)
+                    affixes.md: the plan of affixes rolled on crafted equipment, more and stronger with rarity, phases A1 to A5;
+                    qol.md: the plan of quality-of-life tools (equipment sets, search, comparison, "go there", the item encyclopedia,
+                    pinned objectives, keys), a layout for every screen (phones), time away, skill masteries, NPC schedules and the
+                    chronicle, phases U1 to U3, T1, Q1 to Q4, G1 to G3)
 build.js            esbuild bundling + version string rewrite in index.html
 locales/english.js  all translatable text (dialogues, UI, skills, locations, achievements...)
 resources/          fonts, images, HackTimer (keeps timers running in background tabs)
@@ -991,6 +994,8 @@ src/
   verifier passes with it. Inventory templates are lists of `TradeItemGroup`s, so a mod wraps the trade
   items it adds in a group. Its content (sand, potash, raw glass, phials, the book) is in the core now, in a newer form,
   so importing it would overwrite the core definitions with older ones: it's only an example of a mod.
+- **The journal's "Story" tab throws** (upstream): its button calls `showStory()`, which is defined nowhere, and `src/models/story.js`
+  holds two empty classes. `docs/qol.md` plans the chronicle there (G3).
 - The local clone may be shallow (`git rev-parse --is-shallow-repository`). Run `git fetch --unshallow`
   for the full history.
 
