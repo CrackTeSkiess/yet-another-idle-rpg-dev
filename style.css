@@ -4164,3 +4164,153 @@ i {
 	font-size: 0.8em;
 	color: lightgray;
 }
+
+/*
+layouts for narrower screens (docs/qol.md, U1)
+every box of the main screen has a fixed size, so the wide layout keeps its absolute positions untouched
+and these rules only move the boxes: three columns with the message log in a drawer, then two, then one
+*/
+#message_drawer_button {
+	display: none;
+}
+#message_drawer_unread:not(:empty) {
+	display: inline-block;
+	min-width: 14px;
+	padding: 0px 4px;
+	margin-left: 2px;
+	border-radius: 9px;
+	background-color: #8a2be2;
+	font-size: 13px;
+	line-height: 18px;
+}
+
+/* the hero creation panel can be scrolled on a screen smaller than it (it doesn't change where it fits) */
+#hero_creation_panel {
+	overflow: auto;
+}
+
+/* three columns: the message log is a drawer opened from the bottom panel */
+@media only screen and (max-width: 1679.98px) {
+	#message_drawer_button {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+	}
+	#bottom_panel_div #message_drawer_button i {
+		margin-top: 0px;
+		vertical-align: 0px;
+		font-size: 22px;
+	}
+	#message_log_div {
+		display: none;
+		position: fixed;
+		top: 5px;
+		left: auto;
+		right: 5px;
+		height: min(760px, calc(100vh - 60px));
+		height: min(760px, calc(100dvh - 60px));
+		margin-bottom: 0px;
+		z-index: 150;
+		box-shadow: -6px 0px 16px rgba(0, 0, 0, 0.6);
+	}
+	body.message_drawer_open #message_log_div {
+		display: block;
+	}
+	body.message_drawer_open #message_drawer_button {
+		background-image: none;
+		background-color: #2c3953;
+	}
+	#message_box_div {
+		height: calc(100% - 52px);
+	}
+}
+
+/* two columns: the journal and the skills go under the character and the location */
+@media only screen and (max-width: 1259.98px) {
+	#main_content {
+		left: 2px;
+		width: 820px;
+		height: 1236px;
+	}
+	#journal_div {
+		left: 0px;
+		top: 770px;
+	}
+	#skills_and_stances_div {
+		left: 410px;
+		top: 770px;
+	}
+}
+
+/* one column: the location and its actions, then the hero and the inventory, the journal and the skills */
+@media only screen and (max-width: 819.98px) {
+	#main_content {
+		left: 0px;
+		width: 410px;
+		height: 2346px;
+	}
+	#time_and_location, #location_div, #combat_div, #location_related_div, #journal_div, #skills_and_stances_div {
+		left: 0px;
+	}
+	#time_and_location {
+		top: 0px;
+	}
+	#basic_character_info_div {
+		top: 770px;
+	}
+	#character_div {
+		top: 906px;
+	}
+	#inventory_combat_switch_selection {
+		top: 1123px;
+	}
+	#inventory_div {
+		top: 1149px;
+	}
+	#character_combat_management {
+		top: 1156px;
+	}
+	#journal_div {
+		top: 1540px;
+	}
+	#skills_and_stances_div {
+		top: 1880px;
+	}
+	#message_log_div {
+		left: 0px;
+		right: 0px;
+		width: auto;
+		max-width: 400px;
+		margin: 0px auto;
+	}
+	#message_box_div, #message_controls {
+		width: calc(100% + 15px);
+	}
+	#options_panel {
+		max-width: calc(100vw - 20px);
+		max-height: calc(100vh - 60px);
+		overflow: auto;
+	}
+	#loading_screen_game_title {
+		width: 100vw;
+	}
+	/* the bottom panel keeps all its buttons in a row that can be swiped */
+	#bottom_panel_div {
+		overflow-x: auto;
+		overflow-y: hidden;
+		scrollbar-width: none;
+	}
+	#bottom_panel_div > * {
+		flex-shrink: 0;
+	}
+	#bottom_panel_div .sl_button, #bottom_panel_div .game_info a, #bottom_panel_div .game_info span {
+		padding-left: 6px;
+		padding-right: 6px;
+	}
+	.bottom_button_label {
+		display: none;
+	}
+	#hits_counter, #repo_link, #ko_fi_link {
+		position: static;
+	}
+}

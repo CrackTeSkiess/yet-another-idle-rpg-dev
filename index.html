@@ -15,6 +15,7 @@
         <link rel="icon" href="https://miktaew.github.io/yet-another-idle-rpg/favicon.ico" type="image/x-icon">
 
         <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
         
         <meta name="google-site-verification" content="IgjSYOU5-uUlX2dSA22IZ-aU9GvRbmQ5uie5qjuRWQg">
         
@@ -720,6 +721,7 @@
             <div id = "options_button" class = "game_info" onclick="openOptions()"><span><i class="material-icons">settings</i></span></div>
             <div id = "changelog_button" class = "game_info"><a href="changelog.html" target="_blank"></a></div>
             <div id = "help_button" class = "game_info"><a href="help.html" target="_blank"><i class="material-icons">help_outline</i></a></div>
+            <div id = "message_drawer_button" class = "sl_button" onclick = "toggleMessageDrawer()" title = "Show or hide the messages"><i class="material-icons">chat</i><span class = "bottom_button_label"> Messages</span> <span id = "message_drawer_unread"></span></div>
 
             <div id = "repo_link" class = "repo_link" title="Check out the repository!"><a href="https://github.com/miktaew/yet-another-idle-rpg" target="_blank"><img src="resources\img\github-mark-white.png" style="height:32px" alt="GitHub icon"></a></div>
             <div id = "ko_fi_link" class = "financial_link" title="Buy me some catnip!"><a href="https://buymeacoffee.com/miktaew" target="_blank"><img src="resources/img/bmac_icon.png" style="height:40px" alt="'Buy me a coffee' icon"></a></div>
@@ -968,6 +970,18 @@
                 target.style.display = display;
             }
 
+            const message_drawer_button = document.getElementById("message_drawer_button");
+            const message_drawer_unread = document.getElementById("message_drawer_unread");
+            let unread_messages = 0;
+            function toggleMessageDrawer() {
+                if(document.body.classList.toggle("message_drawer_open")) {
+                    unread_messages = 0;
+                    message_drawer_unread.innerText = "";
+                }
+            }
+            function closeMessageDrawer() {
+                document.body.classList.remove("message_drawer_open");
+            }
             function showData() {
                 changeTab(document.getElementById("data_box_div"));
             }
@@ -1240,8 +1254,23 @@
                 document.body.addEventListener('keyup', (event)=>{
                     if(event.key === "Escape") {
                         closeOptions();
+                        closeMessageDrawer();
                     }
                 });
+
+                //on screens too narrow for the message log's column, it's a drawer opened from the bottom panel (docs/qol.md, U1);
+                //messages added while it's closed are counted on its button
+                const message_box_div = document.getElementById("message_box_div");
+                new MutationObserver((mutations) => {
+                    if(document.body.classList.contains("message_drawer_open") || getComputedStyle(message_drawer_button).display === "none") {
+                        return;
+                    }
+                    const added = mutations.reduce((sum, mutation) => sum + mutation.addedNodes.length, 0);
+                    if(added) {
+                        unread_messages += added;
+                        message_drawer_unread.innerText = unread_messages > 99 ? "99+" : String(unread_messages);
+                    }
+                }).observe(message_box_div, {childList: true});
 
                 let mouse_position = [0, 0];
 

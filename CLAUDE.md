@@ -884,6 +884,13 @@ src/
   "Steward" (`grant_worker_achievements()`); the model's goal 6 checks that each hall of natives has work of its grades in its region.
 - **Inline HTML handlers**: `index.html` and the generated HTML call functions through `window.*`
   assignments at the bottom of `main.js`. A function used from markup must be exported there.
+- **Screen layouts** (`docs/qol.md`, "Done (U1)"): the boxes of the main screen keep their absolute positions and fixed sizes; the
+  rules at the end of `style.css` move them below 1680, 1260 and 820 px (three columns with the message log in a drawer, toggled by
+  `toggleMessageDrawer()` in `index.html`; two columns; one). A new box needs a place in each. The page has a viewport tag, so a
+  fixed panel wider than a phone must be able to scroll (the hero creation panel does).
+- **Saving on hide**: `save_on_hide()` (main.js) saves on `visibilitychange` to hidden and on `pagehide`. Reload the page on purpose
+  only with `reload_page()`, never `window.location.reload()`: it sets `is_page_reloading`, without which the save on hide would
+  overwrite what was just written to localStorage (an import, the backup, a hard reset, a regression).
 - **Save / load** (`create_save` / `load` in `main.js`): JSON in localStorage. The keys are
   `"save data"` / `"backup save"` on main and `"dev save data"` / `"dev backup save"` on the dev
   site; export and import use base64. `load()` keeps saves from older versions working, with

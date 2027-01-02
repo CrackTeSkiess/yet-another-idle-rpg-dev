@@ -50,15 +50,10 @@ screen and time away.
 
 **Goal:** the same game on a 1920 px screen (unchanged, pixel for pixel), a laptop, a tablet and a phone, held upright.
 
-- **U1, the frame.**
+- **U1, the frame** (done, see "Done (U1)" below).
   - Add `<meta name="viewport" content="width=device-width, initial-scale=1">`.
-  - Put the main boxes in a CSS grid, with named areas, instead of absolute left and top positions. The desktop layout keeps its
-    four columns of 400 px.
-  - Below 1640 px, use three columns: the message log becomes a tab of the journal column, or a drawer opened from the bottom
-    bar.
-  - Below 1240 px (a tablet), use two columns.
-  - The inner positions that depend on the box heights (`#inventory_control_div` at 351 px, `--actions_div_top`) become flex
-    layouts.
+  - Below the width of the four columns, use three columns, with the message log in a drawer opened from the bottom bar.
+  - Below that, two columns (a tablet), then one.
   - A pixel comparison of screenshots at 1920×1000, before and after, must show no difference.
   - Save when the page is hidden or closed (`visibilitychange` to hidden, and `pagehide`), so closing or backgrounding loses
     nothing.
@@ -86,12 +81,12 @@ screen and time away.
   - a headless run that opens every panel and window on the phone layout and taps one tooltip of each kind;
   - the two suites on the desktop layout.
 
-## 3. Time away (phase T1, to decide)
+## 3. Time away (phase T1)
 
-Two options, not exclusive. U1's save on hide comes first either way.
+Two options, not exclusive. U1's save on hide came first. **Chosen: (b), the reserve of time.**
 
 - **(a) Save on hide only.** The game stays what it is, a world that moves while it's watched, and nothing is lost on closing.
-- **(b) A reserve of time, in the hourglass (recommended).**
+- **(b) A reserve of time, in the hourglass (chosen).**
   - The real time the game was closed, or frozen in the background, fills a reserve shown on the Cracked hourglass: "Stored
     time: 3 h 20". The cap is `config.time_reserve_cap`, 24 h.
   - The reserve is computed from `saved_at` on load, and from the visibility change on return.
@@ -274,10 +269,10 @@ Two options, not exclusive. U1's save on hide comes first either way.
 
 | Phase | What | Notes |
 |---|---|---|
-| U1 | Viewport, grid frame, 3 and 2 columns, save on hide | desktop pixel-identical |
+| U1 | Viewport, 3, 2 and 1 columns, message drawer, save on hide | done; desktop pixel-identical |
 | U2 | Phone layout: one panel, bottom tabs, status strip, full-screen windows | below 820 px |
 | U3 | Touch tooltips, keep the screen on, installable app | |
-| T1 | Reserve of time in the hourglass | if chosen (section 3) |
+| T1 | Reserve of time in the hourglass | chosen (section 3) |
 | Q1 | Search and filters, item comparison | |
 | Q2 | Equipment sets, sets tied to places | |
 | Q3 | Go there, pinned objectives, keyboard shortcuts | |
@@ -301,9 +296,39 @@ once for every layout.
 
 ## 12. Open questions
 
-1. **Time away:** only save on hide (a), or also the reserve of time (b)? If (b): a 24 h cap and ×2 and ×4 speeds?
-2. **Masteries:**
+Decided: the reserve of time (question 1: (b)) and, on a phone, one panel at a time with bottom tabs (question 4).
+
+1. **Masteries:**
    - Changed in the limbo for souls, or for free?
    - Chosen only at the highest level, or also a first one at half?
-3. **Schedules:** traders and a few habits only (recommended), or most NPCs?
-4. **Phone:** one panel at a time with bottom tabs (recommended), or all the boxes stacked in one long scrolling page?
+2. **Schedules:** traders and a few habits only (recommended), or most NPCs?
+
+## Done (U1)
+
+- **Kept the absolute positions.** Every box of the main screen has a fixed size, so a grid would only have redrawn the same
+  rectangles. The wide layout's rules are untouched, which makes it pixel-identical by construction, and new rules at the end of
+  `style.css` move the boxes at each width (the inner layouts stay as they are):
+  - **From 1680 px** (the four columns and a scrollbar): as before.
+  - **Below 1680 px:** three columns. The message log is a drawer (`position: fixed` on the right, above the boxes and below
+    the tooltips), opened and closed with the "Messages" button of the bottom panel, which shows only then, or with Escape. A
+    `MutationObserver` in `prepareGame()` counts the messages added while it's closed (`#message_drawer_unread`).
+  - **Below 1260 px:** two columns; the journal and the skills go under the character and the location (top 770 px).
+  - **Below 820 px:** one column of 410 px: the location and its actions (at the same place, so `--actions_div_top` is
+    unchanged), then the hero and the inventory, the journal and the skills. The bottom panel keeps its buttons in a row that can
+    be swiped (the hit counter, the repository and the donation links are in the row instead of fixed over it), and "Messages"
+    shows only its icon. A phone 390 px wide shows the 410 px column slightly zoomed out, until U2 gives it its own layout.
+- **The viewport tag** made the hero creation panel (a fixed 1110×660 px panel) unreachable on a phone: it can be scrolled now
+  (`overflow: auto`, which changes nothing where it fits), and so can the options on a phone.
+- **Saving on hide:** `save_on_hide()` (main.js) saves on `visibilitychange` to hidden and on `pagehide`, once the game has started,
+  and not while a regression is under way. The game reloads the page on purpose after writing to localStorage (a regression, a
+  change of the destination in the limbo, an import, loading the backup or the other release's save, a hard reset); a save on
+  that reload would undo what was just written (the backup overwritten, the reset save back). Every such reload now goes through
+  `reload_page()`, which sets `is_page_reloading` first, and the save on hide does nothing then. `autosave()` is the autosave's
+  own save, used by both.
+- **Checks:**
+  - Before and after at 1920×1000 (village, trade, bestiary, options, a tooltip, combat), both pixels and the box of every
+    element: the same, except the clock and the trader's random stock.
+  - Screenshots at 1600, 1366 (with the drawer), 1024, 412, an iPad Pro 11 and an iPhone 13.
+  - A headless test (`t_u1`): hiding the page saves, showing it doesn't, closing it saves, loading the backup and a hard reset
+    survive their reload. The same test without `is_page_reloading` fails on both.
+  - Both suites, and the affix and worker tests.
