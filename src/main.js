@@ -294,6 +294,8 @@ const world_event_state = {noticed: {}, witnessed: {}, active: {}, outcomes: {}}
 let has_game_started = false;
 //set once a regression is saved: the page reloads, and nothing more can happen in this loop (another blow can still land before it does)
 let is_regression_under_way = false;
+//set by reload_page(), so that the save on hiding the page doesn't overwrite what a regression, an import or a reset just wrote
+let is_page_reloading = false;
 
 //temperature
 let current_temperature = 20;
@@ -6387,7 +6389,7 @@ function regress({cause = "hourglass", location_id = null, killer = null} = {}) 
     localStorage.setItem(get_regression_key(), save);
     is_regression_under_way = true;
     end_combat();
-    window.location.reload();
+    reload_page();
     return true;
 }
 
@@ -6421,7 +6423,7 @@ function finish_pending_regression(pending_save) {
         localStorage.setItem(get_regression_key() + " (failed)", JSON.stringify(pending_save));
     }
     localStorage.removeItem(get_regression_key());
-    window.location.reload();
+    reload_page();
 }
 
 function open_limbo() {
@@ -6473,7 +6475,7 @@ function change_wake_destination(spare_index) {
         choose_destination(null); //nothing changed in the save, so neither should the state
         return false;
     }
-    window.location.reload();
+    reload_page();
     return true;
 }
 
@@ -9196,7 +9198,7 @@ function load_from_file(save_string) {
         } else {
             localStorage.setItem(save_key, from_base64(save_string));
         }        
-        window.location.reload(false);
+        reload_page();
     } catch (error) {
         console.error("Something went wrong on preparing to load from file!");
         console.error(error);
@@ -9236,7 +9238,7 @@ function load_backup() {
             if(localStorage.getItem(dev_backup_key)){
                 localStorage.removeItem(get_regression_source_key());
                 localStorage.setItem(dev_save_key, localStorage.getItem(dev_backup_key));
-                window.location.reload(false);
+                reload_page();
             } else {
                 console.log("Can't load backup as there is none yet.");
                 log_message("Can't load backup as there is none yet.");
@@ -9245,7 +9247,7 @@ function load_backup() {
             if(localStorage.getItem(backup_key)){
                 localStorage.removeItem(get_regression_source_key());
                 localStorage.setItem(save_key, localStorage.getItem(backup_key));
-                window.location.reload(false);
+                reload_page();
             } else {
                 console.log("Can't load backup as there is none yet.")
                 log_message("Can't load backup as there is none yet.");
@@ -9262,7 +9264,7 @@ function load_other_release_save() {
         if(is_on_dev()) {
             if(localStorage.getItem(save_key)){
                 localStorage.setItem(dev_save_key, localStorage.getItem(save_key));
-                window.location.reload(false);
+                reload_page();
             } else {
                 console.log("There are no saves on the other release.")
                 log_message("There are no saves on the other release.");
@@ -9270,7 +9272,7 @@ function load_other_release_save() {
         } else {
             if(localStorage.getItem(dev_save_key)){
                 localStorage.setItem(save_key, localStorage.getItem(dev_save_key));
-                window.location.reload(false);
+                reload_page();
             } else {
                 console.log("There are no saves on the other release.");
                 log_message("There are no saves on the other release.");
@@ -9293,7 +9295,7 @@ function hard_reset() {
         } else {
             localStorage.removeItem(save_key);
         }
-        window.location.reload();
+        reload_page();
         return false;
     } else {
         console.log("Hard reset was cancelled.");
@@ -10119,15 +10121,50 @@ function update_effect_durations({time_in_minutes = 1, is_travel}) {
 /**
  * saves the game and makes a backup in regular intervals (irl time, independent from tickrate); called every tick
  */
+function autosave() {
+    if(is_on_dev()) {
+        save_to_localStorage({key: dev_save_key});
+    } else {
+        save_to_localStorage({key: save_key});
+    }
+}
+
+/**
+ * reloads the page on purpose (a regression, an import, a reset...): the save on hiding the page must not undo what was just written
+ */
+function reload_page() {
+    is_page_reloading = true;
+    window.location.reload();
+}
+
+/**
+ * saves when the page is hidden or closed, so that closing the game, or a phone freezing it in the background, loses nothing
+ * (docs/qol.md, U1); not before the game started, nor while a regression or a deliberate reload is under way
+ */
+function save_on_hide() {
+    if(!has_game_started || is_regression_under_way || is_page_reloading) {
+        return;
+    }
+    try {
+        autosave();
+        save_counter = 0;
+    } catch(error) {
+        console.error("Could not save on hiding the page", error);
+    }
+}
+
+document.addEventListener("visibilitychange", () => {
+    if(document.visibilityState === "hidden") {
+        save_on_hide();
+    }
+});
+window.addEventListener("pagehide", save_on_hide);
+
 function tick_autosaves() {
     save_counter += 1;
     if(save_counter >= save_period*tickrate) {
         save_counter = 0;
-        if(is_on_dev()) {
-            save_to_localStorage({key: dev_save_key});
-        } else {
-            save_to_localStorage({key: save_key});
-        }
+        autosave();
         console.log("Auto-saved the game!");
     } //save in regular intervals, irl time independent from tickrate
 

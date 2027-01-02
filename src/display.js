@@ -1382,6 +1382,9 @@ function end_activity_animation(remove) {
 
     let message = document.createElement("div");
     message.classList.add("message_common");
+    if(message_type) {
+        message.dataset.message_type = message_type; //the phone layout lights the tab that the message is about (index.html)
+    }
 
     let class_to_add = "message_default";
     let group_to_add = "message_events";
@@ -2549,6 +2552,7 @@ function create_inventory_item_div({key, item_count, target, is_equipped, trade_
             const item_use_button = document.createElement("div");
             item_use_button.classList.add("item_use_button");
             item_use_button.innerText = "[use]";
+            item_use_button.dataset.label = "use"; //a phone shows the buttons as buttons, without the brackets (style.css, U2)
             const item_auto_use_button = document.createElement("div");
             item_auto_use_button.classList.add("item_auto_use_button");
             item_auto_use_button.innerText = "auto";
@@ -2563,6 +2567,7 @@ function create_inventory_item_div({key, item_count, target, is_equipped, trade_
             const item_read_button = document.createElement("div");
             item_read_button.classList.add("item_use_button");
             item_read_button.innerText = "[read]";
+            item_read_button.dataset.label = "read";
             item_additional.appendChild(item_read_button);
 
             item_div.classList.add("item_book");
@@ -2571,6 +2576,7 @@ function create_inventory_item_div({key, item_count, target, is_equipped, trade_
             const socket_button = document.createElement("span");
             socket_button.classList.add("gem_socket_button", "item_controls");
             socket_button.innerText = "[socket]";
+            socket_button.dataset.label = "socket";
             socket_button.title = "Set it into something you wear or carry";
             socket_button.addEventListener("click", () => toggle_gem_socket_menu(key));
             item_additional.appendChild(socket_button);
@@ -2580,6 +2586,7 @@ function create_inventory_item_div({key, item_count, target, is_equipped, trade_
                 const fuse_button = document.createElement("span");
                 fuse_button.classList.add("gem_fuse_button", "item_controls");
                 fuse_button.innerText = "[fuse]";
+                fuse_button.dataset.label = "fuse";
                 fuse_button.title = `Fuse ${config.gem_fuse_count} into ${get_article(next_gem_id)} ${next_gem_id.toLowerCase()} (shift+click: as many as you can)`;
                 fuse_button.addEventListener("click", (event) => {
                     window.fuse_gems(key, event.shiftKey ? Infinity : 1);
@@ -2592,6 +2599,7 @@ function create_inventory_item_div({key, item_count, target, is_equipped, trade_
             if(!is_equipped) {
                 let item_equip_span = document.createElement("span");
                 insert_HTML(item_equip_span, "[equip]")
+                item_equip_span.dataset.label = "equip";
                 item_equip_span.classList.add("equip_item_button", "item_controls");
                 item_additional.appendChild(item_equip_span);
 
@@ -2600,6 +2608,7 @@ function create_inventory_item_div({key, item_count, target, is_equipped, trade_
                     const salvage_button = document.createElement("span");
                     salvage_button.classList.add("salvage_item_button", "item_controls");
                     salvage_button.innerText = "[salvage]";
+                    salvage_button.dataset.label = "salvage";
                     salvage_button.title = "Take it apart for its parts (shift+click: all of them that aren't favourites)";
                     salvage_button.addEventListener("click", (event) => {
                         event.stopPropagation();
@@ -2612,6 +2621,7 @@ function create_inventory_item_div({key, item_count, target, is_equipped, trade_
                     const reforge_button = document.createElement("span");
                     reforge_button.classList.add("reforge_item_button", "item_controls");
                     reforge_button.innerText = get_reforge_state(target_item.affixes)?.pending ? "[reforge: choose]" : "[reforge]";
+                    reforge_button.dataset.label = get_reforge_state(target_item.affixes)?.pending ? "reforge: choose" : "reforge";
                     reforge_button.title = "Reforge one of its affixes with essences, at a crafting station of its tier";
                     reforge_button.addEventListener("click", (event) => {
                         event.stopPropagation();
@@ -2622,6 +2632,7 @@ function create_inventory_item_div({key, item_count, target, is_equipped, trade_
             } else {
                 let item_unequip_div = document.createElement("div");
                 insert_HTML(item_unequip_div, "[take off]")
+                item_unequip_div.dataset.label = "take off";
                 item_unequip_div.classList.add("unequip_item_button", "item_controls");
                 item_additional.appendChild(item_unequip_div);
             }

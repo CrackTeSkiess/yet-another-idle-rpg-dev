@@ -35,7 +35,7 @@ rewrites the `?version=` cache-busting query strings for `dist/bundle.js` and `s
 npm i --no-save esbuild && node build.js
 ```
 
-`dist/` is committed. It was rebuilt for the v0.6 release (after the hired workers, H4), but it goes stale again with every change to
+`dist/` is committed. It was rebuilt for the v0.6 release (after the hired workers, H4), then again after the affixes (A5), but it goes stale again with every change to
 `src/`, so rebuild it before a release (`index.html` loads `src/main.js` meanwhile). esbuild warns about one `??` in `display.js` whose
 left side is never null; it is harmless.
 
@@ -84,7 +84,10 @@ docs/               design notes (materials.md: materials by monster class and t
                     world.md: the plan of a far larger world: regions and the atlas, exploration, ways of travel, the Undercroft,
                     other cradles, 14 new regions, phases W1 to W14, and what each did;
                     workers.md: the plan of hired workers who gather while the hero does something else, phases H1 to H4;
-                    affixes.md: the plan of affixes rolled on crafted equipment, more and stronger with rarity, phases A1 to A5)
+                    affixes.md: the plan of affixes rolled on crafted equipment, more and stronger with rarity, phases A1 to A5;
+                    qol.md: the plan of quality-of-life tools (equipment sets, search, comparison, "go there", the item encyclopedia,
+                    pinned objectives, keys), a layout for every screen (phones), time away, skill masteries, NPC schedules and the
+                    chronicle, phases U1 to U3, T1, Q1 to Q4, G1 to G3)
 build.js            esbuild bundling + version string rewrite in index.html
 locales/english.js  all translatable text (dialogues, UI, skills, locations, achievements...)
 resources/          fonts, images, HackTimer (keeps timers running in background tabs)
@@ -881,6 +884,23 @@ src/
   "Steward" (`grant_worker_achievements()`); the model's goal 6 checks that each hall of natives has work of its grades in its region.
 - **Inline HTML handlers**: `index.html` and the generated HTML call functions through `window.*`
   assignments at the bottom of `main.js`. A function used from markup must be exported there.
+- **Screen layouts** (`docs/qol.md`, "Done (U1)" and "Done (U2)"): the boxes of the main screen keep their absolute positions and fixed
+  sizes; the rules at the end of `style.css` move them below 1680 and 1260 px (three columns with the message log in a drawer, toggled by
+  `toggleMessageDrawer()` in `index.html`; two columns). Below 820 px is the phone: one panel at a time, named by the body's class
+  (`phone_panel_place`, `_hero`, `_inventory`, `_journal`, `_skills`, `_messages`, set by `showPhonePanel()` from the tab bar), the
+  boxes of that panel in a flex column of 410 px, a status strip on top and the bottom panel in a menu. `watchPhoneLayout()` (index.html)
+  copies the bars, the place and the time into the strip and sets `phone_trade_open`, `phone_storage_open`, `phone_crafting_open`,
+  `phone_dialogue_open` and `phone_combat_shown` from the game's own DOM with `MutationObserver`s, so the game's code doesn't know about
+  the phone. Messages light the tab they're about through their `data-message_type` (`phone_tab_of_message`). A new box needs a place in
+  each layout and a panel on the phone; an item button needs a `data-label` (shown as a button on the phone, without its brackets); an
+  item row's `display` belongs to the inventory's filters, so the phone lays out its cells inside it. The viewport tag is rewritten by a
+  script in the head (`width=412` on a phone narrower than that, `width=540` on an upright tablet), and a fixed panel wider than a phone
+  must be able to scroll or reflow (the options, the limbo, the loading screen and the creation do on the phone).
+- **Saving on hide**: `save_on_hide()` (main.js) saves on `visibilitychange` to hidden and on `pagehide`. Reload the page on purpose
+  only with `reload_page()`, never `window.location.reload()`: it sets `is_page_reloading`, without which the save on hide would
+  overwrite what was just written to localStorage (an import, the backup, a hard reset, a regression). A headless test that writes a
+  save straight into localStorage and then reloads meets the same save: after writing, it must stop later writes of that key in the
+  page (wrap `Storage.prototype.setItem`; a capturing `pagehide` listener doesn't run first in Chromium).
 - **Save / load** (`create_save` / `load` in `main.js`): JSON in localStorage. The keys are
   `"save data"` / `"backup save"` on main and `"dev save data"` / `"dev backup save"` on the dev
   site; export and import use base64. `load()` keeps saves from older versions working, with
@@ -991,6 +1011,8 @@ src/
   verifier passes with it. Inventory templates are lists of `TradeItemGroup`s, so a mod wraps the trade
   items it adds in a group. Its content (sand, potash, raw glass, phials, the book) is in the core now, in a newer form,
   so importing it would overwrite the core definitions with older ones: it's only an example of a mod.
+- **The journal's "Story" tab throws** (upstream): its button calls `showStory()`, which is defined nowhere, and `src/models/story.js`
+  holds two empty classes. `docs/qol.md` plans the chronicle there (G3).
 - The local clone may be shallow (`git rev-parse --is-shallow-repository`). Run `git fetch --unshallow`
   for the full history.
 
