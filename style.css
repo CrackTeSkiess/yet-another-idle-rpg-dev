@@ -4242,75 +4242,638 @@ and these rules only move the boxes: three columns with the message log in a dra
 	}
 }
 
-/* one column: the location and its actions, then the hero and the inventory, the journal and the skills */
+/* the phone layout's strip and tabs (index.html) only show on a phone */
+#phone_status_strip, #phone_tab_bar {
+	display: none;
+}
+
+/* a phone (docs/qol.md, U2): one panel at a time, chosen from the tabs at the bottom, under a strip with the bars, the place and the time.
+the body's class names the panel (showPhonePanel() in index.html); the boxes keep their own sizes in a column of 410 px,
+and the ones that are lists grow with the screen's height */
 @media only screen and (max-width: 819.98px) {
+	:root {
+		--phone_strip_height: 48px;
+		--phone_tabs_height: calc(56px + env(safe-area-inset-bottom, 0px));
+		--phone_panel_height: max(300px, calc(100dvh - var(--phone_strip_height) - var(--phone_tabs_height) - 14px));
+		--phone_inventory_extra: max(0px, calc(var(--phone_panel_height) - 381px));
+		--phone_journal_extra: max(0px, calc(var(--phone_panel_height) - 330px));
+		--phone_skills_extra: max(0px, calc(var(--phone_panel_height) - 420px));
+	}
+
+	/* the boxes follow each other in a column, at their own heights, in the order of their panel */
 	#main_content {
-		left: 0px;
+		top: calc(var(--phone_strip_height) + 6px);
+		left: max(0px, calc(50% - 205px));
 		width: 410px;
-		height: 2346px;
+		height: auto;
 	}
-	#time_and_location, #location_div, #combat_div, #location_related_div, #journal_div, #skills_and_stances_div {
-		left: 0px;
+	#global_content {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 6px;
+		padding-bottom: calc(var(--phone_tabs_height) + 6px);
 	}
-	#time_and_location {
+	#global_content > * {
+		position: relative;
 		top: 0px;
+		left: 0px;
+		flex-shrink: 0;
 	}
-	#basic_character_info_div {
-		top: 770px;
+
+	/* the boxes of the other panels are hidden (the combat's and the windows' are shown and hidden by the game, inline) */
+	body:not(.phone_panel_place) :is(#time_and_location, #location_div, #combat_div, #location_related_div),
+	body:not(.phone_panel_hero) :is(#basic_character_info_div, #character_div, #character_combat_management),
+	body:not(.phone_panel_inventory) #inventory_div,
+	body:not(.phone_panel_journal) #journal_div,
+	body:not(.phone_panel_skills) #skills_and_stances_div,
+	body:not(.phone_panel_messages) #message_log_div,
+	#inventory_combat_switch_selection, #message_drawer_button {
+		display: none !important;
 	}
-	#character_div {
-		top: 906px;
+
+	/* the place: the time, its name and description, the combat and the hero's attack, the actions;
+	a window (a trade, the chest, crafting, a dialogue) takes the whole panel */
+	#time_and_location {
+		order: 1;
 	}
-	#inventory_combat_switch_selection {
-		top: 1123px;
+	#location_div {
+		order: 2;
 	}
-	#inventory_div {
-		top: 1149px;
+	#combat_div {
+		order: 3;
 	}
 	#character_combat_management {
-		top: 1156px;
+		order: 4;
+	}
+	#location_related_div {
+		order: 5;
+	}
+	#inventory_div {
+		order: 6;
+	}
+	/* during a combat, the place's box keeps only its name (the combat covers its description on a wide screen) */
+	body.phone_combat_shown #location_div {
+		height: 30px;
+		overflow: hidden;
+	}
+	/* the combat's box fits its group (room for four enemies, up to eight before it scrolls), the counters under it */
+	#combat_div {
+		height: auto;
+		padding-bottom: 24px;
+	}
+	#enemies_div {
+		height: auto;
+		min-height: 270px;
+		max-height: 540px;
+	}
+	body.phone_panel_place.phone_combat_shown:not(.phone_dialogue_open) #character_combat_management:not(:empty) {
+		display: block !important;
+	}
+	body:is(.phone_trade_open, .phone_storage_open, .phone_crafting_open, .phone_dialogue_open) :is(#time_and_location, #location_div, #combat_div) {
+		display: none !important;
+	}
+	body.phone_dialogue_open:not(:is(.phone_trade_open, .phone_storage_open, .phone_crafting_open)) #location_related_div {
+		height: max(420px, var(--phone_panel_height));
+	}
+	/* a trade or the chest shows the hero's inventory under it, where items are sold or put away */
+	body.phone_panel_place:is(.phone_trade_open, .phone_storage_open) #inventory_div {
+		display: block !important;
+	}
+
+	/* the hero: the bars, the stats, equipment and effects, then the combat stats and stance */
+	#basic_character_info_div {
+		order: 1;
+	}
+	#character_div {
+		order: 2;
+	}
+	body.phone_panel_hero #character_combat_management:not(:empty) {
+		display: block;
+	}
+	#character_combat_management:empty {
+		display: none;
+	}
+
+	/* the inventory, the journal and the skills fill the screen's height */
+	body.phone_panel_inventory #inventory_div {
+		display: block;
+	}
+	#inventory_div {
+		height: calc(381px + var(--phone_inventory_extra));
+	}
+	#inventory_content_div {
+		height: calc(309px + var(--phone_inventory_extra) - var(--soul_div_height, 0px));
+	}
+	#inventory_control_div {
+		top: calc(351px + var(--phone_inventory_extra));
 	}
 	#journal_div {
-		top: 1540px;
+		height: calc(330px + var(--phone_journal_extra));
+	}
+	#story_box_div {
+		height: calc(255px + var(--phone_journal_extra));
+	}
+	#data_box_div, #books_box_div, #bestiary_box_div, #item_box_div, #achievement_box_div, #guild_box_div, #atlas_box_div, #workers_box_div {
+		height: calc(284px + var(--phone_journal_extra));
+	}
+	#quests_box_div {
+		height: calc(263px + var(--phone_journal_extra));
 	}
 	#skills_and_stances_div {
-		top: 1880px;
+		height: calc(420px + var(--phone_skills_extra));
 	}
-	#message_log_div {
+	#skill_list_div, #stance_list_div, #magic_list_div {
+		height: calc(389px + var(--phone_skills_extra));
+	}
+	#skill_list {
+		height: calc(346px + var(--phone_skills_extra));
+	}
+
+	/* the messages */
+	body.phone_panel_messages #message_log_div {
+		display: block;
+		top: calc(var(--phone_strip_height) + 6px);
+		bottom: auto;
 		left: 0px;
 		right: 0px;
 		width: auto;
 		max-width: 400px;
+		height: var(--phone_panel_height);
 		margin: 0px auto;
+		z-index: 80;
+		box-shadow: none;
 	}
 	#message_box_div, #message_controls {
 		width: calc(100% + 15px);
 	}
-	#options_panel {
-		max-width: calc(100vw - 20px);
-		max-height: calc(100vh - 60px);
-		overflow: auto;
+
+	/* the strip on top */
+	#phone_status_strip {
+		display: block;
+		position: fixed;
+		top: 0px;
+		left: 0px;
+		right: 0px;
+		height: var(--phone_strip_height);
+		z-index: 90;
+		background-image: linear-gradient(to right, #232f47, #15152d);
+		border-bottom: 2px solid gray;
+		box-sizing: border-box;
 	}
-	#loading_screen_game_title {
-		width: 100vw;
+	#phone_status_line {
+		position: absolute;
+		top: 5px;
+		left: 8px;
+		right: 52px;
+		font-size: 14px;
+		line-height: 18px;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
-	/* the bottom panel keeps all its buttons in a row that can be swiped */
+	#phone_status_place {
+		font-weight: bold;
+	}
+	#phone_status_time:not(:empty)::before {
+		content: " · ";
+	}
+	#phone_status_bars {
+		position: absolute;
+		top: 26px;
+		left: 8px;
+		right: 52px;
+		height: 14px;
+		display: flex;
+		align-items: center;
+		gap: 5px;
+		cursor: pointer;
+	}
+	.phone_status_bar {
+		flex: 1;
+		height: 7px;
+		border-radius: 3px;
+		overflow: hidden;
+		background-color: #3a3a4a;
+	}
+	.phone_status_bar > div {
+		height: 100%;
+		width: 0%;
+	}
+	#phone_health_bar {
+		flex: 2;
+	}
+	#phone_health_bar > div {
+		background-color: rgb(255, 46, 46);
+	}
+	#phone_stamina_bar > div {
+		background-color: rgb(0, 196, 0);
+	}
+	#phone_mana_bar > div {
+		background-color: rgb(70, 70, 255);
+	}
+	#phone_menu_button {
+		position: absolute;
+		top: 2px;
+		right: 4px;
+		width: 42px;
+		height: 42px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		cursor: pointer;
+		border-radius: 4px;
+	}
+	#phone_menu_button i {
+		font-size: 30px;
+		vertical-align: 0px;
+	}
+	body.phone_menu_open #phone_menu_button {
+		background-color: #2c3953;
+	}
+
+	/* the tabs at the bottom */
+	#phone_tab_bar {
+		display: flex;
+		position: fixed;
+		bottom: 0px;
+		left: 0px;
+		right: 0px;
+		height: var(--phone_tabs_height);
+		padding-bottom: env(safe-area-inset-bottom, 0px);
+		box-sizing: border-box;
+		z-index: 90;
+		background-image: linear-gradient(to right, #232f47, #15152d);
+		border-top: 2px solid gray;
+	}
+	.phone_tab {
+		position: relative;
+		flex: 1;
+		min-width: 0px;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 2px;
+		font-size: 12px;
+		color: #b8bccc;
+		cursor: pointer;
+	}
+	.phone_tab i {
+		font-size: 24px;
+		vertical-align: 0px;
+	}
+	.phone_tab_active {
+		color: white;
+		background-color: #2c3953;
+		box-shadow: inset 0px 3px 0px #8f7fd6;
+	}
+	.phone_tab_lit::after {
+		content: "";
+		position: absolute;
+		top: 6px;
+		left: calc(50% + 10px);
+		width: 9px;
+		height: 9px;
+		border-radius: 50%;
+		background-color: gold;
+	}
+	.phone_tab_badge:not(:empty) {
+		position: absolute;
+		top: 3px;
+		left: calc(50% + 8px);
+		min-width: 12px;
+		padding: 0px 4px;
+		border-radius: 9px;
+		background-color: #8a2be2;
+		color: white;
+		font-size: 11px;
+		line-height: 16px;
+		text-align: center;
+	}
+	.phone_tab_badge:not(:empty) ~ *, .phone_tab_lit:has(.phone_tab_badge:not(:empty))::after {
+		display: none;
+	}
+	/* no strip nor tabs while the hero is created */
+	body:has(#hero_creation_panel) :is(#phone_status_strip, #phone_tab_bar) {
+		display: none;
+	}
+
+	/* the old bottom panel is the strip's menu: save, export, import, the options, the changelog, help and the links */
 	#bottom_panel_div {
-		overflow-x: auto;
-		overflow-y: hidden;
-		scrollbar-width: none;
+		display: none;
+		position: fixed;
+		top: var(--phone_strip_height);
+		bottom: auto;
+		left: auto;
+		right: 0px;
+		width: 260px;
+		height: auto;
+		max-height: calc(100dvh - var(--phone_strip_height) - var(--phone_tabs_height));
+		flex-direction: column;
+		overflow-y: auto;
+		z-index: 300;
+		border: 2px solid gray;
+		border-top: none;
+		box-sizing: border-box;
+		background-image: var(--background_gradient);
+		box-shadow: -6px 6px 16px rgba(0, 0, 0, 0.6);
+	}
+	body.phone_menu_open #bottom_panel_div {
+		display: flex;
 	}
 	#bottom_panel_div > * {
 		flex-shrink: 0;
+		border-bottom: 1px solid #4a4a63;
 	}
-	#bottom_panel_div .sl_button, #bottom_panel_div .game_info a, #bottom_panel_div .game_info span {
-		padding-left: 6px;
-		padding-right: 6px;
+	#bottom_panel_div > .sl_button, #bottom_panel_div > .game_info > a, #bottom_panel_div > .game_info > span,
+	#bottom_panel_div > #repo_link > a, #bottom_panel_div > #ko_fi_link > a {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		width: 100%;
+		height: auto;
+		min-height: 24px;
+		padding: 10px 14px;
+		box-sizing: border-box;
+		font-size: 16px;
+		text-align: left;
+		color: white;
+		text-decoration: none;
 	}
-	.bottom_button_label {
-		display: none;
-	}
-	#hits_counter, #repo_link, #ko_fi_link {
+	#bottom_panel_div > #repo_link, #bottom_panel_div > #ko_fi_link, #hits_counter {
 		position: static;
+		padding: 0px;
+	}
+	#hits_counter {
+		padding: 10px 14px;
+	}
+	#bottom_panel_div img {
+		height: 24px !important;
+	}
+	#options_button > span::after {
+		content: "Options";
+	}
+	#changelog_button > a::before {
+		content: "Changelog";
+	}
+	#help_button > a::after {
+		content: "Help";
+	}
+	#repo_link > a::after {
+		content: "The original game's code";
+	}
+	#ko_fi_link > a::after {
+		content: "Support its author";
+	}
+	#save_button::before {
+		content: "save";
+		font-family: "Material Icons";
+		font-size: 24px;
+	}
+	#save_to_file_button::before {
+		content: "file_download";
+		font-family: "Material Icons";
+		font-size: 24px;
+	}
+	#load_from_file_button::before {
+		content: "file_upload";
+		font-family: "Material Icons";
+		font-size: 24px;
+	}
+
+	/* full-screen windows: the options between the strip and the tabs, the limbo over everything */
+	#options_panel {
+		position: fixed;
+		top: var(--phone_strip_height);
+		bottom: var(--phone_tabs_height);
+		left: 0px;
+		right: 0px;
+		width: auto;
+		height: auto;
+		max-width: none;
+		max-height: none;
+		overflow: auto;
+		z-index: 95;
+		border-width: 0px;
+		box-sizing: border-box;
+		padding-top: 8px;
+	}
+	#limbo_screen {
+		align-items: stretch;
+	}
+	#limbo_panel {
+		width: 100%;
+		max-height: none;
+		height: 100%;
+		border: none;
+		border-radius: 0px;
+		box-sizing: border-box;
+		padding: 12px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+	}
+
+	/* readable sizes: text of at least 14 px, rows and buttons of about 40 px, the item buttons as buttons (without their brackets) */
+	.message_common, .message_notification, .message_export_reward,
+	.inventory_item, .trader_item, .equipped_item_control, .equipment_slot_empty, .gem_socket_menu, .reforge_menu, .item_value {
+		font-size: 14px;
+	}
+	/* a row keeps its own display (the inventory's filters set it), its name and its buttons are the cells of a table */
+	.inventory_item_control > .inventory_item {
+		display: table-cell;
+		width: 100%;
+		height: 40px;
+		vertical-align: middle;
+	}
+	.inventory_item_name {
+		display: inline;
+	}
+	.item_fav_div {
+		padding: 6px 4px 6px 2px;
+	}
+	.item_fav_div i {
+		font-size: 20px;
+	}
+	.inventory_item_control > .item_additional_content {
+		display: table-cell;
+		width: 1%;
+		float: none;
+		white-space: nowrap;
+		vertical-align: middle;
+		padding-left: 4px;
+	}
+	.item_additional_content > * {
+		float: none;
+		vertical-align: middle;
+		margin-left: 4px;
+	}
+	.item_additional_content [data-label], .item_auto_use_button, .trade_ammount_button {
+		width: auto;
+		height: auto;
+		padding: 0px 8px;
+		line-height: 32px;
+		border: 1px solid #8f7fd6;
+		border-radius: 4px;
+		background-color: #2c3953;
+		text-align: center;
+		margin: 0px;
+	}
+	.item_additional_content [data-label] {
+		font-size: 0px;
+	}
+	/* like the other item buttons, taking apart and reforging make room for the amounts during a trade */
+	.salvage_item_button, .reforge_item_button {
+		display: var(--item_use_button_display);
+		cursor: pointer;
+	}
+	.item_additional_content [data-label]::before {
+		content: attr(data-label);
+		font-size: 14px;
+	}
+	.item_auto_use_button {
+		font-size: 14px;
+		background-color: gray;
+	}
+	.item_auto_use_button_active {
+		background-color: var(--active_button_color);
+	}
+	.trade_ammount_buttons {
+		width: auto;
+	}
+	.trade_ammount_buttons > .trade_ammount_button {
+		float: none;
+		display: inline-block;
+		margin-left: 3px;
+	}
+	.item_value {
+		line-height: 32px;
+	}
+	.location_choice {
+		padding-top: 10px;
+		padding-bottom: 10px;
+	}
+	.location_choice_dropdown, .location_choices, #start_sleeping_div, #open_storage_div, :not(.location_choice_dropdown) > .action_travel {
+		padding-top: 8px;
+		padding-bottom: 8px;
+	}
+
+	/* the loading screen and the hero's creation, in a column */
+	#loading_screen {
+		flex-direction: column;
+		align-items: center;
+		justify-content: flex-start;
+		gap: 16px;
+		padding: 60px 12px 20px;
+		box-sizing: border-box;
+		overflow-y: auto;
+	}
+	#loading_screen > div, #loading_screen_game_title, #loading_screen_author {
+		position: relative;
+		top: auto;
+		left: auto;
+		right: auto;
+	}
+	#loading_screen_game_title {
+		width: auto;
+		font-size: 54px;
+		line-height: 1.05;
+		text-align: center;
+	}
+	#loading_screen_author {
+		margin-top: 8px;
+		font-size: 26px;
+		animation: none;
+	}
+	#loading_screen_loading_text {
+		order: 1;
+		font-size: 36px;
+	}
+	#loading_screen_loading_progress {
+		order: 2;
+		font-size: 18px;
+	}
+	#loading_screen_play_button {
+		order: 3;
+		font-size: 48px;
+	}
+	#loading_screen_status {
+		order: 4;
+		max-width: 100%;
+		box-sizing: border-box;
+		font-size: 16px;
+	}
+	#loading_screen_version_info {
+		order: 5;
+		max-width: 100%;
+		font-size: 16px;
+	}
+	#hero_creation_panel_content {
+		position: relative;
+		top: auto;
+		left: auto;
+		width: auto;
+		height: auto;
+		margin: 8px;
+		padding: 10px;
+		box-sizing: border-box;
+		display: flex;
+		flex-direction: column;
+		gap: 14px;
+		font-size: 16px;
+	}
+	#hero_creation_panel_title, #hero_creation_panel_note, #hero_creation_panel_name, #hero_creation_name_field,
+	#hero_creation_panel_age_selection, #hero_creation_panel_height_selection, #hero_creation_panel_gender_selection,
+	#age_selection, #height_selection, #gender_selection, #hero_creation_panel_race_selection,
+	#hero_creation_panel_race_default, #hero_creation_panel_race_furless, #hero_creation_panel_race_kemonomimi, #hero_creation_panel_confirmation_wrapper {
+		position: relative;
+		top: auto;
+		left: auto;
+		bottom: auto;
+		width: auto;
+	}
+	#hero_creation_panel_title {
+		font-size: 30px;
+	}
+	#hero_creation_panel_note {
+		font-size: 14px;
+	}
+	#hero_creation_panel_first_row {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+	}
+	#hero_creation_name_field {
+		width: 200px;
+		min-height: 32px;
+		font-size: 16px;
+	}
+	#age_selection, #height_selection, #gender_selection {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+		margin-top: 4px;
+	}
+	#age_selection > div, #height_selection > div, #gender_selection > div {
+		flex: 1;
+		width: auto;
+		min-width: 100px;
+		margin: 0px;
+		padding: 10px 4px;
+	}
+	#hero_creation_panel_race_selection {
+		height: auto;
+		display: flex;
+	}
+	#hero_creation_panel_race_default, #hero_creation_panel_race_furless, #hero_creation_panel_race_kemonomimi {
+		flex: 1;
+		min-width: 0px;
+	}
+	.race_selection_button {
+		width: auto;
+		height: 52px;
+		margin: 5px;
+		font-size: 16px;
+	}
+	.race_selection_list {
+		max-height: 300px;
 	}
 }

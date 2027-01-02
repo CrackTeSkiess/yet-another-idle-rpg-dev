@@ -884,10 +884,18 @@ src/
   "Steward" (`grant_worker_achievements()`); the model's goal 6 checks that each hall of natives has work of its grades in its region.
 - **Inline HTML handlers**: `index.html` and the generated HTML call functions through `window.*`
   assignments at the bottom of `main.js`. A function used from markup must be exported there.
-- **Screen layouts** (`docs/qol.md`, "Done (U1)"): the boxes of the main screen keep their absolute positions and fixed sizes; the
-  rules at the end of `style.css` move them below 1680, 1260 and 820 px (three columns with the message log in a drawer, toggled by
-  `toggleMessageDrawer()` in `index.html`; two columns; one). A new box needs a place in each. The page has a viewport tag, so a
-  fixed panel wider than a phone must be able to scroll (the hero creation panel does).
+- **Screen layouts** (`docs/qol.md`, "Done (U1)" and "Done (U2)"): the boxes of the main screen keep their absolute positions and fixed
+  sizes; the rules at the end of `style.css` move them below 1680 and 1260 px (three columns with the message log in a drawer, toggled by
+  `toggleMessageDrawer()` in `index.html`; two columns). Below 820 px is the phone: one panel at a time, named by the body's class
+  (`phone_panel_place`, `_hero`, `_inventory`, `_journal`, `_skills`, `_messages`, set by `showPhonePanel()` from the tab bar), the
+  boxes of that panel in a flex column of 410 px, a status strip on top and the bottom panel in a menu. `watchPhoneLayout()` (index.html)
+  copies the bars, the place and the time into the strip and sets `phone_trade_open`, `phone_storage_open`, `phone_crafting_open`,
+  `phone_dialogue_open` and `phone_combat_shown` from the game's own DOM with `MutationObserver`s, so the game's code doesn't know about
+  the phone. Messages light the tab they're about through their `data-message_type` (`phone_tab_of_message`). A new box needs a place in
+  each layout and a panel on the phone; an item button needs a `data-label` (shown as a button on the phone, without its brackets); an
+  item row's `display` belongs to the inventory's filters, so the phone lays out its cells inside it. The viewport tag is rewritten by a
+  script in the head (`width=412` on a phone narrower than that, `width=540` on an upright tablet), and a fixed panel wider than a phone
+  must be able to scroll or reflow (the options, the limbo, the loading screen and the creation do on the phone).
 - **Saving on hide**: `save_on_hide()` (main.js) saves on `visibilitychange` to hidden and on `pagehide`. Reload the page on purpose
   only with `reload_page()`, never `window.location.reload()`: it sets `is_page_reloading`, without which the save on hide would
   overwrite what was just written to localStorage (an import, the backup, a hard reset, a regression). A headless test that writes a

@@ -16,7 +16,28 @@
 
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        
+        <script>
+            //the phone layout is one column of 412 px (docs/qol.md, U2): a phone narrower than that, held upright, shows it a little smaller,
+            //and a tablet held upright, too narrow for two columns, shows it larger (the screen's size, unlike the window's, doesn't change
+            //with the viewport)
+            (function() {
+                const viewport = document.querySelector('meta[name="viewport"]');
+                const upright = window.matchMedia("(orientation: portrait)");
+                const fit_viewport = () => {
+                    const short_side = Math.min(screen.width, screen.height);
+                    let content = "width=device-width, initial-scale=1";
+                    if(upright.matches && short_side < 412) {
+                        content = "width=412";
+                    } else if(upright.matches && short_side >= 600 && short_side < 820) {
+                        content = "width=540";
+                    }
+                    viewport.setAttribute("content", content);
+                };
+                fit_viewport();
+                upright.addEventListener("change", fit_viewport);
+            })();
+        </script>
+
         <meta name="google-site-verification" content="IgjSYOU5-uUlX2dSA22IZ-aU9GvRbmQ5uie5qjuRWQg">
         
         <meta name="description" content="A text-based idle RPG game inspired by Proto23, with heavy focus on progression through skill leveling, created by Miktaew.">
@@ -43,7 +64,7 @@
         <Title>Yet Another Idle RPG</Title>
     </head>
 
-    <body onload = "prepareGame()">
+    <body class = "phone_panel_place" onload = "prepareGame()">
 
         <div id = "loading_screen">
             <div id = "loading_screen_game_title">
@@ -727,6 +748,28 @@
             <div id = "ko_fi_link" class = "financial_link" title="Buy me some catnip!"><a href="https://buymeacoffee.com/miktaew" target="_blank"><img src="resources/img/bmac_icon.png" style="height:40px" alt="'Buy me a coffee' icon"></a></div>
         </div>
 
+        <!-- on a phone (docs/qol.md, U2): a strip on top with the bars, the place and the time, and tabs at the bottom that show one panel at a time -->
+        <div id = "phone_status_strip" data-nosnippet>
+            <div id = "phone_status_line">
+                <span id = "phone_status_place"></span>
+                <span id = "phone_status_time"></span>
+            </div>
+            <div id = "phone_status_bars" onclick = "showPhonePanel('hero')" title = "Health, stamina and mana (tap for the hero)">
+                <div id = "phone_health_bar" class = "phone_status_bar"><div></div></div>
+                <div id = "phone_stamina_bar" class = "phone_status_bar"><div></div></div>
+                <div id = "phone_mana_bar" class = "phone_status_bar"><div></div></div>
+            </div>
+            <div id = "phone_menu_button" onclick = "togglePhoneMenu()" title = "Save, export, import, options"><i class="material-icons">menu</i></div>
+        </div>
+        <div id = "phone_tab_bar" data-nosnippet>
+            <div id = "phone_tab_place" class = "phone_tab phone_tab_active" onclick = "showPhonePanel('place')"><i class="material-icons">place</i><span>Place</span></div>
+            <div id = "phone_tab_hero" class = "phone_tab" onclick = "showPhonePanel('hero')"><i class="material-icons">person</i><span>Hero</span></div>
+            <div id = "phone_tab_inventory" class = "phone_tab" onclick = "showPhonePanel('inventory')"><i class="material-icons">backpack</i><span>Items</span></div>
+            <div id = "phone_tab_journal" class = "phone_tab" onclick = "showPhonePanel('journal')"><i class="material-icons">menu_book</i><span>Journal</span></div>
+            <div id = "phone_tab_skills" class = "phone_tab" onclick = "showPhonePanel('skills')"><i class="material-icons">school</i><span>Skills</span></div>
+            <div id = "phone_tab_messages" class = "phone_tab" onclick = "showPhonePanel('messages')"><i class="material-icons">chat</i><span>Messages</span><span id = "phone_messages_unread" class = "phone_tab_badge"></span></div>
+        </div>
+
         <div id="options_panel" data-nosnippet>
             <div id="options_choices">
                 <div class="options_choice">
@@ -972,15 +1015,175 @@
 
             const message_drawer_button = document.getElementById("message_drawer_button");
             const message_drawer_unread = document.getElementById("message_drawer_unread");
+            const phone_messages_unread = document.getElementById("phone_messages_unread");
             let unread_messages = 0;
             function toggleMessageDrawer() {
                 if(document.body.classList.toggle("message_drawer_open")) {
-                    unread_messages = 0;
-                    message_drawer_unread.innerText = "";
+                    clearUnreadMessages();
                 }
             }
             function closeMessageDrawer() {
                 document.body.classList.remove("message_drawer_open");
+            }
+            function clearUnreadMessages() {
+                unread_messages = 0;
+                message_drawer_unread.innerText = "";
+                phone_messages_unread.innerText = "";
+            }
+
+            //the phone layout (docs/qol.md, U2): one panel at a time, chosen from the tabs at the bottom;
+            //style.css shows the boxes of the panel named by the body's class, and only on a narrow screen
+            const phone_layout = window.matchMedia("(max-width: 819.98px)");
+            const phone_panels = ["place", "hero", "inventory", "journal", "skills", "messages"];
+            const phone_scroll = {};
+            let phone_panel = "place";
+            function showPhonePanel(panel) {
+                if(!phone_panels.includes(panel)) {
+                    return;
+                }
+                //each panel keeps where it was scrolled to; its tab tapped again goes back to its top
+                const scroll_to = panel === phone_panel ? 0 : (phone_scroll[panel] || 0);
+                phone_scroll[phone_panel] = window.scrollY;
+                phone_panel = panel;
+                for(const name of phone_panels) {
+                    document.body.classList.toggle("phone_panel_" + name, name === panel);
+                    document.getElementById("phone_tab_" + name).classList.toggle("phone_tab_active", name === panel);
+                }
+                document.getElementById("phone_tab_" + panel).classList.remove("phone_tab_lit");
+                if(panel === "messages") {
+                    clearUnreadMessages();
+                }
+                closePhoneMenu();
+                if(phone_layout.matches) {
+                    closeOptions();
+                    window.scrollTo(0, scroll_to);
+                }
+            }
+            //a panel that changes while another one is shown lights its tab
+            function lightPhoneTab(panel) {
+                if(phone_layout.matches && panel !== phone_panel) {
+                    document.getElementById("phone_tab_" + panel).classList.add("phone_tab_lit");
+                }
+            }
+            function togglePhoneMenu() {
+                document.body.classList.toggle("phone_menu_open");
+            }
+            function closePhoneMenu() {
+                document.body.classList.remove("phone_menu_open");
+            }
+            function isMessageLogShown() {
+                if(phone_layout.matches) {
+                    return phone_panel === "messages";
+                }
+                return document.body.classList.contains("message_drawer_open") || getComputedStyle(message_drawer_button).display === "none";
+            }
+            //the tab that a new message is about, by the message's type (log_message() in display.js)
+            const phone_tab_of_message = {
+                combat_loot: "inventory", gathered_loot: "inventory", total_gathered_loot: "inventory", location_reward: "inventory", crafting: "inventory",
+                level_up: "hero",
+                skill_raised: "skills",
+                location_unlocked: "place", activity_unlocked: "place", dialogue_unlocked: "place", activity_finished: "place",
+            };
+
+            //the strip on top of the phone layout copies the hero's bars, the place and the time;
+            //the windows of a place (a trade, the chest, crafting, a dialogue) are noted on the body, so that they can take the whole panel
+            function watchPhoneLayout() {
+                const copy_bar = (source_id, strip_id) => {
+                    const source = document.getElementById(source_id);
+                    const target = document.querySelector(`#${strip_id} > div`);
+                    const copy = () => { target.style.width = source.style.width; };
+                    new MutationObserver(copy).observe(source, {attributes: true, attributeFilter: ["style"]});
+                    copy();
+                };
+                copy_bar("character_healthbar_current", "phone_health_bar");
+                copy_bar("character_stamina_bar_current", "phone_stamina_bar");
+                copy_bar("character_mana_bar_current", "phone_mana_bar");
+
+                const copy_text = (source_id, target_id, on_change) => {
+                    const source = document.getElementById(source_id);
+                    const target = document.getElementById(target_id);
+                    const copy = () => {
+                        const text = source.textContent.trim();
+                        if(text !== target.textContent) {
+                            target.textContent = text;
+                            on_change?.();
+                        }
+                    };
+                    new MutationObserver(copy).observe(source, {childList: true, characterData: true, subtree: true});
+                    copy();
+                };
+                copy_text("location_name_span", "phone_status_place", () => lightPhoneTab("place"));
+                copy_text("time_div", "phone_status_time");
+
+                //the mana bar shows from the awakening on (update_displayed_mana() in display.js)
+                const mana_div = document.getElementById("character_mana_div");
+                const copy_mana_visibility = () => {
+                    document.getElementById("phone_mana_bar").style.visibility = getComputedStyle(mana_div).visibility;
+                };
+                new MutationObserver(copy_mana_visibility).observe(mana_div, {attributes: true, attributeFilter: ["style"]});
+                copy_mana_visibility();
+
+                const windows = {trade: "trade_div", storage: "storage_div", crafting: "crafting_window"};
+                for(const [name, id] of Object.entries(windows)) {
+                    const element = document.getElementById(id);
+                    const note = () => {
+                        document.body.classList.toggle(`phone_${name}_open`, element.style.display !== "" && element.style.display !== "none");
+                    };
+                    new MutationObserver(note).observe(element, {attributes: true, attributeFilter: ["style"]});
+                    note();
+                }
+                const actions_div = document.getElementById("location_actions_div");
+                const note_dialogue = () => {
+                    document.body.classList.toggle("phone_dialogue_open", !!document.getElementById("dialogue_name_div"));
+                };
+                new MutationObserver(note_dialogue).observe(actions_div, {childList: true});
+                note_dialogue();
+
+                //the journal's own marks (achievements and the like), and new quests
+                const journal_control_div = document.getElementById("journal_control_div");
+                new MutationObserver(() => {
+                    if(journal_control_div.querySelector(".active_notification")) {
+                        lightPhoneTab("journal");
+                    }
+                }).observe(journal_control_div, {attributes: true, attributeFilter: ["class"], subtree: true});
+                new MutationObserver((mutations) => {
+                    if(mutations.some(mutation => mutation.addedNodes.length)) {
+                        lightPhoneTab("journal");
+                    }
+                }).observe(document.getElementById("quest_list"), {childList: true});
+
+                //the combat starts or ends where the hero is; during a combat the place shows the hero's attack and stance too
+                const combat_div = document.getElementById("combat_div");
+                const note_combat = () => {
+                    const is_shown = combat_div.style.display === "block";
+                    if(is_shown !== document.body.classList.contains("phone_combat_shown")) {
+                        document.body.classList.toggle("phone_combat_shown", is_shown);
+                        lightPhoneTab("place");
+                    }
+                };
+                new MutationObserver(note_combat).observe(combat_div, {attributes: true, attributeFilter: ["style"]});
+                note_combat();
+
+                phone_layout.addEventListener("change", () => {
+                    closePhoneMenu();
+                    if(isMessageLogShown()) {
+                        clearUnreadMessages();
+                    }
+                });
+                //a tap outside the menu closes it, and so does a choice in it (but the import, whose file dialog the label opens)
+                document.addEventListener("click", (event) => {
+                    if(!document.body.classList.contains("phone_menu_open")) {
+                        return;
+                    }
+                    if(event.target.closest("#phone_menu_button") || event.target.closest("#load_from_file_button, #saved_file_input")) {
+                        return;
+                    }
+                    if(event.target.closest("#bottom_panel_div")) {
+                        setTimeout(closePhoneMenu, 0);
+                    } else {
+                        closePhoneMenu();
+                    }
+                });
             }
             function showData() {
                 changeTab(document.getElementById("data_box_div"));
@@ -1255,22 +1458,35 @@
                     if(event.key === "Escape") {
                         closeOptions();
                         closeMessageDrawer();
+                        closePhoneMenu();
                     }
                 });
 
-                //on screens too narrow for the message log's column, it's a drawer opened from the bottom panel (docs/qol.md, U1);
-                //messages added while it's closed are counted on its button
+                //on screens too narrow for the message log's column, it's a drawer opened from the bottom panel (docs/qol.md, U1),
+                //and on a phone a panel of its own (U2); messages added while it's hidden are counted on its button or its tab,
+                //and on a phone they light the tab of what they're about
                 const message_box_div = document.getElementById("message_box_div");
                 new MutationObserver((mutations) => {
-                    if(document.body.classList.contains("message_drawer_open") || getComputedStyle(message_drawer_button).display === "none") {
+                    let added = 0;
+                    for(const mutation of mutations) {
+                        for(const node of mutation.addedNodes) {
+                            added++;
+                            const tab = phone_tab_of_message[node.dataset?.message_type];
+                            if(tab) {
+                                lightPhoneTab(tab);
+                            }
+                        }
+                    }
+                    if(!added || isMessageLogShown()) {
                         return;
                     }
-                    const added = mutations.reduce((sum, mutation) => sum + mutation.addedNodes.length, 0);
-                    if(added) {
-                        unread_messages += added;
-                        message_drawer_unread.innerText = unread_messages > 99 ? "99+" : String(unread_messages);
-                    }
+                    unread_messages += added;
+                    const count = unread_messages > 99 ? "99+" : String(unread_messages);
+                    message_drawer_unread.innerText = count;
+                    phone_messages_unread.innerText = count;
                 }).observe(message_box_div, {childList: true});
+
+                watchPhoneLayout();
 
                 let mouse_position = [0, 0];
 

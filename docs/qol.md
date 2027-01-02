@@ -57,7 +57,7 @@ screen and time away.
   - A pixel comparison of screenshots at 1920×1000, before and after, must show no difference.
   - Save when the page is hidden or closed (`visibilitychange` to hidden, and `pagehide`), so closing or backgrounding loses
     nothing.
-- **U2, the phone (below 820 px).**
+- **U2, the phone (below 820 px)** (done, see "Done (U2)" below).
   - **One panel at a time**, chosen from a bottom tab bar: Place (the location, its actions and combat), Hero (stats,
     equipment, effects), Inventory, Journal, Skills (with stances and magic), Messages. The bar replaces the current bottom panel;
     Save, Export, Import and the options move into a menu.
@@ -270,7 +270,7 @@ Two options, not exclusive. U1's save on hide came first. **Chosen: (b), the res
 | Phase | What | Notes |
 |---|---|---|
 | U1 | Viewport, 3, 2 and 1 columns, message drawer, save on hide | done; desktop pixel-identical |
-| U2 | Phone layout: one panel, bottom tabs, status strip, full-screen windows | below 820 px |
+| U2 | Phone layout: one panel, bottom tabs, status strip, full-screen windows | done; desktop unchanged |
 | U3 | Touch tooltips, keep the screen on, installable app | |
 | T1 | Reserve of time in the hourglass | chosen (section 3) |
 | Q1 | Search and filters, item comparison | |
@@ -334,3 +334,47 @@ Decided: the reserve of time (question 1: (b)) and, on a phone, one panel at a t
   - The headless tests that write a save straight into localStorage and reload (an older save, a stripped key) now stop later
     writes of that key before reloading, since the save on closing the page would otherwise overwrite it.
   - Both suites, and the affix and worker tests.
+
+## Done (U2)
+
+- **One panel at a time.** Below 820 px, the body's class names the panel (`phone_panel_place`, `_hero`, `_inventory`, `_journal`,
+  `_skills`, `_messages`), set by `showPhonePanel()` (index.html) from the tab bar at the bottom (`#phone_tab_bar`). The boxes keep
+  their inner layouts: `#global_content` becomes a flex column of 410 px (centered), the boxes of the shown panel follow each other
+  at their own heights, and the others are hidden. The lists (the inventory, the journal, the skills) grow with the screen's height
+  (`--phone_panel_height`). Each panel keeps its scroll; the tab of the shown panel takes it back to the top.
+  - **Place:** the time and weather, the location, the combat (when there is one: the hero's side of the fight comes next, so the
+    enemies, the hero's attack and "go back" fit one screen; the location's header shrinks to its name) and the actions.
+  - **Hero:** the bars, the stats, the effects, equipment and tools (and the hero's side of a fight).
+  - **Messages:** the message log, full height, with its filters.
+- **The status strip** (`#phone_status_strip`): the place and the time, and health, stamina and mana as thin bars, copied from the
+  game's own by `MutationObserver`s (`watchPhoneLayout()`, index.html), so nothing in main.js or display.js knows about it. The mana
+  bar shows with the game's (after the awakening). A tap on the bars opens the Hero panel. The pinned objective (Q3) will go there.
+- **The menu** (the button at the right of the strip) shows the bottom panel as a list: Save, Export, Import, the options, the
+  changelog, the help and the links. A choice or a tap outside closes it, and so does Escape.
+- **Lit tabs:** a panel that changes while hidden lights its tab with a dot. The messages say what they're about: `log_message()`
+  (display.js) puts the message type in `data-message_type`, and the loot and crafting messages light the inventory, a level the
+  hero, a skill the skills, an unlock or a finished activity the place. A new quest or a journal notification lights the journal,
+  and a fight begun the place. The messages tab counts the new messages instead (the count of the drawer's button, U1).
+- **Full-screen windows:** a trade or the storage fills the place's panel, the trader's stock above and the inventory below
+  (`phone_trade_open`, `phone_storage_open`); so do crafting and a dialogue (`phone_crafting_open`, `phone_dialogue_open`). The classes
+  follow the windows' own inline `display` and the dialogue's header, so the game's code is unchanged. The options fill the screen
+  between the strip and the tabs (a tab closes them), and the limbo the whole screen.
+- **Readable sizes:** the messages, the items, their values and menus are at 14 px. Item rows are at least 40 px high, with their
+  name and buttons as table cells, so the inventory's filters, which set each row's `display`, still work. The item buttons
+  (`[use]`, `[equip]`, `[salvage]`, `[read]`, `[socket]`, `[fuse]`, `[reforge]`, `[take off]`) carry a `data-label` and show as buttons
+  without their brackets (`::before { content: attr(data-label) }`); the trade's amounts too. The place's choices are 40 px high.
+- **The loading screen and the hero's creation** are one column on a phone: the title, then "Play" and the status; the name, the
+  gender, height and age choices in rows, and the three race columns side by side.
+- **The viewport:** the layout is 412 px wide. A phone narrower than that, held upright, gets `width=412` (slightly zoomed out, the
+  iPhone 13 shows 413 px); a tablet held upright whose short side is 600 to 819 px gets `width=540`, so the column shows larger
+  instead of thin in the middle. Both follow the orientation (a tablet on its side has two columns).
+- **Checks:**
+  - Desktop at 1920×1000, 1366×768 and 1024×768 (village, trade, bestiary, options, a tooltip, combat, the drawer), pixels and the
+    box of every element: the same as after U1, except the clock, the trader's random stock and the fight's state.
+  - Phone screenshots on an iPhone 13, at 412×860 and on an iPad Mini (portrait) of every panel, the menu, the options, a trade, a
+    dialogue, a fight, the loading screen, the creation and the limbo.
+  - A headless test (`t_u2`): the strip and the tabs, each panel showing only its boxes, no horizontal scroll, a fight lighting
+    the place, the message count, the bars and the place copied, the menu, the options full screen and closed by a tab, a trade
+    (its amounts on one line, no salvage button), the item buttons and rows, the filters, a dialogue, then the desktop layout with
+    every box at its place after a resize, and back.
+  - Both suites, the verifier.
