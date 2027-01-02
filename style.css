@@ -4658,6 +4658,8 @@ and the ones that are lists grow with the screen's height */
 		border-width: 0px;
 		box-sizing: border-box;
 		padding-top: 8px;
+		/* its gradient is slightly transparent, which a full screen shouldn't be */
+		background-color: #2a2f4a;
 	}
 	#limbo_screen {
 		align-items: stretch;
