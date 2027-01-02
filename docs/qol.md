@@ -331,4 +331,6 @@ Decided: the reserve of time (question 1: (b)) and, on a phone, one panel at a t
   - Screenshots at 1600, 1366 (with the drawer), 1024, 412, an iPad Pro 11 and an iPhone 13.
   - A headless test (`t_u1`): hiding the page saves, showing it doesn't, closing it saves, loading the backup and a hard reset
     survive their reload. The same test without `is_page_reloading` fails on both.
+  - The headless tests that write a save straight into localStorage and reload (an older save, a stripped key) now stop later
+    writes of that key before reloading, since the save on closing the page would otherwise overwrite it.
   - Both suites, and the affix and worker tests.

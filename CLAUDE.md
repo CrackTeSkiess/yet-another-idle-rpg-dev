@@ -890,7 +890,9 @@ src/
   fixed panel wider than a phone must be able to scroll (the hero creation panel does).
 - **Saving on hide**: `save_on_hide()` (main.js) saves on `visibilitychange` to hidden and on `pagehide`. Reload the page on purpose
   only with `reload_page()`, never `window.location.reload()`: it sets `is_page_reloading`, without which the save on hide would
-  overwrite what was just written to localStorage (an import, the backup, a hard reset, a regression).
+  overwrite what was just written to localStorage (an import, the backup, a hard reset, a regression). A headless test that writes a
+  save straight into localStorage and then reloads meets the same save: after writing, it must stop later writes of that key in the
+  page (wrap `Storage.prototype.setItem`; a capturing `pagehide` listener doesn't run first in Chromium).
 - **Save / load** (`create_save` / `load` in `main.js`): JSON in localStorage. The keys are
   `"save data"` / `"backup save"` on main and `"dev save data"` / `"dev backup save"` on the dev
   site; export and import use base64. `load()` keeps saves from older versions working, with
